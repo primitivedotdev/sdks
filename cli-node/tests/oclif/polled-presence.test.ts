@@ -37,7 +37,9 @@ afterEach(() => {
 type Row = Record<string, unknown>;
 type Page = { rows: Row[]; cursor: string | null };
 
-function fixture(setup: { session: string | null } = { session: null }) {
+function fixture(
+  setup: { session: string | null; receiverMode?: "poll" } = { session: null },
+) {
   const configDir = mkdtempSync(join(tmpdir(), "primitive-polled-presence-"));
   directories.push(configDir);
   const profile = {
@@ -60,7 +62,9 @@ function fixture(setup: { session: string | null } = { session: null }) {
   saveConnectedAgentProfile(configDir, "work", profile);
   writeMailJson(join(agentProfileDirectory(configDir, "work"), "setup.json"), {
     session: setup.session,
-    ...(setup.session === null ? { receiverMode: "poll" } : {}),
+    ...(setup.session === null || setup.receiverMode === "poll"
+      ? { receiverMode: "poll" }
+      : {}),
     phase: "sent",
     invitationHash: profile.invitation_hash,
   });
@@ -222,7 +226,11 @@ function fixture(setup: { session: string | null } = { session: null }) {
     fetch,
   });
   const identity = connectedAgentIdentity("work", profile);
-  const sessionKey = setup.session ? `claude:${setup.session}` : null;
+  // A poll receiver runs outside any runtime session, even when setup recorded one.
+  const sessionKey =
+    setup.session && setup.receiverMode !== "poll"
+      ? `claude:${setup.session}`
+      : null;
   const check = () => {
     const emitted: MailCheckResult[] = [];
     return checkAgentMail({
@@ -364,6 +372,15 @@ describe("agent check-mail answers presence probes", () => {
     } finally {
       await listener.close();
     }
+  });
+
+  it("answers for a poll setup that recorded a session ID, checked with no runtime session", async () => {
+    // `agent enroll --session <id> --receiver poll` records the session; the poller runs without it.
+    const f = fixture({ session: randomUUID(), receiverMode: "poll" });
+    f.state.pages.push({ rows: [f.summary()], cursor: "c1" });
+    const result = await f.check();
+    expect(result.control_skipped).toBe(1);
+    expect(f.state.sends).toHaveLength(1);
   });
 
   it("does not answer for a session-bound setup from another session", async () => {

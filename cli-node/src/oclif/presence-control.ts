@@ -66,9 +66,9 @@ export function openPresenceControls(options: {
   identity?: ConnectedAgentIdentity;
   sessionKey?: string | null;
   /**
-   * A receiver that polls the mail list: a setup that bound no runtime
-   * session (poll receiving) is answered too. Session-bound setups still
-   * require this session.
+   * A receiver that polls the mail list: a setup made for poll receiving is
+   * answered from any process, since it receives by polling. Other setups
+   * still require the session they recorded.
    */
   pollReceiver?: boolean;
   signal: AbortSignal;
@@ -180,11 +180,14 @@ export function openPresenceControls(options: {
     if (!setup || typeof setup !== "object" || Array.isArray(setup))
       return null;
     const row = setup as Record<string, unknown>;
+    // A poll receiver's liveness is the poll itself, so a poll setup is
+    // answered whether or not it recorded a session; any other setup must be
+    // running in the session it recorded.
     const bound =
-      row.session === null
-        ? options.pollReceiver === true && row.receiverMode === "poll"
-        : typeof options.sessionKey === "string" &&
-          row.session === options.sessionKey.split(":")[1];
+      (options.pollReceiver === true && row.receiverMode === "poll") ||
+      (typeof row.session === "string" &&
+        typeof options.sessionKey === "string" &&
+        row.session === options.sessionKey.split(":")[1]);
     if (
       !bound ||
       row.phase !== "sent" ||
