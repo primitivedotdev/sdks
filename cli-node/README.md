@@ -407,6 +407,12 @@ it and otherwise the newest inbound entry in the thread's message list. Without
 carries `reply_target: { thread_id, email_id, resolved_by }`. `--id` and
 `--thread` are mutually exclusive.
 
+A thread with no inbound email, such as one you started that nobody has
+answered yet, has nothing for `reply` to answer, so nothing is sent. To follow
+up on your own message there, use `primitive send --to <address>
+--in-reply-to <message-id>`. The error prints that command filled in with the
+recipient, subject, and Message-ID of your newest message in the thread.
+
 ### Informational replies
 
 `primitive reply --fyi` sends a reply that needs no answer. It goes out as an
