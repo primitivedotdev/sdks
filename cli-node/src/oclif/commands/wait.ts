@@ -16,8 +16,13 @@ import {
   surfaceUnauthorizedHint,
   writeErrorWithHints,
 } from "../api-command.js";
-import { agentProfileDirectory } from "../connected-agent-profile.js";
+import {
+  agentProfileDirectory,
+  type ConnectedAgentIdentity,
+} from "../connected-agent-profile.js";
 import { buildEmailCompact } from "../email-compact.js";
+import { currentMailSessionKey } from "../mail-session.js";
+import { answerPolledPresenceProbes } from "../presence-control.js";
 import { presenceDisposition } from "../presence-provenance.js";
 import { WaitDeadlineReached } from "../transient-retry.js";
 import {
@@ -59,6 +64,8 @@ const TAIL_PAGE_SIZE = 100;
 const EXISTING_PAGE_SIZE = 50;
 const PRINTED_BODY_CHARS = 1200;
 const JSON_TEXT_CHARS = 4000;
+/** The most the wait spends answering one presence probe. */
+const PRESENCE_ANSWER_BUDGET_MS = 15_000;
 
 /**
  * Seconds from "90", "90s", "5m", "1h" or "1m30s". 0 waits forever. Throws
@@ -118,7 +125,8 @@ function subjectMatches(filter: string, subject: unknown): boolean {
 /** Cheap checks on a list row, before its detail is read. */
 export function rowMayMatch(row: Row, filters: WaitFilters): boolean {
   if (row.status !== "accepted" && row.status !== "completed") return false;
-  // Presence probes are handled by the CLI, never handed to the agent.
+  // Presence probes are handled by the CLI (a verified one is answered),
+  // never handed to the agent.
   if (presenceDisposition(row) !== "ordinary") return false;
   if (filters.subject && !subjectMatches(filters.subject, row.subject))
     return false;
@@ -225,6 +233,32 @@ function setupChallengeIds(
   return id ? [id] : [];
 }
 
+// A connected agent answers the presence probes it meets while waiting, as a
+// listener would, so an agent that receives by polling stays present.
+export function presenceAnswerer(
+  configDir: string,
+  apiClient: PrimitiveApiClient,
+  auth: {
+    apiKey: string | undefined;
+    apiBaseUrl: string;
+    connectedAgent?: ConnectedAgentIdentity;
+  },
+): ((id: string) => Promise<void>) | undefined {
+  const identity = auth.connectedAgent;
+  if (!identity) return undefined;
+  return (id) =>
+    answerPolledPresenceProbes({
+      configDir,
+      apiClient,
+      apiKey: auth.apiKey,
+      baseUrl: auth.apiBaseUrl,
+      identity,
+      sessionKey: currentMailSessionKey(),
+      emailIds: [id],
+      signal: AbortSignal.timeout(PRESENCE_ANSWER_BUDGET_MS),
+    });
+}
+
 type ListResult = { rows: Row[]; cursor: string | null };
 
 async function listRows(
@@ -281,11 +315,14 @@ async function firstMatch(
   rows: Row[],
   filters: WaitFilters,
   seen: Set<string>,
+  answerProbe: ((id: string) => Promise<void>) | undefined,
 ): Promise<EmailDetail | null> {
   for (const row of rows) {
     const id = str(row.id);
     if (!id || seen.has(id)) continue;
     seen.add(id);
+    if (answerProbe && presenceDisposition(row) === "quiet")
+      await answerProbe(id).catch(() => undefined);
     if (!rowMayMatch(row, filters)) continue;
     const detail = await readDetail(api, apiClient, id);
     if (detail && detailMatches(detail, filters)) return detail;
@@ -312,6 +349,11 @@ export async function waitForEmail(params: {
   startedAt: number;
   /** Emails never to return, such as this profile's own setup challenge. */
   skipIds?: readonly string[];
+  /**
+   * Answers a verified presence probe the wait meets, before skipping it.
+   * Failures are ignored here; the answerer keeps them for its next call.
+   */
+  answerProbe?: (id: string) => Promise<void>;
 }): Promise<EmailDetail | null> {
   const { deadline } = params;
   // Every read backs off on a rate limit, gateway failure or network error
@@ -347,10 +389,24 @@ async function tailForEmail(
   const sinceStart = recent.rows
     .filter((row) => arrivedSince(row, params.startedAt))
     .reverse();
-  const early = await firstMatch(api, apiClient, sinceStart, filters, seen);
+  const early = await firstMatch(
+    api,
+    apiClient,
+    sinceStart,
+    filters,
+    seen,
+    params.answerProbe,
+  );
   if (early) return early;
   if (params.includeExisting) {
-    const found = await firstMatch(api, apiClient, recent.rows, filters, seen);
+    const found = await firstMatch(
+      api,
+      apiClient,
+      recent.rows,
+      filters,
+      seen,
+      params.answerProbe,
+    );
     if (found) return found;
   }
   for (;;) {
@@ -366,7 +422,14 @@ async function tailForEmail(
         Math.min(MAX_LONG_POLL_SECONDS, Math.floor(remainingMs / 1000)),
       ),
     });
-    const found = await firstMatch(api, apiClient, page.rows, filters, seen);
+    const found = await firstMatch(
+      api,
+      apiClient,
+      page.rows,
+      filters,
+      seen,
+      params.answerProbe,
+    );
     if (found) return found;
     if (page.rows.length > 0 && page.cursor) {
       since = page.cursor;
@@ -524,6 +587,7 @@ Exit codes:
         deadline,
         startedAt,
         skipIds: setupChallengeIds(this.config.configDir, auth.connectedAgent),
+        answerProbe: presenceAnswerer(this.config.configDir, apiClient, auth),
       });
     } catch (error) {
       if (!(error instanceof InboxNextApiError)) throw error;

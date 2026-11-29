@@ -65,6 +65,12 @@ export function openPresenceControls(options: {
   baseUrl: string;
   identity?: ConnectedAgentIdentity;
   sessionKey?: string | null;
+  /**
+   * A receiver that polls the mail list: a setup that bound no runtime
+   * session (poll receiving) is answered too. Session-bound setups still
+   * require this session.
+   */
+  pollReceiver?: boolean;
   signal: AbortSignal;
   eligible?: () => Promise<boolean>;
   onOrdinary?: (detail: EmailDetail, eventId: string) => Promise<boolean>;
@@ -132,12 +138,12 @@ export function openPresenceControls(options: {
       pending.set(row.emailId, { row, due: clock() });
     }
   }
-  const defer = (detail: EmailDetail, eventId: string) => {
+  const defer = (emailId: string, eventId: string) => {
     if (!pendingDirectory) return;
-    if (pending.has(detail.id)) return;
+    if (pending.has(emailId)) return;
     const row: Pending = {
       version: 1,
-      emailId: mailId(detail.id),
+      emailId: mailId(emailId),
       eventId: mailId(eventId),
       attempts: 0,
     };
@@ -151,8 +157,7 @@ export function openPresenceControls(options: {
   };
   async function currentBinding() {
     const identity = options.identity;
-    if (!identity || !options.sessionKey || !options.eligible || signal.aborted)
-      return null;
+    if (!identity || !options.eligible || signal.aborted) return null;
     const profile = loadConnectedAgentProfile(
       options.configDir,
       identity.profileName,
@@ -175,8 +180,13 @@ export function openPresenceControls(options: {
     if (!setup || typeof setup !== "object" || Array.isArray(setup))
       return null;
     const row = setup as Record<string, unknown>;
+    const bound =
+      row.session === null
+        ? options.pollReceiver === true && row.receiverMode === "poll"
+        : typeof options.sessionKey === "string" &&
+          row.session === options.sessionKey.split(":")[1];
     if (
-      row.session !== options.sessionKey.split(":")[1] ||
+      !bound ||
       row.phase !== "sent" ||
       row.invitationHash !== profile.invitation_hash ||
       !(await options.eligible())
@@ -193,13 +203,13 @@ export function openPresenceControls(options: {
     const disposition = presenceDisposition(detail);
     if (disposition === "ordinary") {
       if (pending.has(detail.id) && !projection(detail)) {
-        defer(detail, eventId);
+        defer(detail.id, eventId);
         return "pending";
       }
       return knownControl(detail.id) ? "quiet" : disposition;
     }
     if (disposition === "pending") {
-      defer(detail, eventId);
+      defer(detail.id, eventId);
       return disposition;
     }
     rememberControl(detail.id);
@@ -246,7 +256,7 @@ export function openPresenceControls(options: {
         async () => options.apiClient.client,
       )(detail.id, part.part_index, signal);
     } catch {
-      defer(detail, eventId);
+      defer(detail.id, eventId);
       return "pending";
     }
     if (
@@ -254,7 +264,7 @@ export function openPresenceControls(options: {
       createHash("sha256").update(bytes).digest("hex") !==
         part.sha256.toLowerCase()
     ) {
-      defer(detail, eventId);
+      defer(detail.id, eventId);
       return "pending";
     }
     const parsed = parsePresenceEnvelope(bytes);
@@ -274,7 +284,7 @@ export function openPresenceControls(options: {
       release = acquireListenLock(intentDirectory, "presence-reply");
     } catch (error) {
       if (!mailLockBusy(error)) throw error;
-      defer(detail, eventId);
+      defer(detail.id, eventId);
       return "pending";
     }
     try {
@@ -370,7 +380,7 @@ export function openPresenceControls(options: {
         } catch {
           /* Preserve unknown dispatch rather than resend. */
         }
-        defer(detail, eventId);
+        defer(detail.id, eventId);
         return "pending";
       }
       if (
@@ -408,7 +418,7 @@ export function openPresenceControls(options: {
       }
       writeMailJson(path, intent);
       if (intent.phase === "uncertain") {
-        defer(detail, eventId);
+        defer(detail.id, eventId);
         return "pending";
       }
       return "quiet";
@@ -464,9 +474,29 @@ export function openPresenceControls(options: {
       });
   }, options.retryMs ?? 5000);
   timer.unref();
+  /** Reads one email by ID and handles it; an unread one is deferred. */
+  async function answer(emailId: string) {
+    if (pending.has(emailId)) return;
+    const observedAt = clock();
+    const result = await getEmail({
+      client: options.apiClient.client,
+      path: { id: emailId },
+      responseStyle: "fields",
+      signal: AbortSignal.any([signal, AbortSignal.timeout(5000)]),
+    });
+    const detail = result.data?.data;
+    if (result.error || !detail || detail.id !== emailId) {
+      if (result.response?.status !== 404) defer(emailId, emailId);
+      return;
+    }
+    await handle(detail, emailId, observedAt);
+  }
   return {
     handle,
     knownControl,
+    answer,
+    /** Retries saved deferrals that are due now, once. */
+    reconcile,
     nextRetry: (id: string) => pending.get(id)?.due,
     async close() {
       closed = true;
@@ -479,4 +509,52 @@ export function openPresenceControls(options: {
 
 function normalizePresenceText(text: string | null | undefined) {
   return text?.replaceAll("\r\n", "\n").replace(/\n+$/, "");
+}
+
+/**
+ * Answers presence probes met by a receiver that polls the mail list (`agent
+ * check-mail`, `wait`) instead of holding a listener. Saved deferrals are
+ * retried first, then each listed email is read and handled exactly as a
+ * listener handles it: the same authentication, intent file and lock, so a
+ * concurrent listener or check never sends a second reply. Pass only emails
+ * whose list projection is verified. Never throws: an answer that fails stays
+ * deferred on disk and the next call retries or reconciles it.
+ */
+export async function answerPolledPresenceProbes(options: {
+  configDir: string;
+  apiClient: PrimitiveApiClient;
+  apiKey: string | undefined;
+  baseUrl: string;
+  identity: ConnectedAgentIdentity;
+  sessionKey: string | null;
+  emailIds: readonly string[];
+  signal: AbortSignal;
+  monotonic?: () => number;
+}): Promise<void> {
+  let controls: ReturnType<typeof openPresenceControls>;
+  try {
+    controls = openPresenceControls({
+      ...options,
+      pollReceiver: true,
+      // This receiver is reading mail right now; that is its liveness.
+      eligible: async () => !options.signal.aborted,
+    });
+  } catch {
+    return;
+  }
+  try {
+    await controls.reconcile();
+    for (const id of options.emailIds) {
+      if (options.signal.aborted) break;
+      try {
+        await controls.answer(id);
+      } catch {
+        /* Deferred or reconciled by the next call. */
+      }
+    }
+  } catch {
+    /* Deferred or reconciled by the next call. */
+  } finally {
+    await controls.close();
+  }
 }
