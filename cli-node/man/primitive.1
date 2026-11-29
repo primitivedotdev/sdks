@@ -329,8 +329,9 @@ Read and acknowledgement deduplicate by parent, kind and acknowledgement status.
 Unexpired activity deduplicates; a new explicit invocation after a known outcome
 expires may send fresh activity. Unknown sends must reconcile before renewal;
 expired unsent activity is never replayed. No task authority is granted. Signal
-and interaction parents are refused to prevent reply loops. JSON outcomes are
-sent, already_sent, expired (exit 0), not_sent (exit 1), and uncertain (exit 4).
+and interaction parents are refused to prevent reply loops, except that working
+and typing may answer a swarm.work assign. JSON outcomes are sent, already_sent,
+expired (exit 0), not_sent (exit 1), and uncertain (exit 4).
 Ordinary CLI argument errors exit 2.
 
 .SS Automatic acknowledgement
