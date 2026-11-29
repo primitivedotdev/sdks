@@ -14,7 +14,10 @@ import {
 } from "../agent-setup.js";
 import { installClaudeWakeHook } from "../claude-wake-install.js";
 import { installedConnectSkillFile } from "../connect-skill.js";
-import { AgentConnectionSetupError } from "../connected-agent-profile.js";
+import {
+  AgentConnectionSetupError,
+  markAgentProfileShared,
+} from "../connected-agent-profile.js";
 import { SESSION_UUID } from "../notify-session-native.js";
 import { detectAgentRuntime } from "../runtime-session.js";
 import {
@@ -70,6 +73,10 @@ export default class AgentEnrollCommand extends Command {
       description:
         "Only after the user chose it: keep the other agent already connected for this session and enroll a second address too",
       exclusive: ["replace-existing"],
+    }),
+    shared: Flags.boolean({
+      description:
+        "Mark the profile as shared by many sessions, such as a pool of agent addresses a harness hands out, so send, reply and chat stop warning that it belongs to another session",
     }),
     json: Flags.boolean({
       description: "Print status without credentials or invitation",
@@ -153,6 +160,12 @@ export default class AgentEnrollCommand extends Command {
               sessionId: flags.session,
             })
           : null;
+      const shared =
+        flags.shared &&
+        markAgentProfileShared(
+          this.config.configDir,
+          result.identity.profileName,
+        );
       const warnings = connectWarnings(
         this.config.configDir,
         result.identity.profileName,
@@ -226,7 +239,10 @@ export default class AgentEnrollCommand extends Command {
       const printed = replaced.length
         ? { ...guided, replacedExisting: replaced }
         : guided;
-      if (flags.json) this.log(JSON.stringify(printed));
+      if (flags.json)
+        this.log(
+          JSON.stringify(shared ? { ...printed, shared: true } : printed),
+        );
       else {
         this.log(
           `Agent ${result.identity.agentAddress}: pairing ${result.connection.status}; verification ${result.verification.state}; receiving ${output.receiving.state}.`,

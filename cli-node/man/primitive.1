@@ -207,6 +207,18 @@ to verify account authentication. With PRIMITIVE_AGENT_PROFILE selected, it
 prints saved connected identity offline, without claiming live authentication
 or receiving readiness. Use listen --status --notify-session UUID to inspect
 the exact receiver under the same profile.
+.PP
+.BR send ,
+.B reply
+and
+.B chat
+warn on stderr when the selected profile was set up in a different Claude Code
+or Codex session. A profile meant for many sessions, such as a pooled agent
+address, can be marked shared with
+.B primitive agent connect --shared
+or
+.B primitive agent enroll --shared
+so it does not warn; the mark is saved in the profile's local connection.json.
 .SH COMMON COMMANDS
 .TP
 .B primitive send --to ADDRESS --subject SUBJECT --body TEXT

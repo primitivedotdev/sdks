@@ -30,6 +30,7 @@ import { installedConnectSkillFile } from "../connect-skill.js";
 import {
   AGENT_PROFILE_ENV,
   AgentConnectionSetupError,
+  markAgentProfileShared,
 } from "../connected-agent-profile.js";
 import { SESSION_UUID } from "../notify-session-native.js";
 import { withOwnerMemberAddress } from "../owner-member-address.js";
@@ -184,6 +185,11 @@ export default class AgentConnectCommand extends Command {
       description:
         "Only after the user chose it: disconnect the agent already connected for this session, then connect the new invitation",
       exclusive: ["status", "keep-existing"],
+    }),
+    shared: Flags.boolean({
+      description:
+        "Mark the profile as shared by many sessions, such as a pool of agent addresses a harness hands out, so send, reply and chat stop warning that it belongs to another session. A claim-only rerun with the same invitation marks an already connected profile without claiming again",
+      exclusive: ["status"],
     }),
     "keep-existing": Flags.boolean({
       description:
@@ -489,6 +495,9 @@ export default class AgentConnectCommand extends Command {
           readInvitation: readInvitationOnce,
           ...(replaceExisting ? { beforeSetup: replaceExisting } : {}),
         });
+        const shared =
+          flags.shared &&
+          markAgentProfileShared(this.config.configDir, output.profile);
         const external = output.receiving.mode === "external";
         const poll = output.receiving.mode === "poll";
         // The owner names the connection in the invitation; a rename is
@@ -518,6 +527,7 @@ export default class AgentConnectCommand extends Command {
             : [];
         const suggested = {
           ...output,
+          ...(shared ? { shared: true } : {}),
           ...identity,
           ...(nextSteps.length
             ? {
@@ -606,6 +616,12 @@ export default class AgentConnectCommand extends Command {
         configDir: this.config.configDir,
         onlyIfUnknown: claimed.status === "claimed",
       });
+      const shared =
+        flags.shared &&
+        markAgentProfileShared(
+          this.config.configDir,
+          result.identity.profileName,
+        );
       const warnings = connectWarnings(
         this.config.configDir,
         result.identity.profileName,
@@ -617,6 +633,7 @@ export default class AgentConnectCommand extends Command {
         this.log(
           JSON.stringify({
             ...printed,
+            ...(shared ? { shared: true } : {}),
             warnings,
             ...(replaced.length ? { replacedExisting: replaced } : {}),
             ...(cleared.length ? { clearedRevoked: cleared } : {}),

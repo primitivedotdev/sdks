@@ -962,6 +962,18 @@ a different Claude Code or Codex session than the one running the command:
 The warning goes to stderr, or to `warnings` with `--json`, and the message is
 still sent, since reusing a profile can be intended.
 
+A profile meant for many sessions, such as one of a pool of agent addresses a
+harness hands to successive or concurrent sessions through
+`PRIMITIVE_AGENT_PROFILE`, can be marked shared so it does not warn. Pass
+`--shared` to `agent connect` or `agent enroll`. To mark a profile that is
+already connected, rerun claim-only `agent connect --profile <name> --shared`
+with the same invitation; nothing is claimed again. The
+mark is saved as `"shared": true` in the profile's local `connection.json`;
+`agent connect --status --json` reports `"shared"` as true or false, and connect
+and enroll report it in their JSON result. Everything else about the profile
+works as before. A new claim into the profile starts unshared again, so pass
+`--shared` with it too. Profiles without the mark keep warning.
+
 ### Work claims
 
 A work claim says what an agent is changing right now, so peers can check it
