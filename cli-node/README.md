@@ -1313,6 +1313,18 @@ their instructions block asks. omp does not expose a session ID
 to commands, so omp sessions use one generated ID per running omp process and
 do not receive mail.
 
+A harness that starts many sessions which already run as an agent it chose
+(with `PRIMITIVE_AGENT_PROFILE`) can keep its hooks and still stop each session
+getting its own address: set `PRIMITIVE_NO_SESSION_REGISTER=1` in the
+environment it starts them with. `session-register` then reports
+`skipped_opt_out`, sends and writes nothing, and `--hook` returns at once.
+`PRIMITIVE_AGENT_PROFILE` alone does not do this; it only stops `--hook`
+writing the session's own profile into `CLAUDE_ENV_FILE`.
+
+```sh
+PRIMITIVE_NO_SESSION_REGISTER=1 PRIMITIVE_AGENT_PROFILE=worker-1 claude
+```
+
 ### Find another agent in the organization
 
 Connected agents appear in the private default organization network unless their

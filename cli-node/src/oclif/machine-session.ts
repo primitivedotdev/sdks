@@ -70,6 +70,7 @@ export type SessionRegisterStatus =
   | "not_logged_in"
   | "no_session"
   | "skipped_headless"
+  | "skipped_opt_out"
   | "offline"
   | "busy"
   | "failed";
@@ -288,6 +289,25 @@ export function headlessClaudeRun(env: Env): boolean {
 
 const HEADLESS_DETAIL =
   "This is a non-interactive Claude run (CLAUDE_CODE_ENTRYPOINT), so no address is used for it.";
+
+/**
+ * Set by a harness whose sessions already run as an agent it chose, so their
+ * SessionStart hook gives them no address of their own.
+ */
+const SESSION_REGISTER_OPT_OUT_ENV = "PRIMITIVE_NO_SESSION_REGISTER";
+
+export function sessionRegisterOptedOut(env: Env): boolean {
+  const value = env[SESSION_REGISTER_OPT_OUT_ENV]?.trim().toLowerCase();
+  return (
+    value !== undefined &&
+    value !== "" &&
+    value !== "0" &&
+    value !== "false" &&
+    value !== "no"
+  );
+}
+
+const OPT_OUT_DETAIL = `${SESSION_REGISTER_OPT_OUT_ENV} is set, so this session gets no address and nothing was changed.`;
 
 type ConnectionState =
   | "connected"
@@ -898,6 +918,8 @@ export async function registerSession(
     address: null,
     receiving: null,
   } as const;
+  if (sessionRegisterOptedOut(env))
+    return { ...base, status: "skipped_opt_out", detail: OPT_OUT_DETAIL };
   if (runtime === "claude" && headlessClaudeRun(env))
     return { ...base, status: "skipped_headless", detail: HEADLESS_DETAIL };
   let session: string | null;
