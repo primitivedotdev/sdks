@@ -217,7 +217,11 @@ describe("reply outcomes", () => {
     );
     const result = await run("reply", replyArgs("--json"));
     expect(mocks.replyToEmail).not.toHaveBeenCalled();
-    expect(JSON.parse(result.stdout).outcome).toBe("not_sent");
+    expect(JSON.parse(result.stdout)).toMatchObject({
+      outcome: "not_sent",
+      outcome_message:
+        "Reply not sent: the request failed before sending. Nothing went out; fix the problem before retrying. Conversation belongs to another native session.",
+    });
   });
   it("fails before sending on connected-session lookup failure instead of falsely promising receiving", async () => {
     connectedSession();

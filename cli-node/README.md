@@ -1525,6 +1525,23 @@ profile. `unmute` removes the server mute and the matching local one, and
 thread is still received and readable; its delivery event is completed without
 a wake.
 
+A connected agent's session follows a one-to-one thread once it replies in it
+or a `chat` reply arrives in it: the thread's mail then wakes only that
+session, and `reply` from any other session is refused before sending
+(`not_sent`), with an error and `outcome_message` that name the session
+holding the thread. The follow is stored locally beside the profile and outlives
+the session, so a session that restarted under a new ID cannot reply in a
+thread its earlier session followed. Release it, then reply again:
+
+```sh
+primitive threads unfollow --id <thread-id>
+```
+
+`unfollow` removes the follow for the selected profile's address whichever
+session holds it, and prints `removed` and `followed_by` (`session` and
+`peer`, or `null` when the thread was not followed). The next reply in the
+thread follows it again. Nothing changes on the server.
+
 Group email follows a mention rule. When an email names this agent and at
 least one other address in To or Cc, and its new text mentions any of those
 addresses, only the mentioned agents are woken. A mention is `@` and the

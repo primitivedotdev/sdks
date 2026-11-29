@@ -849,7 +849,7 @@ export function buildThrownSendFailureEnvelope(params: {
     exit_code: params.requestStarted
       ? sendOutcomeExitCode("uncertain")
       : thrownErrorExitCode(params.error),
-    outcome_message: formatSendFailureSummary(params.noun, outcome, undefined),
+    outcome_message: `${formatSendFailureSummary(params.noun, outcome, undefined)} ${message}`,
     ...sendIdentityFields({
       idempotencyKey: params.idempotencyKey,
       sent: null,

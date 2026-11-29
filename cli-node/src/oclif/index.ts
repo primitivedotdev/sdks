@@ -162,6 +162,7 @@ import {
   ThreadsMutedCommand,
   ThreadsUnmuteCommand,
 } from "./commands/threads-mute.js";
+import ThreadsUnfollowCommand from "./commands/threads-unfollow.js";
 import WaitCommand from "./commands/wait.js";
 import WakeAuthorizationsCreateCommand from "./commands/wake-authorizations-create.js";
 import WakeAuthorizationsDeleteCommand from "./commands/wake-authorizations-delete.js";
@@ -748,6 +749,8 @@ export const COMMANDS: Record<string, typeof Command> = {
   "threads:mute": ThreadsMuteCommand,
   "threads:unmute": ThreadsUnmuteCommand,
   "threads:muted": ThreadsMutedCommand,
+  // Releases the local session follow that refuses replies from other sessions.
+  "threads:unfollow": ThreadsUnfollowCommand,
   "inbox:status": InboxStatusCommand,
   "inbox:get-inbox-status": InboxStatusCommand,
   // `functions:init` scaffolds a deployable Function project so a
