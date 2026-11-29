@@ -15,6 +15,8 @@ The Primitive SDKs monorepo. Four published artifacts, all generated from the sa
 
 Plus one workspace-internal package at `packages/api-core/` that ships the generated TypeScript API client and is bundled inline into the Node SDK + CLI.
 
+`cli-node/` is the `primitive` package in the root pnpm workspace (sharing the root `pnpm-lock.yaml`). It imports `@primitivedotdev/sdk` and `@primitivedotdev/api-core` via `workspace:*` and bundles them inline at build time (`cli-node/scripts/assert-bundled.mjs` forbids leaving `@primitivedotdev/sdk` external), so `sdk-node` must be built before CLI typecheck, tests, or bundling (`make cli-test`, `make cli-check`, and `make cli-build` handle this automatically).
+
 The CLI consumes the Node SDK and exposes `primitive <verb>` commands. The SDKs are the canonical programmatic interface to `https://api.primitive.dev/v1`.
 
 ## Source of truth
@@ -61,7 +63,7 @@ make node-build cli-build python-build go-build
 make check               # runs all of the above except the smokes
 ```
 
-Before pushing any branch, the minimum is `make node-check cli-check go-check shared-check`. If you touched the JSON schema OR the OpenAPI spec, also run `make python-check`.
+Before pushing a branch, run targeted checks for the touched SDK or CLI locally (for example, lint, typecheck, and touched test files for the affected package, plus generated-file sync if you edited the OpenAPI spec or JSON schemas). Run full cross-language `make` targets (`make node-check cli-check go-check shared-check`, plus `make python-check` for schema or OpenAPI changes) only when not running parallel agents on a memory-constrained machine; rely on CI for the full cross-language matrix.
 
 ## Generated files are committed
 
@@ -103,12 +105,12 @@ This repo is **public**. Anything that lands in `git log`, PR descriptions, issu
 2. `make node-generate python-generate go-generate` to regenerate clients in all three languages.
 3. If the verb deserves a CLI shortcut, add a command under `cli-node/src/oclif/commands/` and a test under `cli-node/tests/oclif/`.
 4. Add or update test fixtures in `test-fixtures/` if cross-SDK behavior parity matters for this verb.
-5. `make check` to confirm everything passes locally.
+5. Run targeted checks for the touched surfaces locally (or `make check` when machine resources allow; CI runs the full cross-language matrix).
 6. Commit the SOURCE changes (yaml, command, fixtures) AND the regenerated files in the same commit.
 
 ## Where to find more
 
-- `CLAUDE.md` -- project-specific rules layered on top of this file. Same content philosophy, Claude-Code-tuned vocabulary.
+- `CLAUDE.md`: symlink to this file (`AGENTS.md`) so Claude Code and Codex stay in sync.
 - `RELEASE.md` -- how SDK releases are cut.
 - `docs/` -- design notes and architecture decisions.
 - Each language directory has its own README with install + quickstart for that surface.
