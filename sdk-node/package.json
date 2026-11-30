@@ -105,7 +105,7 @@
     "mailparser": "^3.9.40",
     "nodemailer": "^10.6.1",
     "sanitize-html": "^2.18.2",
-    "tar-stream": "^3.2.2",
+    "tar-stream": "^3.3.0",
     "validator": "^13.15.35",
     "viem": "^2.57.19"
   },
