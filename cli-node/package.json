@@ -223,7 +223,7 @@
     "@oclif/plugin-help": "^7.0.6",
     "@oclif/plugin-warn-if-update-available": "^4.0.5",
     "viem": "^2.58.8",
-    "ws": "^8.22.1"
+    "ws": "^8.23.1"
   },
   "devDependencies": {
     "@biomejs/biome": "^2.6.9",
