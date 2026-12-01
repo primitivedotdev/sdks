@@ -1,5 +1,8 @@
 import { join } from "node:path";
-import { agentProfileDirectory } from "./connected-agent-profile.js";
+import {
+  agentProfileDirectory,
+  loadConnectedAgentProfile,
+} from "./connected-agent-profile.js";
 import { currentMailSessionKey } from "./mail-session.js";
 import { readMailJson } from "./shared-mail-files.js";
 
@@ -10,7 +13,8 @@ const SESSION_UUID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
  * is used to send from a different one. The saved setup records the session
  * the profile was connected in; the current session comes from the same
  * runtime ids exact-session receiving uses. Returns null when the profile
- * has no recorded session, no runtime session is present, or they match.
+ * was marked shared, has no recorded session, no runtime session is
+ * present, or they match.
  * Reuse can be legitimate, so this only warns.
  */
 export function sharedProfileWarning(params: {
@@ -24,6 +28,8 @@ export function sharedProfileWarning(params: {
   if (!runtime) return null;
   let bound: unknown;
   try {
+    if (loadConnectedAgentProfile(params.configDir, agent.profileName)?.shared)
+      return null;
     const setup = readMailJson(
       join(
         agentProfileDirectory(params.configDir, agent.profileName),
