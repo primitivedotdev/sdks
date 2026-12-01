@@ -7,19 +7,37 @@ import {
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import type { EmailDetail } from "@primitivedotdev/api-core";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+const auth = vi.hoisted(() => ({
+  apiKey: "pconn_unfollow_fixture",
+  apiBaseUrl: "https://api.example.test/v1",
+  connectedAgent: undefined as
+    | { profileName: string; agentAddress: string }
+    | undefined,
+}));
+vi.mock("../../src/oclif/auth.js", async (original) => ({
+  ...(await original<typeof import("../../src/oclif/auth.js")>()),
+  resolveCliAuth: () => auth,
+}));
+
+import ThreadsUnfollowCommand from "../../src/oclif/commands/threads-unfollow.js";
 import {
   followEmailConversation,
   readConversationFollow,
 } from "../../src/oclif/conversation-follow.js";
+import { sharedMailScope } from "../../src/oclif/shared-mail-receiver.js";
 import { openSharedMailStore } from "../../src/oclif/shared-mail-state.js";
 
 const directories: string[] = [];
 afterEach(() => {
   for (const dir of directories.splice(0))
     rmSync(dir, { recursive: true, force: true });
+  auth.connectedAgent = undefined;
+  vi.unstubAllEnvs();
+  vi.restoreAllMocks();
 });
 function fixture() {
   const configDir = mkdtempSync(join(tmpdir(), "conversation-follow-"));
@@ -265,6 +283,77 @@ describe("durable native conversation following", () => {
     });
     expect((await store.readEmail(emailId))?.details?.threadId).toBe(
       f.threadId,
+    );
+  });
+});
+
+describe("releasing a follow", () => {
+  const root = resolve(import.meta.dirname, "../..");
+
+  async function unfollow(threadId: string, configDir: string) {
+    vi.stubEnv("PRIMITIVE_CONFIG_DIR", configDir);
+    const out: string[] = [];
+    vi.spyOn(ThreadsUnfollowCommand.prototype, "log").mockImplementation(
+      (message?: unknown) => {
+        out.push(String(message));
+      },
+    );
+    await ThreadsUnfollowCommand.run(["--id", threadId], { root });
+    return JSON.parse(out.join(""));
+  }
+
+  function connectedFixture() {
+    const f = fixture();
+    f.context.scope = sharedMailScope(auth.apiKey, auth.apiBaseUrl);
+    auth.connectedAgent = {
+      profileName: "work",
+      agentAddress: f.context.recipient,
+    };
+    return f;
+  }
+
+  it("names the session holding the thread and the command that releases it", async () => {
+    const f = fixture();
+    await followEmailConversation(f.context, f.detail);
+    await expect(
+      followEmailConversation(
+        { ...f.context, sessionKey: `claude:${randomUUID()}` },
+        f.detail,
+      ),
+    ).rejects.toThrow(
+      `Thread ${f.threadId} is followed by session ${f.context.sessionKey} with peer ${f.context.peer}, so this session cannot take it over and no receiving ownership was changed. If that session has ended, release the thread with \`primitive threads unfollow --id ${f.threadId}\` and retry.`,
+    );
+  });
+
+  it("lets a restarted session follow a thread its earlier session held", async () => {
+    const f = connectedFixture();
+    await followEmailConversation(f.context, f.detail);
+    const restarted = { ...f.context, sessionKey: `claude:${randomUUID()}` };
+
+    expect(await unfollow(f.threadId, f.context.configDir)).toEqual({
+      thread_id: f.threadId,
+      removed: true,
+      followed_by: { session: f.context.sessionKey, peer: f.context.peer },
+    });
+    expect(readConversationFollow(f.context, f.threadId)).toBeNull();
+    expect(await followEmailConversation(restarted, f.detail)).toMatchObject({
+      sessionKey: restarted.sessionKey,
+    });
+  });
+
+  it("reports an unfollowed thread without changing anything", async () => {
+    const f = connectedFixture();
+    expect(await unfollow(f.threadId, f.context.configDir)).toEqual({
+      thread_id: f.threadId,
+      removed: false,
+      followed_by: null,
+    });
+  });
+
+  it("needs a connected agent profile", async () => {
+    const f = fixture();
+    await expect(unfollow(f.threadId, f.context.configDir)).rejects.toThrow(
+      "Thread follows belong to a connected agent profile.",
     );
   });
 });

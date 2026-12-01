@@ -10,6 +10,7 @@ import {
   mailTime,
   privateMailDirectory,
   readMailJson,
+  removeMailFile,
   withMailLock,
   writeMailJson,
 } from "./shared-mail-files.js";
@@ -121,11 +122,27 @@ export async function followEmailConversation(
     if (existing) {
       if (existing.peer !== peer || existing.sessionKey !== follow.sessionKey)
         throw new Error(
-          "This conversation is already followed by another peer or native session. No receiving ownership was changed.",
+          `Thread ${existing.threadId} is followed by session ${existing.sessionKey} with peer ${existing.peer}, so this session cannot take it over and no receiving ownership was changed. If that session has ended, release the thread with \`primitive threads unfollow --id ${existing.threadId}\` and retry.`,
         );
       return existing;
     }
     writeMailJson(join(dir, `${follow.threadId}.json`), follow);
     return follow;
+  });
+}
+
+/** Release one thread's follow so another session or peer can follow it. */
+export async function unfollowConversation(
+  context: Context,
+  threadId: string,
+): Promise<ConversationFollow | null> {
+  const id = mailId(threadId),
+    dir = directory(context);
+  const existing = readConversationFollow(context, id);
+  if (!existing) return null;
+  return withMailLock(dir, () => {
+    const current = readConversationFollow(context, id);
+    if (current) removeMailFile(join(dir, `${id}.json`));
+    return current;
   });
 }
