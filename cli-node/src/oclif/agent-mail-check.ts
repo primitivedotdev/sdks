@@ -14,6 +14,7 @@ import {
 import { acquireListenLock } from "./listen-state.js";
 import { currentMailSessionKey } from "./mail-session.js";
 import { refreshOwnerMemberAddressPeriodically } from "./owner-member-address.js";
+import { answerPolledPresenceProbes } from "./presence-control.js";
 import { presenceDisposition } from "./presence-provenance.js";
 import type { AgentRuntime } from "./runtime-session.js";
 import {
@@ -32,12 +33,15 @@ import {
  * threads this address muted. The first check starts before the address's
  * first email. The cursor is saved privately per profile, only after the
  * result was handed to `emit`, so a failed or interrupted check repeats mail
- * rather than losing it. Reads also show this address's receiver as live.
+ * rather than losing it. Reads also show this address's receiver as live,
+ * and the check answers verified presence probes before skipping them.
  */
 
 const CURSOR_FILE = "mail-check.json";
 export const MAIL_CHECK_PAGE_SIZE = 100;
 export const MAIL_CHECK_MAX_PAGES = 5;
+/** The most a check spends answering presence probes before it reports. */
+export const MAIL_CHECK_PRESENCE_BUDGET_MS = 15_000;
 
 export class MailCheckApiError extends Error {
   constructor(readonly payload: unknown) {
@@ -68,8 +72,9 @@ export type MailCheckResult = {
   /** More new mail remains; run the check again after handling these. */
   more: boolean;
   /**
-   * Presence probes and this profile's setup challenge, handled by the CLI.
-   * Other mail from the control address is listed in `emails`.
+   * Presence probes and this profile's setup challenge, handled by the CLI:
+   * a verified probe is answered first. Other mail from the control address
+   * is listed in `emails`.
    */
   control_skipped: number;
   /**
@@ -148,6 +153,16 @@ export async function checkAgentMail(options: {
   maxPages?: number;
   /** Reads the owner's personal address; defaults to a throttled refresh. */
   ownerMemberAddress?: () => Promise<string | null>;
+  /**
+   * Credentials to answer verified presence probes with, as a listener
+   * would. Without them probes are only skipped.
+   */
+  presence?: {
+    apiKey: string | undefined;
+    apiBaseUrl: string;
+    /** The runtime session running the check, if any. */
+    sessionKey: string | null;
+  };
   /** Delivers the result; the cursor advances only after it returns. */
   emit(result: MailCheckResult): void;
 }): Promise<MailCheckResult> {
@@ -180,6 +195,7 @@ export async function checkAgentMail(options: {
     let cursor = saved;
     const emails: MailCheckItem[] = [];
     let controlSkipped = 0;
+    const probes: string[] = [];
     let more = false;
     const maxPages = options.maxPages ?? MAIL_CHECK_MAX_PAGES;
     for (let page = 0; page < maxPages; page++) {
@@ -198,8 +214,10 @@ export async function checkAgentMail(options: {
         throw new MailCheckApiError(result.error);
       const rows = result.data.data ?? [];
       for (const row of rows) {
-        if (isControlMail(row, setupChallenge)) controlSkipped++;
-        else
+        if (isControlMail(row, setupChallenge)) {
+          controlSkipped++;
+          if (presenceDisposition(row) === "quiet") probes.push(row.id);
+        } else
           emails.push({
             id: row.id,
             received_at: row.received_at,
@@ -217,6 +235,20 @@ export async function checkAgentMail(options: {
       cursor = next;
       more = page === maxPages - 1;
     }
+    // Answered before the result is delivered, so an interrupted check lists
+    // the probe again. It never throws; a failed answer is retried by the
+    // next check from its saved state.
+    if (options.presence)
+      await answerPolledPresenceProbes({
+        configDir: options.configDir,
+        apiClient: options.client,
+        apiKey: options.presence.apiKey,
+        baseUrl: options.presence.apiBaseUrl,
+        identity,
+        sessionKey: options.presence.sessionKey,
+        emailIds: probes,
+        signal: AbortSignal.timeout(MAIL_CHECK_PRESENCE_BUDGET_MS),
+      });
     const output: MailCheckResult = {
       ...(emails.length > 0
         ? {

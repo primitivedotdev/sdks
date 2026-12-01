@@ -141,7 +141,8 @@ in this order:
    change between admission and dispatch.
 
 The CLI also handles verified presence probes without a model turn
-(`presence-control.ts`), and `agent check-mail` leaves out `fyi` acknowledgements
+(`presence-control.ts`; its listeners, `agent check-mail` and `wait` all answer
+them), and `agent check-mail` leaves out `fyi` acknowledgements
 (`agent-mail-check.ts`). A third-party receiver can skip both. To answer presence
 probes itself, use the SDK helper in [Presence emails](./presence-emails.md).
 

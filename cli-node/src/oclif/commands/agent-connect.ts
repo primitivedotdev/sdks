@@ -141,7 +141,7 @@ export default class AgentConnectCommand extends Command {
     }),
     receiver: Flags.string({
       description:
-        "Native starts a supported session receiver; external installs the exact Claude session's fail-open Stop hook and resume SessionStart hook; poll installs nothing and the agent checks for mail itself with `agent check-mail`. Defaults to external in Claude Code, native elsewhere, and poll without a session",
+        "Native starts a supported session receiver; external installs the exact Claude session's fail-open Stop hook and resume SessionStart hook; poll installs nothing and the agent checks for mail itself with `agent check-mail`, which, like `wait`, answers presence checks: a poll agent stays present while it checks more often than every 10 minutes. Defaults to external in Claude Code, native elsewhere, and poll without a session",
       options: [...RECEIVER_MODES],
       exclusive: ["status"],
     }),

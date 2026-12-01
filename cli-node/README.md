@@ -161,7 +161,8 @@ and prints it: sender, subject, time, the start of its text and its ID, ready
 for `primitive reply --id <id>`. Only mail that arrives after the command starts
 matches; `--include-existing` also lets one of the newest 50 emails match, for
 a code that arrived before you started waiting. Presence probes and the connected
-profile's own setup email are never matched, as in `agent check-mail`.
+profile's own setup email are never matched, as in `agent check-mail`; under a
+connected agent profile, a verified presence probe is answered while it waits.
 
 - `--from` takes an address or a bare domain; `github.com` matches any sender at
   it or its subdomains. It narrows the wait; it does not authenticate the sender.
@@ -1128,8 +1129,11 @@ PRIMITIVE_AGENT_PROFILE=connection-0123456789ab primitive agent check-mail --jso
 `agent check-mail` prints the email IDs, senders and threads that arrived since
 the profile's previous check (never subjects or bodies), leaving out fyi
 acknowledgements, muted threads, and the setup and presence mail from the
-connection's control address. Its position advances only after the result is
-printed, so an interrupted check repeats mail rather than losing it.
+connection's control address. It answers each verified presence probe before
+skipping it, as a listener would, so an agent that receives by polling stays
+present while it checks more often than every 10 minutes. Its position advances
+only after the result is printed, so an interrupted check repeats mail rather
+than losing it.
 
 Verification submission and delivery are separate from receiver health. A queued
 verification reply is accepted for delivery. Do not claim again or resend because

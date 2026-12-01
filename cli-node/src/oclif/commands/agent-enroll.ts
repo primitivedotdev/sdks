@@ -55,7 +55,7 @@ export default class AgentEnrollCommand extends Command {
     receiver: Flags.string({
       options: [...RECEIVER_MODES],
       description:
-        "Native session receiver, external runtime event hook, or poll: nothing is installed and the agent checks for mail itself with `agent check-mail`",
+        "Native session receiver, external runtime event hook, or poll: nothing is installed and the agent checks for mail itself with `agent check-mail`. `agent check-mail` and `wait` answer presence checks, so a poll agent stays present while it checks more often than every 10 minutes",
     }),
     "contact-requests": Flags.boolean({
       description:
