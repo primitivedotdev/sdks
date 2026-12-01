@@ -1,6 +1,6 @@
 # AGENTS.md
 
-Instructions for AI coding agents working in this repository. This is the [agentskills.io / agents-md](https://agentskills.io) convention for tool-agnostic agent guidance; per-tool files like `CLAUDE.md` may add tool-specific rules on top.
+Instructions for AI coding agents working in this repository. This is the single canonical instructions file (`CLAUDE.md` is a symlink to `AGENTS.md` so Claude Code and Codex stay in sync).
 
 ## What this repo is
 
@@ -15,7 +15,9 @@ The Primitive SDKs monorepo. Four published artifacts, all generated from the sa
 
 Plus one workspace-internal package at `packages/api-core/` that ships the generated TypeScript API client and is bundled inline into the Node SDK + CLI.
 
-The CLI consumes the Node SDK and exposes `primitive <verb>` commands. The SDKs are the canonical programmatic interface to `https://api.primitive.dev/v1`.
+`cli-node/` is the `primitive` package in the root pnpm workspace (sharing the root `pnpm-lock.yaml`). It imports `@primitivedotdev/sdk` and `@primitivedotdev/api-core` via `workspace:*`, bundles them inline at build time (`cli-node/scripts/assert-bundled.mjs` forbids leaving `@primitivedotdev/sdk` external), and exposes `primitive <verb>` commands. Because the CLI resolves SDK types and code from `sdk-node`'s build output, `sdk-node` must be built before CLI typecheck, tests, or bundling (`make cli-test`, `make cli-check`, and `make cli-build` handle this automatically).
+
+The SDKs are the canonical programmatic interface to `https://api.primitive.dev/v1`.
 
 ## Source of truth
 
@@ -23,9 +25,9 @@ The CLI consumes the Node SDK and exposes `primitive <verb>` commands. The SDKs 
 
 - `openapi/primitive-api.codegen.json` (normalized JSON form for codegen tools)
 - `packages/api-core/src/api/` (Node fetch client + types via `@hey-api/openapi-ts`)
-- `packages/api-core/src/openapi/openapi.generated.ts` (the OpenAPI document embedded as a TS constant)
+- `packages/api-core/src/openapi/openapi.generated.ts` and `packages/api-core/src/openapi/operations.generated.ts` (the OpenAPI document and operation metadata embedded as TS constants)
 - `sdk-python/src/primitive/api/` (via `openapi-python-client`)
-- `sdk-go/api/` (via in-repo Python scripts)
+- `sdk-go/api/` (via `ogen`, wrapped by in-repo Python scripts)
 
 Touching `primitive-api.yaml` means regenerating each downstream artifact in this list.
 
@@ -42,7 +44,7 @@ The two sources do not overlap: an edit to `primitive-api.yaml` will not refresh
 The Makefile orchestrates per-language targets. The common ones an agent will reach for:
 
 ```bash
-# Regenerate everything from the spec (run after editing primitive-api.yaml)
+# Regenerate everything from the OpenAPI spec and JSON schemas (shorthand: make regen)
 make node-generate python-generate go-generate
 
 # Run the per-language full check (includes generated-file-sync gate)
@@ -58,10 +60,10 @@ make shared-check
 make node-build cli-build python-build go-build
 
 # Convenience aggregator
-make check               # runs all of the above except the smokes
+make check               # runs node-check, cli-check, python-check, go-check, and shared-check
 ```
 
-Before pushing any branch, the minimum is `make node-check cli-check go-check shared-check`. If you touched the JSON schema OR the OpenAPI spec, also run `make python-check`.
+Before pushing a branch, run targeted checks for the touched SDK or CLI locally (for example, lint, typecheck, and touched test files for the affected package, plus generated-file sync if you edited the OpenAPI spec or JSON schemas). Run full cross-language `make` targets (`make node-check cli-check go-check shared-check`, plus `make python-check` for schema or OpenAPI changes) only when not running parallel agents on a memory-constrained machine. On pull requests, CI runs path-filtered language checks and runs the full cross-language matrix on shared/spec edits or `merge_group`. Note that `.github/workflows/sdk-checks.yml` does not trigger the `cli` job on `sdk-node/**` changes, so if you change `sdk-node/` exports consumed by `cli-node/`, also run CLI checks locally.
 
 ## Generated files are committed
 
@@ -75,7 +77,8 @@ All three language SDKs must behave identically for the same input. Shared fixtu
 
 ## Style and quality bar
 
-- Zero warnings. Lints run with `--error-on-warnings` (Biome for TS, ruff + basedpyright for Python, gofmt + go vet for Go). A single warning fails the build.
+- Zero warnings. Biome runs with `--error-on-warnings` for TypeScript, alongside `ruff` + `basedpyright` for Python and `gofmt` + `go vet` for Go. A single warning or diagnostic fails the build.
+- TypeScript typechecking uses `tsconfig.typecheck.json`, which covers both `src/**/*` and `tests/**/*` (unlike `tsconfig.json`, which covers only `src/**/*`). Always run `pnpm --dir sdk-node typecheck` or `pnpm --dir cli-node typecheck` rather than bare `tsc --noEmit`; test fixtures must satisfy the same type contracts as production code.
 - Do not silence warnings with `// biome-ignore`, `@ts-ignore`, `@ts-expect-error`, or equivalents. Fix the underlying issue. If a true escape hatch is needed, document the WHY inline and link to the upstream bug.
 - No `any` in TypeScript without a documented reason.
 - New endpoints need typed schemas in the OpenAPI spec, including response schemas; the regen relies on them.
@@ -95,7 +98,7 @@ This repo is **public**. Anything that lands in `git log`, PR descriptions, issu
 - Do not reference internal Primitive repos by URL, PR number, branch name, or as a noun.
 - Do not leak infrastructure details (cluster ARNs, internal hostnames, vendor specifics).
 - Commit messages and PR titles describe WHAT changed and WHY, not HOW our infra is wired.
-- Flag anything that reads as a business decision (pricing, roadmap timing, SLA commitments) before merging -- those need a human call.
+- Flag anything that reads as a business decision (pricing, roadmap timing, SLA commitments) before merging, as those need a human call.
 
 ## Adding a new API verb
 
@@ -103,23 +106,23 @@ This repo is **public**. Anything that lands in `git log`, PR descriptions, issu
 2. `make node-generate python-generate go-generate` to regenerate clients in all three languages.
 3. If the verb deserves a CLI shortcut, add a command under `cli-node/src/oclif/commands/` and a test under `cli-node/tests/oclif/`.
 4. Add or update test fixtures in `test-fixtures/` if cross-SDK behavior parity matters for this verb.
-5. `make check` to confirm everything passes locally.
+5. Run targeted checks for the touched surfaces locally (or `make check` when machine resources allow; CI runs the full cross-language matrix on shared/spec edits and `merge_group`).
 6. Commit the SOURCE changes (yaml, command, fixtures) AND the regenerated files in the same commit.
 
 ## Where to find more
 
-- `CLAUDE.md` -- project-specific rules layered on top of this file. Same content philosophy, Claude-Code-tuned vocabulary.
-- `RELEASE.md` -- how SDK releases are cut.
-- `docs/` -- design notes and architecture decisions.
+- `CLAUDE.md`: symlink to this file (`AGENTS.md`) so Claude Code and Codex stay in sync.
+- `RELEASE.md`: how SDK releases are cut.
+- `docs/`: design notes and architecture decisions.
 - Each language directory has its own README with install + quickstart for that surface.
 
 ## Primitive itself
 
 If you need to understand the product behind the SDKs (what the email layer for AI agents is, how the API is shaped, where to sign up), the canonical agent-readable surfaces:
 
-- https://www.primitive.dev/llms.txt -- orientation index
-- https://www.primitive.dev/llms-full.txt -- full docs bundle
-- https://www.primitive.dev/openapi.yaml -- the OpenAPI 3.1 spec (same one this repo's `openapi/primitive-api.yaml` ships)
-- https://www.primitive.dev/auth.md -- agent auth walkthrough
-- https://www.primitive.dev/mcp -- hosted Model Context Protocol endpoint
-- https://www.primitive.dev/docs -- human-readable docs
+- https://www.primitive.dev/llms.txt (orientation index)
+- https://www.primitive.dev/llms-full.txt (full docs bundle)
+- https://www.primitive.dev/openapi.yaml (the OpenAPI 3.1 spec; same one this repo's `openapi/primitive-api.yaml` ships)
+- https://www.primitive.dev/auth.md (agent auth walkthrough)
+- https://www.primitive.dev/mcp (hosted Model Context Protocol endpoint)
+- https://www.primitive.dev/docs (human-readable docs)
