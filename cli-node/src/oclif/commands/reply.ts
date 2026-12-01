@@ -65,7 +65,7 @@ import {
 class ReplyCommand extends Command {
   static description = `Reply to an inbound email.
 
-  The API derives recipients, the Re: subject, and threading headers from the inbound email id. Pass --thread <thread-id> instead of --id to answer the newest inbound email in a thread, so a reply never answers an older message while newer ones wait. Use \`primitive send --in-reply-to <message-id>\` only when you need to thread against a raw Message-Id instead of an inbound email stored by Primitive.
+  The API derives recipients, the Re: subject, and threading headers from the inbound email id. Pass --thread <thread-id> instead of --id to answer the newest inbound email in a thread, so a reply never answers an older message while newer ones wait. A thread with no inbound email, such as one you started that nobody has answered yet, is refused, and the error prints the \`primitive send --in-reply-to\` command that follows up on your newest message in it. Use \`primitive send --in-reply-to <message-id>\` only when you need to thread against a raw Message-Id instead of an inbound email stored by Primitive.
 
   Before sending, the CLI looks up the inbound email and warns on stderr
   when prior outgoing emails reference it. These may include activity
