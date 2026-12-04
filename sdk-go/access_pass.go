@@ -18,7 +18,7 @@ import (
 	"strings"
 	"time"
 
-	primitiveapi "github.com/primitivedotdev/sdks/sdk-go/v2/api"
+	primitiveapi "github.com/primitivedotdev/sdks/sdk-go/v3/api"
 )
 
 const (
