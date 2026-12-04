@@ -29,13 +29,34 @@ func TestClaimAndResolveAccessPass(t *testing.T) {
 		w.Header().Set("Content-Type", "application/json")
 		_ = json.NewEncoder(w).Encode(map[string]any{
 			"data": map[string]any{
-				"api_key":       "pm_live_go_pass_123",
-				"pass_id":       "pass_go_1",
-				"key_id":        "key_go_1",
-				"label":         "Go triage",
-				"mode":          "read_only",
-				"expires_at":    time.Now().UTC().Add(2 * time.Hour).Format(time.RFC3339),
-				"slice_summary": "Needs reply (3 emails)",
+				"api_key":      "pm_live_go_pass_123",
+				"key_id":       "key_go_1",
+				"key_prefix":   "pm_live_go",
+				"org_id":       "org_go_1",
+				"mcp_url":      "https://www.primitive.dev/mcp",
+				"profile_hint": "go-triage",
+				"purpose":      "Triage urgent replies",
+				"expires_at":   time.Now().UTC().Add(2 * time.Hour).Format(time.RFC3339),
+				"grant_summary": map[string]any{
+					"mode":        "read_only",
+					"label":       "Go triage",
+					"purpose":     "Triage urgent replies",
+					"permissions": []string{"mail:read"},
+					"mail_scope": map[string]any{
+						"kind":                 "snapshot",
+						"addresses":            []string{},
+						"domains":              []string{},
+						"rules":                []string{"snap_1"},
+						"snapshot_id":          "snap_1",
+						"snapshot_label":       "Needs reply",
+						"snapshot_email_count": 3,
+					},
+					"can":                   []string{"Read mail"},
+					"cannot":                []string{"Send mail"},
+					"rate_limit_per_minute": 60,
+				},
+				"guide":   "Guide",
+				"preview": map[string]any{"total_matched": 3, "recent_emails": []any{}},
 			},
 		})
 	}))
@@ -59,6 +80,9 @@ func TestClaimAndResolveAccessPass(t *testing.T) {
 	}
 	if first.Reused {
 		t.Fatalf("expected first claim not to be reused")
+	}
+	if first.Pass.Label != "Go triage" || first.Pass.SliceSummary != "Needs reply (3 emails)" || first.Pass.Purpose != "Triage urgent replies" {
+		t.Fatalf("unexpected claimed pass metadata: %+v", first.Pass)
 	}
 	if calls != 1 {
 		t.Fatalf("expected 1 HTTP claim call, got %d", calls)
@@ -86,9 +110,17 @@ func TestClaimAndResolveAccessPass(t *testing.T) {
 		t.Fatalf("expected 0600 permissions, got %o", info.Mode().Perm())
 	}
 
+	// Session pass takes precedence over ambient PRIMITIVE_API_KEY and fails closed on expiry.
+	envWithKey := map[string]string{
+		"CLAUDE_CODE_SESSION_ID": testSessionUUID,
+		"PRIMITIVE_CONFIG_DIR":   configDir,
+		"PRIMITIVE_API_KEY":      "prim_ambient_ignored",
+	}
+	getenvWithKey := func(key string) string { return envWithKey[key] }
+
 	resolved, err := ResolveAccessPassAuth(ResolveAccessPassOptions{
 		ConfigDir: configDir,
-		Getenv:    getenv,
+		Getenv:    getenvWithKey,
 	})
 	if err != nil {
 		t.Fatalf("ResolveAccessPassAuth failed: %v", err)
@@ -104,10 +136,10 @@ func TestClaimAndResolveAccessPass(t *testing.T) {
 		t.Fatalf("NewClientFromSession failed: %v", err)
 	}
 
-	// Expired pass must fail closed.
+	// Expired pass must fail closed even when PRIMITIVE_API_KEY is set.
 	_, err = ResolveAccessPassAuth(ResolveAccessPassOptions{
 		ConfigDir: configDir,
-		Getenv:    getenv,
+		Getenv:    getenvWithKey,
 		Now:       func() time.Time { return time.Now().Add(5 * time.Hour) },
 	})
 	var authErr *AccessPassAuthError
@@ -122,5 +154,9 @@ func TestParseAccessPassRejectsInsecureURL(t *testing.T) {
 	var authErr *AccessPassAuthError
 	if !errors.As(err, &authErr) {
 		t.Fatalf("expected AccessPassAuthError, got %v", err)
+	}
+	tok, base, err := ParseAccessPassTokenOrURL("`https://www.primitive.dev/api/v1/access/"+testPassToken+"`", "")
+	if err != nil || tok != testPassToken || base != "https://www.primitive.dev/api/v1" {
+		t.Fatalf("expected /api/v1 preservation, got tok=%q base=%q err=%v", tok, base, err)
 	}
 }

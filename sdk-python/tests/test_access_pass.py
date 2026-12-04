@@ -35,12 +35,34 @@ def test_claim_and_session_auto_resolution_idempotent_and_fail_closed(
             json={
                 "data": {
                     "api_key": "pm_live_py_pass_123",
-                    "pass_id": "pass_py_1",
                     "key_id": "key_py_1",
-                    "label": "Invoices Q1",
-                    "mode": "read_and_draft",
+                    "key_prefix": "pm_live_py",
+                    "org_id": "org_py_1",
+                    "api_base_url": "https://api.primitive.dev/v1",
+                    "mcp_url": "https://www.primitive.dev/mcp",
+                    "profile_hint": "invoices-q1",
+                    "purpose": "Audit Q1 invoices",
                     "expires_at": expires_at,
-                    "slice_summary": "Invoices & receipts (8 emails)",
+                    "grant_summary": {
+                        "mode": "read_and_draft",
+                        "label": "Invoices Q1",
+                        "purpose": "Audit Q1 invoices",
+                        "permissions": ["mail:read", "mail.draft:reply"],
+                        "mail_scope": {
+                            "kind": "snapshot",
+                            "addresses": [],
+                            "domains": [],
+                            "rules": ["snap_1"],
+                            "snapshot_id": "snap_1",
+                            "snapshot_label": "Invoices & receipts",
+                            "snapshot_email_count": 8,
+                        },
+                        "can": ["Read mail"],
+                        "cannot": ["Send mail"],
+                        "rate_limit_per_minute": 60,
+                    },
+                    "guide": "Guide",
+                    "preview": {"total_matched": 8, "recent_emails": []},
                 }
             },
         )
@@ -61,6 +83,9 @@ def test_claim_and_session_auto_resolution_idempotent_and_fail_closed(
         )
         assert first.reused is False
         assert first.access_pass.label == "Invoices Q1"
+        assert first.access_pass.mode == "read_and_draft"
+        assert first.access_pass.slice_summary == "Invoices & receipts (8 emails)"
+        assert first.access_pass.purpose == "Audit Q1 invoices"
         assert calls == 1
 
         second = claim_access_pass(
@@ -78,19 +103,35 @@ def test_claim_and_session_auto_resolution_idempotent_and_fail_closed(
     assert session_file.exists()
     assert (os.stat(session_file).st_mode & 0o777) == 0o600
 
-    resolved = resolve_access_pass_auth(config_dir=tmp_path, env=env)
+    # Session pass takes precedence over ambient PRIMITIVE_API_KEY.
+    resolved = resolve_access_pass_auth(
+        config_dir=tmp_path,
+        env={**env, "PRIMITIVE_API_KEY": "prim_ambient_ignored"},
+    )
     assert resolved.source == "agent-pass"
     assert resolved.api_key == "pm_live_py_pass_123"
 
     client = create_client_from_session(config_dir=tmp_path, env=env)
     assert isinstance(client, PrimitiveClient)
 
-    # Expired pass must fail closed.
+    # Expired pass must fail closed even with ambient PRIMITIVE_API_KEY.
     future = datetime.now(timezone.utc) + timedelta(hours=5)
     with pytest.raises(AccessPassAuthError):
-        resolve_access_pass_auth(config_dir=tmp_path, env=env, now=future)
+        resolve_access_pass_auth(
+            config_dir=tmp_path,
+            env={**env, "PRIMITIVE_API_KEY": "prim_ambient_ignored"},
+            now=future,
+        )
 
 
 def test_parse_rejects_insecure_non_localhost_url() -> None:
     with pytest.raises(AccessPassAuthError):
         parse_access_pass_token_or_url(f"http://example.com/v1/access/{SAMPLE_TOKEN}")
+    token, base = parse_access_pass_token_or_url(
+        f"`https://www.primitive.dev/api/v1/access/{SAMPLE_TOKEN}`"
+    )
+    assert token == SAMPLE_TOKEN
+    assert base == "https://www.primitive.dev/api/v1"
+    bare_token, bare_base = parse_access_pass_token_or_url(SAMPLE_TOKEN)
+    assert bare_token == SAMPLE_TOKEN
+    assert bare_base == "https://api.primitive.dev/v1"

@@ -34,7 +34,7 @@ var (
 	accessPassProfilePattern     = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]{0,62}$`)
 	accessPassSessionUUIDPattern = regexp.MustCompile(`^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$`)
 	accessPassTokenPattern       = regexp.MustCompile(`\b(pit_v1_[A-Za-z0-9_-]{16,256})\b`)
-	accessPassURLPattern         = regexp.MustCompile(`(?i)https?://[^\s"'<>]+?/v1/access/(pit_v1_[A-Za-z0-9_-]{16,256})(?:[/?#][^\s"'<>]*)?`)
+	accessPassExactTokenPattern  = regexp.MustCompile(`^pit_v1_[A-Za-z0-9_-]{16,256}$`)
 )
 
 // AccessPassAuthError is returned when Access Pass resolution or claiming fails closed.
@@ -52,6 +52,9 @@ type AccessPassMetadata struct {
 	KeyID        string            `json:"key_id,omitempty"`
 	Label        string            `json:"label"`
 	Mode         string            `json:"mode"`
+	Purpose      string            `json:"purpose,omitempty"`
+	ProfileHint  string            `json:"profile_hint,omitempty"`
+	MCPURL       string            `json:"mcp_url,omitempty"`
 	APIBaseURL   string            `json:"api_base_url"`
 	ExpiresAt    string            `json:"expires_at"`
 	SliceSummary string            `json:"slice_summary,omitempty"`
@@ -69,6 +72,9 @@ type storedAccessPassRecord struct {
 	KeyID        string            `json:"key_id,omitempty"`
 	Label        string            `json:"label"`
 	Mode         string            `json:"mode"`
+	Purpose      string            `json:"purpose,omitempty"`
+	ProfileHint  string            `json:"profile_hint,omitempty"`
+	MCPURL       string            `json:"mcp_url,omitempty"`
 	ExpiresAt    string            `json:"expires_at"`
 	SliceSummary string            `json:"slice_summary,omitempty"`
 	ClaimedAt    string            `json:"claimed_at"`
@@ -110,24 +116,25 @@ type ClaimAccessPassOptions struct {
 
 // ClaimedAccessPass is returned by ClaimAccessPass.
 type ClaimedAccessPass struct {
-	Client  *Client
-	Pass    AccessPassMetadata
-	Reused  bool
-	Preview any
-	Guide   any
+	Client       *Client
+	Pass         AccessPassMetadata
+	Reused       bool
+	GrantSummary any
+	Preview      any
+	Guide        any
 }
 
 func defaultConfigDir(getenv func(string) string) string {
 	if explicit := strings.TrimSpace(getenv(ConfigDirEnv)); explicit != "" {
 		return explicit
 	}
+	if xdg := strings.TrimSpace(getenv("XDG_CONFIG_HOME")); xdg != "" {
+		return filepath.Join(xdg, "primitive")
+	}
 	if runtime.GOOS == "windows" {
 		if local := strings.TrimSpace(getenv("LOCALAPPDATA")); local != "" {
 			return filepath.Join(local, "primitive")
 		}
-	}
-	if xdg := strings.TrimSpace(getenv("XDG_CONFIG_HOME")); xdg != "" {
-		return filepath.Join(xdg, "primitive")
 	}
 	home, err := os.UserHomeDir()
 	if err != nil {
@@ -149,12 +156,58 @@ func validateAccessBaseURL(raw string) (string, error) {
 	if err != nil || parsed.Scheme == "" || parsed.Host == "" {
 		return "", &AccessPassAuthError{Message: "Access Pass URL is not a valid URL."}
 	}
-	host := parsed.Hostname()
+	if parsed.User != nil {
+		return "", &AccessPassAuthError{Message: "Access Pass URL must not include embedded credentials."}
+	}
+	scheme := strings.ToLower(parsed.Scheme)
+	host := strings.ToLower(parsed.Hostname())
 	isLocal := host == "localhost" || host == "127.0.0.1" || host == "::1"
-	if parsed.Scheme != "https" && !(parsed.Scheme == "http" && isLocal) {
+	if scheme != "https" && !(scheme == "http" && isLocal) {
 		return "", &AccessPassAuthError{Message: "Access Pass URL must use https (or http only for localhost)."}
 	}
-	return fmt.Sprintf("%s://%s/v1", parsed.Scheme, parsed.Host), nil
+	cleanPath := strings.TrimRight(parsed.Path, "/")
+	lowerPath := strings.ToLower(cleanPath)
+	const marker = "/v1/access/"
+	var basePath string
+	if idx := strings.Index(lowerPath, marker); idx != -1 {
+		basePath = cleanPath[:idx+3]
+	} else if lowerPath == "/v1" || strings.HasSuffix(lowerPath, "/v1") {
+		basePath = cleanPath
+	} else if cleanPath == "" || cleanPath == "/" {
+		basePath = "/v1"
+	} else {
+		basePath = cleanPath + "/v1"
+	}
+	return fmt.Sprintf("%s://%s%s", scheme, parsed.Host, basePath), nil
+}
+
+func trimAccessPassWrappers(raw string) string {
+	return strings.TrimRight(strings.TrimLeft(raw, `"'<>()`+"`["), `"'<>()`+"`].,;")
+}
+
+func extractURLWithToken(raw string) (string, string, bool) {
+	for _, piece := range strings.Fields(raw) {
+		cleaned := trimAccessPassWrappers(piece)
+		lower := strings.ToLower(cleaned)
+		if !strings.HasPrefix(lower, "http://") && !strings.HasPrefix(lower, "https://") {
+			continue
+		}
+		parsed, err := url.Parse(cleaned)
+		if err != nil {
+			continue
+		}
+		const marker = "/v1/access/"
+		idx := strings.Index(strings.ToLower(parsed.Path), marker)
+		if idx == -1 {
+			continue
+		}
+		remainder := parsed.Path[idx+len(marker):]
+		token := strings.SplitN(remainder, "/", 2)[0]
+		if accessPassExactTokenPattern.MatchString(token) {
+			return cleaned, token, true
+		}
+	}
+	return "", "", false
 }
 
 // ParseAccessPassTokenOrURL extracts the pit_v1_ token and API base URL from a presigned URL or token.
@@ -163,8 +216,8 @@ func ParseAccessPassTokenOrURL(input string, explicitBaseURL string) (string, st
 	if trimmed == "" {
 		return "", "", &AccessPassAuthError{Message: "Provide a presigned Access Pass URL or pit_v1_ token."}
 	}
-	if m := accessPassURLPattern.FindStringSubmatch(trimmed); len(m) >= 2 {
-		inferred, err := validateAccessBaseURL(m[0])
+	if matchedURL, token, ok := extractURLWithToken(trimmed); ok {
+		inferred, err := validateAccessBaseURL(matchedURL)
 		if err != nil {
 			return "", "", err
 		}
@@ -173,9 +226,9 @@ func ParseAccessPassTokenOrURL(input string, explicitBaseURL string) (string, st
 			if err != nil {
 				return "", "", err
 			}
-			return m[1], override, nil
+			return token, override, nil
 		}
-		return m[1], inferred, nil
+		return token, inferred, nil
 	}
 	if m := accessPassTokenPattern.FindStringSubmatch(trimmed); len(m) >= 2 {
 		if strings.TrimSpace(explicitBaseURL) != "" {
@@ -224,7 +277,36 @@ func resolvePassSlot(configDir string, getenv func(string) string, explicitProfi
 	return filepath.Join(configDir, "agent-passes", "default.json"), map[string]string{"kind": "default"}, nil
 }
 
+func parsePassExpiry(raw string) (time.Time, error) {
+	exp, err := time.Parse(time.RFC3339Nano, raw)
+	if err != nil {
+		exp, err = time.Parse(time.RFC3339, raw)
+	}
+	return exp, err
+}
+
+func assertPrivateRegularFile(path string) (bool, error) {
+	info, err := os.Lstat(path)
+	if err != nil {
+		if errors.Is(err, os.ErrNotExist) {
+			return false, nil
+		}
+		return false, &AccessPassAuthError{Message: fmt.Sprintf("Could not inspect Access Pass file: %v", err)}
+	}
+	if info.Mode()&os.ModeSymlink != 0 || !info.Mode().IsRegular() {
+		return true, &AccessPassAuthError{Message: fmt.Sprintf("Refusing to read Access Pass file at %s: expected a regular file.", path)}
+	}
+	if runtime.GOOS != "windows" && info.Mode().Perm()&0o077 != 0 {
+		return true, &AccessPassAuthError{Message: fmt.Sprintf("Refusing to read Access Pass file at %s: permissions are too open (expected 0600).", path)}
+	}
+	return true, nil
+}
+
 func readPassRecord(path string) (*storedAccessPassRecord, bool, error) {
+	exists, err := assertPrivateRegularFile(path)
+	if err != nil || !exists {
+		return nil, exists, err
+	}
 	data, err := os.ReadFile(path)
 	if err != nil {
 		if errors.Is(err, os.ErrNotExist) {
@@ -239,6 +321,14 @@ func readPassRecord(path string) (*storedAccessPassRecord, bool, error) {
 	if rec.Version != 1 || rec.AuthMethod != "agent_pass" || strings.TrimSpace(rec.APIKey) == "" || strings.TrimSpace(rec.APIBaseURL) == "" || strings.TrimSpace(rec.ExpiresAt) == "" {
 		return nil, true, &AccessPassAuthError{Message: "Saved Access Pass file is malformed."}
 	}
+	if _, err := parsePassExpiry(rec.ExpiresAt); err != nil {
+		return nil, true, &AccessPassAuthError{Message: "Saved Access Pass file has an invalid expires_at timestamp."}
+	}
+	validatedBase, err := validateAccessBaseURL(normalizeAccessBaseURL(rec.APIBaseURL))
+	if err != nil {
+		return nil, true, err
+	}
+	rec.APIBaseURL = validatedBase
 	return &rec, true, nil
 }
 
@@ -246,22 +336,54 @@ func isPassExpired(rec *storedAccessPassRecord, now time.Time) bool {
 	if strings.TrimSpace(rec.RevokedAt) != "" {
 		return true
 	}
-	exp, err := time.Parse(time.RFC3339Nano, rec.ExpiresAt)
+	exp, err := parsePassExpiry(rec.ExpiresAt)
 	if err != nil {
-		exp, err = time.Parse(time.RFC3339, rec.ExpiresAt)
-		if err != nil {
-			return true
-		}
+		return true
 	}
 	return !exp.After(now)
 }
 
-func writePrivatePassAtomic(path string, rec *storedAccessPassRecord) error {
-	dir := filepath.Dir(path)
+func ensurePrivateDir(dir string, stopAt string) error {
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return err
 	}
-	_ = os.Chmod(dir, 0o700)
+	if runtime.GOOS == "windows" {
+		return nil
+	}
+	stopAbs, _ := filepath.Abs(stopAt)
+	current, err := filepath.Abs(dir)
+	if err != nil {
+		return err
+	}
+	for {
+		info, err := os.Lstat(current)
+		if err != nil {
+			break
+		}
+		if info.Mode()&os.ModeSymlink != 0 {
+			return &AccessPassAuthError{Message: fmt.Sprintf("Refusing to use symlinked Access Pass directory at %s.", current)}
+		}
+		_ = os.Chmod(current, 0o700)
+		if stopAt == "" || current == stopAbs {
+			break
+		}
+		parent := filepath.Dir(current)
+		if parent == current {
+			break
+		}
+		current = parent
+	}
+	return nil
+}
+
+func writePrivatePassAtomic(path string, rec *storedAccessPassRecord, privateRoot string) error {
+	dir := filepath.Dir(path)
+	if err := ensurePrivateDir(dir, privateRoot); err != nil {
+		return err
+	}
+	if info, err := os.Lstat(path); err == nil && info.Mode()&os.ModeSymlink != 0 {
+		return &AccessPassAuthError{Message: fmt.Sprintf("Refusing to overwrite symlinked Access Pass file at %s.", path)}
+	}
 	encoded, err := json.MarshalIndent(rec, "", "  ")
 	if err != nil {
 		return err
@@ -277,10 +399,12 @@ func writePrivatePassAtomic(path string, rec *storedAccessPassRecord) error {
 		_ = os.Remove(tmpPath)
 		return err
 	}
-	if err := tmp.Chmod(0o600); err != nil {
-		_ = tmp.Close()
-		_ = os.Remove(tmpPath)
-		return err
+	if runtime.GOOS != "windows" {
+		if err := tmp.Chmod(0o600); err != nil {
+			_ = tmp.Close()
+			_ = os.Remove(tmpPath)
+			return err
+		}
 	}
 	if err := tmp.Close(); err != nil {
 		_ = os.Remove(tmpPath)
@@ -290,7 +414,9 @@ func writePrivatePassAtomic(path string, rec *storedAccessPassRecord) error {
 		_ = os.Remove(tmpPath)
 		return err
 	}
-	_ = os.Chmod(path, 0o600)
+	if runtime.GOOS != "windows" {
+		_ = os.Chmod(path, 0o600)
+	}
 	return nil
 }
 
@@ -308,6 +434,9 @@ func passRecordToMetadata(rec *storedAccessPassRecord) AccessPassMetadata {
 		KeyID:        rec.KeyID,
 		Label:        label,
 		Mode:         mode,
+		Purpose:      rec.Purpose,
+		ProfileHint:  rec.ProfileHint,
+		MCPURL:       rec.MCPURL,
 		APIBaseURL:   normalizeAccessBaseURL(rec.APIBaseURL),
 		ExpiresAt:    rec.ExpiresAt,
 		SliceSummary: rec.SliceSummary,
@@ -317,8 +446,68 @@ func passRecordToMetadata(rec *storedAccessPassRecord) AccessPassMetadata {
 	}
 }
 
-// ResolveAccessPassAuth resolves Primitive credentials from explicit key, PRIMITIVE_API_KEY,
-// active session Access Pass, or PRIMITIVE_AGENT_PROFILE, failing closed when a bound pass is expired.
+func deriveSliceSummary(data map[string]any, grantSummary map[string]any) string {
+	if s, ok := data["slice_summary"].(string); ok && strings.TrimSpace(s) != "" {
+		return strings.TrimSpace(s)
+	}
+	if grantSummary == nil {
+		return ""
+	}
+	mailScope, ok := grantSummary["mail_scope"].(map[string]any)
+	if !ok {
+		return ""
+	}
+	kind, _ := mailScope["kind"].(string)
+	if kind == "snapshot" {
+		label, _ := mailScope["snapshot_label"].(string)
+		label = strings.TrimSpace(label)
+		if label == "" {
+			label = "Frozen snapshot"
+		}
+		if countVal, ok := mailScope["snapshot_email_count"].(float64); ok {
+			count := int(countVal)
+			unit := "emails"
+			if count == 1 {
+				unit = "email"
+			}
+			return fmt.Sprintf("%s (%d %s)", label, count, unit)
+		}
+		return label
+	}
+	if kind == "org" {
+		return "Organization mailboxes"
+	}
+	var parts []string
+	if rawAddrs, ok := mailScope["addresses"].([]any); ok {
+		var addrs []string
+		for _, item := range rawAddrs {
+			if s, ok := item.(string); ok && s != "" {
+				addrs = append(addrs, s)
+			}
+		}
+		if len(addrs) > 0 {
+			parts = append(parts, strings.Join(addrs, ", "))
+		}
+	}
+	if rawDoms, ok := mailScope["domains"].([]any); ok {
+		var doms []string
+		for _, item := range rawDoms {
+			if s, ok := item.(string); ok && s != "" {
+				doms = append(doms, s)
+			}
+		}
+		if len(doms) > 0 {
+			parts = append(parts, "domains: "+strings.Join(doms, ", "))
+		}
+	}
+	if rawRules, ok := mailScope["rules"].([]any); ok && len(rawRules) > 0 {
+		parts = append(parts, fmt.Sprintf("%d rule(s)", len(rawRules)))
+	}
+	return strings.Join(parts, "; ")
+}
+
+// ResolveAccessPassAuth resolves Primitive credentials from explicit key, active session Access Pass,
+// PRIMITIVE_AGENT_PROFILE, or PRIMITIVE_API_KEY, failing closed when a bound pass is expired.
 func ResolveAccessPassAuth(opts ResolveAccessPassOptions) (*ResolvedAccessPassAuth, error) {
 	getenv := opts.Getenv
 	if getenv == nil {
@@ -334,6 +523,9 @@ func ResolveAccessPassAuth(opts ResolveAccessPassOptions) (*ResolvedAccessPassAu
 	}
 
 	if key := strings.TrimSpace(opts.APIKey); key != "" {
+		if strings.TrimSpace(opts.Profile) != "" {
+			return nil, &AccessPassAuthError{Message: "Pass either APIKey or Profile, not both."}
+		}
 		base := opts.APIBaseURL
 		if base == "" {
 			base = getenv("PRIMITIVE_API_BASE_URL")
@@ -342,18 +534,6 @@ func ResolveAccessPassAuth(opts ResolveAccessPassOptions) (*ResolvedAccessPassAu
 			APIKey:     key,
 			APIBaseURL: normalizeAccessBaseURL(base),
 			Source:     "explicit",
-		}, nil
-	}
-
-	if key := strings.TrimSpace(getenv("PRIMITIVE_API_KEY")); key != "" {
-		base := opts.APIBaseURL
-		if base == "" {
-			base = getenv("PRIMITIVE_API_BASE_URL")
-		}
-		return &ResolvedAccessPassAuth{
-			APIKey:     key,
-			APIBaseURL: normalizeAccessBaseURL(base),
-			Source:     "env",
 		}, nil
 	}
 
@@ -379,7 +559,11 @@ func ResolveAccessPassAuth(opts ResolveAccessPassOptions) (*ResolvedAccessPassAu
 		meta := passRecordToMetadata(rec)
 		base := meta.APIBaseURL
 		if strings.TrimSpace(opts.APIBaseURL) != "" {
-			base = normalizeAccessBaseURL(opts.APIBaseURL)
+			validated, err := validateAccessBaseURL(normalizeAccessBaseURL(opts.APIBaseURL))
+			if err != nil {
+				return nil, err
+			}
+			base = validated
 		}
 		return &ResolvedAccessPassAuth{
 			APIKey:     rec.APIKey,
@@ -394,6 +578,13 @@ func ResolveAccessPassAuth(opts ResolveAccessPassOptions) (*ResolvedAccessPassAu
 			return nil, &AccessPassAuthError{Message: "Connected agent profile name is invalid."}
 		}
 		connPath := filepath.Join(configDir, "agent-connections", "profiles", agentProfile, "connection.json")
+		exists, err := assertPrivateRegularFile(connPath)
+		if err != nil {
+			return nil, err
+		}
+		if !exists {
+			return nil, &AccessPassAuthError{Message: fmt.Sprintf("Connected agent profile %q is not saved on this machine.", agentProfile)}
+		}
 		rawBytes, err := os.ReadFile(connPath)
 		if err != nil {
 			return nil, &AccessPassAuthError{Message: fmt.Sprintf("Connected agent profile %q is not saved on this machine.", agentProfile)}
@@ -431,13 +622,29 @@ func ResolveAccessPassAuth(opts ResolveAccessPassOptions) (*ResolvedAccessPassAu
 		meta := passRecordToMetadata(rec)
 		base := meta.APIBaseURL
 		if strings.TrimSpace(opts.APIBaseURL) != "" {
-			base = normalizeAccessBaseURL(opts.APIBaseURL)
+			validated, err := validateAccessBaseURL(normalizeAccessBaseURL(opts.APIBaseURL))
+			if err != nil {
+				return nil, err
+			}
+			base = validated
 		}
 		return &ResolvedAccessPassAuth{
 			APIKey:     rec.APIKey,
 			APIBaseURL: base,
 			Source:     "agent-pass",
 			Pass:       &meta,
+		}, nil
+	}
+
+	if key := strings.TrimSpace(getenv("PRIMITIVE_API_KEY")); key != "" {
+		base := opts.APIBaseURL
+		if base == "" {
+			base = getenv("PRIMITIVE_API_BASE_URL")
+		}
+		return &ResolvedAccessPassAuth{
+			APIKey:     key,
+			APIBaseURL: normalizeAccessBaseURL(base),
+			Source:     "env",
 		}, nil
 	}
 
@@ -474,6 +681,7 @@ func ClaimAccessPass(ctx context.Context, tokenOrURL string, opts ClaimAccessPas
 	if strings.TrimSpace(configDir) == "" {
 		configDir = defaultConfigDir(getenv)
 	}
+	passRoot := filepath.Join(configDir, "agent-passes")
 
 	token, targetBaseURL, err := ParseAccessPassTokenOrURL(tokenOrURL, opts.APIBaseURL)
 	if err != nil {
@@ -481,25 +689,33 @@ func ClaimAccessPass(ctx context.Context, tokenOrURL string, opts ClaimAccessPas
 	}
 	sum := sha256.Sum256([]byte(token))
 	tokenHash := hex.EncodeToString(sum[:])
-	cachePath := filepath.Join(configDir, "agent-passes", "claims", tokenHash+".json")
-	slotPath, binding, err := resolvePassSlot(configDir, getenv, opts.Profile)
-	if err != nil {
-		return nil, err
+	cachePath := filepath.Join(passRoot, "claims", tokenHash+".json")
+	var slotPath string
+	binding := map[string]string{"kind": "default"}
+	if !opts.SkipBind {
+		slotPath, binding, err = resolvePassSlot(configDir, getenv, opts.Profile)
+		if err != nil {
+			return nil, err
+		}
 	}
 
 	if cached, exists, err := readPassRecord(cachePath); err == nil && exists && !isPassExpired(cached, nowFn()) {
+		effective := *cached
 		if !opts.SkipBind {
-			rebound := *cached
-			rebound.Binding = binding
-			if err := writePrivatePassAtomic(slotPath, &rebound); err != nil {
+			effective.Binding = binding
+			if err := writePrivatePassAtomic(slotPath, &effective, passRoot); err != nil {
 				return nil, err
 			}
 		}
-		meta := passRecordToMetadata(cached)
+		meta := passRecordToMetadata(&effective)
 		clientOpts := opts.ClientOptions
-		clientOpts.APIBaseURL1 = meta.APIBaseURL
-		clientOpts.APIBaseURL2 = meta.APIBaseURL
-		client, err := NewClientWithOptions(cached.APIKey, clientOpts)
+		if clientOpts.APIBaseURL1 == "" {
+			clientOpts.APIBaseURL1 = meta.APIBaseURL
+		}
+		if clientOpts.APIBaseURL2 == "" {
+			clientOpts.APIBaseURL2 = meta.APIBaseURL
+		}
+		client, err := NewClientWithOptions(effective.APIKey, clientOpts)
 		if err != nil {
 			return nil, err
 		}
@@ -552,6 +768,7 @@ func ClaimAccessPass(ctx context.Context, tokenOrURL string, opts ClaimAccessPas
 		return nil, &AccessPassAuthError{Message: "Primitive returned an unexpected Access Pass claim response."}
 	}
 
+	grantSummary, _ := data["grant_summary"].(map[string]any)
 	resolvedBase := targetBaseURL
 	if rawBase, ok := data["api_base_url"].(string); ok && strings.TrimSpace(rawBase) != "" {
 		validated, err := validateAccessBaseURL(rawBase)
@@ -562,20 +779,43 @@ func ClaimAccessPass(ctx context.Context, tokenOrURL string, opts ClaimAccessPas
 	}
 	nowTime := nowFn().UTC()
 	expiresAt, _ := data["expires_at"].(string)
-	if strings.TrimSpace(expiresAt) == "" {
+	expiresAt = strings.TrimSpace(expiresAt)
+	if expiresAt == "" {
+		expiresAt = nowTime.Add(4 * time.Hour).Format(time.RFC3339)
+	} else if _, err := parsePassExpiry(expiresAt); err != nil {
 		expiresAt = nowTime.Add(4 * time.Hour).Format(time.RFC3339)
 	}
 	passID, _ := data["pass_id"].(string)
 	keyID, _ := data["key_id"].(string)
-	label, _ := data["label"].(string)
+	label := ""
+	if grantSummary != nil {
+		label, _ = grantSummary["label"].(string)
+	}
+	if strings.TrimSpace(label) == "" {
+		label, _ = data["label"].(string)
+	}
+	label = strings.TrimSpace(label)
 	if label == "" {
 		label = "Agent Pass"
 	}
-	mode, _ := data["mode"].(string)
+	mode := ""
+	if grantSummary != nil {
+		mode, _ = grantSummary["mode"].(string)
+	}
+	if strings.TrimSpace(mode) == "" {
+		mode, _ = data["mode"].(string)
+	}
+	mode = strings.TrimSpace(mode)
 	if mode == "" {
 		mode = "read_only"
 	}
-	sliceSummary, _ := data["slice_summary"].(string)
+	purpose, _ := data["purpose"].(string)
+	if strings.TrimSpace(purpose) == "" && grantSummary != nil {
+		purpose, _ = grantSummary["purpose"].(string)
+	}
+	profileHint, _ := data["profile_hint"].(string)
+	mcpURL, _ := data["mcp_url"].(string)
+	sliceSummary := deriveSliceSummary(data, grantSummary)
 
 	rec := &storedAccessPassRecord{
 		Version:      1,
@@ -586,34 +826,42 @@ func ClaimAccessPass(ctx context.Context, tokenOrURL string, opts ClaimAccessPas
 		KeyID:        keyID,
 		Label:        label,
 		Mode:         mode,
+		Purpose:      strings.TrimSpace(purpose),
+		ProfileHint:  strings.TrimSpace(profileHint),
+		MCPURL:       strings.TrimSpace(mcpURL),
 		ExpiresAt:    expiresAt,
 		SliceSummary: sliceSummary,
 		ClaimedAt:    nowTime.Format(time.RFC3339),
 		TokenSHA256:  tokenHash,
 		Binding:      binding,
 	}
-	if err := writePrivatePassAtomic(cachePath, rec); err != nil {
+	if err := writePrivatePassAtomic(cachePath, rec, passRoot); err != nil {
 		return nil, err
 	}
 	if !opts.SkipBind {
-		if err := writePrivatePassAtomic(slotPath, rec); err != nil {
+		if err := writePrivatePassAtomic(slotPath, rec, passRoot); err != nil {
 			return nil, err
 		}
 	}
 
 	meta := passRecordToMetadata(rec)
 	clientOpts := opts.ClientOptions
-	clientOpts.APIBaseURL1 = meta.APIBaseURL
-	clientOpts.APIBaseURL2 = meta.APIBaseURL
+	if clientOpts.APIBaseURL1 == "" {
+		clientOpts.APIBaseURL1 = meta.APIBaseURL
+	}
+	if clientOpts.APIBaseURL2 == "" {
+		clientOpts.APIBaseURL2 = meta.APIBaseURL
+	}
 	client, err := NewClientWithOptions(rec.APIKey, clientOpts)
 	if err != nil {
 		return nil, err
 	}
 	return &ClaimedAccessPass{
-		Client:  client,
-		Pass:    meta,
-		Reused:  false,
-		Preview: data["preview"],
-		Guide:   data["guide"],
+		Client:       client,
+		Pass:         meta,
+		Reused:       false,
+		GrantSummary: grantSummary,
+		Preview:      data["preview"],
+		Guide:        data["guide"],
 	}, nil
 }

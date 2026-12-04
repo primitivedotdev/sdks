@@ -17,6 +17,7 @@ import {
   type AgentPassMetadata,
   agentPassMetadata,
   loadActiveAgentPass,
+  validateAccessBaseUrl,
 } from "./agent-pass.js";
 import { deleteChatState } from "./chat-state.js";
 import {
@@ -579,10 +580,14 @@ export function resolveCliAuth(params: {
       env,
     });
     if (activePass) {
+      const validatedOverrideBase =
+        params.apiBaseUrl !== undefined
+          ? validateAccessBaseUrl(apiBaseUrl)
+          : undefined;
       if (
         (apiKey && apiKey !== activePass.pass.api_key) ||
-        (params.apiBaseUrl !== undefined &&
-          apiBaseUrl !== activePass.pass.api_base_url)
+        (validatedOverrideBase !== undefined &&
+          validatedOverrideBase !== activePass.pass.api_base_url)
       ) {
         throw new AgentPassAuthError(
           `An explicit API key or API origin conflicts with Access Pass profile ${passProfile} selected by ${AGENT_PASS_PROFILE_ENV}; drop the override or unset ${AGENT_PASS_PROFILE_ENV}.`,
@@ -598,26 +603,41 @@ export function resolveCliAuth(params: {
     }
   }
 
-  if (apiKey) {
-    return {
-      apiKey,
-      apiBaseUrl,
-      credentials: null,
-      source: "flag-or-env",
-    };
-  }
-
+  // Bound Access Passes (session or default) take precedence over ambient
+  // PRIMITIVE_API_KEY and saved OAuth login, failing closed on expiry or conflict.
   const activePass = loadActiveAgentPass({
     configDir: params.configDir,
     env,
   });
   if (activePass) {
+    const validatedOverrideBase =
+      params.apiBaseUrl !== undefined
+        ? validateAccessBaseUrl(apiBaseUrl)
+        : undefined;
+    if (
+      (apiKey && apiKey !== activePass.pass.api_key) ||
+      (validatedOverrideBase !== undefined &&
+        validatedOverrideBase !== activePass.pass.api_base_url)
+    ) {
+      throw new AgentPassAuthError(
+        `An explicit API key or API origin conflicts with the active Access Pass (${activePass.pass.label}) bound to this session; run \`primitive disconnect\` or unset PRIMITIVE_API_KEY to use a different credential.`,
+      );
+    }
     return {
       apiKey: activePass.pass.api_key,
       apiBaseUrl: activePass.pass.api_base_url,
       credentials: null,
       agentPass: agentPassMetadata(activePass.pass),
       source: "agent-pass",
+    };
+  }
+
+  if (apiKey) {
+    return {
+      apiKey,
+      apiBaseUrl,
+      credentials: null,
+      source: "flag-or-env",
     };
   }
 

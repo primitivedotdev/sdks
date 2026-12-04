@@ -17,16 +17,46 @@ function normalizeApiPath(rawPath: string): string {
   if (!trimmed) {
     throw new Errors.CLIError("API path must not be empty.", { exit: 1 });
   }
-  if (/^https?:\/\//i.test(trimmed)) {
+  if (/^[a-z][a-z0-9+.-]*:/i.test(trimmed) || trimmed.startsWith("//")) {
     throw new Errors.CLIError(
       "Pass a relative API path like /emails or /drafts, not a full URL.",
       { exit: 1 },
     );
   }
   const withSlash = trimmed.startsWith("/") ? trimmed : `/${trimmed}`;
-  if (withSlash === "/v1") return "/";
-  if (withSlash.startsWith("/v1/")) return withSlash.slice(3);
-  return withSlash;
+  let relative = withSlash;
+  if (/^\/v1(?:$|[/?#])/.test(withSlash)) {
+    const rest = withSlash.slice(3);
+    relative =
+      rest === "" || rest.startsWith("?") || rest.startsWith("#")
+        ? `/${rest}`
+        : rest;
+  }
+  // Reject dot-segment traversal (raw or percent-encoded) so requests cannot escape /v1.
+  const pathOnly = relative.split(/[?#]/, 1)[0] ?? "";
+  let decodedPath: string;
+  try {
+    decodedPath = decodeURIComponent(pathOnly);
+  } catch {
+    throw new Errors.CLIError("API path contains invalid percent-encoding.", {
+      exit: 1,
+    });
+  }
+  const segments = decodedPath.split("/");
+  if (segments.includes("..") || segments.includes(".")) {
+    throw new Errors.CLIError(
+      "API path must not contain relative dot segments (. or ..).",
+      { exit: 1 },
+    );
+  }
+  const resolved = new URL(`/v1${relative}`, "https://primitive.invalid");
+  if (
+    resolved.origin !== "https://primitive.invalid" ||
+    (resolved.pathname !== "/v1" && !resolved.pathname.startsWith("/v1/"))
+  ) {
+    throw new Errors.CLIError("API path must stay within /v1.", { exit: 1 });
+  }
+  return relative;
 }
 
 async function readDataPayload(raw: string): Promise<string> {
@@ -130,6 +160,13 @@ export default class ApiCommand extends Command {
       );
     }
 
+    if (flags.data !== undefined && (method === "GET" || method === "HEAD")) {
+      throw new Errors.CLIError(
+        `Request body (-d/--data) cannot be used with HTTP ${method}.`,
+        { exit: 1 },
+      );
+    }
+
     const headers: Record<string, string> = {
       accept: "application/json",
       ...(authenticated.auth.agentPass || authenticated.auth.connectedAgent
@@ -138,7 +175,24 @@ export default class ApiCommand extends Command {
     };
     for (const rawHeader of flags.header ?? []) {
       const [name, value] = parseHeaderAssignment(rawHeader);
+      const lower = name.toLowerCase();
+      if (lower === "authorization") {
+        throw new Errors.CLIError(
+          "Authorization header is managed automatically and cannot be overridden with -H.",
+          { exit: 1 },
+        );
+      }
+      for (const existingKey of Object.keys(headers)) {
+        if (existingKey.toLowerCase() === lower) {
+          delete headers[existingKey];
+        }
+      }
       headers[name] = value;
+    }
+    for (const existingKey of Object.keys(headers)) {
+      if (existingKey.toLowerCase() === "authorization") {
+        delete headers[existingKey];
+      }
     }
     headers.authorization = `Bearer ${authenticated.auth.apiKey}`;
 
@@ -193,6 +247,8 @@ export default class ApiCommand extends Command {
       );
     } else if (rawBody.length > 0) {
       process.stdout.write(rawBody.endsWith("\n") ? rawBody : `${rawBody}\n`);
+    } else if (!response.ok && !flags.include) {
+      this.log(`HTTP ${response.status} ${response.statusText}`.trim());
     }
 
     if (!response.ok) {

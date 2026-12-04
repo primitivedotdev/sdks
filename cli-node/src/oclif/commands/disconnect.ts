@@ -1,42 +1,13 @@
-import { readFileSync } from "node:fs";
+import { existsSync } from "node:fs";
 import { Command, Errors, Flags } from "@oclif/core";
 import {
   AgentPassAuthError,
   deleteAgentPass,
+  readAgentPassFile,
   resolveAgentPassSlot,
   revokeAccessPassRemote,
+  type StoredAgentPass,
 } from "../agent-pass.js";
-
-function readRawSlot(filePath: string): {
-  api_key?: string;
-  api_base_url?: string;
-  label?: string;
-  token_sha256?: string;
-} | null {
-  try {
-    const raw = JSON.parse(readFileSync(filePath, "utf8")) as Record<
-      string,
-      unknown
-    >;
-    return {
-      api_key: typeof raw.api_key === "string" ? raw.api_key : undefined,
-      api_base_url:
-        typeof raw.api_base_url === "string" ? raw.api_base_url : undefined,
-      label: typeof raw.label === "string" ? raw.label : undefined,
-      token_sha256:
-        typeof raw.token_sha256 === "string" ? raw.token_sha256 : undefined,
-    };
-  } catch (error) {
-    if (
-      error &&
-      typeof error === "object" &&
-      (error as { code?: unknown }).code === "ENOENT"
-    ) {
-      return null;
-    }
-    return {};
-  }
-}
 
 export default class DisconnectCommand extends Command {
   static summary = "Revoke and clear the active Primitive Access Pass";
@@ -70,8 +41,22 @@ export default class DisconnectCommand extends Command {
         configDir: this.config.configDir,
         profile: flags.profile,
       });
-      const stored = readRawSlot(slot.path);
-      if (!stored) {
+
+      let stored: StoredAgentPass | null = null;
+      let unreadableSlot = false;
+      try {
+        stored = readAgentPassFile(slot.path);
+      } catch (error) {
+        if (!flags["local-only"]) {
+          const detail = error instanceof Error ? error.message : String(error);
+          throw new AgentPassAuthError(
+            `Saved Access Pass could not be read for remote revocation (${detail}). Revoke it in the Primitive dashboard or re-run with --local-only to delete the local file.`,
+          );
+        }
+        unreadableSlot = existsSync(slot.path);
+      }
+
+      if (!stored && !unreadableSlot) {
         if (flags.json) {
           this.log(
             JSON.stringify({
@@ -88,7 +73,7 @@ export default class DisconnectCommand extends Command {
 
       let revoked = false;
       let alreadyRevoked = false;
-      if (!flags["local-only"] && stored.api_key && stored.api_base_url) {
+      if (!flags["local-only"] && stored) {
         const result = await revokeAccessPassRemote({
           apiKey: stored.api_key,
           apiBaseUrl: stored.api_base_url,
@@ -100,14 +85,14 @@ export default class DisconnectCommand extends Command {
       deleteAgentPass({
         configDir: this.config.configDir,
         slotPath: slot.path,
-        tokenSha256: stored.token_sha256,
+        tokenSha256: stored?.token_sha256 || undefined,
       });
 
       if (flags.json) {
         this.log(
           JSON.stringify({
             status: "disconnected",
-            label: stored.label ?? null,
+            label: stored?.label ?? null,
             binding: slot.binding,
             revoked,
             already_revoked: alreadyRevoked,
@@ -117,7 +102,7 @@ export default class DisconnectCommand extends Command {
         return;
       }
 
-      const name = stored.label ? ` "${stored.label}"` : "";
+      const name = stored?.label ? ` "${stored.label}"` : "";
       if (flags["local-only"]) {
         this.log(
           `Cleared local Access Pass${name} binding without contacting Primitive.`,

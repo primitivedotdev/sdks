@@ -32,12 +32,34 @@ describe("Node SDK Access Pass helpers", () => {
         JSON.stringify({
           data: {
             api_key: "pm_live_sdk_pass_123",
-            pass_id: "pass_sdk_1",
             key_id: "key_sdk_1",
-            label: "Contracts review",
-            mode: "read_only",
+            key_prefix: "pm_live_sdk",
+            org_id: "org_sdk_1",
+            api_base_url: "https://api.primitive.dev/v1",
+            mcp_url: "https://www.primitive.dev/mcp",
+            profile_hint: "contracts-review",
+            purpose: "Review Q4 contracts",
             expires_at: new Date(Date.now() + 3600_000).toISOString(),
-            slice_summary: "Contracts & legal (4 emails)",
+            grant_summary: {
+              mode: "read_only",
+              label: "Contracts review",
+              purpose: "Review Q4 contracts",
+              permissions: ["mail:read"],
+              mail_scope: {
+                kind: "snapshot",
+                addresses: [],
+                domains: [],
+                rules: ["snap_1"],
+                snapshot_id: "snap_1",
+                snapshot_label: "Contracts & legal",
+                snapshot_email_count: 4,
+              },
+              can: ["Read mail"],
+              cannot: ["Send mail"],
+              rate_limit_per_minute: 60,
+            },
+            guide: "Guide text",
+            preview: { total_matched: 4, recent_emails: [] },
           },
         }),
         { status: 200, headers: { "content-type": "application/json" } },
@@ -54,6 +76,8 @@ describe("Node SDK Access Pass helpers", () => {
     });
     expect(first.reused).toBe(false);
     expect(first.pass.label).toBe("Contracts review");
+    expect(first.pass.slice_summary).toBe("Contracts & legal (4 emails)");
+    expect(first.pass.purpose).toBe("Review Q4 contracts");
     expect(claimCalls).toBe(1);
 
     // Re-running with the same URL reuses the 0600 local cache idempotently.
@@ -73,27 +97,38 @@ describe("Node SDK Access Pass helpers", () => {
     );
     expect(statSync(sessionPath).mode & 0o777).toBe(0o600);
 
-    // Zero-arg session auto-resolution picks up the bound pass.
-    const resolved = resolveAccessPassAuth({ configDir, env });
+    // Zero-arg session auto-resolution picks up the bound pass even when ambient PRIMITIVE_API_KEY is set.
+    const resolved = resolveAccessPassAuth({
+      configDir,
+      env: { ...env, PRIMITIVE_API_KEY: "prim_ambient_ignored" },
+    });
     expect(resolved.source).toBe("agent-pass");
     expect(resolved.apiKey).toBe("pm_live_sdk_pass_123");
 
     const client = createClientFromSession({ configDir, env });
     expect(client).toBeDefined();
 
-    // Expired pass fails closed.
+    // Expired pass fails closed even if ambient PRIMITIVE_API_KEY is present.
     expect(() =>
       resolveAccessPassAuth({
         configDir,
-        env,
+        env: { ...env, PRIMITIVE_API_KEY: "prim_ambient_ignored" },
         now: () => Date.now() + 7200_000,
       }),
     ).toThrow(AccessPassAuthError);
   });
 
-  it("rejects insecure non-localhost URLs", () => {
+  it("rejects insecure non-localhost URLs and preserves /api/v1 base paths", () => {
     expect(() =>
       parseAccessPassTokenOrUrl(`http://example.com/v1/access/${TOKEN}`),
     ).toThrow(AccessPassAuthError);
+    expect(
+      parseAccessPassTokenOrUrl(
+        `\`https://www.primitive.dev/api/v1/access/${TOKEN}\``,
+      ),
+    ).toEqual({
+      token: TOKEN,
+      apiBaseUrl: "https://www.primitive.dev/api/v1",
+    });
   });
 });

@@ -5,8 +5,10 @@ import {
   agentPassMetadata,
   agentPassTokenSha256,
   claimAccessPassRemote,
+  isAgentPassExpired,
   loadCachedAgentPassByToken,
   parseAccessPassInput,
+  readAgentPassFile,
   resolveAgentPassSlot,
   type StoredAgentPass,
   saveAgentPass,
@@ -80,6 +82,27 @@ export default class ConnectCommand extends Command {
         configDir: this.config.configDir,
         profile: flags.profile,
       });
+      const revokeCommand =
+        slot.binding.kind === "profile"
+          ? `primitive disconnect --profile ${slot.binding.profile}`
+          : "primitive disconnect";
+      const tokenHash = agentPassTokenSha256(token);
+
+      // Warn when overwriting an active, non-expired pass in this slot.
+      try {
+        const existing = readAgentPassFile(slot.path);
+        if (
+          existing &&
+          !isAgentPassExpired(existing) &&
+          existing.token_sha256 !== tokenHash
+        ) {
+          process.stderr.write(
+            `Warning: replacing active Access Pass "${existing.label}" in this slot without revoking it. Run \`${revokeCommand}\` before connecting if you want to revoke the previous pass.\n`,
+          );
+        }
+      } catch {
+        // Malformed or unreadable existing slot will be replaced below.
+      }
 
       const cached = loadCachedAgentPassByToken({
         configDir: this.config.configDir,
@@ -101,9 +124,7 @@ export default class ConnectCommand extends Command {
             JSON.stringify({
               status: "reused",
               pass: meta,
-              revoke_command: flags.profile
-                ? `primitive disconnect --profile ${flags.profile}`
-                : "primitive disconnect",
+              revoke_command: revokeCommand,
             }),
           );
           return;
@@ -112,9 +133,7 @@ export default class ConnectCommand extends Command {
         this.log(`Bound to: ${formatBinding(rebound)}`);
         this.log(`Expires at: ${meta.expires_at}`);
         if (meta.slice_summary) this.log(`Scope: ${meta.slice_summary}`);
-        this.log(
-          `Run \`${flags.profile ? `primitive disconnect --profile ${flags.profile}` : "primitive disconnect"}\` when finished to revoke this pass.`,
-        );
+        this.log(`Run \`${revokeCommand}\` when finished to revoke this pass.`);
         return;
       }
 
@@ -128,11 +147,14 @@ export default class ConnectCommand extends Command {
         key_id: claimed.key_id,
         label: claimed.label,
         mode: claimed.mode,
+        ...(claimed.purpose ? { purpose: claimed.purpose } : {}),
+        ...(claimed.profile_hint ? { profile_hint: claimed.profile_hint } : {}),
+        ...(claimed.mcp_url ? { mcp_url: claimed.mcp_url } : {}),
         expires_at: claimed.expires_at,
         slice_summary: claimed.slice_summary,
         claimed_at: new Date().toISOString(),
         revoked_at: null,
-        token_sha256: agentPassTokenSha256(token),
+        token_sha256: tokenHash,
         binding: slot.binding,
       };
       saveAgentPass({
@@ -142,9 +164,6 @@ export default class ConnectCommand extends Command {
       });
 
       const meta = agentPassMetadata(stored);
-      const revokeCommand = flags.profile
-        ? `primitive disconnect --profile ${flags.profile}`
-        : "primitive disconnect";
 
       if (flags.json) {
         this.log(

@@ -1,6 +1,7 @@
 import { createHash, randomUUID } from "node:crypto";
 import {
   chmodSync,
+  lstatSync,
   mkdirSync,
   readFileSync,
   renameSync,
@@ -8,7 +9,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { homedir } from "node:os";
-import { dirname, join } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import {
   DEFAULT_API_BASE_URL,
   PrimitiveClient,
@@ -42,6 +43,9 @@ export type AccessPassMetadata = {
   key_id: string | null;
   label: string;
   mode: string;
+  purpose?: string | null;
+  profile_hint?: string | null;
+  mcp_url?: string | null;
   api_base_url: string;
   expires_at: string;
   slice_summary: string | null;
@@ -87,6 +91,7 @@ export type ClaimedAccessPassResult = {
   client: PrimitiveClient;
   pass: AccessPassMetadata;
   reused: boolean;
+  grant_summary?: unknown;
   preview: unknown;
   guide: unknown;
 };
@@ -108,11 +113,12 @@ function normalizeBaseUrl(url: string | undefined): string {
 }
 
 function isLocalhost(hostname: string): boolean {
+  const lower = hostname.toLowerCase();
   return (
-    hostname === "localhost" ||
-    hostname === "127.0.0.1" ||
-    hostname === "[::1]" ||
-    hostname === "::1"
+    lower === "localhost" ||
+    lower === "127.0.0.1" ||
+    lower === "[::1]" ||
+    lower === "::1"
   );
 }
 
@@ -123,6 +129,11 @@ function validateAccessBaseUrl(rawUrl: string): string {
   } catch {
     throw new AccessPassAuthError("Access Pass URL is not a valid URL.");
   }
+  if (parsed.username || parsed.password) {
+    throw new AccessPassAuthError(
+      "Access Pass URL must not include embedded credentials.",
+    );
+  }
   const ok =
     parsed.protocol === "https:" ||
     (parsed.protocol === "http:" && isLocalhost(parsed.hostname));
@@ -131,7 +142,21 @@ function validateAccessBaseUrl(rawUrl: string): string {
       "Access Pass URL must use https (or http only for localhost).",
     );
   }
-  return `${parsed.origin}/v1`;
+  const cleanPath = stripTrailingSlashes(parsed.pathname);
+  const lowerPath = cleanPath.toLowerCase();
+  const accessMarker = "/v1/access/";
+  const accessIdx = lowerPath.indexOf(accessMarker);
+  let basePath: string;
+  if (accessIdx !== -1) {
+    basePath = cleanPath.slice(0, accessIdx + 3);
+  } else if (lowerPath === "/v1" || lowerPath.endsWith("/v1")) {
+    basePath = cleanPath;
+  } else if (cleanPath === "" || cleanPath === "/") {
+    basePath = "/v1";
+  } else {
+    basePath = `${cleanPath}/v1`;
+  }
+  return `${parsed.protocol}//${parsed.host}${basePath}`;
 }
 
 export function defaultPrimitiveConfigDir(
@@ -139,11 +164,11 @@ export function defaultPrimitiveConfigDir(
 ): string {
   const explicit = env[CONFIG_DIR_ENV]?.trim();
   if (explicit) return explicit;
+  const xdg = env.XDG_CONFIG_HOME?.trim();
+  if (xdg) return join(xdg, "primitive");
   if (process.platform === "win32" && env.LOCALAPPDATA?.trim()) {
     return join(env.LOCALAPPDATA.trim(), "primitive");
   }
-  const xdg = env.XDG_CONFIG_HOME?.trim();
-  if (xdg) return join(xdg, "primitive");
   return join(homedir(), ".config", "primitive");
 }
 
@@ -159,9 +184,9 @@ function detectSession(
   if (claude && SESSION_UUID_PATTERN.test(claude)) {
     candidates.push({ runtime: "claude", session: claude });
   }
-  const codex = (env.CODEX_THREAD_ID ?? env.CODEX_SESSION_ID)
-    ?.trim()
-    .toLowerCase();
+  const codex = (
+    env.CODEX_THREAD_ID?.trim() || env.CODEX_SESSION_ID?.trim()
+  )?.toLowerCase();
   if (codex && SESSION_UUID_PATTERN.test(codex)) {
     candidates.push({ runtime: "codex", session: codex });
   }
@@ -186,8 +211,8 @@ function tokenSha256(token: string): string {
 }
 
 function trimWrapperChars(value: string): string {
-  const leading = `"'<>()`;
-  const trailing = `"'<>().,;`;
+  const leading = `"'<>()\`[`;
+  const trailing = `"'<>()\`].,;`;
   let start = 0;
   let end = value.length;
   while (start < end && leading.includes(value[start] ?? "")) start += 1;
@@ -252,16 +277,63 @@ export function parseAccessPassTokenOrUrl(
   );
 }
 
-function readJsonIfPresent(filePath: string): unknown | null {
+function ensurePrivateDir(dirPath: string, stopAtDir?: string): void {
+  mkdirSync(dirPath, { mode: 0o700, recursive: true });
+  if (process.platform === "win32") return;
+  const resolvedStop = stopAtDir ? resolve(stopAtDir) : null;
+  let current = resolve(dirPath);
+  for (;;) {
+    try {
+      const st = lstatSync(current);
+      if (st.isSymbolicLink()) {
+        throw new AccessPassAuthError(
+          `Refusing to use symlinked Access Pass directory at ${current}.`,
+        );
+      }
+      chmodSync(current, 0o700);
+    } catch (error) {
+      if (error instanceof AccessPassAuthError) throw error;
+      break;
+    }
+    if (!resolvedStop || current === resolvedStop) break;
+    const parent = dirname(current);
+    if (parent === current) break;
+    current = parent;
+  }
+}
+
+function readJsonIfPresent(
+  filePath: string,
+  requirePrivate = false,
+): { exists: false } | { exists: true; value: unknown } {
   try {
-    return JSON.parse(readFileSync(filePath, "utf8")) as unknown;
+    const st = lstatSync(filePath);
+    if (st.isSymbolicLink() || !st.isFile()) {
+      throw new AccessPassAuthError(
+        `Refusing to read Access Pass file at ${filePath}: expected a regular file.`,
+      );
+    }
+    if (
+      requirePrivate &&
+      process.platform !== "win32" &&
+      (st.mode & 0o077) !== 0
+    ) {
+      throw new AccessPassAuthError(
+        `Refusing to read Access Pass file at ${filePath}: permissions are too open (expected 0600).`,
+      );
+    }
+    return {
+      exists: true,
+      value: JSON.parse(readFileSync(filePath, "utf8")) as unknown,
+    };
   } catch (error) {
+    if (error instanceof AccessPassAuthError) throw error;
     if (
       error &&
       typeof error === "object" &&
       (error as { code?: unknown }).code === "ENOENT"
     ) {
-      return null;
+      return { exists: false };
     }
     const detail = error instanceof Error ? error.message : String(error);
     throw new AccessPassAuthError(
@@ -270,16 +342,40 @@ function readJsonIfPresent(filePath: string): unknown | null {
   }
 }
 
-function writePrivateJsonAtomic(filePath: string, data: unknown): void {
-  mkdirSync(dirname(filePath), { mode: 0o700, recursive: true });
+function writePrivateJsonAtomic(
+  filePath: string,
+  data: unknown,
+  privateRootDir?: string,
+): void {
+  ensurePrivateDir(dirname(filePath), privateRootDir);
+  try {
+    const existing = lstatSync(filePath);
+    if (existing.isSymbolicLink()) {
+      throw new AccessPassAuthError(
+        `Refusing to overwrite symlinked Access Pass file at ${filePath}.`,
+      );
+    }
+  } catch (error) {
+    if (error instanceof AccessPassAuthError) throw error;
+    if (
+      !(
+        error &&
+        typeof error === "object" &&
+        (error as { code?: unknown }).code === "ENOENT"
+      )
+    ) {
+      throw error;
+    }
+  }
   const tempPath = `${filePath}.${process.pid}.${randomUUID()}.tmp`;
   try {
     writeFileSync(tempPath, `${JSON.stringify(data, null, 2)}\n`, {
+      flag: "wx",
       mode: 0o600,
     });
-    chmodSync(tempPath, 0o600);
+    if (process.platform !== "win32") chmodSync(tempPath, 0o600);
     renameSync(tempPath, filePath);
-    chmodSync(filePath, 0o600);
+    if (process.platform !== "win32") chmodSync(filePath, 0o600);
   } catch (error) {
     rmSync(tempPath, { force: true });
     throw error;
@@ -322,12 +418,17 @@ function parsePassRecord(raw: unknown): StoredAccessPassRecord {
     version: 1,
     auth_method: "agent_pass",
     api_key: raw.api_key,
-    api_base_url: normalizeBaseUrl(raw.api_base_url),
+    api_base_url: validateAccessBaseUrl(normalizeBaseUrl(raw.api_base_url)),
     pass_id: typeof raw.pass_id === "string" ? raw.pass_id : null,
     key_id: typeof raw.key_id === "string" ? raw.key_id : null,
     label:
       typeof raw.label === "string" && raw.label ? raw.label : "Agent Pass",
     mode: typeof raw.mode === "string" && raw.mode ? raw.mode : "read_only",
+    ...(typeof raw.purpose === "string" ? { purpose: raw.purpose } : {}),
+    ...(typeof raw.profile_hint === "string"
+      ? { profile_hint: raw.profile_hint }
+      : {}),
+    ...(typeof raw.mcp_url === "string" ? { mcp_url: raw.mcp_url } : {}),
     expires_at: raw.expires_at,
     slice_summary:
       typeof raw.slice_summary === "string" ? raw.slice_summary : null,
@@ -404,14 +505,13 @@ function resolveSlot(
  * Resolve Primitive credentials with zero configuration for agent sessions.
  *
  * Precedence:
- * 1. Explicit `options.apiKey`
- * 2. `PRIMITIVE_API_KEY` environment variable
- * 3. `PRIMITIVE_AGENT_PASS_PROFILE` (fails closed if missing or expired)
- * 4. `PRIMITIVE_AGENT_PROFILE` connected agent profile (fails closed if missing)
- * 5. Active coding session Access Pass (`CLAUDE_CODE_SESSION_ID` / `CODEX_THREAD_ID` / `CODEX_SESSION_ID`)
- * 6. Default local Access Pass (`<configDir>/agent-passes/default.json`)
+ * 1. Explicit `options.apiKey` (direct caller override, unless conflicting with `options.profile`)
+ * 2. `options.profile` / `PRIMITIVE_AGENT_PASS_PROFILE` (fails closed if missing or expired)
+ * 3. `PRIMITIVE_AGENT_PROFILE` connected agent profile (fails closed if missing)
+ * 4. Active coding session Access Pass (`CLAUDE_CODE_SESSION_ID` / `CODEX_THREAD_ID` / `CODEX_SESSION_ID`) or default local pass (fails closed if expired; takes precedence over ambient `PRIMITIVE_API_KEY`)
+ * 5. `PRIMITIVE_API_KEY` environment variable
  *
- * Never falls back to member OAuth credentials when a bound Access Pass is expired or revoked.
+ * Never falls back to ambient keys or OAuth credentials when a bound Access Pass is expired or revoked.
  */
 export function resolveAccessPassAuth(
   options: ResolveAccessPassOptions = {},
@@ -421,7 +521,13 @@ export function resolveAccessPassAuth(
   const configDir = options.configDir ?? defaultPrimitiveConfigDir(env);
 
   const explicitKey = options.apiKey?.trim();
+  const explicitPassProfile =
+    options.profile?.trim() || env[AGENT_PASS_PROFILE_ENV]?.trim() || undefined;
+
   if (explicitKey) {
+    if (options.profile?.trim()) {
+      throw new AccessPassAuthError("Pass either apiKey or profile, not both.");
+    }
     return {
       apiKey: explicitKey,
       apiBaseUrl: normalizeBaseUrl(
@@ -431,28 +537,15 @@ export function resolveAccessPassAuth(
     };
   }
 
-  const envKey = env.PRIMITIVE_API_KEY?.trim();
-  if (envKey) {
-    return {
-      apiKey: envKey,
-      apiBaseUrl: normalizeBaseUrl(
-        options.apiBaseUrl ?? env.PRIMITIVE_API_BASE_URL,
-      ),
-      source: "env",
-    };
-  }
-
-  const explicitPassProfile =
-    options.profile?.trim() || env[AGENT_PASS_PROFILE_ENV]?.trim() || undefined;
   if (explicitPassProfile) {
     const slot = resolveSlot(configDir, env, explicitPassProfile);
-    const raw = readJsonIfPresent(slot.path);
-    if (!raw) {
+    const loaded = readJsonIfPresent(slot.path, true);
+    if (!loaded.exists) {
       throw new AccessPassAuthError(
         `Access Pass profile "${explicitPassProfile}" is not saved on this machine.`,
       );
     }
-    const record = parsePassRecord(raw);
+    const record = parsePassRecord(loaded.value);
     if (isExpired(record, now)) {
       throw new AccessPassAuthError(
         `Access Pass "${record.label}" for profile "${explicitPassProfile}" has expired or been revoked.`,
@@ -460,8 +553,8 @@ export function resolveAccessPassAuth(
     }
     return {
       apiKey: record.api_key,
-      apiBaseUrl: options.apiBaseUrl
-        ? normalizeBaseUrl(options.apiBaseUrl)
+      apiBaseUrl: options.apiBaseUrl?.trim()
+        ? validateAccessBaseUrl(normalizeBaseUrl(options.apiBaseUrl))
         : record.api_base_url,
       source: "agent-pass",
       pass: toMetadata(record),
@@ -478,7 +571,8 @@ export function resolveAccessPassAuth(
       safe,
       "connection.json",
     );
-    const raw = readJsonIfPresent(profilePath);
+    const loaded = readJsonIfPresent(profilePath, true);
+    const raw = loaded.exists ? loaded.value : null;
     if (
       !isRecord(raw) ||
       typeof raw.api_key !== "string" ||
@@ -499,9 +593,9 @@ export function resolveAccessPassAuth(
   }
 
   const slot = resolveSlot(configDir, env);
-  const raw = readJsonIfPresent(slot.path);
-  if (raw) {
-    const record = parsePassRecord(raw);
+  const loaded = readJsonIfPresent(slot.path, true);
+  if (loaded.exists) {
+    const record = parsePassRecord(loaded.value);
     if (isExpired(record, now)) {
       throw new AccessPassAuthError(
         `The bound Primitive Access Pass "${record.label}" has expired or been revoked. Request a fresh pass and reconnect.`,
@@ -509,11 +603,22 @@ export function resolveAccessPassAuth(
     }
     return {
       apiKey: record.api_key,
-      apiBaseUrl: options.apiBaseUrl
-        ? normalizeBaseUrl(options.apiBaseUrl)
+      apiBaseUrl: options.apiBaseUrl?.trim()
+        ? validateAccessBaseUrl(normalizeBaseUrl(options.apiBaseUrl))
         : record.api_base_url,
       source: "agent-pass",
       pass: toMetadata(record),
+    };
+  }
+
+  const envKey = env.PRIMITIVE_API_KEY?.trim();
+  if (envKey) {
+    return {
+      apiKey: envKey,
+      apiBaseUrl: normalizeBaseUrl(
+        options.apiBaseUrl ?? env.PRIMITIVE_API_BASE_URL,
+      ),
+      source: "env",
     };
   }
 
@@ -547,6 +652,54 @@ export function createClientFromSession(
   });
 }
 
+function deriveSliceSummary(
+  data: Record<string, unknown>,
+  grantSummary: Record<string, unknown> | null,
+): string | null {
+  if (typeof data.slice_summary === "string" && data.slice_summary.trim()) {
+    return data.slice_summary.trim();
+  }
+  const mailScope =
+    grantSummary && isRecord(grantSummary.mail_scope)
+      ? grantSummary.mail_scope
+      : null;
+  if (!mailScope) return null;
+  if (mailScope.kind === "snapshot") {
+    const label =
+      typeof mailScope.snapshot_label === "string" &&
+      mailScope.snapshot_label.trim()
+        ? mailScope.snapshot_label.trim()
+        : "Frozen snapshot";
+    const count =
+      typeof mailScope.snapshot_email_count === "number"
+        ? mailScope.snapshot_email_count
+        : null;
+    return count !== null
+      ? `${label} (${count} ${count === 1 ? "email" : "emails"})`
+      : label;
+  }
+  if (mailScope.kind === "org") {
+    return "Organization mailboxes";
+  }
+  const parts: string[] = [];
+  if (Array.isArray(mailScope.addresses) && mailScope.addresses.length > 0) {
+    const addrs = mailScope.addresses.filter(
+      (a): a is string => typeof a === "string" && a.length > 0,
+    );
+    if (addrs.length > 0) parts.push(addrs.join(", "));
+  }
+  if (Array.isArray(mailScope.domains) && mailScope.domains.length > 0) {
+    const doms = mailScope.domains.filter(
+      (d): d is string => typeof d === "string" && d.length > 0,
+    );
+    if (doms.length > 0) parts.push(`domains: ${doms.join(", ")}`);
+  }
+  if (Array.isArray(mailScope.rules) && mailScope.rules.length > 0) {
+    parts.push(`${mailScope.rules.length} rule(s)`);
+  }
+  return parts.length > 0 ? parts.join("; ") : null;
+}
+
 /**
  * Claim a presigned Primitive Access Pass URL or `pit_v1_` token and return an
  * authenticated {@link PrimitiveClient}. Claim results are cached locally with
@@ -561,31 +714,35 @@ export async function claimAccessPass(
   const env = options.env ?? process.env;
   const now = options.now ?? Date.now;
   const configDir = options.configDir ?? defaultPrimitiveConfigDir(env);
+  const passRootDir = join(configDir, "agent-passes");
   const { token, apiBaseUrl } = parseAccessPassTokenOrUrl(
     tokenOrUrl,
     options.apiBaseUrl,
   );
   const hash = tokenSha256(token);
-  const cachePath = join(configDir, "agent-passes", "claims", `${hash}.json`);
-  const slot = resolveSlot(configDir, env, options.profile);
+  const cachePath = join(passRootDir, "claims", `${hash}.json`);
+  const slot =
+    options.bindToSession === false
+      ? null
+      : resolveSlot(configDir, env, options.profile);
 
-  const cachedRaw = readJsonIfPresent(cachePath);
-  if (cachedRaw) {
+  const cachedLoaded = readJsonIfPresent(cachePath, true);
+  if (cachedLoaded.exists) {
     try {
-      const cached = parsePassRecord(cachedRaw);
+      const cached = parsePassRecord(cachedLoaded.value);
       if (!isExpired(cached, now)) {
-        if (options.bindToSession !== false) {
-          writePrivateJsonAtomic(slot.path, {
-            ...cached,
-            binding: slot.binding,
-          });
+        const effective: StoredAccessPassRecord = slot
+          ? { ...cached, binding: slot.binding }
+          : cached;
+        if (slot) {
+          writePrivateJsonAtomic(slot.path, effective, passRootDir);
         }
         return {
           client: new PrimitiveClient({
-            apiKey: cached.api_key,
-            apiBaseUrl: cached.api_base_url,
+            apiKey: effective.api_key,
+            apiBaseUrl: effective.api_base_url,
           }),
-          pass: toMetadata(cached),
+          pass: toMetadata(effective),
           reused: true,
           preview: null,
           guide: null,
@@ -631,6 +788,7 @@ export async function claimAccessPass(
     );
   }
 
+  const grantSummary = isRecord(data.grant_summary) ? data.grant_summary : null;
   const resolvedApiBaseUrl =
     typeof data.api_base_url === "string" && data.api_base_url.trim()
       ? validateAccessBaseUrl(data.api_base_url.trim())
@@ -641,6 +799,33 @@ export async function claimAccessPass(
       ? data.expires_at
       : new Date(now() + 4 * 60 * 60 * 1000).toISOString();
 
+  const label =
+    grantSummary &&
+    typeof grantSummary.label === "string" &&
+    grantSummary.label.trim()
+      ? grantSummary.label.trim()
+      : typeof data.label === "string" && data.label.trim()
+        ? data.label.trim()
+        : "Agent Pass";
+
+  const mode =
+    grantSummary &&
+    typeof grantSummary.mode === "string" &&
+    grantSummary.mode.trim()
+      ? grantSummary.mode.trim()
+      : typeof data.mode === "string" && data.mode.trim()
+        ? data.mode.trim()
+        : "read_only";
+
+  const purpose =
+    typeof data.purpose === "string" && data.purpose.trim()
+      ? data.purpose.trim()
+      : grantSummary &&
+          typeof grantSummary.purpose === "string" &&
+          grantSummary.purpose.trim()
+        ? grantSummary.purpose.trim()
+        : null;
+
   const record: StoredAccessPassRecord = {
     version: 1,
     auth_method: "agent_pass",
@@ -648,26 +833,26 @@ export async function claimAccessPass(
     api_base_url: resolvedApiBaseUrl,
     pass_id: typeof data.pass_id === "string" ? data.pass_id : null,
     key_id: typeof data.key_id === "string" ? data.key_id : null,
-    label:
-      typeof data.label === "string" && data.label.trim()
-        ? data.label.trim()
-        : "Agent Pass",
-    mode:
-      typeof data.mode === "string" && data.mode.trim()
-        ? data.mode.trim()
-        : "read_only",
+    label,
+    mode,
+    ...(purpose ? { purpose } : {}),
+    ...(typeof data.profile_hint === "string" && data.profile_hint.trim()
+      ? { profile_hint: data.profile_hint.trim() }
+      : {}),
+    ...(typeof data.mcp_url === "string" && data.mcp_url.trim()
+      ? { mcp_url: data.mcp_url.trim() }
+      : {}),
     expires_at: expiresAt,
-    slice_summary:
-      typeof data.slice_summary === "string" ? data.slice_summary : null,
+    slice_summary: deriveSliceSummary(data, grantSummary),
     claimed_at: new Date(now()).toISOString(),
     revoked_at: null,
     token_sha256: hash,
-    binding: slot.binding,
+    binding: slot ? slot.binding : { kind: "default" },
   };
 
-  writePrivateJsonAtomic(cachePath, record);
-  if (options.bindToSession !== false) {
-    writePrivateJsonAtomic(slot.path, record);
+  writePrivateJsonAtomic(cachePath, record, passRootDir);
+  if (slot) {
+    writePrivateJsonAtomic(slot.path, record, passRootDir);
   }
 
   return {
@@ -677,6 +862,7 @@ export async function claimAccessPass(
     }),
     pass: toMetadata(record),
     reused: false,
+    grant_summary: grantSummary,
     preview: data.preview ?? null,
     guide: data.guide ?? null,
   };

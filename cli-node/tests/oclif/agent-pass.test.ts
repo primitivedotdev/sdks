@@ -64,16 +64,21 @@ describe("agent pass helpers and fail-closed auth resolution", () => {
     });
 
     const fromSnippet = parseAccessPassInput(
-      `Connect using: primitive connect https://api.primitive.dev/v1/access/${SAMPLE_TOKEN}\n`,
+      `Connect using: \`https://www.primitive.dev/api/v1/access/${SAMPLE_TOKEN}\`\n`,
     );
     expect(fromSnippet.token).toBe(SAMPLE_TOKEN);
-    expect(fromSnippet.apiBaseUrl).toBe("https://api.primitive.dev/v1");
+    expect(fromSnippet.apiBaseUrl).toBe("https://www.primitive.dev/api/v1");
 
     const fromBare = parseAccessPassInput(SAMPLE_TOKEN);
     expect(fromBare.token).toBe(SAMPLE_TOKEN);
 
     expect(() =>
       parseAccessPassInput(`http://example.com/v1/access/${SAMPLE_TOKEN}`),
+    ).toThrow(AgentPassAuthError);
+    expect(() =>
+      parseAccessPassInput(
+        `https://user:pass@api.primitive.dev/v1/access/${SAMPLE_TOKEN}`,
+      ),
     ).toThrow(AgentPassAuthError);
   });
 
@@ -110,7 +115,12 @@ describe("agent pass helpers and fail-closed auth resolution", () => {
     expect(resolved.agentPass?.label).toBe("Invoices Q1");
     expect("api_key" in (resolved.agentPass ?? {})).toBe(false);
 
-    // Once expired, resolution MUST fail closed rather than falling back to OAuth.
+    // Active session pass MUST NOT silently escalate to ambient PRIMITIVE_API_KEY.
+    expect(() =>
+      resolveCliAuth({ configDir, env, apiKey: "prim_ambient_other_key" }),
+    ).toThrow(AgentPassAuthError);
+
+    // Once expired, resolution MUST fail closed rather than falling back to OAuth or ambient key.
     const expired = makeStoredPass({
       expires_at: new Date(Date.now() - 1000).toISOString(),
     });
@@ -118,6 +128,9 @@ describe("agent pass helpers and fail-closed auth resolution", () => {
     expect(() => resolveCliAuth({ configDir, env })).toThrow(
       AgentPassAuthError,
     );
+    expect(() =>
+      resolveCliAuth({ configDir, env, apiKey: "prim_ambient_other_key" }),
+    ).toThrow(AgentPassAuthError);
 
     // After local delete, OAuth works again for non-bound sessions.
     deleteAgentPass({
@@ -167,13 +180,34 @@ describe("agent pass helpers and fail-closed auth resolution", () => {
           JSON.stringify({
             data: {
               api_key: "pm_live_claimed_key_999",
-              pass_id: "pass_999",
               key_id: "key_999",
-              label: "Inbox triage",
-              mode: "read_and_draft",
+              key_prefix: "pm_live_clai",
+              org_id: "org_999",
+              api_base_url: "https://api.primitive.dev/v1",
+              mcp_url: "https://www.primitive.dev/mcp",
+              profile_hint: "inbox-triage",
+              purpose: "Draft replies for urgent emails",
               expires_at: new Date(Date.now() + 7200_000).toISOString(),
-              slice_summary: "Needs reply (5 emails)",
+              grant_summary: {
+                mode: "read_and_draft",
+                label: "Inbox triage",
+                purpose: "Draft replies for urgent emails",
+                permissions: ["mail:read", "mail.draft:reply"],
+                mail_scope: {
+                  kind: "snapshot",
+                  addresses: [],
+                  domains: [],
+                  rules: ["snap_1"],
+                  snapshot_id: "snap_1",
+                  snapshot_label: "Needs reply",
+                  snapshot_email_count: 5,
+                },
+                can: ["Read mail"],
+                cannot: ["Send mail"],
+                rate_limit_per_minute: 60,
+              },
               guide: "Use GET /v1/emails and POST /v1/emails/:id/drafts",
+              preview: { total_matched: 5, recent_emails: [] },
             },
           }),
           { status: 200, headers: { "content-type": "application/json" } },
@@ -191,7 +225,12 @@ describe("agent pass helpers and fail-closed auth resolution", () => {
       fetch: mockFetch,
     });
     expect(claimed.api_key).toBe("pm_live_claimed_key_999");
+    expect(claimed.label).toBe("Inbox triage");
     expect(claimed.mode).toBe("read_and_draft");
+    expect(claimed.slice_summary).toBe("Needs reply (5 emails)");
+    expect(claimed.purpose).toBe("Draft replies for urgent emails");
+    expect(claimed.profile_hint).toBe("inbox-triage");
+    expect(claimed.mcp_url).toBe("https://www.primitive.dev/mcp");
 
     const revoked = await revokeAccessPassRemote({
       apiKey: claimed.api_key,
@@ -200,5 +239,22 @@ describe("agent pass helpers and fail-closed auth resolution", () => {
     });
     expect(revoked).toEqual({ revoked: true, alreadyRevoked: false });
     expect(calls[1]?.auth).toBe("Bearer pm_live_claimed_key_999");
+
+    // 403 and 404 must fail closed instead of pretending revocation succeeded.
+    for (const status of [403, 404]) {
+      await expect(
+        revokeAccessPassRemote({
+          apiKey: claimed.api_key,
+          apiBaseUrl: claimed.api_base_url,
+          fetch: async () =>
+            new Response(
+              JSON.stringify({
+                error: { message: "Forbidden", code: "forbidden" },
+              }),
+              { status },
+            ),
+        }),
+      ).rejects.toThrow(AgentPassAuthError);
+    }
   });
 });
