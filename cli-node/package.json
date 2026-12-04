@@ -181,6 +181,12 @@
       },
       "agent:runtime": {
         "description": "One private line in the AGENT_RUNTIME address note saying where an agent runs and what it is, such as `Claude Code on my-laptop in app`. Use set to write it (a default is computed when --value is omitted) and get to read it; offer it to the owner before writing."
+      },
+      "activity": {
+        "description": "Record and inspect verified mail activity events and shared agent work logs. Use `primitive activity log`, `update`, `timeline`, `list`, and `agents`."
+      },
+      "skill": {
+        "description": "Fetch, verify, and install the live Primitive skill tailored to your credential's permissions, entitlements, and policies. Use `primitive skill` to print SKILL.md and `primitive skill install` to write it into local agent directories."
       }
     },
     "topicSeparator": " "
