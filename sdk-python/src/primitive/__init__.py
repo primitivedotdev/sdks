@@ -1,3 +1,17 @@
+from .access_pass import (
+    AGENT_PASS_PROFILE_ENV,
+    AGENT_PROFILE_ENV,
+    CONFIG_DIR_ENV,
+    AccessPassAuthError,
+    AccessPassMetadata,
+    ClaimedAccessPass,
+    ResolvedAccessPassAuth,
+    claim_access_pass,
+    create_client_from_session,
+    default_primitive_config_dir,
+    parse_access_pass_token_or_url,
+    resolve_access_pass_auth,
+)
 from .client import (
     PrimitiveAPIError,
     PrimitiveClient,
@@ -210,6 +224,18 @@ from .x402 import (
 )
 
 __all__ = [
+    "AGENT_PASS_PROFILE_ENV",
+    "AGENT_PROFILE_ENV",
+    "CONFIG_DIR_ENV",
+    "AccessPassAuthError",
+    "AccessPassMetadata",
+    "ClaimedAccessPass",
+    "ResolvedAccessPassAuth",
+    "claim_access_pass",
+    "create_client_from_session",
+    "default_primitive_config_dir",
+    "parse_access_pass_token_or_url",
+    "resolve_access_pass_auth",
     "DeliveryExpired",
     "EventContext",
     "EventListener",

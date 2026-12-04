@@ -1,5 +1,6 @@
 import { Errors } from "@oclif/core";
 import { PrimitiveApiClient } from "@primitivedotdev/api-core";
+import { AGENT_PASS_PROFILE_ENV, loadActiveAgentPass } from "./agent-pass.js";
 import {
   acquireCliCredentialsLock,
   cliAccessTokenExpiresAt,
@@ -100,9 +101,23 @@ export function resolveCliApiRequestConfig(params: {
   apiBaseUrl?: string;
   env?: Env;
 }): ResolvedCliApiRequestConfig {
-  if ((params.env ?? process.env)[AGENT_PROFILE_ENV]?.trim()) {
-    // A selected profile supplies its own trusted origin. Ambient environments
-    // and headers belong to the default login, including malformed settings.
+  const env = params.env ?? process.env;
+  if (env[AGENT_PROFILE_ENV]?.trim() || env[AGENT_PASS_PROFILE_ENV]?.trim()) {
+    // A selected profile or Access Pass supplies its own trusted origin.
+    // Ambient environments and headers belong to the default login.
+    const auth = resolveCliAuth(params);
+    return {
+      apiBaseUrl: auth.apiBaseUrl,
+      resolvedApiBaseUrl: auth.apiBaseUrl,
+      baseUrlOverridden: params.apiBaseUrl !== undefined,
+      environmentName: null,
+    };
+  }
+  const activePass = loadActiveAgentPass({
+    configDir: params.configDir,
+    env,
+  });
+  if (activePass) {
     const auth = resolveCliAuth(params);
     return {
       apiBaseUrl: auth.apiBaseUrl,
@@ -373,9 +388,12 @@ export async function createAuthenticatedCliApiClient(params: {
     apiClient: new PrimitiveApiClient({
       apiKey: auth.apiKey,
       apiBaseUrl: auth.apiBaseUrl,
-      // A connected profile is bound to its trusted claim origin; ambient
-      // request-header configuration is not part of that private profile.
-      headers: auth.connectedAgent ? undefined : requestConfig.headers,
+      // A connected profile or Access Pass is bound to its trusted claim origin;
+      // ambient request-header configuration is not part of that private binding.
+      headers:
+        auth.connectedAgent || auth.agentPass
+          ? undefined
+          : requestConfig.headers,
     }),
     auth,
     baseUrlOverridden: requestConfig.baseUrlOverridden,

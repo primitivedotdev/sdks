@@ -13,6 +13,23 @@
  * @packageDocumentation
  */
 
+export {
+  AccessPassAuthError,
+  type AccessPassBinding,
+  type AccessPassMetadata,
+  AGENT_PASS_PROFILE_ENV,
+  AGENT_PROFILE_ENV,
+  type ClaimAccessPassOptions,
+  type ClaimedAccessPassResult,
+  CONFIG_DIR_ENV,
+  claimAccessPass,
+  createClientFromSession,
+  defaultPrimitiveConfigDir,
+  parseAccessPassTokenOrUrl,
+  type ResolveAccessPassOptions,
+  type ResolvedAccessPassAuth,
+  resolveAccessPassAuth,
+} from "./access-pass.js";
 // Agent-account surface: the `client.agent` methods are reachable from the
 // root client, so their request/response types belong at the root too (the
 // `AgentResource` itself lives behind the `/api` subpath via the generated
@@ -94,12 +111,15 @@ export {
   type X402SpendPolicy,
 } from "./x402/index.js";
 
+import { claimAccessPass, createClientFromSession } from "./access-pass.js";
 import { client } from "./api/index.js";
 import { receive } from "./webhook/index.js";
 import { createX402Client } from "./x402/index.js";
 
 const primitive = {
+  claim: claimAccessPass,
   client,
+  fromSession: createClientFromSession,
   receive,
   /** Construct an x402 payments client. See `X402Client`. */
   x402: createX402Client,

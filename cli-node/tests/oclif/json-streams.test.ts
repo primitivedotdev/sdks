@@ -192,6 +192,7 @@ const jsonCommandIds = Object.entries(COMMANDS)
 const FAILURE_ARGV: Record<string, string[]> = {
   "agent-connections:claim-agent-connection": ["--status", "--json"],
   "agent:connect": ["--status", "--json"],
+  connect: ["invalid-pass", "--json"],
   wait: ["--json", "--timeout", "1"],
 };
 
