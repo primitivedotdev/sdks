@@ -373,9 +373,12 @@ export async function createAuthenticatedCliApiClient(params: {
     apiClient: new PrimitiveApiClient({
       apiKey: auth.apiKey,
       apiBaseUrl: auth.apiBaseUrl,
-      // A connected profile is bound to its trusted claim origin; ambient
-      // request-header configuration is not part of that private profile.
-      headers: auth.connectedAgent ? undefined : requestConfig.headers,
+      // A connected profile or Access Pass is bound to its trusted claim origin;
+      // ambient request-header configuration is not part of that private binding.
+      headers:
+        auth.connectedAgent || auth.agentPass
+          ? undefined
+          : requestConfig.headers,
     }),
     auth,
     baseUrlOverridden: requestConfig.baseUrlOverridden,

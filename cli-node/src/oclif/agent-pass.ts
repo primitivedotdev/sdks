@@ -1,0 +1,550 @@
+import { createHash, randomUUID } from "node:crypto";
+import {
+  chmodSync,
+  mkdirSync,
+  readFileSync,
+  renameSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
+import { dirname, join } from "node:path";
+import { DEFAULT_API_BASE_URL } from "@primitivedotdev/api-core";
+import { detectRuntimeSession } from "./runtime-session.js";
+
+export const AGENT_PASS_PROFILE_ENV = "PRIMITIVE_AGENT_PASS_PROFILE";
+
+const AGENT_PASS_DIR = "agent-passes";
+const PROFILE_NAME_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._-]{0,62}$/;
+const TOKEN_PATTERN = /\b(pit_v1_[A-Za-z0-9_-]{16,256})\b/;
+const URL_WITH_TOKEN_PATTERN =
+  /https?:\/\/[^\s"'<>]+?\/v1\/access\/(pit_v1_[A-Za-z0-9_-]{16,256})(?:[/?#][^\s"'<>]*)?/i;
+
+export class AgentPassAuthError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "AgentPassAuthError";
+  }
+}
+
+export type AgentPassBinding =
+  | { kind: "session"; runtime: string; session: string }
+  | { kind: "profile"; profile: string }
+  | { kind: "default" };
+
+export type StoredAgentPass = {
+  version: 1;
+  auth_method: "agent_pass";
+  api_key: string;
+  api_base_url: string;
+  pass_id: string | null;
+  key_id: string | null;
+  label: string;
+  mode: string;
+  expires_at: string;
+  slice_summary: string | null;
+  claimed_at: string;
+  revoked_at: string | null;
+  token_sha256: string;
+  binding: AgentPassBinding;
+};
+
+export type AgentPassMetadata = Omit<StoredAgentPass, "api_key">;
+
+export type ClaimAccessPassResponse = {
+  api_key: string;
+  api_base_url: string;
+  pass_id: string | null;
+  key_id: string | null;
+  label: string;
+  mode: string;
+  expires_at: string;
+  slice_summary: string | null;
+  preview: unknown;
+  guide: unknown;
+};
+
+type Env = Record<string, string | undefined>;
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return value !== null && typeof value === "object" && !Array.isArray(value);
+}
+
+function normalizeBaseUrl(raw: string | undefined): string {
+  const trimmed = raw?.trim();
+  if (!trimmed) return DEFAULT_API_BASE_URL;
+  return trimmed.replace(/\/+$/, "");
+}
+
+function isLocalhostHostname(hostname: string): boolean {
+  return (
+    hostname === "localhost" ||
+    hostname === "127.0.0.1" ||
+    hostname === "[::1]" ||
+    hostname === "::1"
+  );
+}
+
+function validateAccessBaseUrl(rawUrl: string): string {
+  let parsed: URL;
+  try {
+    parsed = new URL(rawUrl);
+  } catch {
+    throw new AgentPassAuthError(
+      "Access Pass URL is not a valid URL. Paste the full presigned access URL or pit_v1_ token.",
+    );
+  }
+  const isHttps = parsed.protocol === "https:";
+  const isLocalHttp =
+    parsed.protocol === "http:" && isLocalhostHostname(parsed.hostname);
+  if (!isHttps && !isLocalHttp) {
+    throw new AgentPassAuthError(
+      "Access Pass URL must use https (or http only for localhost).",
+    );
+  }
+  return `${parsed.origin}/v1`;
+}
+
+export function validateAgentPassProfileName(profile: string): string {
+  const trimmed = profile.trim();
+  if (!PROFILE_NAME_PATTERN.test(trimmed)) {
+    throw new AgentPassAuthError(
+      "Profile name must start with a letter or number and contain only letters, numbers, dots, underscores, or hyphens (at most 63 characters).",
+    );
+  }
+  return trimmed;
+}
+
+export function agentPassTokenSha256(token: string): string {
+  return createHash("sha256").update(token).digest("hex");
+}
+
+export function parseAccessPassInput(
+  rawInput: string,
+  explicitApiBaseUrl?: string,
+): { token: string; apiBaseUrl: string } {
+  const trimmed = rawInput.trim();
+  if (!trimmed) {
+    throw new AgentPassAuthError(
+      "No Access Pass URL or pit_v1_ token was provided. Pass it as an argument or pipe it on stdin.",
+    );
+  }
+
+  const urlMatch = URL_WITH_TOKEN_PATTERN.exec(trimmed);
+  if (urlMatch?.[1]) {
+    const inferredBaseUrl = validateAccessBaseUrl(urlMatch[0]);
+    const apiBaseUrl = explicitApiBaseUrl?.trim()
+      ? validateAccessBaseUrl(normalizeBaseUrl(explicitApiBaseUrl))
+      : inferredBaseUrl;
+    return { token: urlMatch[1], apiBaseUrl };
+  }
+
+  const tokenMatch = TOKEN_PATTERN.exec(trimmed);
+  if (tokenMatch?.[1]) {
+    const apiBaseUrl = explicitApiBaseUrl?.trim()
+      ? validateAccessBaseUrl(normalizeBaseUrl(explicitApiBaseUrl))
+      : DEFAULT_API_BASE_URL;
+    return { token: tokenMatch[1], apiBaseUrl };
+  }
+
+  throw new AgentPassAuthError(
+    "Could not find a valid Primitive Access Pass URL or pit_v1_ token in the input.",
+  );
+}
+
+export function agentPassMetadata(pass: StoredAgentPass): AgentPassMetadata {
+  const { api_key: _redacted, ...meta } = pass;
+  return meta;
+}
+
+export function agentPassRootDir(configDir: string): string {
+  return join(configDir, AGENT_PASS_DIR);
+}
+
+export function agentPassClaimCachePath(
+  configDir: string,
+  tokenHash: string,
+): string {
+  return join(agentPassRootDir(configDir), "claims", `${tokenHash}.json`);
+}
+
+export function resolveAgentPassSlot(params: {
+  configDir: string;
+  profile?: string;
+  env?: Env;
+}): { path: string; binding: AgentPassBinding } {
+  const env = params.env ?? process.env;
+  const profileName =
+    params.profile?.trim() || env[AGENT_PASS_PROFILE_ENV]?.trim() || undefined;
+  if (profileName) {
+    const safe = validateAgentPassProfileName(profileName);
+    return {
+      path: join(
+        agentPassRootDir(params.configDir),
+        "profiles",
+        `${safe}.json`,
+      ),
+      binding: { kind: "profile", profile: safe },
+    };
+  }
+
+  const detected = detectRuntimeSession(env);
+  if (detected.kind === "ambiguous") {
+    throw new AgentPassAuthError(
+      `Multiple coding agent sessions were detected in this environment (${detected.candidates.map((c) => `${c.variable}=${c.session}`).join(", ")}). Pass --profile <name> or set ${AGENT_PASS_PROFILE_ENV} to bind an Access Pass explicitly.`,
+    );
+  }
+  if (detected.kind === "detected") {
+    return {
+      path: join(
+        agentPassRootDir(params.configDir),
+        "sessions",
+        `${detected.runtime}-${detected.session}.json`,
+      ),
+      binding: {
+        kind: "session",
+        runtime: detected.runtime,
+        session: detected.session,
+      },
+    };
+  }
+
+  return {
+    path: join(agentPassRootDir(params.configDir), "default.json"),
+    binding: { kind: "default" },
+  };
+}
+
+function writePrivateJsonAtomic(filePath: string, data: unknown): void {
+  const dir = dirname(filePath);
+  mkdirSync(dir, { mode: 0o700, recursive: true });
+  const tempPath = `${filePath}.${process.pid}.${randomUUID()}.tmp`;
+  try {
+    writeFileSync(tempPath, `${JSON.stringify(data, null, 2)}\n`, {
+      mode: 0o600,
+    });
+    chmodSync(tempPath, 0o600);
+    renameSync(tempPath, filePath);
+    chmodSync(filePath, 0o600);
+  } catch (error) {
+    rmSync(tempPath, { force: true });
+    throw error;
+  }
+}
+
+function parseStoredAgentPass(raw: unknown): StoredAgentPass {
+  if (!isRecord(raw) || raw.version !== 1 || raw.auth_method !== "agent_pass") {
+    throw new AgentPassAuthError(
+      "Saved Access Pass file is malformed. Run `primitive disconnect --local-only` and reconnect with a fresh pass.",
+    );
+  }
+  if (typeof raw.api_key !== "string" || raw.api_key.trim().length === 0) {
+    throw new AgentPassAuthError(
+      "Saved Access Pass file is missing its credential. Run `primitive disconnect --local-only` and reconnect.",
+    );
+  }
+  if (
+    typeof raw.api_base_url !== "string" ||
+    raw.api_base_url.trim().length === 0
+  ) {
+    throw new AgentPassAuthError(
+      "Saved Access Pass file is missing api_base_url. Run `primitive disconnect --local-only` and reconnect.",
+    );
+  }
+  if (
+    typeof raw.expires_at !== "string" ||
+    Number.isNaN(Date.parse(raw.expires_at))
+  ) {
+    throw new AgentPassAuthError(
+      "Saved Access Pass file has an invalid expires_at timestamp. Run `primitive disconnect --local-only` and reconnect.",
+    );
+  }
+  const bindingRaw = isRecord(raw.binding) ? raw.binding : null;
+  let binding: AgentPassBinding = { kind: "default" };
+  if (
+    bindingRaw?.kind === "session" &&
+    typeof bindingRaw.runtime === "string" &&
+    typeof bindingRaw.session === "string"
+  ) {
+    binding = {
+      kind: "session",
+      runtime: bindingRaw.runtime,
+      session: bindingRaw.session,
+    };
+  } else if (
+    bindingRaw?.kind === "profile" &&
+    typeof bindingRaw.profile === "string"
+  ) {
+    binding = { kind: "profile", profile: bindingRaw.profile };
+  }
+
+  return {
+    version: 1,
+    auth_method: "agent_pass",
+    api_key: raw.api_key,
+    api_base_url: normalizeBaseUrl(raw.api_base_url),
+    pass_id: typeof raw.pass_id === "string" ? raw.pass_id : null,
+    key_id: typeof raw.key_id === "string" ? raw.key_id : null,
+    label:
+      typeof raw.label === "string" && raw.label ? raw.label : "Agent Pass",
+    mode: typeof raw.mode === "string" && raw.mode ? raw.mode : "read_only",
+    expires_at: raw.expires_at,
+    slice_summary:
+      typeof raw.slice_summary === "string" ? raw.slice_summary : null,
+    claimed_at:
+      typeof raw.claimed_at === "string"
+        ? raw.claimed_at
+        : new Date().toISOString(),
+    revoked_at: typeof raw.revoked_at === "string" ? raw.revoked_at : null,
+    token_sha256: typeof raw.token_sha256 === "string" ? raw.token_sha256 : "",
+    binding,
+  };
+}
+
+function readAgentPassFile(filePath: string): StoredAgentPass | null {
+  let rawText: string;
+  try {
+    rawText = readFileSync(filePath, "utf8");
+  } catch (error) {
+    if (
+      error &&
+      typeof error === "object" &&
+      (error as { code?: unknown }).code === "ENOENT"
+    ) {
+      return null;
+    }
+    const detail = error instanceof Error ? error.message : String(error);
+    throw new AgentPassAuthError(`Could not read saved Access Pass: ${detail}`);
+  }
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(rawText);
+  } catch {
+    throw new AgentPassAuthError(
+      "Saved Access Pass file is not valid JSON. Run `primitive disconnect --local-only` and reconnect.",
+    );
+  }
+  return parseStoredAgentPass(parsed);
+}
+
+export function isAgentPassExpired(
+  pass: Pick<StoredAgentPass, "expires_at" | "revoked_at">,
+  now: () => number = Date.now,
+): boolean {
+  if (pass.revoked_at) return true;
+  return Date.parse(pass.expires_at) <= now();
+}
+
+export function saveAgentPass(params: {
+  configDir: string;
+  pass: StoredAgentPass;
+  slotPath: string;
+}): void {
+  writePrivateJsonAtomic(params.slotPath, params.pass);
+  if (params.pass.token_sha256) {
+    const cachePath = agentPassClaimCachePath(
+      params.configDir,
+      params.pass.token_sha256,
+    );
+    writePrivateJsonAtomic(cachePath, params.pass);
+  }
+}
+
+export function loadCachedAgentPassByToken(params: {
+  configDir: string;
+  token: string;
+  now?: () => number;
+}): StoredAgentPass | null {
+  const hash = agentPassTokenSha256(params.token);
+  const cachePath = agentPassClaimCachePath(params.configDir, hash);
+  try {
+    const cached = readAgentPassFile(cachePath);
+    if (!cached || isAgentPassExpired(cached, params.now)) return null;
+    return cached;
+  } catch {
+    return null;
+  }
+}
+
+export function loadActiveAgentPass(params: {
+  configDir: string;
+  profile?: string;
+  env?: Env;
+  now?: () => number;
+}): { pass: StoredAgentPass; path: string } | null {
+  const env = params.env ?? process.env;
+  const explicitProfile =
+    params.profile?.trim() || env[AGENT_PASS_PROFILE_ENV]?.trim() || undefined;
+  const slot = resolveAgentPassSlot({
+    configDir: params.configDir,
+    profile: explicitProfile,
+    env,
+  });
+  const pass = readAgentPassFile(slot.path);
+  if (!pass) {
+    if (explicitProfile) {
+      throw new AgentPassAuthError(
+        `Access Pass profile "${explicitProfile}" selected by ${AGENT_PASS_PROFILE_ENV} is not saved on this machine. Run \`primitive connect --profile ${explicitProfile} <url>\` or unset ${AGENT_PASS_PROFILE_ENV}.`,
+      );
+    }
+    return null;
+  }
+  if (isAgentPassExpired(pass, params.now)) {
+    const scopeHint =
+      slot.binding.kind === "session"
+        ? "this session"
+        : slot.binding.kind === "profile"
+          ? `profile "${slot.binding.profile}"`
+          : "this machine";
+    throw new AgentPassAuthError(
+      `The Primitive Access Pass bound to ${scopeHint} (${pass.label}) has ${pass.revoked_at ? "been revoked" : `expired at ${pass.expires_at}`}. Refusing to fall back to any other login. Request a fresh Access Pass and run \`primitive connect <url>\`, or run \`primitive disconnect --local-only\` to clear the binding.`,
+    );
+  }
+  return { pass, path: slot.path };
+}
+
+export function deleteAgentPass(params: {
+  configDir: string;
+  slotPath: string;
+  tokenSha256?: string;
+}): void {
+  rmSync(params.slotPath, { force: true });
+  if (params.tokenSha256) {
+    rmSync(agentPassClaimCachePath(params.configDir, params.tokenSha256), {
+      force: true,
+    });
+  }
+}
+
+function extractErrorMessage(payload: unknown, status: number): string {
+  if (isRecord(payload)) {
+    const inner = isRecord(payload.error) ? payload.error : payload;
+    const message =
+      typeof inner.message === "string"
+        ? inner.message
+        : typeof payload.message === "string"
+          ? payload.message
+          : null;
+    const code = typeof inner.code === "string" ? inner.code : null;
+    if (message && code) return `${message} (${code}, HTTP ${status})`;
+    if (message) return `${message} (HTTP ${status})`;
+    if (code) return `${code} (HTTP ${status})`;
+  }
+  return `Request failed with HTTP ${status}`;
+}
+
+export async function claimAccessPassRemote(params: {
+  token: string;
+  apiBaseUrl: string;
+  fetch?: typeof fetch;
+}): Promise<ClaimAccessPassResponse> {
+  const fetchImpl = params.fetch ?? fetch;
+  const endpoint = `${normalizeBaseUrl(params.apiBaseUrl)}/access/claim`;
+  let response: Response;
+  try {
+    response = await fetchImpl(endpoint, {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        accept: "application/json",
+      },
+      body: JSON.stringify({ token: params.token }),
+    });
+  } catch (error) {
+    const detail = error instanceof Error ? error.message : String(error);
+    throw new AgentPassAuthError(
+      `Could not reach Primitive to claim the Access Pass: ${detail}`,
+    );
+  }
+
+  const payload = await response.json().catch(() => null);
+  if (!response.ok) {
+    throw new AgentPassAuthError(
+      `Could not claim Access Pass: ${extractErrorMessage(payload, response.status)}`,
+    );
+  }
+
+  const data =
+    isRecord(payload) && isRecord(payload.data) ? payload.data : payload;
+  if (!isRecord(data) || typeof data.api_key !== "string" || !data.api_key) {
+    throw new AgentPassAuthError(
+      "Primitive returned an unexpected Access Pass claim response.",
+    );
+  }
+
+  const expiresAt =
+    typeof data.expires_at === "string" &&
+    !Number.isNaN(Date.parse(data.expires_at))
+      ? data.expires_at
+      : new Date(Date.now() + 4 * 60 * 60 * 1000).toISOString();
+
+  const resolvedApiBaseUrl =
+    typeof data.api_base_url === "string" && data.api_base_url.trim()
+      ? validateAccessBaseUrl(data.api_base_url.trim())
+      : normalizeBaseUrl(params.apiBaseUrl);
+
+  return {
+    api_key: data.api_key,
+    api_base_url: resolvedApiBaseUrl,
+    pass_id:
+      typeof data.pass_id === "string"
+        ? data.pass_id
+        : typeof data.invitation_id === "string"
+          ? data.invitation_id
+          : null,
+    key_id: typeof data.key_id === "string" ? data.key_id : null,
+    label:
+      typeof data.label === "string" && data.label.trim()
+        ? data.label.trim()
+        : typeof data.name === "string" && data.name.trim()
+          ? data.name.trim()
+          : "Agent Pass",
+    mode:
+      typeof data.mode === "string" && data.mode.trim()
+        ? data.mode.trim()
+        : "read_only",
+    expires_at: expiresAt,
+    slice_summary:
+      typeof data.slice_summary === "string" ? data.slice_summary : null,
+    preview: data.preview ?? null,
+    guide: data.guide ?? null,
+  };
+}
+
+export async function revokeAccessPassRemote(params: {
+  apiKey: string;
+  apiBaseUrl: string;
+  fetch?: typeof fetch;
+}): Promise<{ revoked: boolean; alreadyRevoked: boolean }> {
+  const fetchImpl = params.fetch ?? fetch;
+  const endpoint = `${normalizeBaseUrl(params.apiBaseUrl)}/keys/me/revoke`;
+  let response: Response;
+  try {
+    response = await fetchImpl(endpoint, {
+      method: "POST",
+      headers: {
+        authorization: `Bearer ${params.apiKey}`,
+        accept: "application/json",
+      },
+    });
+  } catch (error) {
+    const detail = error instanceof Error ? error.message : String(error);
+    throw new AgentPassAuthError(
+      `Could not reach Primitive to revoke the Access Pass: ${detail}`,
+    );
+  }
+
+  if (response.ok) {
+    return { revoked: true, alreadyRevoked: false };
+  }
+  if (
+    response.status === 401 ||
+    response.status === 403 ||
+    response.status === 404
+  ) {
+    return { revoked: true, alreadyRevoked: true };
+  }
+  const payload = await response.json().catch(() => null);
+  throw new AgentPassAuthError(
+    `Could not revoke Access Pass: ${extractErrorMessage(payload, response.status)}`,
+  );
+}

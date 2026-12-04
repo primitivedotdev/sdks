@@ -11,6 +11,13 @@ import {
 import { join } from "node:path";
 import type { AgentSignupVerifyResult } from "@primitivedotdev/api-core";
 import { DEFAULT_API_BASE_URL } from "@primitivedotdev/api-core";
+import {
+  AGENT_PASS_PROFILE_ENV,
+  AgentPassAuthError,
+  type AgentPassMetadata,
+  agentPassMetadata,
+  loadActiveAgentPass,
+} from "./agent-pass.js";
 import { deleteChatState } from "./chat-state.js";
 import {
   AGENT_PROFILE_ENV,
@@ -52,9 +59,15 @@ export type StoredCliCredentials = {
 export type ResolvedCliAuth = {
   apiKey: string | undefined;
   apiBaseUrl: string;
-  source: "flag-or-env" | "stored" | "connected-profile" | "none";
+  source:
+    | "flag-or-env"
+    | "stored"
+    | "connected-profile"
+    | "agent-pass"
+    | "none";
   credentials: StoredCliCredentials | null;
   connectedAgent?: ConnectedAgentIdentity;
+  agentPass?: AgentPassMetadata;
 };
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -557,12 +570,54 @@ export function resolveCliAuth(params: {
     };
   }
 
+  const env = params.env ?? process.env;
+  const passProfile = env[AGENT_PASS_PROFILE_ENV]?.trim() || undefined;
+  if (passProfile !== undefined) {
+    const activePass = loadActiveAgentPass({
+      configDir: params.configDir,
+      profile: passProfile,
+      env,
+    });
+    if (activePass) {
+      if (
+        (apiKey && apiKey !== activePass.pass.api_key) ||
+        (params.apiBaseUrl !== undefined &&
+          apiBaseUrl !== activePass.pass.api_base_url)
+      ) {
+        throw new AgentPassAuthError(
+          `An explicit API key or API origin conflicts with Access Pass profile ${passProfile} selected by ${AGENT_PASS_PROFILE_ENV}; drop the override or unset ${AGENT_PASS_PROFILE_ENV}.`,
+        );
+      }
+      return {
+        apiKey: activePass.pass.api_key,
+        apiBaseUrl: activePass.pass.api_base_url,
+        credentials: null,
+        agentPass: agentPassMetadata(activePass.pass),
+        source: "agent-pass",
+      };
+    }
+  }
+
   if (apiKey) {
     return {
       apiKey,
       apiBaseUrl,
       credentials: null,
       source: "flag-or-env",
+    };
+  }
+
+  const activePass = loadActiveAgentPass({
+    configDir: params.configDir,
+    env,
+  });
+  if (activePass) {
+    return {
+      apiKey: activePass.pass.api_key,
+      apiBaseUrl: activePass.pass.api_base_url,
+      credentials: null,
+      agentPass: agentPassMetadata(activePass.pass),
+      source: "agent-pass",
     };
   }
 

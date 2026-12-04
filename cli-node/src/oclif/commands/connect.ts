@@ -1,0 +1,187 @@
+import { Args, Command, Errors, Flags } from "@oclif/core";
+import {
+  AGENT_PASS_PROFILE_ENV,
+  AgentPassAuthError,
+  agentPassMetadata,
+  agentPassTokenSha256,
+  claimAccessPassRemote,
+  loadCachedAgentPassByToken,
+  parseAccessPassInput,
+  resolveAgentPassSlot,
+  type StoredAgentPass,
+  saveAgentPass,
+} from "../agent-pass.js";
+
+async function readStdinText(): Promise<string> {
+  if (process.stdin.isTTY) return "";
+  const chunks: Buffer[] = [];
+  for await (const chunk of process.stdin) {
+    chunks.push(typeof chunk === "string" ? Buffer.from(chunk) : chunk);
+  }
+  return Buffer.concat(chunks).toString("utf8");
+}
+
+function formatBinding(pass: StoredAgentPass): string {
+  if (pass.binding.kind === "session") {
+    return `${pass.binding.runtime} session ${pass.binding.session}`;
+  }
+  if (pass.binding.kind === "profile") {
+    return `profile ${pass.binding.profile} (select with ${AGENT_PASS_PROFILE_ENV}=${pass.binding.profile})`;
+  }
+  return "default local pass binding";
+}
+
+export default class ConnectCommand extends Command {
+  static summary = "Claim a Primitive Access Pass for this agent session";
+
+  static description =
+    "Claim a presigned Primitive Access Pass URL or pit_v1_ token, save the scoped credential locally with 0600 permissions bound to the active coding session (or --profile), and print the pass guide and scope summary without ever printing the secret API key. Re-running with the same pass reuses the local claim cache idempotently.";
+
+  static examples = [
+    "<%= config.bin %> connect https://api.primitive.dev/v1/access/pit_v1_example",
+    "echo 'https://api.primitive.dev/v1/access/pit_v1_example' | <%= config.bin %> connect --json",
+    "<%= config.bin %> connect --profile invoices pit_v1_example",
+  ];
+
+  static args = {
+    pass: Args.string({
+      description:
+        "Presigned Access Pass URL (https://.../v1/access/pit_v1_...) or pit_v1_ token. Omit to read from piped stdin.",
+      required: false,
+    }),
+  };
+
+  static flags = {
+    profile: Flags.string({
+      description:
+        "Bind the claimed pass to a named local profile instead of auto-detecting the active session",
+    }),
+    "api-base-url": Flags.string({
+      description:
+        "Override the API base URL when claiming a bare pit_v1_ token",
+      env: "PRIMITIVE_API_BASE_URL",
+      hidden: true,
+    }),
+    json: Flags.boolean({
+      description:
+        "Print safe pass metadata, preview, and guide as JSON (never prints the API key)",
+    }),
+  };
+
+  async run(): Promise<void> {
+    const { args, flags } = await this.parse(ConnectCommand);
+    try {
+      const rawInput = args.pass ?? (await readStdinText());
+      const { token, apiBaseUrl } = parseAccessPassInput(
+        rawInput,
+        flags["api-base-url"],
+      );
+      const slot = resolveAgentPassSlot({
+        configDir: this.config.configDir,
+        profile: flags.profile,
+      });
+
+      const cached = loadCachedAgentPassByToken({
+        configDir: this.config.configDir,
+        token,
+      });
+      if (cached) {
+        const rebound: StoredAgentPass = {
+          ...cached,
+          binding: slot.binding,
+        };
+        saveAgentPass({
+          configDir: this.config.configDir,
+          pass: rebound,
+          slotPath: slot.path,
+        });
+        const meta = agentPassMetadata(rebound);
+        if (flags.json) {
+          this.log(
+            JSON.stringify({
+              status: "reused",
+              pass: meta,
+              revoke_command: flags.profile
+                ? `primitive disconnect --profile ${flags.profile}`
+                : "primitive disconnect",
+            }),
+          );
+          return;
+        }
+        this.log(`Reused saved Access Pass "${meta.label}" (${meta.mode}).`);
+        this.log(`Bound to: ${formatBinding(rebound)}`);
+        this.log(`Expires at: ${meta.expires_at}`);
+        if (meta.slice_summary) this.log(`Scope: ${meta.slice_summary}`);
+        this.log(
+          `Run \`${flags.profile ? `primitive disconnect --profile ${flags.profile}` : "primitive disconnect"}\` when finished to revoke this pass.`,
+        );
+        return;
+      }
+
+      const claimed = await claimAccessPassRemote({ token, apiBaseUrl });
+      const stored: StoredAgentPass = {
+        version: 1,
+        auth_method: "agent_pass",
+        api_key: claimed.api_key,
+        api_base_url: claimed.api_base_url,
+        pass_id: claimed.pass_id,
+        key_id: claimed.key_id,
+        label: claimed.label,
+        mode: claimed.mode,
+        expires_at: claimed.expires_at,
+        slice_summary: claimed.slice_summary,
+        claimed_at: new Date().toISOString(),
+        revoked_at: null,
+        token_sha256: agentPassTokenSha256(token),
+        binding: slot.binding,
+      };
+      saveAgentPass({
+        configDir: this.config.configDir,
+        pass: stored,
+        slotPath: slot.path,
+      });
+
+      const meta = agentPassMetadata(stored);
+      const revokeCommand = flags.profile
+        ? `primitive disconnect --profile ${flags.profile}`
+        : "primitive disconnect";
+
+      if (flags.json) {
+        this.log(
+          JSON.stringify({
+            status: "connected",
+            pass: meta,
+            preview: claimed.preview,
+            guide: claimed.guide,
+            revoke_command: revokeCommand,
+          }),
+        );
+        return;
+      }
+
+      this.log(`Connected with Access Pass "${meta.label}" (${meta.mode}).`);
+      this.log(`Bound to: ${formatBinding(stored)}`);
+      this.log(`Expires at: ${meta.expires_at}`);
+      if (meta.slice_summary) this.log(`Scope: ${meta.slice_summary}`);
+      if (typeof claimed.guide === "string" && claimed.guide.trim()) {
+        this.log("");
+        this.log(claimed.guide.trim());
+      } else if (claimed.guide && typeof claimed.guide === "object") {
+        this.log("");
+        this.log(JSON.stringify(claimed.guide, null, 2));
+      }
+      if (claimed.preview) {
+        this.log("");
+        this.log(`Preview: ${JSON.stringify(claimed.preview)}`);
+      }
+      this.log("");
+      this.log(`When finished, revoke this pass with: ${revokeCommand}`);
+    } catch (error) {
+      const message =
+        error instanceof AgentPassAuthError || error instanceof Error
+          ? error.message
+          : String(error);
+      throw new Errors.CLIError(message, { exit: 1 });
+    }
+  }
+}
