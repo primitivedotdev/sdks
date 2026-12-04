@@ -824,10 +824,10 @@ class PrimitiveClient:
 
     def __init__(
         self,
-        api_key: str,
+        api_key: str | None = None,
         *,
-        api_base_url_1: str = DEFAULT_API_BASE_URL_1,
-        api_base_url_2: str = DEFAULT_API_BASE_URL_2,
+        api_base_url_1: str | None = None,
+        api_base_url_2: str | None = None,
         **client_kwargs: Any,
     ) -> None:
         # The dual-host rename moved `base_url` to `api_base_url_1`.
@@ -845,6 +845,18 @@ class PrimitiveClient:
                 "`api_base_url_2` (attachments-supporting message host). Pass "
                 "`api_base_url_1=...` instead of `base_url=...`.",
             )
+        resolved_key = api_key
+        resolved_base_1 = api_base_url_1 or DEFAULT_API_BASE_URL_1
+        resolved_base_2 = api_base_url_2 or DEFAULT_API_BASE_URL_2
+        if resolved_key is None:
+            from .access_pass import resolve_access_pass_auth
+
+            resolved = resolve_access_pass_auth(api_base_url=api_base_url_1)
+            resolved_key = resolved.api_key
+            if api_base_url_1 is None:
+                resolved_base_1 = resolved.api_base_url
+            if api_base_url_2 is None:
+                resolved_base_2 = resolved.api_base_url
         # The primary AuthenticatedClient targets api_base_url_1 and is
         # what callers passing `client=primitive_client.api_client` to a
         # generated operation get. /send-mail and /emails/{id}/reply route
@@ -852,13 +864,13 @@ class PrimitiveClient:
         # wrappers below pick the right client internally. Customers don't
         # see the split.
         self.api_client = AuthenticatedClient(
-            base_url=api_base_url_1,
-            token=api_key,
+            base_url=resolved_base_1,
+            token=resolved_key,
             **client_kwargs,
         )
         self.api_send_client = AuthenticatedClient(
-            base_url=api_base_url_2,
-            token=api_key,
+            base_url=resolved_base_2,
+            token=resolved_key,
             **client_kwargs,
         )
         self._defaults = _ClientDefaults()

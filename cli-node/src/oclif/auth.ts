@@ -11,6 +11,14 @@ import {
 import { join } from "node:path";
 import type { AgentSignupVerifyResult } from "@primitivedotdev/api-core";
 import { DEFAULT_API_BASE_URL } from "@primitivedotdev/api-core";
+import {
+  AGENT_PASS_PROFILE_ENV,
+  AgentPassAuthError,
+  type AgentPassMetadata,
+  agentPassMetadata,
+  loadActiveAgentPass,
+  validateAccessBaseUrl,
+} from "./agent-pass.js";
 import { deleteChatState } from "./chat-state.js";
 import {
   AGENT_PROFILE_ENV,
@@ -88,9 +96,15 @@ export type StoredCliCredentials = {
 export type ResolvedCliAuth = {
   apiKey: string | undefined;
   apiBaseUrl: string;
-  source: "flag-or-env" | "stored" | "connected-profile" | "none";
+  source:
+    | "flag-or-env"
+    | "stored"
+    | "connected-profile"
+    | "agent-pass"
+    | "none";
   credentials: StoredCliCredentials | null;
   connectedAgent?: ConnectedAgentIdentity;
+  agentPass?: AgentPassMetadata;
 };
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -676,6 +690,67 @@ export function resolveCliAuth(params: {
       credentials: null,
       connectedAgent: connectedAgentIdentity(profileName, profile),
       source: "connected-profile",
+    };
+  }
+
+  const env = params.env ?? process.env;
+  const passProfile = env[AGENT_PASS_PROFILE_ENV]?.trim() || undefined;
+  if (passProfile !== undefined) {
+    const activePass = loadActiveAgentPass({
+      configDir: params.configDir,
+      profile: passProfile,
+      env,
+    });
+    if (activePass) {
+      const validatedOverrideBase =
+        params.apiBaseUrl !== undefined
+          ? validateAccessBaseUrl(apiBaseUrl)
+          : undefined;
+      if (
+        (apiKey && apiKey !== activePass.pass.api_key) ||
+        (validatedOverrideBase !== undefined &&
+          validatedOverrideBase !== activePass.pass.api_base_url)
+      ) {
+        throw new AgentPassAuthError(
+          `An explicit API key or API origin conflicts with Access Pass profile ${passProfile} selected by ${AGENT_PASS_PROFILE_ENV}; drop the override or unset ${AGENT_PASS_PROFILE_ENV}.`,
+        );
+      }
+      return {
+        apiKey: activePass.pass.api_key,
+        apiBaseUrl: activePass.pass.api_base_url,
+        credentials: null,
+        agentPass: agentPassMetadata(activePass.pass),
+        source: "agent-pass",
+      };
+    }
+  }
+
+  // Bound Access Passes (session or default) take precedence over ambient
+  // PRIMITIVE_API_KEY and saved OAuth login, failing closed on expiry or conflict.
+  const activePass = loadActiveAgentPass({
+    configDir: params.configDir,
+    env,
+  });
+  if (activePass) {
+    const validatedOverrideBase =
+      params.apiBaseUrl !== undefined
+        ? validateAccessBaseUrl(apiBaseUrl)
+        : undefined;
+    if (
+      (apiKey && apiKey !== activePass.pass.api_key) ||
+      (validatedOverrideBase !== undefined &&
+        validatedOverrideBase !== activePass.pass.api_base_url)
+    ) {
+      throw new AgentPassAuthError(
+        `An explicit API key or API origin conflicts with the active Access Pass (${activePass.pass.label}) bound to this session; run \`primitive disconnect\` or unset PRIMITIVE_API_KEY to use a different credential.`,
+      );
+    }
+    return {
+      apiKey: activePass.pass.api_key,
+      apiBaseUrl: activePass.pass.api_base_url,
+      credentials: null,
+      agentPass: agentPassMetadata(activePass.pass),
+      source: "agent-pass",
     };
   }
 

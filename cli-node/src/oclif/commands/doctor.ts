@@ -9,6 +9,7 @@ import {
 } from "@primitivedotdev/api-core";
 import { receiverStatusCommand, savedReceiver } from "../agent-connect.js";
 import { cliInvocation } from "../agent-identity-suggestions.js";
+import { AgentPassAuthError } from "../agent-pass.js";
 import { createAuthenticatedCliApiClient } from "../api-client.js";
 import { extractErrorPayload, isGrantRefusal } from "../api-command.js";
 import { detectPrimitiveKeyEnvMisname, resolveCliAuth } from "../auth.js";
@@ -412,6 +413,56 @@ function checkReceiverStart(
   }
 }
 
+async function checkAgentPassGrant(
+  apiBaseUrl: string,
+  apiKey: string,
+): Promise<CheckOutcome> {
+  try {
+    const response = await fetch(
+      `${apiBaseUrl.replace(/\/+$/, "")}/whoami/grant`,
+      {
+        method: "GET",
+        headers: {
+          authorization: `Bearer ${apiKey}`,
+          accept: "application/json",
+        },
+      },
+    );
+    const payload = (await response.json().catch(() => null)) as {
+      data?: { permissions?: unknown };
+      error?: unknown;
+    } | null;
+    if (!response.ok) {
+      const detail =
+        payload?.error && typeof payload.error === "object"
+          ? JSON.stringify(payload.error).slice(0, 300)
+          : `HTTP ${response.status}`;
+      return {
+        status: "fail",
+        message: `Access Pass rejected by API (${detail})`,
+        hint: "The Access Pass may have expired or been revoked. Run `primitive disconnect --local-only` and reconnect with a fresh pass.",
+      };
+    }
+    const perms = Array.isArray(payload?.data?.permissions)
+      ? payload.data.permissions.length
+      : null;
+    return {
+      status: "ok",
+      message:
+        perms !== null
+          ? `verified via /whoami/grant (${perms} permission${perms === 1 ? "" : "s"})`
+          : "verified via /whoami/grant",
+    };
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    return {
+      status: "fail",
+      message: `Could not reach /whoami/grant: ${message}`,
+      hint: "Check network connectivity and proxy settings.",
+    };
+  }
+}
+
 class DoctorCommand extends Command {
   static description =
     `Run a one-shot environment health check: Node version, proxy env, CLI auth resolution, /account reachability, and verified-domain status. With PRIMITIVE_AGENT_PROFILE selected, reports saved identity offline and points to whoami and exact listener status instead of account-only checks. Prints actionable hints for each warning or failure.`;
@@ -450,26 +501,49 @@ class DoctorCommand extends Command {
     rows.push({ label: "Node version", outcome: checkNode() });
     rows.push({ label: "Proxy env", outcome: checkProxy() });
 
-    const connected = process.env[AGENT_PROFILE_ENV]?.trim()
-      ? resolveCliAuth({
-          apiKey: flags["api-key"],
-          apiBaseUrl: flags["api-base-url"],
-          configDir: this.config.configDir,
-        }).connectedAgent
-      : undefined;
-    const apiKeyCheck: CheckOutcome = connected
+    let resolvedAuth: ReturnType<typeof resolveCliAuth> | null = null;
+    let authError: string | null = null;
+    try {
+      resolvedAuth = resolveCliAuth({
+        apiKey: flags["api-key"],
+        apiBaseUrl: flags["api-base-url"],
+        configDir: this.config.configDir,
+      });
+    } catch (error) {
+      if (error instanceof AgentPassAuthError) {
+        authError = error.message;
+      } else {
+        throw error;
+      }
+    }
+
+    const connected = resolvedAuth?.connectedAgent;
+    const activePass = resolvedAuth?.agentPass;
+    const apiKeyCheck: CheckOutcome = authError
       ? {
-          status: "warn",
-          message: `Saved connected profile ${connected.profileName} for ${connected.agentAddress} (offline; live authentication and receiving not verified)`,
-          hint: `Use \`${AGENT_PROFILE_ENV}=${connected.profileName} ${cliInvocation(process.argv[1])} whoami --json\` for saved identity and \`${
-            receiverStatusCommand(this.config.configDir, connected.profileName)
-              .command
-          }\` for this profile's receiver.`,
+          status: "fail",
+          message: authError,
         }
-      : checkApiKey({
-          apiKey: flags["api-key"],
-          configDir: this.config.configDir,
-        });
+      : connected
+        ? {
+            status: "warn",
+            message: `Saved connected profile ${connected.profileName} for ${connected.agentAddress} (offline; live authentication and receiving not verified)`,
+            hint: `Use \`${AGENT_PROFILE_ENV}=${connected.profileName} ${cliInvocation(process.argv[1])} whoami --json\` for saved identity and \`${
+              receiverStatusCommand(
+                this.config.configDir,
+                connected.profileName,
+              ).command
+            }\` for this profile's receiver.`,
+          }
+        : activePass
+          ? {
+              status: "ok",
+              message: `Access Pass "${activePass.label}" (${activePass.mode}, expires ${activePass.expires_at})`,
+            }
+          : checkApiKey({
+              apiKey: flags["api-key"],
+              configDir: this.config.configDir,
+            });
     rows.push({ label: "Auth", outcome: apiKeyCheck });
     const receiverStart = connected
       ? checkReceiverStart(this.config.configDir, connected.profileName)
@@ -480,22 +554,30 @@ class DoctorCommand extends Command {
     // Reporting the network-failure case without a key would just
     // confuse the user; the missing-key row above already covers it.
     if (!connected && apiKeyCheck.status !== "fail") {
-      const { apiClient, auth } = await createAuthenticatedCliApiClient({
-        apiKey: flags["api-key"],
-        apiBaseUrl: flags["api-base-url"],
-        configDir: this.config.configDir,
-      });
-      // resolveCliAuth's apiKey is typed as string | undefined; we
-      // narrowed the failure case via apiKeyCheck above, so the
-      // undefined branch shouldn't fire in practice. Skip the live
-      // checks defensively rather than passing "" to the API.
-      if (auth.apiKey !== undefined) {
-        const accountCheck = await checkAccount(apiClient);
-        rows.push({ label: "API auth", outcome: accountCheck.outcome });
+      if (activePass && resolvedAuth?.apiKey) {
+        const grantOutcome = await checkAgentPassGrant(
+          resolvedAuth.apiBaseUrl,
+          resolvedAuth.apiKey,
+        );
+        rows.push({ label: "API auth", outcome: grantOutcome });
+      } else {
+        const { apiClient, auth } = await createAuthenticatedCliApiClient({
+          apiKey: flags["api-key"],
+          apiBaseUrl: flags["api-base-url"],
+          configDir: this.config.configDir,
+        });
+        // resolveCliAuth's apiKey is typed as string | undefined; we
+        // narrowed the failure case via apiKeyCheck above, so the
+        // undefined branch shouldn't fire in practice. Skip the live
+        // checks defensively rather than passing "" to the API.
+        if (auth.apiKey !== undefined) {
+          const accountCheck = await checkAccount(apiClient);
+          rows.push({ label: "API auth", outcome: accountCheck.outcome });
 
-        if (accountCheck.outcome.status === "ok") {
-          const domainsOutcome = await checkDomains(apiClient);
-          rows.push({ label: "Domains", outcome: domainsOutcome });
+          if (accountCheck.outcome.status === "ok") {
+            const domainsOutcome = await checkDomains(apiClient);
+            rows.push({ label: "Domains", outcome: domainsOutcome });
+          }
         }
       }
     }

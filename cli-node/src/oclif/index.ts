@@ -48,6 +48,7 @@ import {
   AgentWorkingGetCommand,
   AgentWorkingSetCommand,
 } from "./commands/agent-working.js";
+import ApiCommand from "./commands/api.js";
 import BillingCommand from "./commands/billing.js";
 import ChatCommand, { ChatReplyCommand } from "./commands/chat.js";
 import {
@@ -57,6 +58,7 @@ import {
   ConfigSetCommand,
   ConfigUseCommand,
 } from "./commands/config.js";
+import ConnectCommand from "./commands/connect.js";
 import ContactsAcceptCommand from "./commands/contacts-accept.js";
 import ContactsAddCommand from "./commands/contacts-add.js";
 import ContactsGetCommand from "./commands/contacts-get.js";
@@ -69,6 +71,7 @@ import {
   CreditsBalanceCommand,
   CreditsRedeemCommand,
 } from "./commands/credits.js";
+import DisconnectCommand from "./commands/disconnect.js";
 import DoctorCommand from "./commands/doctor.js";
 import DomainsZoneFileCommand from "./commands/domains-zone-file.js";
 import {
@@ -874,6 +877,10 @@ const rawCommands: Record<string, typeof Command> = {
   "org:secrets:list": OrgSecretsListCommand,
   "org:secrets:set": OrgSecretsSetCommand,
   "org:secrets:remove": OrgSecretsRemoveCommand,
+  // Access Pass session handoff and generic authenticated API caller.
+  connect: ConnectCommand,
+  disconnect: DisconnectCommand,
+  api: ApiCommand,
   // `payloads:push` / `payloads:pull` stream large (multi-GB) content-addressed,
   // end-to-end-encrypted objects up and down in bounded memory. Hand-rolled on
   // the SDK's streaming payloads client; the routes are not on the generated
