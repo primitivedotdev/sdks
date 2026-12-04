@@ -394,6 +394,65 @@ class WhoamiCommand extends Command {
         );
         return;
       }
+      if (auth.agentPass) {
+        const pass = auth.agentPass;
+        let grant: Record<string, unknown> | null = null;
+        const response = await fetch(
+          `${auth.apiBaseUrl.replace(/\/+$/, "")}/whoami/grant`,
+          {
+            method: "GET",
+            headers: {
+              authorization: `Bearer ${auth.apiKey ?? ""}`,
+              accept: "application/json",
+            },
+          },
+        );
+        const payload = (await response.json().catch(() => null)) as {
+          data?: Record<string, unknown>;
+          error?: unknown;
+        } | null;
+        if (!response.ok) {
+          const errorPayload = extractErrorPayload(
+            payload ?? { message: `HTTP ${response.status}` },
+          );
+          writeErrorWithHints(errorPayload);
+          process.exitCode = 1;
+          return;
+        }
+        grant = payload?.data ?? null;
+        const revokeCommand =
+          pass.binding.kind === "profile"
+            ? `primitive disconnect --profile ${pass.binding.profile}`
+            : "primitive disconnect";
+        if (flags.json) {
+          this.log(
+            JSON.stringify(
+              {
+                auth_method: "agent_pass",
+                pass,
+                grant,
+                revoke_command: revokeCommand,
+              },
+              null,
+              2,
+            ),
+          );
+          return;
+        }
+        const perms = Array.isArray(grant?.permissions)
+          ? grant.permissions.filter((p): p is string => typeof p === "string")
+          : [];
+        const lines = [
+          `Authenticated with Access Pass "${pass.label}" (${pass.mode})`,
+          `Expires at: ${pass.expires_at}`,
+          `API origin: ${auth.apiBaseUrl}`,
+        ];
+        if (pass.slice_summary) lines.push(`Scope: ${pass.slice_summary}`);
+        if (perms.length > 0) lines.push(`Permissions: ${perms.join(", ")}`);
+        lines.push(`Disconnect and revoke: ${revokeCommand}`);
+        this.log(lines.join("\n"));
+        return;
+      }
       if (isConnectedChatCredential(auth.apiKey)) {
         throw new Errors.CLIError(
           "This connection credential cannot inspect an account. Select its saved profile with PRIMITIVE_AGENT_PROFILE to inspect the connected identity offline.",

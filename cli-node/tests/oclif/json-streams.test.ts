@@ -232,6 +232,7 @@ const jsonCommandIds = Object.entries(COMMANDS)
 // until a long default timeout.
 const FAILURE_ARGV: Record<string, string[]> = {
   "agent:connect": ["--status", "--json"],
+  connect: ["invalid-pass", "--json"],
   wait: ["--json", "--timeout", "1"],
 };
 
