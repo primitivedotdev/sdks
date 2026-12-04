@@ -23,8 +23,7 @@ const PROFILE_NAME_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._-]{0,62}$/;
 const SESSION_UUID_PATTERN =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const TOKEN_PATTERN = /\b(pit_v1_[A-Za-z0-9_-]{16,256})\b/;
-const URL_WITH_TOKEN_PATTERN =
-  /https?:\/\/[^\s"'<>]+?\/v1\/access\/(pit_v1_[A-Za-z0-9_-]{16,256})(?:[/?#][^\s"'<>]*)?/i;
+const EXACT_TOKEN_PATTERN = /^pit_v1_[A-Za-z0-9_-]{16,256}$/;
 
 export class AccessPassAuthError extends Error {
   constructor(message: string) {
@@ -96,10 +95,16 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === "object" && !Array.isArray(value);
 }
 
+function stripTrailingSlashes(value: string): string {
+  let end = value.length;
+  while (end > 0 && value.charCodeAt(end - 1) === 47) end -= 1;
+  return value.slice(0, end);
+}
+
 function normalizeBaseUrl(url: string | undefined): string {
   const trimmed = url?.trim();
   if (!trimmed) return DEFAULT_API_BASE_URL;
-  return trimmed.replace(/\/+$/, "");
+  return stripTrailingSlashes(trimmed);
 }
 
 function isLocalhost(hostname: string): boolean {
@@ -180,6 +185,33 @@ function tokenSha256(token: string): string {
   return createHash("sha256").update(token).digest("hex");
 }
 
+function extractUrlWithToken(
+  input: string,
+): { url: string; token: string } | null {
+  for (const rawPiece of input.split(/\s+/)) {
+    const piece = rawPiece.replace(/^["'<>()]+|["'<>().,;]+$/g, "");
+    const lower = piece.toLowerCase();
+    if (!lower.startsWith("http://") && !lower.startsWith("https://")) {
+      continue;
+    }
+    let parsed: URL;
+    try {
+      parsed = new URL(piece);
+    } catch {
+      continue;
+    }
+    const marker = "/v1/access/";
+    const idx = parsed.pathname.toLowerCase().indexOf(marker);
+    if (idx === -1) continue;
+    const remainder = parsed.pathname.slice(idx + marker.length);
+    const token = remainder.split("/")[0] ?? "";
+    if (EXACT_TOKEN_PATTERN.test(token)) {
+      return { url: piece, token };
+    }
+  }
+  return null;
+}
+
 export function parseAccessPassTokenOrUrl(
   input: string,
   explicitApiBaseUrl?: string,
@@ -190,13 +222,13 @@ export function parseAccessPassTokenOrUrl(
       "Provide a presigned Access Pass URL or pit_v1_ token.",
     );
   }
-  const urlMatch = URL_WITH_TOKEN_PATTERN.exec(trimmed);
-  if (urlMatch?.[1]) {
-    const inferred = validateAccessBaseUrl(urlMatch[0]);
+  const urlMatch = extractUrlWithToken(trimmed);
+  if (urlMatch) {
+    const inferred = validateAccessBaseUrl(urlMatch.url);
     const apiBaseUrl = explicitApiBaseUrl?.trim()
       ? validateAccessBaseUrl(normalizeBaseUrl(explicitApiBaseUrl))
       : inferred;
-    return { token: urlMatch[1], apiBaseUrl };
+    return { token: urlMatch.token, apiBaseUrl };
   }
   const tokenMatch = TOKEN_PATTERN.exec(trimmed);
   if (tokenMatch?.[1]) {
