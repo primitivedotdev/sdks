@@ -185,11 +185,21 @@ function tokenSha256(token: string): string {
   return createHash("sha256").update(token).digest("hex");
 }
 
+function trimWrapperChars(value: string): string {
+  const leading = `"'<>()`;
+  const trailing = `"'<>().,;`;
+  let start = 0;
+  let end = value.length;
+  while (start < end && leading.includes(value[start] ?? "")) start += 1;
+  while (end > start && trailing.includes(value[end - 1] ?? "")) end -= 1;
+  return value.slice(start, end);
+}
+
 function extractUrlWithToken(
   input: string,
 ): { url: string; token: string } | null {
   for (const rawPiece of input.split(/\s+/)) {
-    const piece = rawPiece.replace(/^["'<>()]+|["'<>().,;]+$/g, "");
+    const piece = trimWrapperChars(rawPiece);
     const lower = piece.toLowerCase();
     if (!lower.startsWith("http://") && !lower.startsWith("https://")) {
       continue;
