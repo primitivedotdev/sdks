@@ -1,4 +1,4 @@
-import { existsSync } from "node:fs";
+import { lstatSync } from "node:fs";
 import { Command, Errors, Flags } from "@oclif/core";
 import {
   AgentPassAuthError,
@@ -53,10 +53,21 @@ export default class DisconnectCommand extends Command {
             `Saved Access Pass could not be read for remote revocation (${detail}). Revoke it in the Primitive dashboard or re-run with --local-only to delete the local file.`,
           );
         }
-        unreadableSlot = existsSync(slot.path);
+        try {
+          lstatSync(slot.path);
+          unreadableSlot = true;
+        } catch {
+          unreadableSlot = false;
+        }
       }
 
       if (!stored && !unreadableSlot) {
+        const scopeHint =
+          slot.binding.kind === "session"
+            ? "this session"
+            : slot.binding.kind === "profile"
+              ? `profile "${slot.binding.profile}"`
+              : "this machine";
         if (flags.json) {
           this.log(
             JSON.stringify({
@@ -67,7 +78,7 @@ export default class DisconnectCommand extends Command {
           );
           return;
         }
-        this.log("No active Access Pass is bound to this session.");
+        this.log(`No active Access Pass is bound to ${scopeHint}.`);
         return;
       }
 

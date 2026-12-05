@@ -37,6 +37,7 @@ describe("Node SDK Access Pass helpers", () => {
             org_id: "org_sdk_1",
             api_base_url: "https://api.primitive.dev/v1",
             mcp_url: "https://www.primitive.dev/mcp",
+            manage_url: "https://on.primitive.dev/passes/pass_sdk_1",
             profile_hint: "contracts-review",
             purpose: "Review Q4 contracts",
             expires_at: new Date(Date.now() + 3600_000).toISOString(),
@@ -78,15 +79,23 @@ describe("Node SDK Access Pass helpers", () => {
     expect(first.pass.label).toBe("Contracts review");
     expect(first.pass.slice_summary).toBe("Contracts & legal (4 emails)");
     expect(first.pass.purpose).toBe("Review Q4 contracts");
+    expect(first.pass.manage_url).toBe(
+      "https://on.primitive.dev/passes/pass_sdk_1",
+    );
     expect(claimCalls).toBe(1);
 
-    // Re-running with the same URL reuses the 0600 local cache idempotently.
+    // Re-running with the same URL reuses the 0600 local cache idempotently,
+    // even past initial local expires_at (server may have extended the pass).
     const second = await claimAccessPass(url, {
       configDir,
       env,
       fetch: mockFetch,
+      now: () => Date.now() + 7200_000,
     });
     expect(second.reused).toBe(true);
+    expect(second.pass.manage_url).toBe(
+      "https://on.primitive.dev/passes/pass_sdk_1",
+    );
     expect(claimCalls).toBe(1);
 
     const sessionPath = join(

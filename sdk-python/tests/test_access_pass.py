@@ -40,6 +40,7 @@ def test_claim_and_session_auto_resolution_idempotent_and_fail_closed(
                     "org_id": "org_py_1",
                     "api_base_url": "https://api.primitive.dev/v1",
                     "mcp_url": "https://www.primitive.dev/mcp",
+                    "manage_url": "https://on.primitive.dev/passes/pass_py_1",
                     "profile_hint": "invoices-q1",
                     "purpose": "Audit Q1 invoices",
                     "expires_at": expires_at,
@@ -86,6 +87,9 @@ def test_claim_and_session_auto_resolution_idempotent_and_fail_closed(
         assert first.access_pass.mode == "read_and_draft"
         assert first.access_pass.slice_summary == "Invoices & receipts (8 emails)"
         assert first.access_pass.purpose == "Audit Q1 invoices"
+        assert (
+            first.access_pass.manage_url == "https://on.primitive.dev/passes/pass_py_1"
+        )
         assert calls == 1
 
         second = claim_access_pass(
@@ -93,8 +97,12 @@ def test_claim_and_session_auto_resolution_idempotent_and_fail_closed(
             config_dir=tmp_path,
             env=env,
             http_client=http_client,
+            now=datetime.now(timezone.utc) + timedelta(hours=5),
         )
         assert second.reused is True
+        assert (
+            second.access_pass.manage_url == "https://on.primitive.dev/passes/pass_py_1"
+        )
         assert calls == 1
 
     session_file = (

@@ -9,7 +9,11 @@ import {
 } from "@primitivedotdev/api-core";
 import { receiverStatusCommand, savedReceiver } from "../agent-connect.js";
 import { cliInvocation } from "../agent-identity-suggestions.js";
-import { AgentPassAuthError } from "../agent-pass.js";
+import {
+  AgentPassAuthError,
+  type AgentPassMetadata,
+  syncAgentPassMetadataFromGrant,
+} from "../agent-pass.js";
 import { createAuthenticatedCliApiClient } from "../api-client.js";
 import { extractErrorPayload, isGrantRefusal } from "../api-command.js";
 import { detectPrimitiveKeyEnvMisname, resolveCliAuth } from "../auth.js";
@@ -413,10 +417,17 @@ function checkReceiverStart(
   }
 }
 
-async function checkAgentPassGrant(
-  apiBaseUrl: string,
-  apiKey: string,
-): Promise<CheckOutcome> {
+async function checkAgentPassGrant(params: {
+  apiBaseUrl: string;
+  apiKey: string;
+  configDir: string;
+  pass: AgentPassMetadata;
+}): Promise<{ outcome: CheckOutcome; syncedPass: AgentPassMetadata }> {
+  const { apiBaseUrl, apiKey, configDir, pass } = params;
+  const disconnectCmd =
+    pass.binding.kind === "profile"
+      ? `primitive disconnect --profile ${pass.binding.profile} --local-only`
+      : "primitive disconnect --local-only";
   try {
     const response = await fetch(
       `${apiBaseUrl.replace(/\/+$/, "")}/whoami/grant`,
@@ -429,7 +440,7 @@ async function checkAgentPassGrant(
       },
     );
     const payload = (await response.json().catch(() => null)) as {
-      data?: { permissions?: unknown };
+      data?: Record<string, unknown>;
       error?: unknown;
     } | null;
     if (!response.ok) {
@@ -437,28 +448,42 @@ async function checkAgentPassGrant(
         payload?.error && typeof payload.error === "object"
           ? JSON.stringify(payload.error).slice(0, 300)
           : `HTTP ${response.status}`;
+      const extendHint = pass.manage_url
+        ? ` Ask the owner to extend it at ${pass.manage_url}?action=extend&add=4h, or run \`${disconnectCmd}\` to clear the binding.`
+        : ` Run \`${disconnectCmd}\` and reconnect with a fresh pass.`;
       return {
-        status: "fail",
-        message: `Access Pass rejected by API (${detail})`,
-        hint: "The Access Pass may have expired or been revoked. Run `primitive disconnect --local-only` and reconnect with a fresh pass.",
+        syncedPass: pass,
+        outcome: {
+          status: "fail",
+          message: `Access Pass rejected by API (${detail})`,
+          hint: `The Access Pass may have expired or been revoked.${extendHint}`,
+        },
       };
     }
-    const perms = Array.isArray(payload?.data?.permissions)
-      ? payload.data.permissions.length
-      : null;
+    const { pass: syncedPass, permissions } = syncAgentPassMetadataFromGrant({
+      configDir,
+      pass,
+      grantData: payload?.data ?? null,
+    });
     return {
-      status: "ok",
-      message:
-        perms !== null
-          ? `verified via /whoami/grant (${perms} permission${perms === 1 ? "" : "s"})`
-          : "verified via /whoami/grant",
+      syncedPass,
+      outcome: {
+        status: "ok",
+        message:
+          permissions.length > 0
+            ? `verified via /whoami/grant (${permissions.length} permission${permissions.length === 1 ? "" : "s"})`
+            : "verified via /whoami/grant",
+      },
     };
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
     return {
-      status: "fail",
-      message: `Could not reach /whoami/grant: ${message}`,
-      hint: "Check network connectivity and proxy settings.",
+      syncedPass: pass,
+      outcome: {
+        status: "fail",
+        message: `Could not reach /whoami/grant: ${message}`,
+        hint: "Check network connectivity and proxy settings.",
+      },
     };
   }
 }
@@ -555,10 +580,21 @@ class DoctorCommand extends Command {
     // confuse the user; the missing-key row above already covers it.
     if (!connected && apiKeyCheck.status !== "fail") {
       if (activePass && resolvedAuth?.apiKey) {
-        const grantOutcome = await checkAgentPassGrant(
-          resolvedAuth.apiBaseUrl,
-          resolvedAuth.apiKey,
+        const { outcome: grantOutcome, syncedPass } = await checkAgentPassGrant(
+          {
+            apiBaseUrl: resolvedAuth.apiBaseUrl,
+            apiKey: resolvedAuth.apiKey,
+            configDir: this.config.configDir,
+            pass: activePass,
+          },
         );
+        const authRow = rows.find((r) => r.label === "Auth");
+        if (authRow) {
+          authRow.outcome = {
+            status: "ok",
+            message: `Access Pass "${syncedPass.label}" (${syncedPass.mode}, expires ${syncedPass.expires_at})`,
+          };
+        }
         rows.push({ label: "API auth", outcome: grantOutcome });
       } else {
         const { apiClient, auth } = await createAuthenticatedCliApiClient({

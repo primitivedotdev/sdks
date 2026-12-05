@@ -34,6 +34,7 @@ func TestClaimAndResolveAccessPass(t *testing.T) {
 				"key_prefix":   "pm_live_go",
 				"org_id":       "org_go_1",
 				"mcp_url":      "https://www.primitive.dev/mcp",
+				"manage_url":   "https://on.primitive.dev/passes/pass_go_1",
 				"profile_hint": "go-triage",
 				"purpose":      "Triage urgent replies",
 				"expires_at":   time.Now().UTC().Add(2 * time.Hour).Format(time.RFC3339),
@@ -81,24 +82,25 @@ func TestClaimAndResolveAccessPass(t *testing.T) {
 	if first.Reused {
 		t.Fatalf("expected first claim not to be reused")
 	}
-	if first.Pass.Label != "Go triage" || first.Pass.SliceSummary != "Needs reply (3 emails)" || first.Pass.Purpose != "Triage urgent replies" {
+	if first.Pass.Label != "Go triage" || first.Pass.SliceSummary != "Needs reply (3 emails)" || first.Pass.Purpose != "Triage urgent replies" || first.Pass.ManageURL != "https://on.primitive.dev/passes/pass_go_1" {
 		t.Fatalf("unexpected claimed pass metadata: %+v", first.Pass)
 	}
 	if calls != 1 {
 		t.Fatalf("expected 1 HTTP claim call, got %d", calls)
 	}
 
-	// Idempotent re-claim reuses the local 0600 cache.
+	// Idempotent re-claim reuses the local 0600 cache even past initial local expires_at.
 	second, err := ClaimAccessPass(context.Background(), presigned, ClaimAccessPassOptions{
 		ConfigDir:  configDir,
 		Getenv:     getenv,
 		HTTPClient: server.Client(),
+		Now:        func() time.Time { return time.Now().Add(5 * time.Hour) },
 	})
 	if err != nil {
 		t.Fatalf("second ClaimAccessPass failed: %v", err)
 	}
-	if !second.Reused || calls != 1 {
-		t.Fatalf("expected second claim to reuse cache without extra HTTP call (reused=%v, calls=%d)", second.Reused, calls)
+	if !second.Reused || calls != 1 || second.Pass.ManageURL != "https://on.primitive.dev/passes/pass_go_1" {
+		t.Fatalf("expected second claim to reuse cache without extra HTTP call (reused=%v, calls=%d, manage_url=%q)", second.Reused, calls, second.Pass.ManageURL)
 	}
 
 	slotPath := filepath.Join(configDir, "agent-passes", "sessions", "claude-"+testSessionUUID+".json")

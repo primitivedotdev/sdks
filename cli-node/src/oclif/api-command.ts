@@ -951,6 +951,32 @@ export function forbiddenHint(payload: unknown): string | null {
   return `Hint: This operation needs ${permission}, which this credential does not have. Some operations stay closed to keys and the CLI even with it. Check a credential with \`primitive whoami --check ${permission}\`.`;
 }
 
+export function agentPassErrorHint(
+  pass: NonNullable<ResolvedCliAuth["agentPass"]>,
+  code: string | undefined,
+): string | null {
+  const disconnectCmd =
+    pass.binding.kind === "profile"
+      ? `primitive disconnect --profile ${pass.binding.profile} --local-only`
+      : "primitive disconnect --local-only";
+  if (code === API_ERROR_CODES.unauthorized) {
+    const extendBit = pass.manage_url
+      ? ` Ask the owner to extend it at ${pass.manage_url}?action=extend&add=4h, or`
+      : " Request a fresh pass or";
+    return `Hint: The bound Access Pass "${pass.label}" was rejected (it may have expired or been revoked).${extendBit} run \`${disconnectCmd}\` to clear the local binding.`;
+  }
+  if (code === "key_revoked") {
+    return `Hint: The bound Access Pass "${pass.label}" has been revoked. Run \`${disconnectCmd}\` to clear the local binding, or ask the owner for a fresh pass.`;
+  }
+  if (
+    (code === "grant_forbidden" || code === API_ERROR_CODES.forbidden) &&
+    pass.manage_url
+  ) {
+    return `Hint: To expand this Access Pass in place, send the owner ${pass.manage_url}?action=expand`;
+  }
+  return null;
+}
+
 // Write a server / SDK error to stderr in the canonical envelope
 // shape, plus an actionable hint when the code is one we know how
 // to advise on. Replaces the bare
@@ -960,7 +986,7 @@ export function writeErrorWithHints(
   payload: unknown,
   response?: Response,
   /** codeHint false leaves out the hint for the error code, where the operation's own hint says what applies. */
-  options: { codeHint?: boolean } = {},
+  options: { codeHint?: boolean; auth?: ResolvedCliAuth } = {},
 ): void {
   const formatted = formatErrorPayload(payload);
   process.stderr.write(`${formatted}\n`);
@@ -977,6 +1003,24 @@ export function writeErrorWithHints(
     return;
   }
   if (!code || options.codeHint === false) return;
+  if (options.auth?.source === "agent-pass" && options.auth.agentPass) {
+    const passHint = agentPassErrorHint(options.auth.agentPass, code);
+    if (code === "grant_forbidden") {
+      process.stderr.write(`${grantForbiddenHint(payload)}\n`);
+      if (passHint) process.stderr.write(`${passHint}\n`);
+      return;
+    }
+    if (code === API_ERROR_CODES.forbidden) {
+      const hint = forbiddenHint(payload);
+      if (hint) process.stderr.write(`${hint}\n`);
+      if (passHint) process.stderr.write(`${passHint}\n`);
+      return;
+    }
+    if (passHint) {
+      process.stderr.write(`${passHint}\n`);
+      return;
+    }
+  }
   if (code === "grant_forbidden") {
     process.stderr.write(`${grantForbiddenHint(payload)}\n`);
     return;
@@ -2300,6 +2344,7 @@ export function createOperationCommand(
             parsedFlags,
           );
           writeErrorWithHints(errorPayload, result.response, {
+            auth,
             codeHint: !(
               operationErrorHint &&
               OPERATION_ERROR_HINTS_REPLACING_CODE_HINT.has(operation.sdkName)

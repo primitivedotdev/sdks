@@ -15,8 +15,16 @@ import {
   revokeAccessPassRemote,
   type StoredAgentPass,
   saveAgentPass,
+  syncAgentPassMetadataFromGrant,
 } from "../../src/oclif/agent-pass.js";
+import { agentPassErrorHint } from "../../src/oclif/api-command.js";
 import { resolveCliAuth, saveCliCredentials } from "../../src/oclif/auth.js";
+import { parseApiHeaderFlag } from "../../src/oclif/commands/api.js";
+import {
+  focusProfile,
+  resolveFocus,
+  saveFocus,
+} from "../../src/oclif/focus.js";
 
 const SESSION_UUID = "11111111-1111-4111-8111-111111111111";
 const SAMPLE_TOKEN = "pit_v1_AbCdEfGhIjKlMnOpQrStUvWxYz012345";
@@ -174,8 +182,134 @@ describe("agent pass helpers and fail-closed auth resolution", () => {
     });
     expect(cached?.api_key).toBe(pass.api_key);
 
+    // Re-claiming a pass past its initial local expires_at still reuses the cached key
+    // (server may have extended the pass in place), while revoked passes are never reused.
+    const pastLocalPass = makeStoredPass({
+      binding: { kind: "profile", profile: "invoices" },
+      expires_at: new Date(Date.now() - 60_000).toISOString(),
+    });
+    saveAgentPass({ configDir, pass: pastLocalPass, slotPath: slot.path });
+    const cachedPastLocal = loadCachedAgentPassByToken({
+      configDir,
+      token: SAMPLE_TOKEN,
+    });
+    expect(cachedPastLocal?.api_key).toBe(pastLocalPass.api_key);
+
+    const revokedPass = makeStoredPass({
+      binding: { kind: "profile", profile: "invoices" },
+      revoked_at: new Date().toISOString(),
+    });
+    saveAgentPass({ configDir, pass: revokedPass, slotPath: slot.path });
+    expect(
+      loadCachedAgentPassByToken({ configDir, token: SAMPLE_TOKEN }),
+    ).toBeNull();
+
+    // Restore active pass for loadActiveAgentPass assertion.
+    saveAgentPass({ configDir, pass, slotPath: slot.path });
     const loaded = loadActiveAgentPass({ configDir, env });
     expect(loaded?.pass.label).toBe("Invoices Q1");
+  });
+
+  it("syncs live grant metadata into local pass files, formats 401/403 pass hints, bypasses global focus, and parses -H headers", async () => {
+    const env = { CLAUDE_CODE_SESSION_ID: SESSION_UUID };
+    const slot = resolveAgentPassSlot({ configDir, env });
+    const initial = makeStoredPass({
+      expires_at: new Date(Date.now() - 10_000).toISOString(),
+    });
+    saveAgentPass({ configDir, pass: initial, slotPath: slot.path });
+
+    const initialAuth = resolveCliAuth({ configDir, env });
+    if (!initialAuth.agentPass) {
+      throw new Error("expected active agentPass");
+    }
+
+    const extendedAt = new Date(Date.now() + 4 * 3600_000).toISOString();
+    const synced = syncAgentPassMetadataFromGrant({
+      configDir,
+      pass: initialAuth.agentPass,
+      env,
+      grantData: {
+        data: {
+          grant: {
+            permissions: ["mail:read", "mail.draft:reply"],
+            expires_at: extendedAt,
+          },
+          access_pass: {
+            id: "pass_123",
+            name: "Invoices Q1 (expanded)",
+            mode: "read_and_draft",
+            manage_url: "https://on.primitive.dev/passes/pass_123",
+          },
+        },
+      },
+    });
+    expect(synced.permissions).toEqual(["mail:read", "mail.draft:reply"]);
+    expect(synced.pass.expires_at).toBe(extendedAt);
+    expect(synced.pass.manage_url).toBe(
+      "https://on.primitive.dev/passes/pass_123",
+    );
+
+    const reloaded = loadActiveAgentPass({ configDir, env });
+    expect(reloaded?.pass.expires_at).toBe(extendedAt);
+    expect(reloaded?.pass.mode).toBe("read_and_draft");
+    expect(reloaded?.pass.label).toBe("Invoices Q1 (expanded)");
+    expect(reloaded?.pass.manage_url).toBe(
+      "https://on.primitive.dev/passes/pass_123",
+    );
+
+    const auth = resolveCliAuth({ configDir, env });
+    if (!auth.agentPass) {
+      throw new Error("expected synced agentPass");
+    }
+    const hint401 = agentPassErrorHint(auth.agentPass, "unauthorized");
+    expect(hint401).toContain(
+      "https://on.primitive.dev/passes/pass_123?action=extend&add=4h",
+    );
+    expect(hint401).toContain("primitive disconnect --local-only");
+    expect(hint401).not.toContain("primitive signin");
+
+    const hint403 = agentPassErrorHint(auth.agentPass, "grant_forbidden");
+    expect(hint403).toContain(
+      "https://on.primitive.dev/passes/pass_123?action=expand",
+    );
+
+    // Global focus must be bypassed when an Access Pass is active (without querying domains).
+    const memberProfile = focusProfile(configDir, {});
+    saveFocus(memberProfile, "org_1", () => ({
+      choice: { domains: [{ id: "dom_1", domain: "example.com" }] },
+      setAt: new Date().toISOString(),
+    }));
+    let domainsCalled = false;
+    const activeFocus = await resolveFocus({
+      surface: "emails",
+      configDir,
+      auth,
+      client: {} as never,
+      flags: {},
+      readDomains: async () => {
+        domainsCalled = true;
+        return {
+          orgId: "org_1",
+          domains: [
+            { id: "dom_1", domain: "example.com" },
+            { id: "dom_2", domain: "other.com" },
+          ],
+        };
+      },
+    });
+    expect(domainsCalled).toBe(false);
+    expect(activeFocus.params).toEqual({});
+    expect(activeFocus.meta).toBeNull();
+
+    // `primitive api -H` supports both curl-style `Header: value` and `Name=value`.
+    expect(parseApiHeaderFlag("X-Primitive-Reason: urgent triage")).toEqual([
+      "X-Primitive-Reason",
+      "urgent triage",
+    ]);
+    expect(parseApiHeaderFlag("X-Primitive-Run-Id=run_123")).toEqual([
+      "X-Primitive-Run-Id",
+      "run_123",
+    ]);
   });
 
   it("claims and revokes Access Passes via HTTP endpoints", async () => {
