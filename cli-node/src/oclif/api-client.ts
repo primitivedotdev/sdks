@@ -509,6 +509,42 @@ export async function createAuthenticatedCliApiClient(params: {
   }
   const tokenHolder = userLoginToken;
   const activityHeaders = cliActivityHeadersFromEnv(params.env);
+  const rawFetch: FetchFn =
+    tokenHolder && auth.credentials
+      ? reexchangingFetch({
+          base: params.fetch,
+          reexchange: savedLoginReexchange({
+            apiBaseUrl: auth.apiBaseUrl,
+            configDir: params.configDir,
+            fetch: params.fetch,
+            headers: requestConfig.headers,
+            now: params.now,
+            orgId: auth.credentials.org_id,
+          }),
+          token: tokenHolder,
+        })
+      : (input, init) => (params.fetch ?? globalThis.fetch)(input, init);
+  const authenticatedFetch: FetchFn = (async (input, init) => {
+    const activeToken = tokenHolder ? tokenHolder.current : auth.apiKey;
+    const baseHeaders = mergeHeadersCaseInsensitive(
+      auth.connectedAgent || auth.agentPass ? undefined : requestConfig.headers,
+      cliActivityHeadersFromEnv(params.env),
+      activeToken ? { authorization: `Bearer ${activeToken}` } : undefined,
+    );
+    const merged = new Headers(baseHeaders);
+    if (init?.headers) {
+      new Headers(init.headers).forEach((value, key) => {
+        if (key.toLowerCase() === "authorization") return;
+        merged.set(key, value);
+      });
+    } else if (input instanceof Request) {
+      input.headers.forEach((value, key) => {
+        if (key.toLowerCase() === "authorization") return;
+        merged.set(key, value);
+      });
+    }
+    return rawFetch(input, { ...init, headers: merged });
+  }) as FetchFn;
   return {
     apiClient: new PrimitiveApiClient({
       ...(tokenHolder && auth.credentials
@@ -519,17 +555,7 @@ export async function createAuthenticatedCliApiClient(params: {
               security.type === "http" && security.scheme === "bearer"
                 ? tokenHolder.current
                 : undefined,
-            fetch: reexchangingFetch({
-              reexchange: savedLoginReexchange({
-                apiBaseUrl: auth.apiBaseUrl,
-                configDir: params.configDir,
-                fetch: params.fetch,
-                headers: requestConfig.headers,
-                now: params.now,
-                orgId: auth.credentials.org_id,
-              }),
-              token: tokenHolder,
-            }),
+            fetch: rawFetch,
           }
         : { apiKey: auth.apiKey }),
       apiBaseUrl: auth.apiBaseUrl,
@@ -545,6 +571,7 @@ export async function createAuthenticatedCliApiClient(params: {
     }),
     auth,
     baseUrlOverridden: requestConfig.baseUrlOverridden,
+    fetch: authenticatedFetch,
     requestConfig,
   };
 }

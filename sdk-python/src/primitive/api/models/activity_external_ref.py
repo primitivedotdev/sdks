@@ -24,7 +24,7 @@ class ActivityExternalRef:
         Attributes:
             system (str): External system identifier (for example `brex`, `salesforce`, or `linear`).
             id (str | Unset): External record identifier.
-            url (str | Unset): HTTP(S) link to the external record.
+            url (str | Unset): HTTP(S) link to the external record (validated as an `http://` or `https://` URL).
             label (str | Unset): Human-readable display label for the external record.
      """
 

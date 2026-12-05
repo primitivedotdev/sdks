@@ -1,5 +1,4 @@
 import { Errors } from "@oclif/core";
-import { cliActivityHeadersFromEnv } from "./activity-context.js";
 import {
   createAuthenticatedCliApiClient,
   mergeHeadersCaseInsensitive,
@@ -249,22 +248,15 @@ export async function callActivityApi<T>(options: {
           ? "text/csv, application/json"
           : "application/json",
       },
-      authenticated.auth.agentPass || authenticated.auth.connectedAgent
-        ? undefined
-        : authenticated.requestConfig.headers,
-      cliActivityHeadersFromEnv(),
       options.headers,
-      {
-        authorization: `Bearer ${authenticated.auth.apiKey}`,
-        ...(serializedBody !== undefined
-          ? { "content-type": "application/json" }
-          : {}),
-      },
+      serializedBody !== undefined
+        ? { "content-type": "application/json" }
+        : undefined,
     ) ?? {};
 
   let response: Response;
   try {
-    response = await fetch(url.toString(), {
+    response = await authenticated.fetch(url.toString(), {
       method: options.method,
       headers,
       redirect: "manual",
@@ -299,8 +291,15 @@ export async function callActivityApi<T>(options: {
         ? " Check whether this credential holds mail.activity:read / mail.activity:write."
         : code === "access_reason_required"
           ? ' Pass --reason "..." or set PRIMITIVE_REASON.'
-          : "";
-    throw new Errors.CLIError(`${message}${hint}`, { exit: 1 });
+          : code === "feature_not_enabled"
+            ? " Mail activity tracking is not enabled for this organization."
+            : code === "activity_header_invalid"
+              ? " Check --reason / PRIMITIVE_REASON (1-500 printable ASCII) and --run-id / PRIMITIVE_RUN_ID ([A-Za-z0-9._:/-], 1-128 chars)."
+              : "";
+    throw new Errors.CLIError(`${message}${hint}`, {
+      exit: 1,
+      ...(code ? { code } : {}),
+    });
   }
 
   if (options.rawText) {

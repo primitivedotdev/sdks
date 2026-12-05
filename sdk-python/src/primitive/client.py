@@ -1,10 +1,11 @@
 from __future__ import annotations
 
+import contextlib
 import contextvars
 import copy
 import json
 import re
-from collections.abc import Mapping
+from collections.abc import Iterator, Mapping
 from dataclasses import dataclass, field
 from http import HTTPStatus
 from typing import Any, Literal, TypedDict, cast
@@ -951,7 +952,10 @@ class PrimitiveClient:
             **client_kwargs,
         )
         self._defaults = _ClientDefaults()
-        self.events = EventsResource(self.api_client)
+        self.events = EventsResource(
+            self.api_client,
+            request_context=self._apply_request_options,
+        )
         self.activity = ActivityResource(self)
         _install_request_hooks(self.api_client)
         _install_request_hooks(self.api_send_client)
@@ -1026,8 +1030,37 @@ class PrimitiveClient:
             extra_headers=merged_headers,
             cleared_headers=frozenset(cleared_headers),
         )
+        clone.events = EventsResource(
+            clone.api_client,
+            request_context=clone._apply_request_options,
+        )
         clone.activity = ActivityResource(clone)
         return clone
+
+    @contextlib.contextmanager
+    def _apply_request_options(
+        self,
+        *,
+        api_client: AuthenticatedClient | None = None,
+        timeout: float | None = None,
+        extra_headers: dict[str, str] | None = None,
+        idempotency_key: str | None = None,
+        reason: str | None = None,
+        run_id: str | None = None,
+    ) -> Iterator[None]:
+        target = api_client or self.api_client
+        _install_request_hooks(target)
+        token = self._set_per_call_options(
+            timeout=timeout,
+            extra_headers=extra_headers,
+            idempotency_key=idempotency_key,
+            reason=reason,
+            run_id=run_id,
+        )
+        try:
+            yield
+        finally:
+            _per_call_options_var.reset(token)
 
     def _set_per_call_options(
         self,
@@ -1538,8 +1571,12 @@ def client(
 
 
 __all__ = [
+    "GRANT_FORBIDDEN_CODE",
+    "GrantForbiddenError",
     "PrimitiveAPIError",
     "PrimitiveClient",
+    "RateLimit",
+    "SemanticSearchResponse",
     "SendAttachment",
     "SendIdempotency",
     "SendIdempotencyKeySource",

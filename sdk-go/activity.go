@@ -57,8 +57,10 @@ func ValidateActivityRunID(raw string) (string, error) {
 type activityContextKey struct{}
 
 type activityContextValue struct {
-	reason string
-	runID  string
+	reason      string
+	runID       string
+	clearReason bool
+	clearRunID  bool
 }
 
 // WithActivityContext returns a derived context carrying validated X-Primitive-Reason
@@ -75,6 +77,7 @@ func WithActivityContext(ctx context.Context, reason string, runID string) (cont
 			return nil, err
 		}
 		next.reason = validated
+		next.clearReason = false
 	}
 	if runID != "" {
 		validated, err := ValidateActivityRunID(runID)
@@ -82,6 +85,7 @@ func WithActivityContext(ctx context.Context, reason string, runID string) (cont
 			return nil, err
 		}
 		next.runID = validated
+		next.clearRunID = false
 	}
 	return context.WithValue(ctx, activityContextKey{}, next), nil
 }
@@ -97,6 +101,7 @@ func WithReason(ctx context.Context, reason string) (context.Context, error) {
 	}
 	existing, _ := ctx.Value(activityContextKey{}).(activityContextValue)
 	existing.reason = validated
+	existing.clearReason = false
 	return context.WithValue(ctx, activityContextKey{}, existing), nil
 }
 
@@ -111,29 +116,58 @@ func WithRunID(ctx context.Context, runID string) (context.Context, error) {
 	}
 	existing, _ := ctx.Value(activityContextKey{}).(activityContextValue)
 	existing.runID = validated
+	existing.clearRunID = false
 	return context.WithValue(ctx, activityContextKey{}, existing), nil
+}
+
+// WithoutReason returns a derived context that suppresses X-Primitive-Reason,
+// clearing any client-level default or parent context value.
+func WithoutReason(ctx context.Context) context.Context {
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	existing, _ := ctx.Value(activityContextKey{}).(activityContextValue)
+	existing.reason = ""
+	existing.clearReason = true
+	return context.WithValue(ctx, activityContextKey{}, existing)
+}
+
+// WithoutRunID returns a derived context that suppresses X-Primitive-Run-Id,
+// clearing any client-level default or parent context value.
+func WithoutRunID(ctx context.Context) context.Context {
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	existing, _ := ctx.Value(activityContextKey{}).(activityContextValue)
+	existing.runID = ""
+	existing.clearRunID = true
+	return context.WithValue(ctx, activityContextKey{}, existing)
 }
 
 func applyActivityHeadersToRequest(req *http.Request, defaultReason string, defaultRunID string) *http.Request {
 	ctxVal, _ := req.Context().Value(activityContextKey{}).(activityContextValue)
 	reason := ctxVal.reason
-	if reason == "" {
+	if reason == "" && !ctxVal.clearReason {
 		reason = defaultReason
 	}
 	runID := ctxVal.runID
-	if runID == "" {
+	if runID == "" && !ctxVal.clearRunID {
 		runID = defaultRunID
 	}
 
-	if reason == "" && runID == "" {
+	if reason == "" && runID == "" && !ctxVal.clearReason && !ctxVal.clearRunID {
 		return req
 	}
 
 	cloned := req.Clone(req.Context())
-	if reason != "" && (ctxVal.reason != "" || cloned.Header.Get(PrimitiveReasonHeader) == "") {
+	if ctxVal.clearReason {
+		cloned.Header.Del(PrimitiveReasonHeader)
+	} else if reason != "" && (ctxVal.reason != "" || cloned.Header.Get(PrimitiveReasonHeader) == "") {
 		cloned.Header.Set(PrimitiveReasonHeader, reason)
 	}
-	if runID != "" && (ctxVal.runID != "" || cloned.Header.Get(PrimitiveRunIDHeader) == "") {
+	if ctxVal.clearRunID {
+		cloned.Header.Del(PrimitiveRunIDHeader)
+	} else if runID != "" && (ctxVal.runID != "" || cloned.Header.Get(PrimitiveRunIDHeader) == "") {
 		cloned.Header.Set(PrimitiveRunIDHeader, runID)
 	}
 	return cloned
@@ -249,6 +283,9 @@ func (r *ActivityResource) LogThread(
 	input *primitiveapi.CreateThreadActivityInput,
 	idempotencyKey string,
 ) (*primitiveapi.CreateThreadActivityResult, error) {
+	if input == nil {
+		return nil, fmt.Errorf("input is required")
+	}
 	apiClient, err := r.requireAPI()
 	if err != nil {
 		return nil, err
@@ -274,6 +311,12 @@ func (r *ActivityResource) LogThread(
 		return nil, apiErrorFromErrorResponse(http.StatusForbidden, primitiveapi.ErrorResponse(*v))
 	case *primitiveapi.CreateThreadActivityNotFound:
 		return nil, apiErrorFromErrorResponse(http.StatusNotFound, primitiveapi.ErrorResponse(*v))
+	case *primitiveapi.ErrorResponseHeaders:
+		return nil, headerError(http.StatusTooManyRequests, *v)
+	case *primitiveapi.CreateThreadActivityInternalServerError:
+		return nil, apiErrorFromErrorResponse(http.StatusInternalServerError, primitiveapi.ErrorResponse(*v))
+	case *primitiveapi.CreateThreadActivityServiceUnavailable:
+		return nil, apiErrorFromErrorResponse(http.StatusServiceUnavailable, primitiveapi.ErrorResponse(*v))
 	default:
 		return nil, fmt.Errorf("unexpected response type %T from CreateThreadActivity", res)
 	}
@@ -286,6 +329,9 @@ func (r *ActivityResource) LogEmail(
 	input *primitiveapi.CreateEmailActivityInput,
 	idempotencyKey string,
 ) (*primitiveapi.CreateThreadActivityResult, error) {
+	if input == nil {
+		return nil, fmt.Errorf("input is required")
+	}
 	apiClient, err := r.requireAPI()
 	if err != nil {
 		return nil, err
@@ -311,6 +357,12 @@ func (r *ActivityResource) LogEmail(
 		return nil, apiErrorFromErrorResponse(http.StatusForbidden, primitiveapi.ErrorResponse(*v))
 	case *primitiveapi.CreateEmailActivityNotFound:
 		return nil, apiErrorFromErrorResponse(http.StatusNotFound, primitiveapi.ErrorResponse(*v))
+	case *primitiveapi.ErrorResponseHeaders:
+		return nil, headerError(http.StatusTooManyRequests, *v)
+	case *primitiveapi.CreateEmailActivityInternalServerError:
+		return nil, apiErrorFromErrorResponse(http.StatusInternalServerError, primitiveapi.ErrorResponse(*v))
+	case *primitiveapi.CreateEmailActivityServiceUnavailable:
+		return nil, apiErrorFromErrorResponse(http.StatusServiceUnavailable, primitiveapi.ErrorResponse(*v))
 	default:
 		return nil, fmt.Errorf("unexpected response type %T from CreateEmailActivity", res)
 	}
@@ -323,6 +375,9 @@ func (r *ActivityResource) Update(
 	activityID uuid.UUID,
 	input *primitiveapi.UpdateThreadActivityInput,
 ) (*primitiveapi.UpdateThreadActivityResult, error) {
+	if input == nil {
+		return nil, fmt.Errorf("input is required")
+	}
 	apiClient, err := r.requireAPI()
 	if err != nil {
 		return nil, err
@@ -345,6 +400,12 @@ func (r *ActivityResource) Update(
 		return nil, apiErrorFromErrorResponse(http.StatusForbidden, primitiveapi.ErrorResponse(*v))
 	case *primitiveapi.UpdateThreadActivityNotFound:
 		return nil, apiErrorFromErrorResponse(http.StatusNotFound, primitiveapi.ErrorResponse(*v))
+	case *primitiveapi.ErrorResponseHeaders:
+		return nil, headerError(http.StatusTooManyRequests, *v)
+	case *primitiveapi.UpdateThreadActivityInternalServerError:
+		return nil, apiErrorFromErrorResponse(http.StatusInternalServerError, primitiveapi.ErrorResponse(*v))
+	case *primitiveapi.UpdateThreadActivityServiceUnavailable:
+		return nil, apiErrorFromErrorResponse(http.StatusServiceUnavailable, primitiveapi.ErrorResponse(*v))
 	default:
 		return nil, fmt.Errorf("unexpected response type %T from UpdateThreadActivity", res)
 	}
@@ -374,6 +435,12 @@ func (r *ActivityResource) Timeline(
 		return nil, apiErrorFromErrorResponse(http.StatusForbidden, primitiveapi.ErrorResponse(*v))
 	case *primitiveapi.GetThreadTimelineNotFound:
 		return nil, apiErrorFromErrorResponse(http.StatusNotFound, primitiveapi.ErrorResponse(*v))
+	case *primitiveapi.ErrorResponseHeaders:
+		return nil, headerError(http.StatusTooManyRequests, *v)
+	case *primitiveapi.GetThreadTimelineInternalServerError:
+		return nil, apiErrorFromErrorResponse(http.StatusInternalServerError, primitiveapi.ErrorResponse(*v))
+	case *primitiveapi.GetThreadTimelineServiceUnavailable:
+		return nil, apiErrorFromErrorResponse(http.StatusServiceUnavailable, primitiveapi.ErrorResponse(*v))
 	default:
 		return nil, fmt.Errorf("unexpected response type %T from GetThreadTimeline", res)
 	}
@@ -404,6 +471,12 @@ func (r *ActivityResource) List(
 		return nil, apiErrorFromErrorResponse(http.StatusUnauthorized, primitiveapi.ErrorResponse(*v))
 	case *primitiveapi.ListOrgMailActivityForbidden:
 		return nil, apiErrorFromErrorResponse(http.StatusForbidden, primitiveapi.ErrorResponse(*v))
+	case *primitiveapi.ErrorResponseHeaders:
+		return nil, headerError(http.StatusTooManyRequests, *v)
+	case *primitiveapi.ListOrgMailActivityInternalServerError:
+		return nil, apiErrorFromErrorResponse(http.StatusInternalServerError, primitiveapi.ErrorResponse(*v))
+	case *primitiveapi.ListOrgMailActivityServiceUnavailable:
+		return nil, apiErrorFromErrorResponse(http.StatusServiceUnavailable, primitiveapi.ErrorResponse(*v))
 	default:
 		return nil, fmt.Errorf("unexpected response type %T from ListOrgMailActivity", res)
 	}
@@ -431,6 +504,12 @@ func (r *ActivityResource) Actors(
 		return nil, apiErrorFromErrorResponse(http.StatusUnauthorized, primitiveapi.ErrorResponse(*v))
 	case *primitiveapi.ListMailActivityActorsForbidden:
 		return nil, apiErrorFromErrorResponse(http.StatusForbidden, primitiveapi.ErrorResponse(*v))
+	case *primitiveapi.ErrorResponseHeaders:
+		return nil, headerError(http.StatusTooManyRequests, *v)
+	case *primitiveapi.ListMailActivityActorsInternalServerError:
+		return nil, apiErrorFromErrorResponse(http.StatusInternalServerError, primitiveapi.ErrorResponse(*v))
+	case *primitiveapi.ListMailActivityActorsServiceUnavailable:
+		return nil, apiErrorFromErrorResponse(http.StatusServiceUnavailable, primitiveapi.ErrorResponse(*v))
 	default:
 		return nil, fmt.Errorf("unexpected response type %T from ListMailActivityActors", res)
 	}

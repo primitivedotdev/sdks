@@ -141,10 +141,10 @@ export interface RequestOptions {
   headers?: Record<string, string>;
   /** Idempotency key for safe retries. Sent as the Idempotency-Key request header. */
   idempotencyKey?: string;
-  /** Per-call X-Primitive-Reason header explaining why this action is being performed. */
-  reason?: string;
-  /** Per-call X-Primitive-Run-Id header correlating requests across one agent run. */
-  runId?: string;
+  /** Per-call X-Primitive-Reason header explaining why this action is being performed. Pass null to clear a client default. */
+  reason?: string | null;
+  /** Per-call X-Primitive-Run-Id header correlating requests across one agent run. Pass null to clear a client default. */
+  runId?: string | null;
 }
 
 export type PrimitiveApiErrorDetails = NonNullable<

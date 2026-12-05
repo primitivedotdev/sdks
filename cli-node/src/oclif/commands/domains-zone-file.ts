@@ -2,7 +2,11 @@ import { writeFileSync } from "node:fs";
 import { Command, Errors, Flags } from "@oclif/core";
 import type { Domain, ListDomainsResponse } from "@primitivedotdev/api-core";
 import { listDomains } from "@primitivedotdev/api-core";
-import { createAuthenticatedCliApiClient } from "../api-client.js";
+import { cliActivityHeadersFromEnv } from "../activity-context.js";
+import {
+  createAuthenticatedCliApiClient,
+  mergeHeadersCaseInsensitive,
+} from "../api-client.js";
 import {
   extractErrorPayload,
   runWithTiming,
@@ -182,12 +186,14 @@ class DomainsZoneFileCommand extends Command {
             flags["inbound-only"],
           ),
           {
-            headers: {
-              ...(requestConfig.headers ?? {}),
-              ...(auth.apiKey
-                ? { authorization: `Bearer ${auth.apiKey}` }
-                : {}),
-            },
+            headers:
+              mergeHeadersCaseInsensitive(
+                requestConfig.headers,
+                cliActivityHeadersFromEnv(),
+                auth.apiKey
+                  ? { authorization: `Bearer ${auth.apiKey}` }
+                  : undefined,
+              ) ?? {},
           },
         );
       } catch (error) {

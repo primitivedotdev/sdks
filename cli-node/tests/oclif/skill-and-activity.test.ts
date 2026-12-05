@@ -374,7 +374,8 @@ describe("primitive skill and skill install", () => {
     expect(freshCheck.exitCode).toBe(0);
     expect(JSON.parse(freshCheck.stdout)).toMatchObject({ state: "fresh" });
 
-    // Server updates ETag -> --check exits 2 (stale) without overwriting
+    // Server updates ETag -> --check exits 2 (stale) without overwriting,
+    // and emits an explicit skill_stale error code instead of generic exit-2 text.
     currentEtag = "bbbbbbbbbbbbbbbbbbbbbbbb";
     const staleCheck = await runCli("skill", [
       "--check",
@@ -383,10 +384,61 @@ describe("primitive skill and skill install", () => {
       "--json",
     ]);
     expect(staleCheck.exitCode).toBe(2);
-    expect(JSON.parse(staleCheck.stdout)).toMatchObject({ state: "stale" });
+    const stalePayload = JSON.parse(staleCheck.stdout) as {
+      state: string;
+      exit_code: number;
+      error?: { code?: string; message?: string };
+    };
+    expect(stalePayload).toMatchObject({
+      state: "stale",
+      exit_code: 2,
+      error: { code: "skill_stale" },
+    });
+    expect(stalePayload.error?.message).not.toContain(
+      "The command failed with exit code 2.",
+    );
     expect(readFileSync(join(outDir, "SKILL.md"), "utf8")).toContain(
       "aaaaaaaaaaaaaaaaaaaaaaaa",
     );
+
+    // Missing target under --check --json reports skill_missing
+    const missingDir = join(tempHome, "missing-skill-dir");
+    const missingCheck = await runCli("skill", [
+      "--check",
+      "--out",
+      missingDir,
+      "--json",
+    ]);
+    expect(missingCheck.exitCode).toBe(2);
+    expect(JSON.parse(missingCheck.stdout)).toMatchObject({
+      state: "missing",
+      exit_code: 2,
+      error: { code: "skill_missing" },
+    });
+
+    // Explicit .md path writes that exact file with metadata beside it
+    const customFile = join(tempHome, "custom-notes", "my-primitive.md");
+    const customOut = await runCli("skill", [
+      "--out",
+      customFile,
+      "--name",
+      "primitive-acme",
+      "--json",
+    ]);
+    expect(customOut.exitCode).toBe(0);
+    expect(existsSync(customFile)).toBe(true);
+    expect(readFileSync(customFile, "utf8")).toContain("name: primitive-acme");
+    expect(
+      existsSync(join(tempHome, "custom-notes", ".primitive-skill.json")),
+    ).toBe(true);
+    const customCheck = await runCli("skill", [
+      "--check",
+      "--out",
+      customFile,
+      "--json",
+    ]);
+    expect(customCheck.exitCode).toBe(0);
+    expect(JSON.parse(customCheck.stdout)).toMatchObject({ state: "fresh" });
   });
 
   it("refuses to write SKILL.md through a symbolic link", async () => {
@@ -402,6 +454,228 @@ describe("primitive skill and skill install", () => {
     const result = await runCli("skill:install", ["--out", outDir]);
     expect(result.exitCode).toBe(1);
     expect(result.stderr).toContain("symbolic link");
+  });
+
+  it("refuses to overwrite unmanaged SKILL.md without --force, and allows it with --force", async () => {
+    const outDir = join(tempHome, "unmanaged-skill");
+    mkdirSync(outDir, { recursive: true });
+    writeFileSync(
+      join(outDir, "SKILL.md"),
+      "---\nname: custom\n---\n# User-authored skill\n",
+      "utf8",
+    );
+    responder = () =>
+      jsonResponse(200, {
+        success: true,
+        data: sampleSkill("dddddddddddddddddddddddd", "# Server skill\n"),
+      });
+
+    const refused = await runCli("skill:install", ["--out", outDir]);
+    expect(refused.exitCode).toBe(2);
+    expect(refused.stderr).toContain("--force");
+    expect(refused.stderr).toContain("--name");
+    expect(readFileSync(join(outDir, "SKILL.md"), "utf8")).toContain(
+      "User-authored skill",
+    );
+
+    const forced = await runCli("skill:install", [
+      "--out",
+      outDir,
+      "--force",
+      "--json",
+    ]);
+    expect(forced.exitCode).toBe(0);
+    expect(JSON.parse(forced.stdout)).toMatchObject({
+      state: "updated",
+      etag: "dddddddddddddddddddddddd",
+    });
+    expect(readFileSync(join(outDir, "SKILL.md"), "utf8")).toBe(
+      "# Server skill\n",
+    );
+    expect(existsSync(join(outDir, ".primitive-skill.json"))).toBe(true);
+  });
+
+  it("overwrites locally edited managed SKILL.md and warns on stderr", async () => {
+    const outDir = join(tempHome, "edited-managed-skill");
+    responder = () =>
+      jsonResponse(200, {
+        success: true,
+        data: sampleSkill("eeeeeeeeeeeeeeeeeeeeeeee", "# Canonical skill\n"),
+      });
+
+    const first = await runCli("skill:install", ["--out", outDir]);
+    expect(first.exitCode).toBe(0);
+    expect(first.stderr).toBe("");
+
+    // Hand-edit SKILL.md so its hash diverges from .primitive-skill.json
+    writeFileSync(join(outDir, "SKILL.md"), "# Hand-edited locally\n", "utf8");
+
+    // Non-JSON mode emits the warning on stderr
+    const updatedText = await runCli("skill:install", ["--out", outDir]);
+    expect(updatedText.exitCode).toBe(0);
+    expect(updatedText.stderr).toMatch(/Warning:.*locally modified/i);
+    expect(readFileSync(join(outDir, "SKILL.md"), "utf8")).toBe(
+      "# Canonical skill\n",
+    );
+
+    // Hand-edit again and verify --json reports the warning in JSON with empty stderr
+    writeFileSync(
+      join(outDir, "SKILL.md"),
+      "# Hand-edited locally again\n",
+      "utf8",
+    );
+    const updatedJson = await runCli("skill:install", [
+      "--out",
+      outDir,
+      "--json",
+    ]);
+    expect(updatedJson.exitCode).toBe(0);
+    expect(updatedJson.stderr).toBe("");
+    expect(JSON.parse(updatedJson.stdout)).toMatchObject({
+      state: "updated",
+      targets: [
+        {
+          state: "updated",
+          previous_etag: "eeeeeeeeeeeeeeeeeeeeeeee",
+          warning: expect.stringMatching(/locally modified/i),
+        },
+      ],
+    });
+    expect(readFileSync(join(outDir, "SKILL.md"), "utf8")).toBe(
+      "# Canonical skill\n",
+    );
+  });
+
+  it("allows symlinked top-level agent config roots while rejecting symlinks below skillsDir", async () => {
+    // Stow/Chezmoi/Nix dotfiles setup: ~/.claude -> <tempHome>/dotfiles/claude
+    const dotfilesClaude = join(tempHome, "dotfiles", "claude");
+    mkdirSync(dotfilesClaude, { recursive: true });
+    symlinkSync(dotfilesClaude, join(tempHome, ".claude"));
+
+    // Also test symlinked ~/.gemini/config
+    const dotfilesGemini = join(tempHome, "dotfiles", "gemini-config");
+    mkdirSync(dotfilesGemini, { recursive: true });
+    mkdirSync(join(tempHome, ".gemini"), { recursive: true });
+    symlinkSync(dotfilesGemini, join(tempHome, ".gemini", "config"));
+
+    responder = (call) => {
+      if (call.headers["if-none-match"] === '"ffffffffffffffffffffffff"') {
+        return new Response(null, {
+          status: 304,
+          headers: { etag: '"ffffffffffffffffffffffff"' },
+        });
+      }
+      return jsonResponse(
+        200,
+        {
+          success: true,
+          data: sampleSkill("ffffffffffffffffffffffff", "# Dotfiles skill\n"),
+        },
+        { etag: '"ffffffffffffffffffffffff"' },
+      );
+    };
+
+    const installed = await runCli("skill:install", [
+      "--target",
+      "claude,antigravity",
+      "--json",
+    ]);
+    expect(installed.exitCode).toBe(0);
+    expect(
+      readFileSync(
+        join(dotfilesClaude, "skills", "primitive", "SKILL.md"),
+        "utf8",
+      ),
+    ).toBe("# Dotfiles skill\n");
+    expect(
+      readFileSync(
+        join(dotfilesGemini, "skills", "primitive", "SKILL.md"),
+        "utf8",
+      ),
+    ).toBe("# Dotfiles skill\n");
+
+    const checked = await runCli("skill", [
+      "--check",
+      "--target",
+      "claude,antigravity",
+      "--json",
+    ]);
+    expect(checked.exitCode).toBe(0);
+    expect(JSON.parse(checked.stdout)).toMatchObject({ state: "fresh" });
+
+    // Symlink at skills/<name> must still be rejected
+    const outsideSkillDir = join(tempHome, "outside-skill-dir");
+    mkdirSync(outsideSkillDir, { recursive: true });
+    symlinkSync(outsideSkillDir, join(dotfilesClaude, "skills", "linked-name"));
+    const linkedNameRes = await runCli("skill:install", [
+      "--target",
+      "claude",
+      "--name",
+      "linked-name",
+    ]);
+    expect(linkedNameRes.exitCode).toBe(1);
+    expect(linkedNameRes.stderr).toContain("symbolic link");
+
+    // Symlink at .primitive-skill.json must still be rejected
+    const linkedMetaDir = join(dotfilesClaude, "skills", "linked-meta");
+    mkdirSync(linkedMetaDir, { recursive: true });
+    symlinkSync(
+      join(tempHome, "outside-meta.json"),
+      join(linkedMetaDir, ".primitive-skill.json"),
+    );
+    const linkedMetaRes = await runCli("skill:install", [
+      "--target",
+      "claude",
+      "--name",
+      "linked-meta",
+    ]);
+    expect(linkedMetaRes.exitCode).toBe(1);
+    expect(linkedMetaRes.stderr).toContain("symbolic link");
+
+    // Symlink at intermediate path below skillsDir must still be rejected
+    const nestedOutside = join(tempHome, "outside-nested");
+    mkdirSync(nestedOutside, { recursive: true });
+    symlinkSync(nestedOutside, join(dotfilesClaude, "skills", "nested-link"));
+    expect(() =>
+      installSkillToTarget(
+        {
+          target: "claude",
+          directory: join(
+            tempHome,
+            ".claude",
+            "skills",
+            "nested-link",
+            "primitive",
+          ),
+          filePath: join(
+            tempHome,
+            ".claude",
+            "skills",
+            "nested-link",
+            "primitive",
+            "SKILL.md",
+          ),
+          metaPath: join(
+            tempHome,
+            ".claude",
+            "skills",
+            "nested-link",
+            "primitive",
+            ".primitive-skill.json",
+          ),
+          boundary: join(tempHome, ".claude", "skills"),
+        },
+        {
+          name: "primitive",
+          version: "1",
+          etag: "etag_nested_link",
+          apiBaseUrl: "https://api.example.test/v1",
+          orgId: "org_1",
+          authMethod: "api_key",
+          markdown: "# Should not write\n",
+        },
+      ),
+    ).toThrow(/symbolic link/i);
   });
 });
 
@@ -646,13 +920,33 @@ describe("primitive activity commands and emails get --with-activity", () => {
     expect(withAct.exitCode).toBe(0);
     const parsed = JSON.parse(withAct.stdout) as {
       id: string;
-      activity: Array<{ action: string; status: string }>;
+      activities: Array<{ action: string; status: string }>;
     };
     expect(parsed.id).toBe(EMAIL_ID);
-    expect(parsed.activity).toHaveLength(1);
-    expect(parsed.activity[0]?.action).toBe("brex.upload_invoice");
+    expect(parsed.activities).toHaveLength(1);
+    expect(parsed.activities[0]?.action).toBe("brex.upload_invoice");
 
-    // Missing mail.activity:read must fail loudly instead of silently returning []
+    // With --json, preserve the { success: true, data: { ...detail, activities } } envelope
+    const withActJson = await runCli("emails:get", [
+      "--id",
+      EMAIL_ID,
+      "--with-activity",
+      "--json",
+    ]);
+    expect(withActJson.exitCode).toBe(0);
+    const parsedJson = JSON.parse(withActJson.stdout) as {
+      success: boolean;
+      data: {
+        id: string;
+        activities: Array<{ action: string; status: string }>;
+      };
+    };
+    expect(parsedJson.success).toBe(true);
+    expect(parsedJson.data.id).toBe(EMAIL_ID);
+    expect(parsedJson.data.activities).toHaveLength(1);
+    expect(parsedJson.data.activities[0]?.action).toBe("brex.upload_invoice");
+
+    // Missing mail.activity:read must fail loudly and preserve server error.code in --json
     responder = (call) => {
       if (call.url.pathname === `/v1/emails/${EMAIL_ID}`) {
         return jsonResponse(200, {
@@ -682,6 +976,17 @@ describe("primitive activity commands and emails get --with-activity", () => {
     ]);
     expect(forbidden.exitCode).toBe(1);
     expect(forbidden.stderr).toContain("mail.activity:read");
+
+    const forbiddenJson = await runCli("emails:get", [
+      "--id",
+      EMAIL_ID,
+      "--with-activity",
+      "--json",
+    ]);
+    expect(forbiddenJson.exitCode).toBe(1);
+    expect(JSON.parse(forbiddenJson.stdout)).toMatchObject({
+      error: { code: "grant_forbidden" },
+    });
   });
 
   it("rejects ancestor symlinks, primitive-connect --out overwrites, and keeps skill --out / --check consistent", async () => {
@@ -823,5 +1128,29 @@ describe("primitive activity commands and emails get --with-activity", () => {
       "conflict",
     ]);
     expect(conflict.exitCode).toBe(2);
+
+    // Explicit empty strings on activity log flags fail validation with exit 2
+    for (const badArgs of [
+      ["--thread", THREAD_ID, "--summary", "ok", "--action", ""],
+      ["--thread", THREAD_ID, "--summary", "ok", "--idempotency-key", ""],
+      ["--thread", THREAD_ID, "--summary", "ok", "--run-id", ""],
+      ["--thread", THREAD_ID, "--summary", "ok", "--trace-url", ""],
+      ["--thread", THREAD_ID, "--summary", "ok", "--data", ""],
+    ]) {
+      const emptyRes = await runCli("activity:log", badArgs);
+      expect(emptyRes.exitCode, badArgs.join(" ")).toBe(2);
+    }
+
+    // Raw generated mail-activity command names must not duplicate the hand-rolled activity topic
+    for (const rawId of [
+      "activity:create-email-activity",
+      "activity:create-thread-activity",
+      "activity:get-thread-timeline",
+      "activity:list-mail-activity-actors",
+      "activity:list-org-mail-activity",
+      "activity:update-thread-activity",
+    ]) {
+      expect(COMMANDS[rawId], rawId).toBeUndefined();
+    }
   });
 });

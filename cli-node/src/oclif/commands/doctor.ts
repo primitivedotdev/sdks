@@ -7,6 +7,7 @@ import {
   listDomains,
   type PrimitiveApiClient,
 } from "@primitivedotdev/api-core";
+import { cliActivityHeadersFromEnv } from "../activity-context.js";
 import { receiverStatusCommand, savedReceiver } from "../agent-connect.js";
 import { cliInvocation } from "../agent-identity-suggestions.js";
 import {
@@ -435,6 +436,7 @@ async function checkAgentPassGrant(params: {
       {
         method: "GET",
         headers: {
+          ...cliActivityHeadersFromEnv(),
           authorization: `Bearer ${apiKey}`,
           accept: "application/json",
         },

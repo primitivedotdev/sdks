@@ -678,6 +678,11 @@ function operationArgv(operation: PrimitiveOperationManifest): string[] {
 
 // Operation ids a hand-written command serves, with its own --json document.
 const HAND_WRITTEN_OPERATION_IDS = new Set([
+  "activity:agents",
+  "activity:list",
+  "activity:log",
+  "activity:timeline",
+  "activity:update",
   "agent:connect",
   "org:list",
   "credits:redeem",

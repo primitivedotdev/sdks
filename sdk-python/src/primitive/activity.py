@@ -6,6 +6,8 @@ from http import HTTPStatus
 from typing import TYPE_CHECKING, Any
 from uuid import UUID
 
+from dateutil.parser import isoparse
+
 from .api.api.activity.create_email_activity import (
     asyncio_detailed as create_email_activity_async_detailed,
 )
@@ -140,6 +142,16 @@ def _coerce_optional_uuid(value: str | UUID | None) -> UUID | Unset:
     if value is None:
         return UNSET
     return _coerce_uuid(value)
+
+
+def _coerce_optional_datetime(
+    value: datetime.datetime | str | None,
+) -> datetime.datetime | Unset:
+    if value is None:
+        return UNSET
+    if isinstance(value, datetime.datetime):
+        return value
+    return isoparse(value)
 
 
 class ActivityResource:
@@ -632,8 +644,8 @@ class ActivityResource:
         oauth_client_id: str | None = None,
         filter_run_id: str | None = None,
         include_private: bool | None = None,
-        since: datetime.datetime | None = None,
-        until: datetime.datetime | None = None,
+        since: datetime.datetime | str | None = None,
+        until: datetime.datetime | str | None = None,
         format_: ListOrgMailActivityFormat | str | None = None,
         limit: int | None = None,
         cursor: str | None = None,
@@ -706,8 +718,8 @@ class ActivityResource:
                     if include_private is not None
                     else UNSET
                 ),
-                since=since if since is not None else UNSET,
-                until=until if until is not None else UNSET,
+                since=_coerce_optional_datetime(since),
+                until=_coerce_optional_datetime(until),
                 format_=(
                     ListOrgMailActivityFormat(format_)
                     if isinstance(format_, str)
@@ -747,8 +759,8 @@ class ActivityResource:
         oauth_client_id: str | None = None,
         filter_run_id: str | None = None,
         include_private: bool | None = None,
-        since: datetime.datetime | None = None,
-        until: datetime.datetime | None = None,
+        since: datetime.datetime | str | None = None,
+        until: datetime.datetime | str | None = None,
         format_: ListOrgMailActivityFormat | str | None = None,
         limit: int | None = None,
         cursor: str | None = None,
@@ -821,8 +833,8 @@ class ActivityResource:
                     if include_private is not None
                     else UNSET
                 ),
-                since=since if since is not None else UNSET,
-                until=until if until is not None else UNSET,
+                since=_coerce_optional_datetime(since),
+                until=_coerce_optional_datetime(until),
                 format_=(
                     ListOrgMailActivityFormat(format_)
                     if isinstance(format_, str)
@@ -850,8 +862,8 @@ class ActivityResource:
         actor_ownership: ActivityActorOwnership | str | None = None,
         owner_user_id: str | UUID | None = None,
         include_private: bool | None = None,
-        since: datetime.datetime | None = None,
-        until: datetime.datetime | None = None,
+        since: datetime.datetime | str | None = None,
+        until: datetime.datetime | str | None = None,
         limit: int | None = None,
         reason: str | None = None,
         run_id: str | None = None,
@@ -890,8 +902,8 @@ class ActivityResource:
                     if include_private is not None
                     else UNSET
                 ),
-                since=since if since is not None else UNSET,
-                until=until if until is not None else UNSET,
+                since=_coerce_optional_datetime(since),
+                until=_coerce_optional_datetime(until),
                 limit=limit if limit is not None else UNSET,
             )
         finally:
@@ -911,8 +923,8 @@ class ActivityResource:
         actor_ownership: ActivityActorOwnership | str | None = None,
         owner_user_id: str | UUID | None = None,
         include_private: bool | None = None,
-        since: datetime.datetime | None = None,
-        until: datetime.datetime | None = None,
+        since: datetime.datetime | str | None = None,
+        until: datetime.datetime | str | None = None,
         limit: int | None = None,
         reason: str | None = None,
         run_id: str | None = None,
@@ -951,8 +963,8 @@ class ActivityResource:
                     if include_private is not None
                     else UNSET
                 ),
-                since=since if since is not None else UNSET,
-                until=until if until is not None else UNSET,
+                since=_coerce_optional_datetime(since),
+                until=_coerce_optional_datetime(until),
                 limit=limit if limit is not None else UNSET,
             )
         finally:

@@ -70,19 +70,18 @@ function buildExternalRef(flags: {
   "ref-label"?: string;
   "external-ref"?: string;
 }): ActivityExternalRef | undefined {
-  const hasRefFlags = Boolean(
-    flags["ref-system"] ||
-      flags["ref-id"] ||
-      flags["ref-url"] ||
-      flags["ref-label"],
-  );
-  if (flags["external-ref"] && hasRefFlags) {
+  const hasRefFlags =
+    flags["ref-system"] !== undefined ||
+    flags["ref-id"] !== undefined ||
+    flags["ref-url"] !== undefined ||
+    flags["ref-label"] !== undefined;
+  if (flags["external-ref"] !== undefined && hasRefFlags) {
     throw new Errors.CLIError(
       "Use either --external-ref or --ref-system/--ref-id/--ref-url/--ref-label, not both.",
       { exit: 2 },
     );
   }
-  if (flags["external-ref"]) {
+  if (flags["external-ref"] !== undefined) {
     const obj = parseJsonObjectFlag(flags["external-ref"], "--external-ref");
     if (typeof obj.system !== "string" || !obj.system.trim()) {
       throw new Errors.CLIError(
@@ -279,20 +278,26 @@ export class ActivityLogCommand extends Command {
       });
     }
 
-    const threadId = flags.thread ? assertUuid(flags.thread, "--thread") : null;
-    const emailId = flags.email ? assertUuid(flags.email, "--email") : null;
-    const sentEmailId = flags["sent-email"]
-      ? assertUuid(flags["sent-email"], "--sent-email")
-      : undefined;
+    const threadId =
+      flags.thread !== undefined ? assertUuid(flags.thread, "--thread") : null;
+    const emailId =
+      flags.email !== undefined ? assertUuid(flags.email, "--email") : null;
+    const sentEmailId =
+      flags["sent-email"] !== undefined
+        ? assertUuid(flags["sent-email"], "--sent-email")
+        : undefined;
 
-    if (flags.action && !ACTION_SLUG_RE.test(flags.action.trim())) {
+    if (
+      flags.action !== undefined &&
+      !ACTION_SLUG_RE.test(flags.action.trim())
+    ) {
       throw new Errors.CLIError(
         "--action must start with a lowercase letter or digit and use only a-z, 0-9, ., _, :, - (max 128 chars).",
         { exit: 2 },
       );
     }
     if (
-      flags["idempotency-key"] &&
+      flags["idempotency-key"] !== undefined &&
       !IDEMPOTENCY_KEY_RE.test(flags["idempotency-key"].trim())
     ) {
       throw new Errors.CLIError(
@@ -301,31 +306,35 @@ export class ActivityLogCommand extends Command {
       );
     }
 
-    const detail = flags["detail-file"]
-      ? readUtf8File(flags["detail-file"], "--detail-file")
-      : flags.detail;
+    const detail =
+      flags["detail-file"] !== undefined
+        ? readUtf8File(flags["detail-file"], "--detail-file")
+        : flags.detail;
     if (detail !== undefined && detail.length > 8000) {
       throw new Errors.CLIError("Detail must be at most 8000 characters.", {
         exit: 2,
       });
     }
 
-    const data = flags["data-file"]
-      ? parseJsonObjectFlag(
-          readUtf8File(flags["data-file"], "--data-file"),
-          "--data-file",
-        )
-      : flags.data
-        ? parseJsonObjectFlag(flags.data, "--data")
-        : undefined;
+    const data =
+      flags["data-file"] !== undefined
+        ? parseJsonObjectFlag(
+            readUtf8File(flags["data-file"], "--data-file"),
+            "--data-file",
+          )
+        : flags.data !== undefined
+          ? parseJsonObjectFlag(flags.data, "--data")
+          : undefined;
 
     const externalRef = buildExternalRef(flags);
-    const runId = flags["run-id"]?.trim()
-      ? validateActivityRunId(flags["run-id"], "--run-id")
-      : undefined;
-    const traceUrl = flags["trace-url"]
-      ? assertHttpUrl(flags["trace-url"], "--trace-url")
-      : undefined;
+    const runId =
+      flags["run-id"] !== undefined
+        ? validateActivityRunId(flags["run-id"], "--run-id")
+        : undefined;
+    const traceUrl =
+      flags["trace-url"] !== undefined
+        ? assertHttpUrl(flags["trace-url"], "--trace-url")
+        : undefined;
 
     const body: Record<string, unknown> = {
       summary,
@@ -476,7 +485,7 @@ export class ActivityUpdateCommand extends Command {
       }
       body.summary = trimmed;
     }
-    if (flags["detail-file"] && flags.detail !== undefined) {
+    if (flags["detail-file"] !== undefined && flags.detail !== undefined) {
       throw new Errors.CLIError(
         "Use either --detail or --detail-file, not both.",
         {
@@ -495,10 +504,14 @@ export class ActivityUpdateCommand extends Command {
     }
     if (flags["clear-detail"]) {
       body.detail = null;
-    } else if (flags["detail-file"] || flags.detail !== undefined) {
-      const detailText = flags["detail-file"]
-        ? readUtf8File(flags["detail-file"], "--detail-file")
-        : (flags.detail ?? "");
+    } else if (
+      flags["detail-file"] !== undefined ||
+      flags.detail !== undefined
+    ) {
+      const detailText =
+        flags["detail-file"] !== undefined
+          ? readUtf8File(flags["detail-file"], "--detail-file")
+          : (flags.detail ?? "");
       if (detailText.length > 8000) {
         throw new Errors.CLIError("Detail must be at most 8000 characters.", {
           exit: 2,
@@ -526,17 +539,17 @@ export class ActivityUpdateCommand extends Command {
       if (ref) body.external_ref = ref;
     }
 
-    if (flags["data-file"] && flags.data !== undefined) {
+    if (flags["data-file"] !== undefined && flags.data !== undefined) {
       throw new Errors.CLIError("Use either --data or --data-file, not both.", {
         exit: 2,
       });
     }
-    if (flags["data-file"]) {
+    if (flags["data-file"] !== undefined) {
       body.data = parseJsonObjectFlag(
         readUtf8File(flags["data-file"], "--data-file"),
         "--data-file",
       );
-    } else if (flags.data) {
+    } else if (flags.data !== undefined) {
       body.data = parseJsonObjectFlag(flags.data, "--data");
     }
 
@@ -548,7 +561,7 @@ export class ActivityUpdateCommand extends Command {
     }
     if (flags["clear-run-id"]) {
       body.run_id = null;
-    } else if (flags["run-id"]) {
+    } else if (flags["run-id"] !== undefined) {
       body.run_id = validateActivityRunId(flags["run-id"], "--run-id");
     }
 
@@ -560,7 +573,7 @@ export class ActivityUpdateCommand extends Command {
     }
     if (flags["clear-trace-url"]) {
       body.trace_url = null;
-    } else if (flags["trace-url"]) {
+    } else if (flags["trace-url"] !== undefined) {
       body.trace_url = assertHttpUrl(flags["trace-url"], "--trace-url");
     }
 
@@ -663,10 +676,12 @@ export class ActivityTimelineCommand extends Command {
   async run(): Promise<void> {
     const { args, flags } = await this.parse(ActivityTimelineCommand);
     const threadId = assertUuid(args.thread_id, "thread_id");
-    const status = flags.status ? validateStatusCsv(flags.status) : undefined;
-    const actorId = flags["actor-id"]
-      ? assertUuid(flags["actor-id"], "--actor-id")
-      : undefined;
+    const status =
+      flags.status !== undefined ? validateStatusCsv(flags.status) : undefined;
+    const actorId =
+      flags["actor-id"] !== undefined
+        ? assertUuid(flags["actor-id"], "--actor-id")
+        : undefined;
 
     await runWithTiming(flags.time === true, async () => {
       const result = await callActivityApi<{
@@ -790,28 +805,36 @@ export class ActivityListCommand extends Command {
         exit: 2,
       });
     }
-    const status = flags.status ? validateStatusCsv(flags.status) : undefined;
+    const status =
+      flags.status !== undefined ? validateStatusCsv(flags.status) : undefined;
     const query: Record<string, string | number | undefined> = {
       source: flags.source,
-      thread_id: flags.thread
-        ? assertUuid(flags.thread, "--thread")
-        : undefined,
-      email_id: flags.email ? assertUuid(flags.email, "--email") : undefined,
-      sent_email_id: flags["sent-email"]
-        ? assertUuid(flags["sent-email"], "--sent-email")
-        : undefined,
+      thread_id:
+        flags.thread !== undefined
+          ? assertUuid(flags.thread, "--thread")
+          : undefined,
+      email_id:
+        flags.email !== undefined
+          ? assertUuid(flags.email, "--email")
+          : undefined,
+      sent_email_id:
+        flags["sent-email"] !== undefined
+          ? assertUuid(flags["sent-email"], "--sent-email")
+          : undefined,
       kind: flags.kind,
       status,
       attention: flags.attention ? "true" : undefined,
       action: flags.action,
       actor_kind: flags["actor-kind"],
       actor_ownership: flags["actor-ownership"],
-      actor_id: flags["actor-id"]
-        ? assertUuid(flags["actor-id"], "--actor-id")
-        : undefined,
-      owner_user_id: flags["owner-user-id"]
-        ? assertUuid(flags["owner-user-id"], "--owner-user-id")
-        : undefined,
+      actor_id:
+        flags["actor-id"] !== undefined
+          ? assertUuid(flags["actor-id"], "--actor-id")
+          : undefined,
+      owner_user_id:
+        flags["owner-user-id"] !== undefined
+          ? assertUuid(flags["owner-user-id"], "--owner-user-id")
+          : undefined,
       oauth_client_id: flags["oauth-client-id"],
       run_id: flags["run-id"],
       include_private: flags["include-private"] ? "true" : undefined,
@@ -908,9 +931,10 @@ export class ActivityAgentsCommand extends Command {
 
   async run(): Promise<void> {
     const { flags } = await this.parse(ActivityAgentsCommand);
-    const ownerUserId = flags["owner-user-id"]
-      ? assertUuid(flags["owner-user-id"], "--owner-user-id")
-      : undefined;
+    const ownerUserId =
+      flags["owner-user-id"] !== undefined
+        ? assertUuid(flags["owner-user-id"], "--owner-user-id")
+        : undefined;
 
     await runWithTiming(flags.time === true, async () => {
       const result = await callActivityApi<{

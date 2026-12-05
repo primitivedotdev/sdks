@@ -205,7 +205,7 @@ async function runBrief(command: Command, flags: BriefFlags): Promise<void> {
       isOwnSignal: (sentId) => isSentSignal(command.config.configDir, sentId),
       signal: AbortSignal.timeout(30_000),
     });
-    const activity = flags["with-activity"]
+    const activities = flags["with-activity"]
       ? await fetchEmailThreadActivity(
           command,
           detail.thread_id,
@@ -241,12 +241,12 @@ async function runBrief(command: Command, flags: BriefFlags): Promise<void> {
             {
               ...brief,
               ...(stop ? { working_signal: { stop_command: stop } } : {}),
-              ...(activity !== undefined ? { activity } : {}),
+              ...(activities !== undefined ? { activities } : {}),
             },
             null,
             2,
           )
-        : `${renderEmailBrief(brief)}${activity !== undefined ? renderThreadActivitySection(activity) : ""}${stop ? `\n${workingStopLine(stop)}` : ""}`,
+        : `${renderEmailBrief(brief)}${activities !== undefined ? renderThreadActivitySection(activities) : ""}${stop ? `\n${workingStopLine(stop)}` : ""}`,
     );
     await clearPendingAfterRead(command.config.configDir, detail.id, detail);
   });
@@ -293,7 +293,7 @@ async function runCompact(
       ...(flags.links !== undefined ? { links: flags.links } : {}),
     });
     if (readable.kind === "ok") {
-      const activity = flags["with-activity"]
+      const activities = flags["with-activity"]
         ? await fetchEmailThreadActivity(
             command,
             readable.data.thread_id,
@@ -303,8 +303,8 @@ async function runCompact(
         : undefined;
       command.log(
         JSON.stringify(
-          activity !== undefined
-            ? { ...readable.data, activity }
+          activities !== undefined
+            ? { ...readable.data, activities }
             : readable.data,
           null,
           2,
@@ -332,7 +332,7 @@ async function runCompact(
       await fail(result.error);
       return;
     }
-    const activity = flags["with-activity"]
+    const activities = flags["with-activity"]
       ? await fetchEmailThreadActivity(
           command,
           detail.thread_id,
@@ -343,8 +343,8 @@ async function runCompact(
     process.stderr.write(ROUTE_MISSING_NOTICE);
     command.log(
       JSON.stringify(
-        activity !== undefined
-          ? { ...buildEmailCompact(detail), activity }
+        activities !== undefined
+          ? { ...buildEmailCompact(detail), activities }
           : buildEmailCompact(detail),
         null,
         2,
@@ -514,20 +514,28 @@ export function createEmailsGetCommand(base: typeof Command): typeof Command {
             process.exitCode = 1;
             return;
           }
-          const activity = await fetchEmailThreadActivity(
+          const activities = await fetchEmailThreadActivity(
             this,
             detail.thread_id,
             parsed,
             authenticated,
           );
-          this.log(JSON.stringify({ ...detail, activity }, null, 2));
+          const enrichedDetail = { ...detail, activities };
+          const output = parsed.json
+            ? { ...result.data, success: true, data: enrichedDetail }
+            : enrichedDetail;
+          this.log(JSON.stringify(output, null, 2));
           await clearPendingAfterRead(this.config.configDir, detail.id, detail);
         });
         return;
       }
-      // The generated read parses its own flags, which do not include this one.
+      // The generated read parses its own flags, which do not include these.
       this.argv = this.argv.filter(
-        (arg) => arg !== "--no-signal" && arg !== "--with-activity",
+        (arg) =>
+          arg !== "--no-signal" &&
+          !arg.startsWith("--no-signal=") &&
+          arg !== "--with-activity" &&
+          !arg.startsWith("--with-activity="),
       );
       const before = process.exitCode;
       await (base.prototype as Command).run.call(this);

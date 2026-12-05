@@ -15261,8 +15261,8 @@ func decodeGetThreadTimelineParams(args [1]string, argsEscaped bool, r *http.Req
 				if value, ok := params.Status.Get(); ok {
 					if err := func() error {
 						if err := (validate.String{
-							MinLength:     0,
-							MinLengthSet:  false,
+							MinLength:     1,
+							MinLengthSet:  true,
 							MaxLength:     128,
 							MaxLengthSet:  true,
 							Email:         false,
@@ -15385,8 +15385,8 @@ func decodeGetThreadTimelineParams(args [1]string, argsEscaped bool, r *http.Req
 				if value, ok := params.Action.Get(); ok {
 					if err := func() error {
 						if err := (validate.String{
-							MinLength:     0,
-							MinLengthSet:  false,
+							MinLength:     1,
+							MinLengthSet:  true,
 							MaxLength:     128,
 							MaxLengthSet:  true,
 							Email:         false,
@@ -15550,8 +15550,8 @@ func decodeGetThreadTimelineParams(args [1]string, argsEscaped bool, r *http.Req
 				if value, ok := params.RunID.Get(); ok {
 					if err := func() error {
 						if err := (validate.String{
-							MinLength:     0,
-							MinLengthSet:  false,
+							MinLength:     1,
+							MinLengthSet:  true,
 							MaxLength:     128,
 							MaxLengthSet:  true,
 							Email:         false,
@@ -30488,8 +30488,8 @@ func decodeListOrgMailActivityParams(args [0]string, argsEscaped bool, r *http.R
 				if value, ok := params.Status.Get(); ok {
 					if err := func() error {
 						if err := (validate.String{
-							MinLength:     0,
-							MinLengthSet:  false,
+							MinLength:     1,
+							MinLengthSet:  true,
 							MaxLength:     128,
 							MaxLengthSet:  true,
 							Email:         false,
@@ -30612,8 +30612,8 @@ func decodeListOrgMailActivityParams(args [0]string, argsEscaped bool, r *http.R
 				if value, ok := params.Action.Get(); ok {
 					if err := func() error {
 						if err := (validate.String{
-							MinLength:     0,
-							MinLengthSet:  false,
+							MinLength:     1,
+							MinLengthSet:  true,
 							MaxLength:     128,
 							MaxLengthSet:  true,
 							Email:         false,
@@ -30680,8 +30680,8 @@ func decodeListOrgMailActivityParams(args [0]string, argsEscaped bool, r *http.R
 				if value, ok := params.ActorKind.Get(); ok {
 					if err := func() error {
 						if err := (validate.String{
-							MinLength:     0,
-							MinLengthSet:  false,
+							MinLength:     1,
+							MinLengthSet:  true,
 							MaxLength:     32,
 							MaxLengthSet:  true,
 							Email:         false,
@@ -30886,8 +30886,8 @@ func decodeListOrgMailActivityParams(args [0]string, argsEscaped bool, r *http.R
 				if value, ok := params.OAuthClientID.Get(); ok {
 					if err := func() error {
 						if err := (validate.String{
-							MinLength:     0,
-							MinLengthSet:  false,
+							MinLength:     1,
+							MinLengthSet:  true,
 							MaxLength:     128,
 							MaxLengthSet:  true,
 							Email:         false,
@@ -30954,8 +30954,8 @@ func decodeListOrgMailActivityParams(args [0]string, argsEscaped bool, r *http.R
 				if value, ok := params.RunID.Get(); ok {
 					if err := func() error {
 						if err := (validate.String{
-							MinLength:     0,
-							MinLengthSet:  false,
+							MinLength:     1,
+							MinLengthSet:  true,
 							MaxLength:     128,
 							MaxLengthSet:  true,
 							Email:         false,

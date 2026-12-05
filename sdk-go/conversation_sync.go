@@ -305,12 +305,14 @@ func SyncConversation(ctx context.Context, reader ConversationReader, emailID uu
 			return v.Data, nil
 		case *primitiveapi.GetConversationBadRequest:
 			return primitiveapi.Conversation{}, apiErrorFromErrorResponse(400, primitiveapi.ErrorResponse(*v))
+		case *primitiveapi.GetConversationUnauthorized:
+			return primitiveapi.Conversation{}, headerError(401, primitiveapi.ErrorResponseHeaders(*v))
+		case *primitiveapi.GetConversationForbidden:
+			return primitiveapi.Conversation{}, apiErrorFromErrorResponse(403, primitiveapi.ErrorResponse(*v))
 		case *primitiveapi.GetConversationNotFound:
 			return primitiveapi.Conversation{}, apiErrorFromErrorResponse(404, primitiveapi.ErrorResponse(*v))
-		case *primitiveapi.ErrorResponseHeaders:
-			// The only answer of this operation that carries headers is its
-			// 401, which the generated decoder returns as the shared type.
-			return primitiveapi.Conversation{}, headerError(401, *v)
+		case *primitiveapi.GetConversationTooManyRequests:
+			return primitiveapi.Conversation{}, headerError(429, primitiveapi.ErrorResponseHeaders(*v))
 		default:
 			return primitiveapi.Conversation{}, &APIError{
 				Message: fmt.Sprintf("primitive API get-conversation failed: %T", res),
