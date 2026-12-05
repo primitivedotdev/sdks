@@ -513,10 +513,6 @@ func ResolveAccessPassAuth(opts ResolveAccessPassOptions) (*ResolvedAccessPassAu
 	if getenv == nil {
 		getenv = os.Getenv
 	}
-	nowFn := opts.Now
-	if nowFn == nil {
-		nowFn = time.Now
-	}
 	configDir := opts.ConfigDir
 	if strings.TrimSpace(configDir) == "" {
 		configDir = defaultConfigDir(getenv)
@@ -553,8 +549,8 @@ func ResolveAccessPassAuth(opts ResolveAccessPassOptions) (*ResolvedAccessPassAu
 		if !exists {
 			return nil, &AccessPassAuthError{Message: fmt.Sprintf("Access Pass profile %q is not saved on this machine.", explicitProfile)}
 		}
-		if isPassExpired(rec, nowFn()) {
-			return nil, &AccessPassAuthError{Message: fmt.Sprintf("Access Pass %q for profile %q has expired or been revoked.", rec.Label, explicitProfile)}
+		if strings.TrimSpace(rec.RevokedAt) != "" {
+			return nil, &AccessPassAuthError{Message: fmt.Sprintf("Access Pass %q for profile %q has been revoked.", rec.Label, explicitProfile)}
 		}
 		meta := passRecordToMetadata(rec)
 		base := meta.APIBaseURL
@@ -616,8 +612,8 @@ func ResolveAccessPassAuth(opts ResolveAccessPassOptions) (*ResolvedAccessPassAu
 		return nil, err
 	}
 	if exists {
-		if isPassExpired(rec, nowFn()) {
-			return nil, &AccessPassAuthError{Message: fmt.Sprintf("The bound Primitive Access Pass %q has expired or been revoked. Request a fresh pass and reconnect.", rec.Label)}
+		if strings.TrimSpace(rec.RevokedAt) != "" {
+			return nil, &AccessPassAuthError{Message: fmt.Sprintf("The bound Primitive Access Pass %q has been revoked. Request a fresh pass and reconnect.", rec.Label)}
 		}
 		meta := passRecordToMetadata(rec)
 		base := meta.APIBaseURL

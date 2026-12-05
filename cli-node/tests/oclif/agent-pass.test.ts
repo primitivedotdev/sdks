@@ -120,11 +120,25 @@ describe("agent pass helpers and fail-closed auth resolution", () => {
       resolveCliAuth({ configDir, env, apiKey: "prim_ambient_other_key" }),
     ).toThrow(AgentPassAuthError);
 
-    // Once expired, resolution MUST fail closed rather than falling back to OAuth or ambient key.
-    const expired = makeStoredPass({
+    // A pass whose local expires_at is in the past still resolves to the bound
+    // pass (without falling back to OAuth or ambient keys) so passes extended in
+    // place on the server keep working without reconnecting.
+    const locallyPastExpiry = makeStoredPass({
       expires_at: new Date(Date.now() - 1000).toISOString(),
     });
-    saveAgentPass({ configDir, pass: expired, slotPath: slot.path });
+    saveAgentPass({ configDir, pass: locallyPastExpiry, slotPath: slot.path });
+    const resolvedPastLocalExpiry = resolveCliAuth({ configDir, env });
+    expect(resolvedPastLocalExpiry.source).toBe("agent-pass");
+    expect(resolvedPastLocalExpiry.apiKey).toBe(locallyPastExpiry.api_key);
+    expect(() =>
+      resolveCliAuth({ configDir, env, apiKey: "prim_ambient_other_key" }),
+    ).toThrow(AgentPassAuthError);
+
+    // Once locally marked revoked, resolution MUST fail closed rather than falling back to OAuth or ambient key.
+    const revoked = makeStoredPass({
+      revoked_at: new Date().toISOString(),
+    });
+    saveAgentPass({ configDir, pass: revoked, slotPath: slot.path });
     expect(() => resolveCliAuth({ configDir, env })).toThrow(
       AgentPassAuthError,
     );

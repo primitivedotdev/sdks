@@ -114,14 +114,16 @@ def test_claim_and_session_auto_resolution_idempotent_and_fail_closed(
     client = create_client_from_session(config_dir=tmp_path, env=env)
     assert isinstance(client, PrimitiveClient)
 
-    # Expired pass must fail closed even with ambient PRIMITIVE_API_KEY.
+    # A pass past its initial local expires_at still resolves to the bound pass
+    # (so server-side extensions keep working) and never falls back to PRIMITIVE_API_KEY.
     future = datetime.now(timezone.utc) + timedelta(hours=5)
-    with pytest.raises(AccessPassAuthError):
-        resolve_access_pass_auth(
-            config_dir=tmp_path,
-            env={**env, "PRIMITIVE_API_KEY": "prim_ambient_ignored"},
-            now=future,
-        )
+    resolved_past_local = resolve_access_pass_auth(
+        config_dir=tmp_path,
+        env={**env, "PRIMITIVE_API_KEY": "prim_ambient_ignored"},
+        now=future,
+    )
+    assert resolved_past_local.source == "agent-pass"
+    assert resolved_past_local.api_key == "pm_live_py_pass_123"
 
 
 def test_parse_rejects_insecure_non_localhost_url() -> None:

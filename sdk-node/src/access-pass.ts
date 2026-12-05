@@ -517,7 +517,6 @@ export function resolveAccessPassAuth(
   options: ResolveAccessPassOptions = {},
 ): ResolvedAccessPassAuth {
   const env = options.env ?? process.env;
-  const now = options.now ?? Date.now;
   const configDir = options.configDir ?? defaultPrimitiveConfigDir(env);
 
   const explicitKey = options.apiKey?.trim();
@@ -546,9 +545,9 @@ export function resolveAccessPassAuth(
       );
     }
     const record = parsePassRecord(loaded.value);
-    if (isExpired(record, now)) {
+    if (record.revoked_at) {
       throw new AccessPassAuthError(
-        `Access Pass "${record.label}" for profile "${explicitPassProfile}" has expired or been revoked.`,
+        `Access Pass "${record.label}" for profile "${explicitPassProfile}" has been revoked.`,
       );
     }
     return {
@@ -596,9 +595,9 @@ export function resolveAccessPassAuth(
   const loaded = readJsonIfPresent(slot.path, true);
   if (loaded.exists) {
     const record = parsePassRecord(loaded.value);
-    if (isExpired(record, now)) {
+    if (record.revoked_at) {
       throw new AccessPassAuthError(
-        `The bound Primitive Access Pass "${record.label}" has expired or been revoked. Request a fresh pass and reconnect.`,
+        `The bound Primitive Access Pass "${record.label}" has been revoked. Request a fresh pass and reconnect.`,
       );
     }
     return {

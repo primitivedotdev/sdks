@@ -43,6 +43,7 @@ export type StoredAgentPass = {
   purpose?: string | null;
   profile_hint?: string | null;
   mcp_url?: string | null;
+  manage_url?: string | null;
   expires_at: string;
   slice_summary: string | null;
   claimed_at: string;
@@ -63,6 +64,7 @@ export type ClaimAccessPassResponse = {
   purpose: string | null;
   profile_hint: string | null;
   mcp_url: string | null;
+  manage_url: string | null;
   expires_at: string;
   slice_summary: string | null;
   grant_summary: unknown;
@@ -425,6 +427,9 @@ function parseStoredAgentPass(raw: unknown): StoredAgentPass {
       ? { profile_hint: raw.profile_hint }
       : {}),
     ...(typeof raw.mcp_url === "string" ? { mcp_url: raw.mcp_url } : {}),
+    ...(typeof raw.manage_url === "string"
+      ? { manage_url: raw.manage_url }
+      : {}),
     expires_at: raw.expires_at,
     slice_summary:
       typeof raw.slice_summary === "string" ? raw.slice_summary : null,
@@ -529,7 +534,7 @@ export function loadActiveAgentPass(params: {
     }
     return null;
   }
-  if (isAgentPassExpired(pass, params.now)) {
+  if (pass.revoked_at) {
     const scopeHint =
       slot.binding.kind === "session"
         ? "this session"
@@ -537,9 +542,13 @@ export function loadActiveAgentPass(params: {
           ? `profile "${slot.binding.profile}"`
           : "this machine";
     throw new AgentPassAuthError(
-      `The Primitive Access Pass bound to ${scopeHint} (${pass.label}) has ${pass.revoked_at ? "been revoked" : `expired at ${pass.expires_at}`}. Refusing to fall back to any other login. Request a fresh Access Pass and run \`primitive connect <url>\`, or run \`primitive disconnect --local-only\` to clear the binding.`,
+      `The Primitive Access Pass bound to ${scopeHint} (${pass.label}) has been revoked. Refusing to fall back to any other login. Request a fresh Access Pass and run \`primitive connect <url>\`, or run \`primitive disconnect --local-only\` to clear the binding.`,
     );
   }
+  // Do not refuse locally when pass.expires_at is in the past: passes can be
+  // extended in place on the server without reconnecting. Returning the bound
+  // pass still prevents silent fallback to OAuth or ambient PRIMITIVE_API_KEY,
+  // while letting the API accept extended passes and reject genuinely expired ones.
   return { pass, path: slot.path };
 }
 
@@ -721,6 +730,10 @@ export async function claimAccessPassRemote(params: {
     mcp_url:
       typeof data.mcp_url === "string" && data.mcp_url.trim()
         ? data.mcp_url.trim()
+        : null,
+    manage_url:
+      typeof data.manage_url === "string" && data.manage_url.trim()
+        ? data.manage_url.trim()
         : null,
     expires_at: expiresAt,
     slice_summary: deriveSliceSummary(data, grantSummary),

@@ -467,9 +467,7 @@ def resolve_access_pass_auth(
 ) -> ResolvedAccessPassAuth:
     """Resolve Primitive credentials for agent sessions, failing closed on expired passes."""
     source_env = env if env is not None else os.environ
-    current_time = now if now is not None else datetime.now(timezone.utc)
-    if current_time.tzinfo is None:
-        current_time = current_time.replace(tzinfo=timezone.utc)
+    _ = now
     resolved_config_dir = (
         Path(config_dir)
         if config_dir is not None
@@ -506,10 +504,10 @@ def resolve_access_pass_auth(
                 f'Access Pass profile "{explicit_pass_profile}" is not saved on this machine.'
             )
         record = _validate_pass_record(raw)
-        if _is_expired(record, current_time):
+        if record.get("revoked_at"):
             raise AccessPassAuthError(
                 f'Access Pass "{record.get("label", "Agent Pass")}" for profile '
-                f'"{explicit_pass_profile}" has expired or been revoked.'
+                f'"{explicit_pass_profile}" has been revoked.'
             )
         resolved_base = (
             _validate_access_base_url(_normalize_base_url(api_base_url))
@@ -566,10 +564,10 @@ def resolve_access_pass_auth(
     raw = _read_json_if_present(slot_path, require_private=True)
     if raw is not None:
         record = _validate_pass_record(raw)
-        if _is_expired(record, current_time):
+        if record.get("revoked_at"):
             raise AccessPassAuthError(
                 f'The bound Primitive Access Pass "{record.get("label", "Agent Pass")}" '
-                "has expired or been revoked. Request a fresh pass and reconnect."
+                "has been revoked. Request a fresh pass and reconnect."
             )
         resolved_base = (
             _validate_access_base_url(_normalize_base_url(api_base_url))
