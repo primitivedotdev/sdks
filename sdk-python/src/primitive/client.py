@@ -4,6 +4,7 @@ import contextvars
 import copy
 import json
 import re
+from collections.abc import Mapping
 from dataclasses import dataclass, field
 from http import HTTPStatus
 from typing import Any, Literal, TypedDict, cast
@@ -12,6 +13,13 @@ from uuid import UUID
 import httpx2
 from dateutil.parser import isoparse
 
+from .activity import (
+    PRIMITIVE_REASON_HEADER,
+    PRIMITIVE_RUN_ID_HEADER,
+    ActivityResource,
+    validate_activity_reason,
+    validate_activity_run_id,
+)
 from .api import (
     DEFAULT_API_BASE_URL_1,
     DEFAULT_API_BASE_URL_2,
@@ -69,12 +77,34 @@ MAX_FROM_HEADER_LENGTH = 998
 MAX_TO_HEADER_LENGTH = 320
 
 
+def _pop_header_ci(headers: dict[str, str], name: str) -> None:
+    target = name.lower()
+    for key in [k for k in headers if k.lower() == target]:
+        del headers[key]
+
+
+def _set_header_ci(headers: dict[str, str], name: str, value: str) -> None:
+    _pop_header_ci(headers, name)
+    headers[name] = value
+
+
+def _merge_headers_ci(
+    target: dict[str, str],
+    source: Mapping[str, str] | None,
+) -> None:
+    if not source:
+        return
+    for key, value in source.items():
+        _set_header_ci(target, key, value)
+
+
 @dataclass(frozen=True, slots=True)
 class _PerCallOptions:
     """Per-call HTTP options resolved from with_options defaults plus kwargs."""
 
     timeout: float | None = None
     extra_headers: dict[str, str] | None = None
+    cleared_headers: frozenset[str] = frozenset()
     idempotency_key: str | None = None
 
 
@@ -84,6 +114,7 @@ class _ClientDefaults:
 
     timeout: httpx2.Timeout | None = None
     extra_headers: dict[str, str] = field(default_factory=dict)
+    cleared_headers: frozenset[str] = frozenset()
 
 
 _per_call_options_var: contextvars.ContextVar[_PerCallOptions | None] = (
@@ -100,10 +131,12 @@ def _apply_per_call_options_to_request(request: httpx2.Request) -> None:
     opts = _per_call_options_var.get()
     if opts is None:
         return
+    for name in opts.cleared_headers:
+        request.headers.pop(name, None)
     if opts.extra_headers:
         for key, value in opts.extra_headers.items():
             request.headers[key] = value
-    if opts.idempotency_key is not None:
+    if opts.idempotency_key:
         request.headers["Idempotency-Key"] = opts.idempotency_key
     if opts.timeout is not None:
         request.extensions["timeout"] = httpx2.Timeout(opts.timeout).as_dict()
@@ -160,6 +193,8 @@ def _compose_options(
     timeout: float | None,
     extra_headers: dict[str, str] | None,
     idempotency_key: str | None,
+    reason: str | None = None,
+    run_id: str | None = None,
 ) -> _PerCallOptions | None:
     """Merge with_options defaults with per-call kwargs (per-call wins)."""
     final_timeout: float | None
@@ -175,18 +210,35 @@ def _compose_options(
         final_timeout = None
 
     final_extra_headers: dict[str, str] = {}
-    if defaults.extra_headers:
-        final_extra_headers.update(defaults.extra_headers)
-    if extra_headers:
-        final_extra_headers.update(extra_headers)
+    _merge_headers_ci(final_extra_headers, defaults.extra_headers)
+    _merge_headers_ci(final_extra_headers, extra_headers)
+    if reason is not None:
+        _set_header_ci(
+            final_extra_headers,
+            PRIMITIVE_REASON_HEADER,
+            validate_activity_reason(reason),
+        )
+    if run_id is not None:
+        _set_header_ci(
+            final_extra_headers,
+            PRIMITIVE_RUN_ID_HEADER,
+            validate_activity_run_id(run_id),
+        )
 
-    if final_timeout is None and not final_extra_headers and idempotency_key is None:
+    final_cleared = defaults.cleared_headers
+    if (
+        final_timeout is None
+        and not final_extra_headers
+        and not final_cleared
+        and not idempotency_key
+    ):
         return None
 
     return _PerCallOptions(
         timeout=final_timeout,
         extra_headers=final_extra_headers or None,
-        idempotency_key=idempotency_key,
+        cleared_headers=final_cleared,
+        idempotency_key=idempotency_key or None,
     )
 
 
@@ -759,6 +811,8 @@ class PrimitiveClient:
         *,
         api_base_url_1: str | None = None,
         api_base_url_2: str | None = None,
+        reason: str | None = None,
+        run_id: str | None = None,
         **client_kwargs: Any,
     ) -> None:
         # The dual-host rename moved `base_url` to `api_base_url_1`.
@@ -788,6 +842,29 @@ class PrimitiveClient:
                 resolved_base_1 = resolved.api_base_url
             if api_base_url_2 is None:
                 resolved_base_2 = resolved.api_base_url
+
+        if reason is not None or run_id is not None:
+            existing_headers = client_kwargs.get("headers")
+            merged_init_headers: dict[str, str] = {}
+            if isinstance(existing_headers, Mapping):
+                _merge_headers_ci(
+                    merged_init_headers,
+                    {str(k): str(v) for k, v in existing_headers.items()},
+                )
+            if reason is not None:
+                _set_header_ci(
+                    merged_init_headers,
+                    PRIMITIVE_REASON_HEADER,
+                    validate_activity_reason(reason),
+                )
+            if run_id is not None:
+                _set_header_ci(
+                    merged_init_headers,
+                    PRIMITIVE_RUN_ID_HEADER,
+                    validate_activity_run_id(run_id),
+                )
+            client_kwargs = {**client_kwargs, "headers": merged_init_headers}
+
         # The primary AuthenticatedClient targets api_base_url_1 and is
         # what callers passing `client=primitive_client.api_client` to a
         # generated operation get. /send-mail and /emails/{id}/reply route
@@ -806,6 +883,7 @@ class PrimitiveClient:
         )
         self._defaults = _ClientDefaults()
         self.events = EventsResource(self.api_client)
+        self.activity = ActivityResource(self)
         _install_request_hooks(self.api_client)
         _install_request_hooks(self.api_send_client)
 
@@ -814,6 +892,8 @@ class PrimitiveClient:
         *,
         timeout: float | None | _NotGiven = _NOT_GIVEN,
         extra_headers: dict[str, str] | None = None,
+        reason: str | None | _NotGiven = _NOT_GIVEN,
+        run_id: str | None | _NotGiven = _NOT_GIVEN,
     ) -> PrimitiveClient:
         """Return a clone of this client with new default request options.
 
@@ -842,15 +922,43 @@ class PrimitiveClient:
         else:
             merged_timeout = httpx2.Timeout(timeout)
 
-        merged_headers = dict(self._defaults.extra_headers)
+        merged_headers: dict[str, str] = {}
+        _merge_headers_ci(merged_headers, self._defaults.extra_headers)
+        _merge_headers_ci(merged_headers, extra_headers)
+        cleared_headers = set(self._defaults.cleared_headers)
         if extra_headers:
-            merged_headers.update(extra_headers)
+            for key in extra_headers:
+                cleared_headers.discard(key.lower())
+        if not isinstance(reason, _NotGiven):
+            if reason is None:
+                _pop_header_ci(merged_headers, PRIMITIVE_REASON_HEADER)
+                cleared_headers.add(PRIMITIVE_REASON_HEADER.lower())
+            else:
+                _set_header_ci(
+                    merged_headers,
+                    PRIMITIVE_REASON_HEADER,
+                    validate_activity_reason(reason),
+                )
+                cleared_headers.discard(PRIMITIVE_REASON_HEADER.lower())
+        if not isinstance(run_id, _NotGiven):
+            if run_id is None:
+                _pop_header_ci(merged_headers, PRIMITIVE_RUN_ID_HEADER)
+                cleared_headers.add(PRIMITIVE_RUN_ID_HEADER.lower())
+            else:
+                _set_header_ci(
+                    merged_headers,
+                    PRIMITIVE_RUN_ID_HEADER,
+                    validate_activity_run_id(run_id),
+                )
+                cleared_headers.discard(PRIMITIVE_RUN_ID_HEADER.lower())
 
         clone = copy.copy(self)
         clone._defaults = _ClientDefaults(
             timeout=merged_timeout,
             extra_headers=merged_headers,
+            cleared_headers=frozenset(cleared_headers),
         )
+        clone.activity = ActivityResource(clone)
         return clone
 
     def _set_per_call_options(
@@ -859,6 +967,8 @@ class PrimitiveClient:
         timeout: float | None,
         extra_headers: dict[str, str] | None,
         idempotency_key: str | None,
+        reason: str | None = None,
+        run_id: str | None = None,
     ) -> contextvars.Token[_PerCallOptions | None]:
         """Compose final options and bind them to the contextvar.
 
@@ -869,6 +979,8 @@ class PrimitiveClient:
             timeout=timeout,
             extra_headers=extra_headers,
             idempotency_key=idempotency_key,
+            reason=reason,
+            run_id=run_id,
         )
         return _per_call_options_var.set(opts)
 
@@ -885,6 +997,8 @@ class PrimitiveClient:
         wait_timeout_ms: int | None = None,
         scheduled_at: str | None = None,
         idempotency_key: str | None = None,
+        reason: str | None = None,
+        run_id: str | None = None,
         timeout: float | None = None,
         extra_headers: dict[str, str] | None = None,
     ) -> SendResult:
@@ -895,6 +1009,8 @@ class PrimitiveClient:
             timeout=timeout,
             extra_headers=extra_headers,
             idempotency_key=idempotency_key,
+            reason=reason,
+            run_id=run_id,
         )
         try:
             # /send-mail routes to api_send_client (host 2) so attachment
@@ -944,6 +1060,8 @@ class PrimitiveClient:
         wait_timeout_ms: int | None = None,
         scheduled_at: str | None = None,
         idempotency_key: str | None = None,
+        reason: str | None = None,
+        run_id: str | None = None,
         timeout: float | None = None,
         extra_headers: dict[str, str] | None = None,
     ) -> SendResult:
@@ -952,6 +1070,8 @@ class PrimitiveClient:
             timeout=timeout,
             extra_headers=extra_headers,
             idempotency_key=idempotency_key,
+            reason=reason,
+            run_id=run_id,
         )
         try:
             # /send-mail routes to api_send_client (host 2).
@@ -998,6 +1118,8 @@ class PrimitiveClient:
         include: list[Literal["coverage"]] | None = None,
         limit: int = 10,
         cursor: str | None = None,
+        reason: str | None = None,
+        run_id: str | None = None,
         timeout: float | None = None,
         extra_headers: dict[str, str] | None = None,
     ) -> SemanticSearchResponse:
@@ -1017,6 +1139,8 @@ class PrimitiveClient:
             timeout=timeout,
             extra_headers=extra_headers,
             idempotency_key=None,
+            reason=reason,
+            run_id=run_id,
         )
         try:
             # /v1/semantic-search lives on the same worker host as
@@ -1060,6 +1184,8 @@ class PrimitiveClient:
         include: list[Literal["coverage"]] | None = None,
         limit: int = 10,
         cursor: str | None = None,
+        reason: str | None = None,
+        run_id: str | None = None,
         timeout: float | None = None,
         extra_headers: dict[str, str] | None = None,
     ) -> SemanticSearchResponse:
@@ -1069,6 +1195,8 @@ class PrimitiveClient:
             timeout=timeout,
             extra_headers=extra_headers,
             idempotency_key=None,
+            reason=reason,
+            run_id=run_id,
         )
         try:
             response = await semantic_search_async_detailed(
@@ -1107,6 +1235,8 @@ class PrimitiveClient:
         from_email: str | None = None,
         attachments: list[SendAttachment] | None = None,
         idempotency_key: str | None = None,
+        reason: str | None = None,
+        run_id: str | None = None,
         timeout: float | None = None,
         extra_headers: dict[str, str] | None = None,
     ) -> SendResult:
@@ -1133,6 +1263,8 @@ class PrimitiveClient:
             attachments=attachments if attachments is not None else dict_attachments,
             wait=wait,
             idempotency_key=idempotency_key,
+            reason=reason,
+            run_id=run_id,
             timeout=timeout,
             extra_headers=extra_headers,
         )
@@ -1145,6 +1277,8 @@ class PrimitiveClient:
         from_email: str | None = None,
         attachments: list[SendAttachment] | None = None,
         idempotency_key: str | None = None,
+        reason: str | None = None,
+        run_id: str | None = None,
         timeout: float | None = None,
         extra_headers: dict[str, str] | None = None,
     ) -> SendResult:
@@ -1160,6 +1294,8 @@ class PrimitiveClient:
             attachments=attachments if attachments is not None else dict_attachments,
             wait=wait,
             idempotency_key=idempotency_key,
+            reason=reason,
+            run_id=run_id,
             timeout=timeout,
             extra_headers=extra_headers,
         )
@@ -1174,6 +1310,8 @@ class PrimitiveClient:
         attachments: list[SendAttachment] | None,
         wait: bool | None,
         idempotency_key: str | None,
+        reason: str | None,
+        run_id: str | None,
         timeout: float | None,
         extra_headers: dict[str, str] | None,
     ) -> SendResult:
@@ -1182,6 +1320,8 @@ class PrimitiveClient:
             timeout=timeout,
             extra_headers=extra_headers,
             idempotency_key=idempotency_key,
+            reason=reason,
+            run_id=run_id,
         )
         try:
             response = reply_to_email_sync_detailed(
@@ -1209,6 +1349,8 @@ class PrimitiveClient:
         attachments: list[SendAttachment] | None,
         wait: bool | None,
         idempotency_key: str | None,
+        reason: str | None,
+        run_id: str | None,
         timeout: float | None,
         extra_headers: dict[str, str] | None,
     ) -> SendResult:
@@ -1217,6 +1359,8 @@ class PrimitiveClient:
             timeout=timeout,
             extra_headers=extra_headers,
             idempotency_key=idempotency_key,
+            reason=reason,
+            run_id=run_id,
         )
         try:
             response = await reply_to_email_async_detailed(
@@ -1244,6 +1388,8 @@ class PrimitiveClient:
         from_email: str | None = None,
         scheduled_at: str | None = None,
         idempotency_key: str | None = None,
+        reason: str | None = None,
+        run_id: str | None = None,
         timeout: float | None = None,
         extra_headers: dict[str, str] | None = None,
     ) -> SendResult:
@@ -1258,6 +1404,8 @@ class PrimitiveClient:
             body_text=_build_forward_text(email, body_text),
             scheduled_at=scheduled_at,
             idempotency_key=idempotency_key,
+            reason=reason,
+            run_id=run_id,
             timeout=timeout,
             extra_headers=extra_headers,
         )
@@ -1272,6 +1420,8 @@ class PrimitiveClient:
         from_email: str | None = None,
         scheduled_at: str | None = None,
         idempotency_key: str | None = None,
+        reason: str | None = None,
+        run_id: str | None = None,
         timeout: float | None = None,
         extra_headers: dict[str, str] | None = None,
     ) -> SendResult:
@@ -1282,6 +1432,8 @@ class PrimitiveClient:
             body_text=_build_forward_text(email, body_text),
             scheduled_at=scheduled_at,
             idempotency_key=idempotency_key,
+            reason=reason,
+            run_id=run_id,
             timeout=timeout,
             extra_headers=extra_headers,
         )

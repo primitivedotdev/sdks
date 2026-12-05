@@ -23,12 +23,93 @@ import type {
 // it is not part of the publicly-supported surface.
 export const DEFAULT_API_BASE_URL = "https://api.primitive.dev/v1";
 
+export const PRIMITIVE_REASON_HEADER = "X-Primitive-Reason";
+export const PRIMITIVE_RUN_ID_HEADER = "X-Primitive-Run-Id";
+
+const MAX_ACTIVITY_REASON_LENGTH = 500;
+const ACTIVITY_RUN_ID_REGEX = /^[A-Za-z0-9._:/-]{1,128}$/;
+
+/** Validate and normalize an X-Primitive-Reason header value. */
+export function validateActivityReason(raw: string): string {
+  if (/[\r\n\0]/.test(raw)) {
+    throw new TypeError(
+      "reason must not contain newline or null control characters",
+    );
+  }
+  const normalized = raw
+    .replace(/[ \t]+/g, " ")
+    .replace(/^[ \t]+|[ \t]+$/g, "");
+  if (!normalized) {
+    throw new TypeError("reason must not be empty");
+  }
+  for (let i = 0; i < normalized.length; i += 1) {
+    const code = normalized.charCodeAt(i);
+    if (code < 0x20 || code > 0x7e) {
+      throw new TypeError("reason must contain only printable ASCII characters");
+    }
+  }
+  if (normalized.length > MAX_ACTIVITY_REASON_LENGTH) {
+    throw new TypeError(
+      `reason must be at most ${MAX_ACTIVITY_REASON_LENGTH} characters`,
+    );
+  }
+  return normalized;
+}
+
+/** Validate and normalize an X-Primitive-Run-Id header value. */
+export function validateActivityRunId(raw: string): string {
+  const trimmed = raw.replace(/^[ \t]+|[ \t]+$/g, "");
+  if (!trimmed || !ACTIVITY_RUN_ID_REGEX.test(trimmed)) {
+    throw new TypeError(
+      "runId must be 1 to 128 characters matching [A-Za-z0-9._:/-]",
+    );
+  }
+  return trimmed;
+}
+
+function mergeDefaultActivityHeaders(
+  existing: GeneratedConfig["headers"],
+  reason?: string,
+  runId?: string,
+): GeneratedConfig["headers"] {
+  if (reason === undefined && runId === undefined) return existing;
+  const headers = new Headers();
+  if (existing instanceof Headers) {
+    existing.forEach((value, key) => {
+      headers.set(key, value);
+    });
+  } else if (Array.isArray(existing)) {
+    for (const [key, value] of existing) {
+      if (value !== undefined && value !== null) {
+        headers.set(key, String(value));
+      }
+    }
+  } else if (existing && typeof existing === "object") {
+    for (const [key, value] of Object.entries(existing)) {
+      if (value !== undefined && value !== null) {
+        headers.set(key, String(value));
+      }
+    }
+  }
+  if (reason !== undefined) {
+    headers.set(PRIMITIVE_REASON_HEADER, validateActivityReason(reason));
+  }
+  if (runId !== undefined) {
+    headers.set(PRIMITIVE_RUN_ID_HEADER, validateActivityRunId(runId));
+  }
+  return Object.fromEntries(headers.entries());
+}
+
 export interface PrimitiveApiClientOptions
   extends Omit<GeneratedConfig, "auth" | "baseUrl"> {
   apiKey?: string;
   auth?: GeneratedConfig["auth"];
   /** @internal Override for the API host. Production default is correct; this exists for staging/local testing only. */
   apiBaseUrl?: string;
+  /** Default X-Primitive-Reason header sent on every request from this client. */
+  reason?: string;
+  /** Default X-Primitive-Run-Id header sent on every request from this client. */
+  runId?: string;
 }
 
 function createDefaultAuth(apiKey?: string): GeneratedConfig["auth"] {
@@ -50,6 +131,10 @@ export interface RequestOptions {
   headers?: Record<string, string>;
   /** Idempotency key for safe retries. Sent as the Idempotency-Key request header. */
   idempotencyKey?: string;
+  /** Per-call X-Primitive-Reason header explaining why this action is being performed. */
+  reason?: string;
+  /** Per-call X-Primitive-Run-Id header correlating requests across one agent run. */
+  runId?: string;
 }
 
 export type PrimitiveApiErrorDetails = NonNullable<
@@ -130,14 +215,19 @@ export class PrimitiveApiClient {
       apiKey,
       auth,
       apiBaseUrl = DEFAULT_API_BASE_URL,
+      reason,
+      runId,
+      headers,
       ...config
     } = options;
 
     const resolvedAuth = auth ?? createDefaultAuth(apiKey);
+    const resolvedHeaders = mergeDefaultActivityHeaders(headers, reason, runId);
 
     this.client = createClient(
       createConfig({
         ...config,
+        ...(resolvedHeaders !== undefined ? { headers: resolvedHeaders } : {}),
         auth: resolvedAuth,
         baseUrl: apiBaseUrl,
       }),

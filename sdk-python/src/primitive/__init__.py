@@ -12,6 +12,13 @@ from .access_pass import (
     parse_access_pass_token_or_url,
     resolve_access_pass_auth,
 )
+from .activity import (
+    PRIMITIVE_REASON_HEADER,
+    PRIMITIVE_RUN_ID_HEADER,
+    ActivityResource,
+    validate_activity_reason,
+    validate_activity_run_id,
+)
 from .client import (
     PrimitiveAPIError,
     PrimitiveClient,
@@ -424,5 +431,10 @@ __all__ = [
     "validate_email_received_event",
     "verify_raw_email_download",
     "verify_standard_webhooks_signature",
+    "ActivityResource",
+    "PRIMITIVE_REASON_HEADER",
+    "PRIMITIVE_RUN_ID_HEADER",
+    "validate_activity_reason",
+    "validate_activity_run_id",
     "verify_webhook_signature",
 ]

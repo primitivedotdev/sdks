@@ -57,12 +57,16 @@ export * as operations from "./api/sdk.gen.js";
 export {
   createPrimitiveApiClient,
   DEFAULT_API_BASE_URL,
+  PRIMITIVE_REASON_HEADER,
+  PRIMITIVE_RUN_ID_HEADER,
   PrimitiveApiClient,
   type PrimitiveApiClientOptions,
   PrimitiveApiError,
   type PrimitiveApiErrorDetails,
   type PrimitiveRateLimit,
   type RequestOptions as PrimitiveRequestOptions,
+  validateActivityReason,
+  validateActivityRunId,
 } from "./client.js";
 
 export { isMemoryJsonValue } from "./memories.js";

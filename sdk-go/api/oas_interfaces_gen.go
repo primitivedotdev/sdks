@@ -61,6 +61,10 @@ type CreateChallengeRes interface {
 	createChallengeRes()
 }
 
+type CreateEmailActivityRes interface {
+	createEmailActivityRes()
+}
+
 type CreateEmailChallengeRes interface {
 	createEmailChallengeRes()
 }
@@ -91,6 +95,10 @@ type CreateRegistryRes interface {
 
 type CreateRouteRes interface {
 	createRouteRes()
+}
+
+type CreateThreadActivityRes interface {
+	createThreadActivityRes()
 }
 
 type CreateWakeAuthorizationRes interface {
@@ -317,6 +325,10 @@ type GetThreadRes interface {
 	getThreadRes()
 }
 
+type GetThreadTimelineRes interface {
+	getThreadTimelineRes()
+}
+
 type GetWakeScheduleRes interface {
 	getWakeScheduleRes()
 }
@@ -403,6 +415,14 @@ type ListFunctionSecretsRes interface {
 
 type ListFunctionsRes interface {
 	listFunctionsRes()
+}
+
+type ListMailActivityActorsRes interface {
+	listMailActivityActorsRes()
+}
+
+type ListOrgMailActivityRes interface {
+	listOrgMailActivityRes()
 }
 
 type ListOrgSecretsRes interface {
@@ -663,6 +683,10 @@ type UpdateRouteRes interface {
 
 type UpdateSpendPolicyRes interface {
 	updateSpendPolicyRes()
+}
+
+type UpdateThreadActivityRes interface {
+	updateThreadActivityRes()
 }
 
 type UpdateWakeAuthorizationRes interface {

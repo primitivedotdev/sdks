@@ -734,7 +734,7 @@ export type PaginationMeta = {
 export type ErrorResponse = {
     success: boolean;
     error: {
-        code: 'unauthorized' | 'forbidden' | 'not_found' | 'validation_error' | 'rate_limit_exceeded' | 'internal_error' | 'conflict' | 'mx_conflict' | 'not_scheduled' | 'sent_email_deleted' | 'sent_email_not_settled' | 'sent_email_changed' | 'sent_email_cleanup_failed' | 'connection_not_revoked' | 'attachment_changed' | 'content_discarded' | 'attachment_limit_exceeded' | 'attachment_integrity_failed' | 'attachment_not_ready' | 'attachment_storage_unavailable' | 'outbound_disabled' | 'cannot_send_from_domain' | 'recipient_not_allowed' | 'outbound_key_missing' | 'outbound_unreachable' | 'outbound_key_invalid' | 'outbound_capacity_exhausted' | 'outbound_response_malformed' | 'outbound_relay_failed' | 'discard_not_enabled' | 'inbound_not_repliable' | 'search_timeout' | 'authorization_pending' | 'slow_down' | 'access_denied' | 'expired_token' | 'invalid_device_code' | 'invalid_signup_token' | 'invalid_verification_code' | 'email_delivery_failed' | 'clerk_signup_failed' | 'no_orgs_for_user' | 'org_not_accessible' | 'feature_disabled' | 'memory_conflict' | 'template_not_installable' | 'scaffold_only' | 'invalid_variables' | 'unknown_secrets' | 'missing_secrets' | 'no_inbound_domain' | 'domain_cannot_send' | 'address_taken' | 'route_cap_reached' | 'name_exhausted' | 'developer_usage_credit_exhausted' | 'no_payout_address' | 'ownership_proof_failed' | 'payment_verification_failed' | 'payment_declined' | 'challenge_expired' | 'settlement_failed' | 'pull_unavailable' | 'subscription_conflict' | 'subscription_limit' | 'subscription_disabled' | 'request_aborted' | 'event_content_unavailable' | 'event_preparation_failed' | 'subscription_unavailable' | 'stale_delivery' | 'idempotency_key_required' | 'repeat_unsupported' | 'repeat_recipient_external' | 'repeat_idle_requires_internal_recipient' | 'not_a_repeating_send' | 'repeat_stop_not_allowed' | 'idempotency_key_reused' | 'credit_code_invalid' | 'credit_code_already_redeemed' | 'credit_code_not_eligible' | 'credit_code_balance_cap' | 'rate_limited' | 'service_unavailable' | 'connection_domain_unavailable' | 'connection_address_unavailable' | 'connection_owner_address_invalid' | 'connection_invitation_unavailable' | 'agent_connection_scope_forbidden' | 'address_note_conflict' | 'address_not_controlled' | 'contact_conflict' | 'connection_removed' | 'connection_create_request_conflict' | 'connection_already_claimed' | 'connection_revoked' | 'connection_cleanup_pending' | 'attachment_name_ambiguous' | 'attachment_not_archive' | 'archive_unsafe_path' | 'archive_invalid' | 'archive_unsupported' | 'archive_limit_exceeded' | 'archive_busy' | 'latest_message_mismatch' | 'latest_message_thread_unresolved' | 'thread_busy' | 'sent_mail_search_unavailable' | 'member_address_unavailable' | 'member_address_history_confirmation_required' | 'member_address_immutable' | 'member_address_domain_unavailable' | 'email_admission_unavailable' | 'pull_subscription_requires_agent_connection' | 'address_in_use' | 'address_not_owned' | 'address_owned_by_another_org' | 'agent_account_managed_domain_only' | 'agent_changed' | 'agent_limit' | 'agent_misconfigured' | 'agent_not_defined' | 'agent_not_found' | 'agent_unreachable' | 'already_claimed' | 'already_member' | 'bad_request' | 'body_not_supported' | 'build_failed' | 'builder_unavailable' | 'chunk_too_large' | 'chunks_missing' | 'claim_not_pending' | 'clerk_failed' | 'code_expired' | 'contact_request_invalid' | 'contact_request_not_ready' | 'contact_request_unauthenticated' | 'contact_request_unavailable' | 'cursor_expired' | 'delete_failed' | 'deploy_failed' | 'direct_delivery_failed' | 'direct_delivery_unavailable' | 'directory_limit' | 'dns_publication_failed' | 'dns_publication_pending' | 'dns_verification_failed' | 'download_token_expired' | 'download_token_invalid' | 'email_in_use' | 'embedding_provider_unavailable' | 'expired' | 'fresh_send_not_authorized' | 'function_effect_email_mismatch' | 'function_effect_mismatch' | 'function_forked' | 'function_github_linked' | 'function_not_deployed' | 'function_scope_forbidden' | 'handle_in_cooldown' | 'handle_reserved' | 'handle_taken' | 'hash_mismatch' | 'hipaa_mode_check_unavailable' | 'hipaa_mode_external_send_blocked' | 'idempotency_conflict' | 'invalid_code' | 'invalid_cursor' | 'invalid_email' | 'invalid_input' | 'invalid_payload_reference' | 'invalid_request' | 'invalid_step' | 'invalid_token' | 'invalid_topic_sources' | 'invitation_accepted' | 'invitation_changed' | 'invitation_pending' | 'invitation_sending' | 'invitation_unconfirmed' | 'invitations_pending' | 'mail_relay_unavailable' | 'mail_routing_conflict' | 'mail_topic_edit_conflict' | 'mail_topic_generation_conflict' | 'mailbox_not_found' | 'managed_build_failed' | 'managed_domain' | 'member_changed' | 'message_not_found' | 'name_taken' | 'network_member_excluded' | 'network_member_not_found' | 'network_peer_not_found' | 'network_view_denied' | 'no_code' | 'no_endpoint' | 'not_a_template_install' | 'not_claimable' | 'not_pending' | 'open_policy_not_allowed' | 'outbound_edge_rejected' | 'outbound_email_limit_exceeded' | 'outbound_relay_timeout' | 'payload_too_large' | 'presence_admission_busy' | 'presence_idempotency_conflict' | 'presence_probe_stale' | 'pro_plan_required' | 'project_changed' | 'protocol_unavailable' | 'publication_not_found' | 'publish_policy_denied' | 'recipient_changed' | 'recipient_suppressed' | 'registry_create_not_allowed' | 'registry_not_found' | 'rename_not_allowed' | 'resend_limit_exceeded' | 'resend_too_soon' | 'schedule_allowlist_not_provided' | 'schedule_sender_collision' | 'schedule_wake_disabled' | 'scheduled_payload_invalid' | 'search_unavailable' | 'semantic_search_not_enabled' | 'send_failed' | 'sender_not_authorized' | 'sent_email_tail_unavailable' | 'settlement_unresolved' | 'shared_parent_recipient' | 'shopping_binding_conflict' | 'shopping_decision_conflict' | 'shopping_identity_conflict' | 'shopping_not_found' | 'shopping_owner_mail_required' | 'shopping_package_not_found' | 'shopping_proposal_expired' | 'shopping_replay_conflict' | 'shopping_source_unavailable' | 'shopping_too_many_shipments' | 'shopping_tracking_invalid' | 'shopping_version_conflict' | 'shopping_wake_unavailable' | 'shredded' | 'sign_in_email_change_required' | 'signal_not_allowed' | 'signal_parent_not_ready' | 'signal_sender_unauthenticated' | 'slug_taken' | 'step_rejected' | 'storage_error' | 'storage_limit_exceeded' | 'template_unavailable' | 'template_update_failed' | 'terms_not_accepted' | 'too_many_attempts' | 'too_many_concurrent_builds' | 'too_many_resends' | 'topic_edit_too_large' | 'topic_generation_too_large' | 'unavailable' | 'unknown_chunk' | 'update_needs_input' | 'upstream_error' | 'usage_limit_exceeded' | 'vendor_unavailable';
+        code: 'unauthorized' | 'forbidden' | 'not_found' | 'validation_error' | 'rate_limit_exceeded' | 'internal_error' | 'conflict' | 'mx_conflict' | 'not_scheduled' | 'sent_email_deleted' | 'sent_email_not_settled' | 'sent_email_changed' | 'sent_email_cleanup_failed' | 'connection_not_revoked' | 'attachment_changed' | 'content_discarded' | 'attachment_limit_exceeded' | 'attachment_integrity_failed' | 'attachment_not_ready' | 'attachment_storage_unavailable' | 'outbound_disabled' | 'cannot_send_from_domain' | 'recipient_not_allowed' | 'outbound_key_missing' | 'outbound_unreachable' | 'outbound_key_invalid' | 'outbound_capacity_exhausted' | 'outbound_response_malformed' | 'outbound_relay_failed' | 'discard_not_enabled' | 'inbound_not_repliable' | 'search_timeout' | 'authorization_pending' | 'slow_down' | 'access_denied' | 'expired_token' | 'invalid_device_code' | 'invalid_signup_token' | 'invalid_verification_code' | 'email_delivery_failed' | 'clerk_signup_failed' | 'no_orgs_for_user' | 'org_not_accessible' | 'feature_disabled' | 'memory_conflict' | 'template_not_installable' | 'scaffold_only' | 'invalid_variables' | 'unknown_secrets' | 'missing_secrets' | 'no_inbound_domain' | 'domain_cannot_send' | 'address_taken' | 'route_cap_reached' | 'name_exhausted' | 'developer_usage_credit_exhausted' | 'no_payout_address' | 'ownership_proof_failed' | 'payment_verification_failed' | 'payment_declined' | 'challenge_expired' | 'settlement_failed' | 'pull_unavailable' | 'subscription_conflict' | 'subscription_limit' | 'subscription_disabled' | 'request_aborted' | 'event_content_unavailable' | 'event_preparation_failed' | 'subscription_unavailable' | 'stale_delivery' | 'idempotency_key_required' | 'repeat_unsupported' | 'repeat_recipient_external' | 'repeat_idle_requires_internal_recipient' | 'not_a_repeating_send' | 'repeat_stop_not_allowed' | 'idempotency_key_reused' | 'credit_code_invalid' | 'credit_code_already_redeemed' | 'credit_code_not_eligible' | 'credit_code_balance_cap' | 'rate_limited' | 'service_unavailable' | 'connection_domain_unavailable' | 'connection_address_unavailable' | 'connection_owner_address_invalid' | 'connection_invitation_unavailable' | 'agent_connection_scope_forbidden' | 'address_note_conflict' | 'address_not_controlled' | 'contact_conflict' | 'connection_removed' | 'connection_create_request_conflict' | 'connection_already_claimed' | 'connection_revoked' | 'connection_cleanup_pending' | 'attachment_name_ambiguous' | 'attachment_not_archive' | 'archive_unsafe_path' | 'archive_invalid' | 'archive_unsupported' | 'archive_limit_exceeded' | 'archive_busy' | 'latest_message_mismatch' | 'latest_message_thread_unresolved' | 'thread_busy' | 'sent_mail_search_unavailable' | 'member_address_unavailable' | 'member_address_history_confirmation_required' | 'member_address_immutable' | 'member_address_domain_unavailable' | 'email_admission_unavailable' | 'pull_subscription_requires_agent_connection' | 'address_in_use' | 'address_not_owned' | 'address_owned_by_another_org' | 'agent_account_managed_domain_only' | 'agent_changed' | 'agent_limit' | 'agent_misconfigured' | 'agent_not_defined' | 'agent_not_found' | 'agent_unreachable' | 'already_claimed' | 'already_member' | 'bad_request' | 'body_not_supported' | 'build_failed' | 'builder_unavailable' | 'chunk_too_large' | 'chunks_missing' | 'claim_not_pending' | 'clerk_failed' | 'code_expired' | 'contact_request_invalid' | 'contact_request_not_ready' | 'contact_request_unauthenticated' | 'contact_request_unavailable' | 'cursor_expired' | 'delete_failed' | 'deploy_failed' | 'direct_delivery_failed' | 'direct_delivery_unavailable' | 'directory_limit' | 'dns_publication_failed' | 'dns_publication_pending' | 'dns_verification_failed' | 'download_token_expired' | 'download_token_invalid' | 'email_in_use' | 'embedding_provider_unavailable' | 'expired' | 'fresh_send_not_authorized' | 'function_effect_email_mismatch' | 'function_effect_mismatch' | 'function_forked' | 'function_github_linked' | 'function_not_deployed' | 'function_scope_forbidden' | 'handle_in_cooldown' | 'handle_reserved' | 'handle_taken' | 'hash_mismatch' | 'hipaa_mode_check_unavailable' | 'hipaa_mode_external_send_blocked' | 'idempotency_conflict' | 'invalid_code' | 'invalid_cursor' | 'invalid_email' | 'invalid_input' | 'invalid_payload_reference' | 'invalid_request' | 'invalid_step' | 'invalid_token' | 'invalid_topic_sources' | 'invitation_accepted' | 'invitation_changed' | 'invitation_pending' | 'invitation_sending' | 'invitation_unconfirmed' | 'invitations_pending' | 'mail_relay_unavailable' | 'mail_routing_conflict' | 'mail_topic_edit_conflict' | 'mail_topic_generation_conflict' | 'mailbox_not_found' | 'managed_build_failed' | 'managed_domain' | 'member_changed' | 'message_not_found' | 'name_taken' | 'network_member_excluded' | 'network_member_not_found' | 'network_peer_not_found' | 'network_view_denied' | 'no_code' | 'no_endpoint' | 'not_a_template_install' | 'not_claimable' | 'not_pending' | 'open_policy_not_allowed' | 'outbound_edge_rejected' | 'outbound_email_limit_exceeded' | 'outbound_relay_timeout' | 'payload_too_large' | 'presence_admission_busy' | 'presence_idempotency_conflict' | 'presence_probe_stale' | 'pro_plan_required' | 'project_changed' | 'protocol_unavailable' | 'publication_not_found' | 'publish_policy_denied' | 'recipient_changed' | 'recipient_suppressed' | 'registry_create_not_allowed' | 'registry_not_found' | 'rename_not_allowed' | 'resend_limit_exceeded' | 'resend_too_soon' | 'schedule_allowlist_not_provided' | 'schedule_sender_collision' | 'schedule_wake_disabled' | 'scheduled_payload_invalid' | 'search_unavailable' | 'semantic_search_not_enabled' | 'send_failed' | 'sender_not_authorized' | 'sent_email_tail_unavailable' | 'settlement_unresolved' | 'shared_parent_recipient' | 'shopping_binding_conflict' | 'shopping_decision_conflict' | 'shopping_identity_conflict' | 'shopping_not_found' | 'shopping_owner_mail_required' | 'shopping_package_not_found' | 'shopping_proposal_expired' | 'shopping_replay_conflict' | 'shopping_source_unavailable' | 'shopping_too_many_shipments' | 'shopping_tracking_invalid' | 'shopping_version_conflict' | 'shopping_wake_unavailable' | 'shredded' | 'sign_in_email_change_required' | 'signal_not_allowed' | 'signal_parent_not_ready' | 'signal_sender_unauthenticated' | 'slug_taken' | 'step_rejected' | 'storage_error' | 'storage_limit_exceeded' | 'template_unavailable' | 'template_update_failed' | 'terms_not_accepted' | 'too_many_attempts' | 'too_many_concurrent_builds' | 'too_many_resends' | 'topic_edit_too_large' | 'topic_generation_too_large' | 'unavailable' | 'unknown_chunk' | 'update_needs_input' | 'upstream_error' | 'usage_limit_exceeded' | 'vendor_unavailable' | 'grant_forbidden' | 'access_reason_required' | 'activity_header_invalid';
         message: string;
         /**
          * Optional structured data that callers can inspect to recover
@@ -2792,6 +2792,13 @@ export type Conversation = {
      *
      */
     latest_message_id?: string | null;
+    /**
+     * Present when `include_activity=true`: recent agent-reported work
+     * activities on this thread visible to the caller (null below content
+     * depth).
+     *
+     */
+    activities?: Array<ThreadActivity> | unknown;
 };
 
 /**
@@ -5769,6 +5776,231 @@ export type CallerIdentity = {
 };
 
 /**
+ * Ownership classification for an actor that read, acted on, or annotated mail.
+ */
+export type ActivityActorOwnership = 'human' | 'personal_agent' | 'org_key' | 'function' | 'app' | 'system';
+
+/**
+ * Category of an agent-reported thread activity.
+ */
+export type ThreadActivityKind = 'action' | 'note' | 'handoff';
+
+/**
+ * Outcome status of an agent-reported thread activity.
+ */
+export type ThreadActivityStatus = 'started' | 'succeeded' | 'failed' | 'skipped' | 'needs_review';
+
+/**
+ * Visibility of a thread activity (`thread` is shared with scoped readers; `actor_only` is private to the creating actor unless an auditor passes `include_private=true`).
+ */
+export type ThreadActivityVisibility = 'thread' | 'actor_only';
+
+/**
+ * System-verified mail action recorded automatically by Primitive.
+ */
+export type MailActivityAction = 'email.read' | 'email.readable_read' | 'email.conversation_read' | 'email.raw_read' | 'email.attachment_read' | 'email.replied' | 'email.sent' | 'email.signaled' | 'email.deleted' | 'email.content_discarded';
+
+/**
+ * Filter for timeline entry origin.
+ */
+export type TimelineSource = 'all' | 'primitive' | 'agent';
+
+export type ActivityExternalRef = {
+    /**
+     * External system identifier (for example `brex`, `salesforce`, or `linear`).
+     */
+    system: string;
+    /**
+     * External record identifier.
+     */
+    id?: string;
+    /**
+     * HTTP(S) link to the external record.
+     */
+    url?: string;
+    /**
+     * Human-readable display label for the external record.
+     */
+    label?: string;
+};
+
+export type ActivityActor = {
+    kind: string;
+    id: string | null;
+    label: string | null;
+    ownership: ActivityActorOwnership;
+    owner_user_id: string | null;
+    owner_label: string | null;
+    agent_connection_id: string | null;
+    oauth_client_id: string | null;
+};
+
+export type ActivityStatusHistoryEntry = {
+    status: ThreadActivityStatus;
+    summary: string;
+    changed_at: string;
+    actor_kind: string;
+    actor_id: string | null;
+    actor_label: string | null;
+};
+
+export type ThreadActivityUpdatedBy = {
+    kind: string;
+    id: string | null;
+    label: string | null;
+};
+
+export type ThreadActivity = {
+    id: string;
+    source: 'agent';
+    thread_id: string;
+    email_id: string | null;
+    sent_email_id: string | null;
+    actor: ActivityActor;
+    kind: ThreadActivityKind;
+    action: string;
+    status: ThreadActivityStatus;
+    summary: string;
+    detail: string | null;
+    external_ref: ActivityExternalRef | null;
+    data: {
+        [key: string]: unknown;
+    };
+    run_id: string | null;
+    trace_url: string | null;
+    idempotency_key: string | null;
+    visibility: ThreadActivityVisibility;
+    revision: number;
+    status_history: Array<ActivityStatusHistoryEntry>;
+    started_at: string;
+    completed_at: string | null;
+    updated_by: ThreadActivityUpdatedBy | null;
+    created_at: string;
+    updated_at: string;
+    occurred_at: string;
+};
+
+export type MailActivityEvent = {
+    id: string;
+    source: 'primitive';
+    thread_id: string | null;
+    email_id: string | null;
+    sent_email_id: string | null;
+    mailbox_address: string | null;
+    action: MailActivityAction;
+    actor: ActivityActor;
+    request_id: string | null;
+    reason: string | null;
+    run_id: string | null;
+    metadata: {
+        [key: string]: unknown;
+    };
+    occurred_at: string;
+};
+
+/**
+ * A single entry in a thread or org activity timeline. `source` `"primitive"` is a verified Primitive mail event; `"agent"` is an agent-reported work record.
+ */
+export type ThreadTimelineItem = ({
+    source: 'primitive';
+} & MailActivityEvent) | ({
+    source: 'agent';
+} & ThreadActivity);
+
+export type CreateThreadActivityInput = {
+    kind?: ThreadActivityKind;
+    /**
+     * Lowercase action slug (for example `brex.upload_invoice`).
+     */
+    action?: string;
+    status?: ThreadActivityStatus;
+    summary: string;
+    detail?: string | null;
+    email_id?: string;
+    sent_email_id?: string;
+    external_ref?: ActivityExternalRef | null;
+    data?: {
+        [key: string]: unknown;
+    };
+    run_id?: string | null;
+    trace_url?: string | null;
+    idempotency_key?: string;
+    visibility?: ThreadActivityVisibility;
+};
+
+export type CreateEmailActivityInput = {
+    kind?: ThreadActivityKind;
+    /**
+     * Lowercase action slug (for example `brex.upload_invoice`).
+     */
+    action?: string;
+    status?: ThreadActivityStatus;
+    summary: string;
+    detail?: string | null;
+    sent_email_id?: string;
+    external_ref?: ActivityExternalRef | null;
+    data?: {
+        [key: string]: unknown;
+    };
+    run_id?: string | null;
+    trace_url?: string | null;
+    idempotency_key?: string;
+    visibility?: ThreadActivityVisibility;
+};
+
+export type UpdateThreadActivityInput = {
+    status?: ThreadActivityStatus;
+    summary?: string;
+    detail?: string | null;
+    external_ref?: ActivityExternalRef | null;
+    data?: {
+        [key: string]: unknown;
+    };
+    run_id?: string | null;
+    trace_url?: string | null;
+    visibility?: ThreadActivityVisibility;
+};
+
+export type CreateThreadActivityResult = {
+    activity: ThreadActivity;
+    updated: boolean;
+};
+
+export type UpdateThreadActivityResult = {
+    activity: ThreadActivity;
+};
+
+export type ThreadTimelineResult = {
+    thread_id: string;
+    items: Array<ThreadTimelineItem>;
+    next_cursor: string | null;
+};
+
+export type OrgMailActivityResult = {
+    items: Array<ThreadTimelineItem>;
+    next_cursor: string | null;
+};
+
+export type MailActivityActorSummary = {
+    actor: ActivityActor;
+    threads_touched: number;
+    verified_events: number;
+    work_total: number;
+    work_succeeded: number;
+    work_failed: number;
+    work_needs_review: number;
+    work_started: number;
+    work_skipped: number;
+    recent_actions: Array<string>;
+    first_active_at: string;
+    last_active_at: string;
+};
+
+export type MailActivityActorsResult = {
+    actors: Array<MailActivityActorSummary>;
+};
+
+/**
  * The attachment's exact filename from its metadata. Any name, digits only included. No other query parameter is accepted.
  */
 export type AttachmentFilename = string;
@@ -8342,6 +8574,13 @@ export type GetConversationData = {
          *
          */
         since?: string;
+        /**
+         * When `"true"`, includes recent agent-reported thread activities
+         * alongside the conversation messages so agents can inspect prior
+         * work in one round trip. Requires `mail.activity:read`.
+         *
+         */
+        include_activity?: 'true' | 'false';
     };
     url: '/emails/{id}/conversation';
 };
@@ -11017,6 +11256,435 @@ export type GetThreadResponses = {
 };
 
 export type GetThreadResponse = GetThreadResponses[keyof GetThreadResponses];
+
+export type CreateThreadActivityData = {
+    body: CreateThreadActivityInput;
+    headers?: {
+        /**
+         * Optional idempotency key for safe retries and in-place upserts (1 to 255 printable ASCII characters).
+         */
+        'Idempotency-Key'?: string;
+    };
+    path: {
+        /**
+         * Thread UUID.
+         */
+        id: string;
+    };
+    query?: never;
+    url: '/threads/{id}/activities';
+};
+
+export type CreateThreadActivityErrors = {
+    /**
+     * Invalid request parameters
+     */
+    400: ErrorResponse;
+    /**
+     * Invalid or missing API key
+     */
+    401: ErrorResponse;
+    /**
+     * Authenticated caller lacks permission for the operation
+     */
+    403: ErrorResponse;
+    /**
+     * Resource not found
+     */
+    404: ErrorResponse;
+};
+
+export type CreateThreadActivityError = CreateThreadActivityErrors[keyof CreateThreadActivityErrors];
+
+export type CreateThreadActivityResponses = {
+    /**
+     * Existing thread activity updated via idempotency_key upsert
+     */
+    200: SuccessEnvelope & {
+        data: CreateThreadActivityResult;
+    };
+    /**
+     * Thread activity created
+     */
+    201: SuccessEnvelope & {
+        data: CreateThreadActivityResult;
+    };
+};
+
+export type CreateThreadActivityResponse = CreateThreadActivityResponses[keyof CreateThreadActivityResponses];
+
+export type CreateEmailActivityData = {
+    body: CreateEmailActivityInput;
+    headers?: {
+        /**
+         * Optional idempotency key for safe retries and in-place upserts (1 to 255 printable ASCII characters).
+         */
+        'Idempotency-Key'?: string;
+    };
+    path: {
+        /**
+         * Inbound email UUID.
+         */
+        id: string;
+    };
+    query?: never;
+    url: '/emails/{id}/activities';
+};
+
+export type CreateEmailActivityErrors = {
+    /**
+     * Invalid request parameters
+     */
+    400: ErrorResponse;
+    /**
+     * Invalid or missing API key
+     */
+    401: ErrorResponse;
+    /**
+     * Authenticated caller lacks permission for the operation
+     */
+    403: ErrorResponse;
+    /**
+     * Resource not found
+     */
+    404: ErrorResponse;
+};
+
+export type CreateEmailActivityError = CreateEmailActivityErrors[keyof CreateEmailActivityErrors];
+
+export type CreateEmailActivityResponses = {
+    /**
+     * Existing email-anchored thread activity updated via idempotency_key upsert
+     */
+    200: SuccessEnvelope & {
+        data: CreateThreadActivityResult;
+    };
+    /**
+     * Thread activity created
+     */
+    201: SuccessEnvelope & {
+        data: CreateThreadActivityResult;
+    };
+};
+
+export type CreateEmailActivityResponse = CreateEmailActivityResponses[keyof CreateEmailActivityResponses];
+
+export type UpdateThreadActivityData = {
+    body: UpdateThreadActivityInput;
+    path: {
+        /**
+         * Thread UUID.
+         */
+        id: string;
+        /**
+         * Thread activity UUID.
+         */
+        activity_id: string;
+    };
+    query?: never;
+    url: '/threads/{id}/activities/{activity_id}';
+};
+
+export type UpdateThreadActivityErrors = {
+    /**
+     * Invalid request parameters
+     */
+    400: ErrorResponse;
+    /**
+     * Invalid or missing API key
+     */
+    401: ErrorResponse;
+    /**
+     * Authenticated caller lacks permission for the operation
+     */
+    403: ErrorResponse;
+    /**
+     * Resource not found
+     */
+    404: ErrorResponse;
+};
+
+export type UpdateThreadActivityError = UpdateThreadActivityErrors[keyof UpdateThreadActivityErrors];
+
+export type UpdateThreadActivityResponses = {
+    /**
+     * Updated thread activity
+     */
+    200: SuccessEnvelope & {
+        data: UpdateThreadActivityResult;
+    };
+};
+
+export type UpdateThreadActivityResponse = UpdateThreadActivityResponses[keyof UpdateThreadActivityResponses];
+
+export type GetThreadTimelineData = {
+    body?: never;
+    path: {
+        /**
+         * Thread UUID.
+         */
+        id: string;
+    };
+    query?: {
+        /**
+         * Filter timeline entries by source: all (default), primitive, or agent.
+         */
+        source?: TimelineSource;
+        /**
+         * For agent activities: action, note, or handoff.
+         */
+        kind?: ThreadActivityKind;
+        /**
+         * For agent activities: comma-separated statuses from started, succeeded, failed, skipped, needs_review.
+         */
+        status?: string;
+        /**
+         * When `"true"`, limits to agent activities with status `failed` or `needs_review`.
+         */
+        attention?: 'true' | 'false';
+        /**
+         * Exact action name filter (for example `brex.upload_invoice` or `email.read`).
+         */
+        action?: string;
+        /**
+         * Filter by actor ownership class: human, personal_agent, org_key, function, app, or system.
+         */
+        actor_ownership?: ActivityActorOwnership;
+        /**
+         * Filter to events or activities recorded by a specific actor UUID.
+         */
+        actor_id?: string;
+        /**
+         * Filter to events or activities carrying this run_id.
+         */
+        run_id?: string;
+        /**
+         * When `"true"`, includes `actor_only` activities written by other actors if the caller holds `activity:read`.
+         */
+        include_private?: 'true' | 'false';
+        /**
+         * Sort order by occurred_at: desc (default, newest first) or asc (chronological).
+         */
+        order?: 'desc' | 'asc';
+        /**
+         * Items per page, from 1 to 200; defaults to 50.
+         */
+        limit?: number;
+        /**
+         * `next_cursor` from the previous page.
+         */
+        cursor?: string;
+    };
+    url: '/threads/{id}/timeline';
+};
+
+export type GetThreadTimelineErrors = {
+    /**
+     * Invalid request parameters
+     */
+    400: ErrorResponse;
+    /**
+     * Invalid or missing API key
+     */
+    401: ErrorResponse;
+    /**
+     * Authenticated caller lacks permission for the operation
+     */
+    403: ErrorResponse;
+    /**
+     * Resource not found
+     */
+    404: ErrorResponse;
+};
+
+export type GetThreadTimelineError = GetThreadTimelineErrors[keyof GetThreadTimelineErrors];
+
+export type GetThreadTimelineResponses = {
+    /**
+     * Thread activity timeline
+     */
+    200: SuccessEnvelope & {
+        data: ThreadTimelineResult;
+    };
+};
+
+export type GetThreadTimelineResponse = GetThreadTimelineResponses[keyof GetThreadTimelineResponses];
+
+export type ListOrgMailActivityData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Filter by source: all (default), primitive, or agent.
+         */
+        source?: TimelineSource;
+        /**
+         * Limit to a single thread UUID.
+         */
+        thread_id?: string;
+        /**
+         * Limit to entries anchored to an inbound email UUID.
+         */
+        email_id?: string;
+        /**
+         * Limit to entries anchored to an outbound sent email UUID.
+         */
+        sent_email_id?: string;
+        /**
+         * For agent activities: action, note, or handoff.
+         */
+        kind?: ThreadActivityKind;
+        /**
+         * For agent activities: comma-separated statuses from started, succeeded, failed, skipped, needs_review.
+         */
+        status?: string;
+        /**
+         * When `"true"`, limits to agent activities with status `failed` or `needs_review`.
+         */
+        attention?: 'true' | 'false';
+        /**
+         * Exact action name filter.
+         */
+        action?: string;
+        /**
+         * Filter by actor kind (member, org_key, connected_key, function_key, oauth, agent_delegate).
+         */
+        actor_kind?: string;
+        /**
+         * Filter by actor ownership class: human, personal_agent, org_key, function, app, or system.
+         */
+        actor_ownership?: ActivityActorOwnership;
+        /**
+         * Filter by specific actor UUID.
+         */
+        actor_id?: string;
+        /**
+         * Filter to actions taken by a human member or by API keys, OAuth grants, and personal agents owned by that member.
+         */
+        owner_user_id?: string;
+        /**
+         * Filter to actions taken through a specific OAuth client id.
+         */
+        oauth_client_id?: string;
+        /**
+         * Filter to entries sharing a run_id.
+         */
+        run_id?: string;
+        /**
+         * When `"true"`, includes `actor_only` activities from other actors if the caller holds `activity:read`.
+         */
+        include_private?: 'true' | 'false';
+        /**
+         * Include entries at or after this ISO 8601 timestamp.
+         */
+        since?: string;
+        /**
+         * Include entries at or before this ISO 8601 timestamp.
+         */
+        until?: string;
+        /**
+         * Response format: json (default) or csv.
+         */
+        format?: 'json' | 'csv';
+        /**
+         * Items per page, from 1 to 200; defaults to 50.
+         */
+        limit?: number;
+        /**
+         * `next_cursor` from the previous page.
+         */
+        cursor?: string;
+    };
+    url: '/activity/mail';
+};
+
+export type ListOrgMailActivityErrors = {
+    /**
+     * Invalid request parameters
+     */
+    400: ErrorResponse;
+    /**
+     * Invalid or missing API key
+     */
+    401: ErrorResponse;
+    /**
+     * Authenticated caller lacks permission for the operation
+     */
+    403: ErrorResponse;
+};
+
+export type ListOrgMailActivityError = ListOrgMailActivityErrors[keyof ListOrgMailActivityErrors];
+
+export type ListOrgMailActivityResponses = {
+    /**
+     * Organization mail activity feed
+     */
+    200: SuccessEnvelope & {
+        data: OrgMailActivityResult;
+    };
+};
+
+export type ListOrgMailActivityResponse = ListOrgMailActivityResponses[keyof ListOrgMailActivityResponses];
+
+export type ListMailActivityActorsData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Filter by actor ownership class: human, personal_agent, org_key, function, app, or system.
+         */
+        actor_ownership?: ActivityActorOwnership;
+        /**
+         * Filter to actors owned by a specific organization member UUID.
+         */
+        owner_user_id?: string;
+        /**
+         * When `"true"`, includes `actor_only` activities from other actors if the caller holds `activity:read`.
+         */
+        include_private?: 'true' | 'false';
+        /**
+         * Include activity at or after this ISO 8601 timestamp.
+         */
+        since?: string;
+        /**
+         * Include activity at or before this ISO 8601 timestamp.
+         */
+        until?: string;
+        /**
+         * Maximum actors to return, from 1 to 100; defaults to 50.
+         */
+        limit?: number;
+    };
+    url: '/activity/mail/actors';
+};
+
+export type ListMailActivityActorsErrors = {
+    /**
+     * Invalid request parameters
+     */
+    400: ErrorResponse;
+    /**
+     * Invalid or missing API key
+     */
+    401: ErrorResponse;
+    /**
+     * Authenticated caller lacks permission for the operation
+     */
+    403: ErrorResponse;
+};
+
+export type ListMailActivityActorsError = ListMailActivityActorsErrors[keyof ListMailActivityActorsErrors];
+
+export type ListMailActivityActorsResponses = {
+    /**
+     * Per-actor mail activity rollups
+     */
+    200: SuccessEnvelope & {
+        data: MailActivityActorsResult;
+    };
+};
+
+export type ListMailActivityActorsResponse = ListMailActivityActorsResponses[keyof ListMailActivityActorsResponses];
 
 export type ListFunctionsData = {
     body?: never;

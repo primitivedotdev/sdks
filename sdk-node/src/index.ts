@@ -50,6 +50,7 @@ export type {
 export {
   type Account,
   AccountResource,
+  ActivityResource,
   type AttachmentPartDownload,
   type CreateAgentOptions,
   type CreatedAgent,
@@ -60,6 +61,7 @@ export {
   type InboundEmail,
   InboxResource,
   type InboxStreamOptions,
+  type MailActivityActorsQuery,
   MemoriesResource,
   type MemoryDeleteInput,
   type MemoryGetInput,
@@ -69,6 +71,9 @@ export {
   type MemorySearchInput,
   type MemorySearchResponse,
   type MemorySetInput,
+  type OrgMailActivityQuery,
+  PRIMITIVE_REASON_HEADER,
+  PRIMITIVE_RUN_ID_HEADER,
   PrimitiveApiError,
   PrimitiveClient,
   type PrimitiveClientOptions,
@@ -85,6 +90,9 @@ export {
   type SendInput,
   type SendResult,
   type SendThreadInput,
+  type ThreadTimelineQuery,
+  validateActivityReason,
+  validateActivityRunId,
   type WaitForNextOptions,
 } from "./api/index.js";
 export * from "./webhook/index.js";

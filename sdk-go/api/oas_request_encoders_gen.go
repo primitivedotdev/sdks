@@ -158,6 +158,20 @@ func encodeCreateChallengeRequest(
 	return nil
 }
 
+func encodeCreateEmailActivityRequest(
+	req *CreateEmailActivityInput,
+	r *http.Request,
+) error {
+	const contentType = "application/json"
+	e := new(jx.Encoder)
+	{
+		req.Encode(e)
+	}
+	encoded := e.Bytes()
+	ht.SetBody(r, bytes.NewReader(encoded), contentType)
+	return nil
+}
+
 func encodeCreateEmailChallengeRequest(
 	req *CreateEmailChallengeInput,
 	r *http.Request,
@@ -258,6 +272,20 @@ func encodeCreateRegistryRequest(
 
 func encodeCreateRouteRequest(
 	req *CreateRouteInput,
+	r *http.Request,
+) error {
+	const contentType = "application/json"
+	e := new(jx.Encoder)
+	{
+		req.Encode(e)
+	}
+	encoded := e.Bytes()
+	ht.SetBody(r, bytes.NewReader(encoded), contentType)
+	return nil
+}
+
+func encodeCreateThreadActivityRequest(
+	req *CreateThreadActivityInput,
 	r *http.Request,
 ) error {
 	const contentType = "application/json"
@@ -920,6 +948,20 @@ func encodeUpdateRouteRequest(
 
 func encodeUpdateSpendPolicyRequest(
 	req *UpdateSpendPolicyInput,
+	r *http.Request,
+) error {
+	const contentType = "application/json"
+	e := new(jx.Encoder)
+	{
+		req.Encode(e)
+	}
+	encoded := e.Bytes()
+	ht.SetBody(r, bytes.NewReader(encoded), contentType)
+	return nil
+}
+
+func encodeUpdateThreadActivityRequest(
+	req *UpdateThreadActivityInput,
 	r *http.Request,
 ) error {
 	const contentType = "application/json"

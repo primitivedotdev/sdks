@@ -28,14 +28,22 @@ import {
   type CreateAgentClaimLinkInput,
   type GateDenial,
   type Account as GeneratedAccount,
+  type CreateEmailActivityInput as GeneratedCreateEmailActivityInput,
+  type CreateThreadActivityInput as GeneratedCreateThreadActivityInput,
+  type CreateThreadActivityResult as GeneratedCreateThreadActivityResult,
   type DeleteMemoryData as GeneratedDeleteMemoryData,
   type DeleteMemoryResult as GeneratedDeleteMemoryResult,
   type EmailStatus as GeneratedEmailStatus,
   type EmailSummary as GeneratedEmailSummary,
   type ErrorResponse as GeneratedErrorResponse,
   type GetMemoryData as GeneratedGetMemoryData,
+  type GetThreadTimelineData as GeneratedGetThreadTimelineData,
+  type ListMailActivityActorsData as GeneratedListMailActivityActorsData,
+  type ListOrgMailActivityData as GeneratedListOrgMailActivityData,
+  type MailActivityActorsResult as GeneratedMailActivityActorsResult,
   type MemoryRecord as GeneratedMemoryRecord,
   type MemoryRecordWithValue as GeneratedMemoryRecordWithValue,
+  type OrgMailActivityResult as GeneratedOrgMailActivityResult,
   type PaginationMeta as GeneratedPaginationMeta,
   type RepeatInput as GeneratedRepeatInput,
   type RepeatingSend as GeneratedRepeatingSend,
@@ -50,9 +58,14 @@ import {
   type SendMailInput as GeneratedSendMailInput,
   type SendMailResult as GeneratedSendMailResult,
   type SetMemoryInput as GeneratedSetMemoryInput,
+  type ThreadTimelineResult as GeneratedThreadTimelineResult,
   type UpdateRepeatingSendRequest as GeneratedUpdateRepeatingSendRequest,
+  type UpdateThreadActivityInput as GeneratedUpdateThreadActivityInput,
+  type UpdateThreadActivityResult as GeneratedUpdateThreadActivityResult,
   operations as generatedOperations,
   isMemoryJsonValue,
+  PRIMITIVE_REASON_HEADER,
+  PRIMITIVE_RUN_ID_HEADER,
   PrimitiveApiClient,
   type PrimitiveApiClientOptions,
   PrimitiveApiError,
@@ -60,6 +73,8 @@ import {
   type PrimitiveRateLimit,
   type StartAgentClaimInput,
   type VerifyAgentClaimInput,
+  validateActivityReason,
+  validateActivityRunId,
 } from "@primitivedotdev/api-core";
 import { buildRepeatStopBody } from "../interactions/repeats.js";
 import { type PushResult, pushBytes, pushFile } from "../payloads/index.js";
@@ -287,6 +302,10 @@ export interface RequestOptions {
   headers?: Record<string, string>;
   /** Idempotency key for safe retries. Sent as the Idempotency-Key request header. */
   idempotencyKey?: string;
+  /** Per-call X-Primitive-Reason header explaining why this action is being performed. */
+  reason?: string;
+  /** Per-call X-Primitive-Run-Id header correlating requests across one agent run. */
+  runId?: string;
 }
 
 /**
@@ -691,12 +710,23 @@ function resolveRequestOptions(
         ? signals[0]
         : AbortSignal.any(signals);
 
-  const headers: Record<string, string> = {
-    ...(options?.headers ?? {}),
-    ...(options?.idempotencyKey
-      ? { "Idempotency-Key": options.idempotencyKey }
-      : {}),
-  };
+  const headersObj = new Headers(options?.headers ?? undefined);
+  if (options?.idempotencyKey) {
+    headersObj.set("Idempotency-Key", options.idempotencyKey);
+  }
+  if (options?.reason !== undefined) {
+    headersObj.set(
+      PRIMITIVE_REASON_HEADER,
+      validateActivityReason(options.reason),
+    );
+  }
+  if (options?.runId !== undefined) {
+    headersObj.set(
+      PRIMITIVE_RUN_ID_HEADER,
+      validateActivityRunId(options.runId),
+    );
+  }
+  const headers = Object.fromEntries(headersObj.entries());
 
   const resolved: ResolvedRequestOptions = {};
   if (signal) resolved.signal = signal;
@@ -1402,6 +1432,139 @@ export class RepeatsResource {
   }
 }
 
+export type ThreadTimelineQuery = NonNullable<
+  GeneratedGetThreadTimelineData["query"]
+>;
+export type OrgMailActivityQuery = NonNullable<
+  GeneratedListOrgMailActivityData["query"]
+>;
+export type MailActivityActorsQuery = NonNullable<
+  GeneratedListMailActivityActorsData["query"]
+>;
+
+/**
+ * Verified mail activity events and agent-reported thread work logs.
+ *
+ * Accessed via `client.activity`: log external work outcomes on a thread or
+ * email, update an existing work entry, read unified thread timelines, search
+ * org-wide mail activity, or list active agent/key rollups.
+ */
+export class ActivityResource {
+  constructor(private readonly client: PrimitiveApiClient["client"]) {}
+
+  async logThread(
+    threadId: string,
+    input: GeneratedCreateThreadActivityInput,
+    options?: RequestOptions,
+  ): Promise<GeneratedCreateThreadActivityResult> {
+    assertUuid(threadId, "threadId");
+    const result = await generatedOperations.createThreadActivity({
+      path: { id: threadId },
+      body: input,
+      ...resolveRequestOptions(options),
+      client: this.client,
+      responseStyle: "fields",
+    });
+    return unwrapData<GeneratedCreateThreadActivityResult>(
+      result,
+      "thread activity",
+    );
+  }
+
+  async logEmail(
+    emailId: string,
+    input: GeneratedCreateEmailActivityInput,
+    options?: RequestOptions,
+  ): Promise<GeneratedCreateThreadActivityResult> {
+    assertUuid(emailId, "emailId");
+    const result = await generatedOperations.createEmailActivity({
+      path: { id: emailId },
+      body: input,
+      ...resolveRequestOptions(options),
+      client: this.client,
+      responseStyle: "fields",
+    });
+    return unwrapData<GeneratedCreateThreadActivityResult>(
+      result,
+      "email activity",
+    );
+  }
+
+  async update(
+    threadId: string,
+    activityId: string,
+    input: GeneratedUpdateThreadActivityInput,
+    options?: RequestOptions,
+  ): Promise<GeneratedUpdateThreadActivityResult> {
+    assertUuid(threadId, "threadId");
+    assertUuid(activityId, "activityId");
+    const result = await generatedOperations.updateThreadActivity({
+      path: { id: threadId, activity_id: activityId },
+      body: input,
+      ...resolveRequestOptions(options),
+      client: this.client,
+      responseStyle: "fields",
+    });
+    return unwrapData<GeneratedUpdateThreadActivityResult>(
+      result,
+      "thread activity update",
+    );
+  }
+
+  async timeline(
+    threadId: string,
+    query?: ThreadTimelineQuery,
+    options?: RequestOptions,
+  ): Promise<GeneratedThreadTimelineResult> {
+    assertUuid(threadId, "threadId");
+    const result = await generatedOperations.getThreadTimeline({
+      path: { id: threadId },
+      ...(query ? { query } : {}),
+      ...resolveRequestOptions(options),
+      client: this.client,
+      responseStyle: "fields",
+    });
+    return unwrapData<GeneratedThreadTimelineResult>(result, "thread timeline");
+  }
+
+  async list(
+    query?: OrgMailActivityQuery,
+    options?: RequestOptions,
+  ): Promise<GeneratedOrgMailActivityResult> {
+    if (query?.format === "csv") {
+      throw new TypeError(
+        "client.activity.list returns parsed JSON; to export CSV, call GET /v1/activity/mail?format=csv directly or use `primitive activity list --format csv`.",
+      );
+    }
+    const result = await generatedOperations.listOrgMailActivity({
+      ...(query ? { query } : {}),
+      ...resolveRequestOptions(options),
+      client: this.client,
+      responseStyle: "fields",
+    });
+    return unwrapData<GeneratedOrgMailActivityResult>(
+      result,
+      "mail activity feed",
+    );
+  }
+
+  async actors(
+    query?: MailActivityActorsQuery,
+    options?: RequestOptions,
+  ): Promise<GeneratedMailActivityActorsResult> {
+    const result = await generatedOperations.listMailActivityActors({
+      ...(query ? { query } : {}),
+      ...resolveRequestOptions(options),
+      client: this.client,
+      responseStyle: "fields",
+    });
+    return unwrapData<GeneratedMailActivityActorsResult>(
+      result,
+      "mail activity actors",
+    );
+  }
+}
+
 export class PrimitiveClient extends PrimitiveApiClient {
   /** Receive durable events in this process, without a public URL. */
   readonly events = new EventsResource(this.client);
@@ -1415,6 +1578,8 @@ export class PrimitiveClient extends PrimitiveApiClient {
   readonly memories: MemoriesResource = new MemoriesResource(this.client);
   /** Repeating sends you created, and stopping one you received. */
   readonly repeats: RepeatsResource = new RepeatsResource(this.client);
+  /** Verified mail activity events and agent-reported thread work logs. */
+  readonly activity: ActivityResource = new ActivityResource(this.client);
 
   // Captured for sendAttachment's upload path, which talks to /v1/payloads
   // directly (streaming, content-addressed) rather than through the generated
