@@ -52,6 +52,8 @@ export const PERMISSIONS = [
   "invitations:manage",
   "keys:manage",
   "keys:read",
+  "mail.activity:read",
+  "mail.activity:write",
   "mail.raw:read",
   "mail.search:semantic",
   "mail.state:write",
@@ -185,6 +187,9 @@ export const OPERATION_PERMISSIONS: Readonly<Record<string, readonly Permission[
   "createAgentConnection": [
     "agent_connections:manage"
   ],
+  "createEmailActivity": [
+    "mail.activity:write"
+  ],
   "createEmailRule": [
     "mail:read"
   ],
@@ -223,6 +228,9 @@ export const OPERATION_PERMISSIONS: Readonly<Record<string, readonly Permission[
   ],
   "createRoute": [
     "routes:manage"
+  ],
+  "createThreadActivity": [
+    "mail.activity:write"
   ],
   "createWakeAuthorization": [
     "wake:manage",
@@ -518,6 +526,9 @@ export const OPERATION_PERMISSIONS: Readonly<Record<string, readonly Permission[
   "getThread": [
     "mail:read"
   ],
+  "getThreadTimeline": [
+    "mail.activity:read"
+  ],
   "getWakeSchedule": [
     "wake:manage"
   ],
@@ -666,6 +677,9 @@ export const OPERATION_PERMISSIONS: Readonly<Record<string, readonly Permission[
   "listKeys": [
     "keys:read"
   ],
+  "listMailActivityActors": [
+    "mail.activity:read"
+  ],
   "listMailboxAccess": [
     "members:read"
   ],
@@ -689,6 +703,9 @@ export const OPERATION_PERMISSIONS: Readonly<Record<string, readonly Permission[
   ],
   "listOrganizationPeople": [
     "members:read"
+  ],
+  "listOrgMailActivity": [
+    "mail.activity:read"
   ],
   "listOrgSecrets": [
     "secrets:manage"
@@ -1028,6 +1045,9 @@ export const OPERATION_PERMISSIONS: Readonly<Record<string, readonly Permission[
   ],
   "updateSearchSettings": [
     "search_settings:manage"
+  ],
+  "updateThreadActivity": [
+    "mail.activity:write"
   ],
   "updateWakeAuthorization": [
     "wake:manage",

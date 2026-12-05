@@ -465,6 +465,18 @@ func (UnimplementedHandler) CreateAgentConnection(ctx context.Context, req *Crea
 	return r, ht.ErrNotImplemented
 }
 
+// CreateEmailActivity implements createEmailActivity operation.
+//
+// Convenience alias for `POST /v1/threads/{id}/activities` that resolves
+// the thread from an inbound email id and anchors the activity to both
+// the thread and that email. Requires `mail.activity:write` and mail
+// scope covering the email.
+//
+// POST /emails/{id}/activities
+func (UnimplementedHandler) CreateEmailActivity(ctx context.Context, req *CreateEmailActivityInput, params CreateEmailActivityParams) (r CreateEmailActivityRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // CreateEmailRule implements createEmailRule operation.
 //
 // Saves a rule as version 1 from a compile answer's rule (with a name) or a tree you wrote with its
@@ -750,6 +762,21 @@ func (UnimplementedHandler) CreateRole(ctx context.Context, req *CreateRoleReque
 //
 // POST /routes
 func (UnimplementedHandler) CreateRoute(ctx context.Context, req *CreateRouteInput, params CreateRouteParams) (r CreateRouteRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// CreateThreadActivity implements createThreadActivity operation.
+//
+// Records an agent-reported note, external action outcome (such as
+// uploading an invoice to Brex or creating a CRM record), or human
+// handoff on a thread. Supplying `idempotency_key` (or an
+// `Idempotency-Key` header) upserts the calling actor's existing
+// activity on that thread in place, advancing `revision` and appending
+// to `status_history`. Requires `mail.activity:write` and mail scope
+// covering the thread.
+//
+// POST /threads/{id}/activities
+func (UnimplementedHandler) CreateThreadActivity(ctx context.Context, req *CreateThreadActivityInput, params CreateThreadActivityParams) (r CreateThreadActivityRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 
@@ -2317,6 +2344,22 @@ func (UnimplementedHandler) GetThread(ctx context.Context, params GetThreadParam
 	return r, ht.ErrNotImplemented
 }
 
+// GetThreadTimeline implements getThreadTimeline operation.
+//
+// Returns a cursor-paginated timeline for a thread combining
+// system-verified Primitive actions (`source: "primitive"`, such as
+// `email.read`, `email.replied`, `email.sent`, `email.attachment_read`,
+// along with any `X-Primitive-Reason` and `X-Primitive-Run-Id` headers)
+// and agent-reported work records (`source: "agent"`). Strictly filtered
+// by the caller's mail scope; `actor_only` activities are hidden from
+// other callers unless `include_private=true` is passed with
+// `activity:read`.
+//
+// GET /threads/{id}/timeline
+func (UnimplementedHandler) GetThreadTimeline(ctx context.Context, params GetThreadTimelineParams) (r GetThreadTimelineRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // GetWakeSchedule implements getWakeSchedule operation.
 //
 // Get a wake schedule.
@@ -3108,6 +3151,18 @@ func (UnimplementedHandler) ListKeys(ctx context.Context, params ListKeysParams)
 	return r, ht.ErrNotImplemented
 }
 
+// ListMailActivityActors implements listMailActivityActors operation.
+//
+// Returns per-actor rollups (threads touched, verified mail actions, and
+// agent work outcomes by status) for every agent, API key, Function,
+// connected app, or member that touched mail within the caller's mail
+// scope. Requires `mail.activity:read`.
+//
+// GET /activity/mail/actors
+func (UnimplementedHandler) ListMailActivityActors(ctx context.Context, params ListMailActivityActorsParams) (r ListMailActivityActorsRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // ListMailRouting implements listMailRouting operation.
 //
 // Mailbox-scoped exact visible audiences, excluding the owner and Bcc. Direct and group audiences
@@ -3192,6 +3247,19 @@ func (UnimplementedHandler) ListMyGrants(ctx context.Context, params ListMyGrant
 //
 // GET /oauth-grants
 func (UnimplementedHandler) ListOAuthGrants(ctx context.Context, params ListOAuthGrantsParams) (r ListOAuthGrantsRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// ListOrgMailActivity implements listOrgMailActivity operation.
+//
+// Returns a cursor-paginated feed (JSON by default, or CSV when
+// `format=csv`) of verified Primitive mail actions and agent-reported
+// thread activities across all threads within the caller's mail scope.
+// Filter by actor, human owner of a key or personal agent, OAuth client,
+// action, status, run_id, or time window.
+//
+// GET /activity/mail
+func (UnimplementedHandler) ListOrgMailActivity(ctx context.Context, params ListOrgMailActivityParams) (r ListOrgMailActivityRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 
@@ -5098,6 +5166,18 @@ func (UnimplementedHandler) UpdateRoute(ctx context.Context, req *UpdateRouteInp
 //
 // PUT /search-settings
 func (UnimplementedHandler) UpdateSearchSettings(ctx context.Context, req *OrgSettingsUpdateSearchSettingsInput, params UpdateSearchSettingsParams) (r UpdateSearchSettingsRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// UpdateThreadActivity implements updateThreadActivity operation.
+//
+// Updates the status, summary, detail, external_ref, data, run_id,
+// trace_url, or visibility of a thread activity. The creating actor may
+// update any field; an organization member with `mail.activity:write`
+// covering the thread may resolve a `needs_review` or `handoff` activity.
+//
+// PATCH /threads/{id}/activities/{activity_id}
+func (UnimplementedHandler) UpdateThreadActivity(ctx context.Context, req *UpdateThreadActivityInput, params UpdateThreadActivityParams) (r UpdateThreadActivityRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 

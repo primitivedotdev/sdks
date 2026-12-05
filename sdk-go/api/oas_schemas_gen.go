@@ -471,6 +471,291 @@ func (s *AccountUpdated) SetDiscardContentOnWebhookConfirmed(val bool) {
 	s.DiscardContentOnWebhookConfirmed = val
 }
 
+// Ref: #/components/schemas/ActivityActor
+type ActivityActor struct {
+	Kind              string                 `json:"kind"`
+	ID                NilUUID                `json:"id"`
+	Label             NilString              `json:"label"`
+	Ownership         ActivityActorOwnership `json:"ownership"`
+	OwnerUserID       NilUUID                `json:"owner_user_id"`
+	OwnerLabel        NilString              `json:"owner_label"`
+	AgentConnectionID NilUUID                `json:"agent_connection_id"`
+	OAuthClientID     NilString              `json:"oauth_client_id"`
+}
+
+// GetKind returns the value of Kind.
+func (s *ActivityActor) GetKind() string {
+	return s.Kind
+}
+
+// GetID returns the value of ID.
+func (s *ActivityActor) GetID() NilUUID {
+	return s.ID
+}
+
+// GetLabel returns the value of Label.
+func (s *ActivityActor) GetLabel() NilString {
+	return s.Label
+}
+
+// GetOwnership returns the value of Ownership.
+func (s *ActivityActor) GetOwnership() ActivityActorOwnership {
+	return s.Ownership
+}
+
+// GetOwnerUserID returns the value of OwnerUserID.
+func (s *ActivityActor) GetOwnerUserID() NilUUID {
+	return s.OwnerUserID
+}
+
+// GetOwnerLabel returns the value of OwnerLabel.
+func (s *ActivityActor) GetOwnerLabel() NilString {
+	return s.OwnerLabel
+}
+
+// GetAgentConnectionID returns the value of AgentConnectionID.
+func (s *ActivityActor) GetAgentConnectionID() NilUUID {
+	return s.AgentConnectionID
+}
+
+// GetOAuthClientID returns the value of OAuthClientID.
+func (s *ActivityActor) GetOAuthClientID() NilString {
+	return s.OAuthClientID
+}
+
+// SetKind sets the value of Kind.
+func (s *ActivityActor) SetKind(val string) {
+	s.Kind = val
+}
+
+// SetID sets the value of ID.
+func (s *ActivityActor) SetID(val NilUUID) {
+	s.ID = val
+}
+
+// SetLabel sets the value of Label.
+func (s *ActivityActor) SetLabel(val NilString) {
+	s.Label = val
+}
+
+// SetOwnership sets the value of Ownership.
+func (s *ActivityActor) SetOwnership(val ActivityActorOwnership) {
+	s.Ownership = val
+}
+
+// SetOwnerUserID sets the value of OwnerUserID.
+func (s *ActivityActor) SetOwnerUserID(val NilUUID) {
+	s.OwnerUserID = val
+}
+
+// SetOwnerLabel sets the value of OwnerLabel.
+func (s *ActivityActor) SetOwnerLabel(val NilString) {
+	s.OwnerLabel = val
+}
+
+// SetAgentConnectionID sets the value of AgentConnectionID.
+func (s *ActivityActor) SetAgentConnectionID(val NilUUID) {
+	s.AgentConnectionID = val
+}
+
+// SetOAuthClientID sets the value of OAuthClientID.
+func (s *ActivityActor) SetOAuthClientID(val NilString) {
+	s.OAuthClientID = val
+}
+
+// Ownership classification for an actor that read, acted on, or annotated mail.
+// Ref: #/components/schemas/ActivityActorOwnership
+type ActivityActorOwnership string
+
+const (
+	ActivityActorOwnershipHuman         ActivityActorOwnership = "human"
+	ActivityActorOwnershipPersonalAgent ActivityActorOwnership = "personal_agent"
+	ActivityActorOwnershipOrgKey        ActivityActorOwnership = "org_key"
+	ActivityActorOwnershipFunction      ActivityActorOwnership = "function"
+	ActivityActorOwnershipApp           ActivityActorOwnership = "app"
+	ActivityActorOwnershipSystem        ActivityActorOwnership = "system"
+)
+
+// AllValues returns all ActivityActorOwnership values.
+func (ActivityActorOwnership) AllValues() []ActivityActorOwnership {
+	return []ActivityActorOwnership{
+		ActivityActorOwnershipHuman,
+		ActivityActorOwnershipPersonalAgent,
+		ActivityActorOwnershipOrgKey,
+		ActivityActorOwnershipFunction,
+		ActivityActorOwnershipApp,
+		ActivityActorOwnershipSystem,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s ActivityActorOwnership) MarshalText() ([]byte, error) {
+	switch s {
+	case ActivityActorOwnershipHuman:
+		return []byte(s), nil
+	case ActivityActorOwnershipPersonalAgent:
+		return []byte(s), nil
+	case ActivityActorOwnershipOrgKey:
+		return []byte(s), nil
+	case ActivityActorOwnershipFunction:
+		return []byte(s), nil
+	case ActivityActorOwnershipApp:
+		return []byte(s), nil
+	case ActivityActorOwnershipSystem:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *ActivityActorOwnership) UnmarshalText(data []byte) error {
+	switch ActivityActorOwnership(data) {
+	case ActivityActorOwnershipHuman:
+		*s = ActivityActorOwnershipHuman
+		return nil
+	case ActivityActorOwnershipPersonalAgent:
+		*s = ActivityActorOwnershipPersonalAgent
+		return nil
+	case ActivityActorOwnershipOrgKey:
+		*s = ActivityActorOwnershipOrgKey
+		return nil
+	case ActivityActorOwnershipFunction:
+		*s = ActivityActorOwnershipFunction
+		return nil
+	case ActivityActorOwnershipApp:
+		*s = ActivityActorOwnershipApp
+		return nil
+	case ActivityActorOwnershipSystem:
+		*s = ActivityActorOwnershipSystem
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// Ref: #/components/schemas/ActivityExternalRef
+type ActivityExternalRef struct {
+	// External system identifier (for example `brex`, `salesforce`, or `linear`).
+	System string `json:"system"`
+	// External record identifier.
+	ID OptString `json:"id"`
+	// HTTP(S) link to the external record.
+	URL OptURI `json:"url"`
+	// Human-readable display label for the external record.
+	Label OptString `json:"label"`
+}
+
+// GetSystem returns the value of System.
+func (s *ActivityExternalRef) GetSystem() string {
+	return s.System
+}
+
+// GetID returns the value of ID.
+func (s *ActivityExternalRef) GetID() OptString {
+	return s.ID
+}
+
+// GetURL returns the value of URL.
+func (s *ActivityExternalRef) GetURL() OptURI {
+	return s.URL
+}
+
+// GetLabel returns the value of Label.
+func (s *ActivityExternalRef) GetLabel() OptString {
+	return s.Label
+}
+
+// SetSystem sets the value of System.
+func (s *ActivityExternalRef) SetSystem(val string) {
+	s.System = val
+}
+
+// SetID sets the value of ID.
+func (s *ActivityExternalRef) SetID(val OptString) {
+	s.ID = val
+}
+
+// SetURL sets the value of URL.
+func (s *ActivityExternalRef) SetURL(val OptURI) {
+	s.URL = val
+}
+
+// SetLabel sets the value of Label.
+func (s *ActivityExternalRef) SetLabel(val OptString) {
+	s.Label = val
+}
+
+// Ref: #/components/schemas/ActivityStatusHistoryEntry
+type ActivityStatusHistoryEntry struct {
+	Status     ThreadActivityStatus `json:"status"`
+	Summary    string               `json:"summary"`
+	ChangedAt  time.Time            `json:"changed_at"`
+	ActorKind  string               `json:"actor_kind"`
+	ActorID    NilUUID              `json:"actor_id"`
+	ActorLabel NilString            `json:"actor_label"`
+}
+
+// GetStatus returns the value of Status.
+func (s *ActivityStatusHistoryEntry) GetStatus() ThreadActivityStatus {
+	return s.Status
+}
+
+// GetSummary returns the value of Summary.
+func (s *ActivityStatusHistoryEntry) GetSummary() string {
+	return s.Summary
+}
+
+// GetChangedAt returns the value of ChangedAt.
+func (s *ActivityStatusHistoryEntry) GetChangedAt() time.Time {
+	return s.ChangedAt
+}
+
+// GetActorKind returns the value of ActorKind.
+func (s *ActivityStatusHistoryEntry) GetActorKind() string {
+	return s.ActorKind
+}
+
+// GetActorID returns the value of ActorID.
+func (s *ActivityStatusHistoryEntry) GetActorID() NilUUID {
+	return s.ActorID
+}
+
+// GetActorLabel returns the value of ActorLabel.
+func (s *ActivityStatusHistoryEntry) GetActorLabel() NilString {
+	return s.ActorLabel
+}
+
+// SetStatus sets the value of Status.
+func (s *ActivityStatusHistoryEntry) SetStatus(val ThreadActivityStatus) {
+	s.Status = val
+}
+
+// SetSummary sets the value of Summary.
+func (s *ActivityStatusHistoryEntry) SetSummary(val string) {
+	s.Summary = val
+}
+
+// SetChangedAt sets the value of ChangedAt.
+func (s *ActivityStatusHistoryEntry) SetChangedAt(val time.Time) {
+	s.ChangedAt = val
+}
+
+// SetActorKind sets the value of ActorKind.
+func (s *ActivityStatusHistoryEntry) SetActorKind(val string) {
+	s.ActorKind = val
+}
+
+// SetActorID sets the value of ActorID.
+func (s *ActivityStatusHistoryEntry) SetActorID(val NilUUID) {
+	s.ActorID = val
+}
+
+// SetActorLabel sets the value of ActorLabel.
+func (s *ActivityStatusHistoryEntry) SetActorLabel(val NilString) {
+	s.ActorLabel = val
+}
+
 type AddDefaultNetworkMemberBadRequest ErrorResponse
 
 func (*AddDefaultNetworkMemberBadRequest) addDefaultNetworkMemberRes() {}
@@ -12010,6 +12295,10 @@ type Conversation struct {
 	// Present only with `text=readable`: characters of quoted history removed from the messages in this
 	// response, in total.
 	QuotedCharsRemoved OptInt `json:"quoted_chars_removed"`
+	// Present when `include_activity=true`: recent agent-reported work
+	// activities on this thread visible to the caller (null below content
+	// depth).
+	Activities OptNilThreadActivityArray `json:"activities"`
 }
 
 // GetThreadID returns the value of ThreadID.
@@ -12077,6 +12366,11 @@ func (s *Conversation) GetQuotedCharsRemoved() OptInt {
 	return s.QuotedCharsRemoved
 }
 
+// GetActivities returns the value of Activities.
+func (s *Conversation) GetActivities() OptNilThreadActivityArray {
+	return s.Activities
+}
+
 // SetThreadID sets the value of ThreadID.
 func (s *Conversation) SetThreadID(val NilUUID) {
 	s.ThreadID = val
@@ -12140,6 +12434,11 @@ func (s *Conversation) SetHasMoreAfter(val OptBool) {
 // SetQuotedCharsRemoved sets the value of QuotedCharsRemoved.
 func (s *Conversation) SetQuotedCharsRemoved(val OptInt) {
 	s.QuotedCharsRemoved = val
+}
+
+// SetActivities sets the value of Activities.
+func (s *Conversation) SetActivities(val OptNilThreadActivityArray) {
+	s.Activities = val
 }
 
 // One message in the conversation, with its body and a chat role.
@@ -13363,6 +13662,226 @@ func (*CreateAgentConnectionTooManyRequests) createAgentConnectionRes() {}
 type CreateAgentConnectionUnauthorized ErrorResponseHeaders
 
 func (*CreateAgentConnectionUnauthorized) createAgentConnectionRes() {}
+
+type CreateEmailActivityBadRequest ErrorResponse
+
+func (*CreateEmailActivityBadRequest) createEmailActivityRes() {}
+
+// Merged schema.
+type CreateEmailActivityCreated struct {
+	Success bool                       `json:"success"`
+	Data    CreateThreadActivityResult `json:"data"`
+}
+
+// GetSuccess returns the value of Success.
+func (s *CreateEmailActivityCreated) GetSuccess() bool {
+	return s.Success
+}
+
+// GetData returns the value of Data.
+func (s *CreateEmailActivityCreated) GetData() CreateThreadActivityResult {
+	return s.Data
+}
+
+// SetSuccess sets the value of Success.
+func (s *CreateEmailActivityCreated) SetSuccess(val bool) {
+	s.Success = val
+}
+
+// SetData sets the value of Data.
+func (s *CreateEmailActivityCreated) SetData(val CreateThreadActivityResult) {
+	s.Data = val
+}
+
+func (*CreateEmailActivityCreated) createEmailActivityRes() {}
+
+type CreateEmailActivityForbidden ErrorResponse
+
+func (*CreateEmailActivityForbidden) createEmailActivityRes() {}
+
+// Ref: #/components/schemas/CreateEmailActivityInput
+type CreateEmailActivityInput struct {
+	Kind OptThreadActivityKind `json:"kind"`
+	// Lowercase action slug (for example `brex.upload_invoice`).
+	Action         OptString                       `json:"action"`
+	Status         OptThreadActivityStatus         `json:"status"`
+	Summary        string                          `json:"summary"`
+	Detail         OptNilString                    `json:"detail"`
+	SentEmailID    OptUUID                         `json:"sent_email_id"`
+	ExternalRef    OptNilActivityExternalRef       `json:"external_ref"`
+	Data           OptCreateEmailActivityInputData `json:"data"`
+	RunID          OptNilString                    `json:"run_id"`
+	TraceURL       OptNilURI                       `json:"trace_url"`
+	IdempotencyKey OptString                       `json:"idempotency_key"`
+	Visibility     OptThreadActivityVisibility     `json:"visibility"`
+}
+
+// GetKind returns the value of Kind.
+func (s *CreateEmailActivityInput) GetKind() OptThreadActivityKind {
+	return s.Kind
+}
+
+// GetAction returns the value of Action.
+func (s *CreateEmailActivityInput) GetAction() OptString {
+	return s.Action
+}
+
+// GetStatus returns the value of Status.
+func (s *CreateEmailActivityInput) GetStatus() OptThreadActivityStatus {
+	return s.Status
+}
+
+// GetSummary returns the value of Summary.
+func (s *CreateEmailActivityInput) GetSummary() string {
+	return s.Summary
+}
+
+// GetDetail returns the value of Detail.
+func (s *CreateEmailActivityInput) GetDetail() OptNilString {
+	return s.Detail
+}
+
+// GetSentEmailID returns the value of SentEmailID.
+func (s *CreateEmailActivityInput) GetSentEmailID() OptUUID {
+	return s.SentEmailID
+}
+
+// GetExternalRef returns the value of ExternalRef.
+func (s *CreateEmailActivityInput) GetExternalRef() OptNilActivityExternalRef {
+	return s.ExternalRef
+}
+
+// GetData returns the value of Data.
+func (s *CreateEmailActivityInput) GetData() OptCreateEmailActivityInputData {
+	return s.Data
+}
+
+// GetRunID returns the value of RunID.
+func (s *CreateEmailActivityInput) GetRunID() OptNilString {
+	return s.RunID
+}
+
+// GetTraceURL returns the value of TraceURL.
+func (s *CreateEmailActivityInput) GetTraceURL() OptNilURI {
+	return s.TraceURL
+}
+
+// GetIdempotencyKey returns the value of IdempotencyKey.
+func (s *CreateEmailActivityInput) GetIdempotencyKey() OptString {
+	return s.IdempotencyKey
+}
+
+// GetVisibility returns the value of Visibility.
+func (s *CreateEmailActivityInput) GetVisibility() OptThreadActivityVisibility {
+	return s.Visibility
+}
+
+// SetKind sets the value of Kind.
+func (s *CreateEmailActivityInput) SetKind(val OptThreadActivityKind) {
+	s.Kind = val
+}
+
+// SetAction sets the value of Action.
+func (s *CreateEmailActivityInput) SetAction(val OptString) {
+	s.Action = val
+}
+
+// SetStatus sets the value of Status.
+func (s *CreateEmailActivityInput) SetStatus(val OptThreadActivityStatus) {
+	s.Status = val
+}
+
+// SetSummary sets the value of Summary.
+func (s *CreateEmailActivityInput) SetSummary(val string) {
+	s.Summary = val
+}
+
+// SetDetail sets the value of Detail.
+func (s *CreateEmailActivityInput) SetDetail(val OptNilString) {
+	s.Detail = val
+}
+
+// SetSentEmailID sets the value of SentEmailID.
+func (s *CreateEmailActivityInput) SetSentEmailID(val OptUUID) {
+	s.SentEmailID = val
+}
+
+// SetExternalRef sets the value of ExternalRef.
+func (s *CreateEmailActivityInput) SetExternalRef(val OptNilActivityExternalRef) {
+	s.ExternalRef = val
+}
+
+// SetData sets the value of Data.
+func (s *CreateEmailActivityInput) SetData(val OptCreateEmailActivityInputData) {
+	s.Data = val
+}
+
+// SetRunID sets the value of RunID.
+func (s *CreateEmailActivityInput) SetRunID(val OptNilString) {
+	s.RunID = val
+}
+
+// SetTraceURL sets the value of TraceURL.
+func (s *CreateEmailActivityInput) SetTraceURL(val OptNilURI) {
+	s.TraceURL = val
+}
+
+// SetIdempotencyKey sets the value of IdempotencyKey.
+func (s *CreateEmailActivityInput) SetIdempotencyKey(val OptString) {
+	s.IdempotencyKey = val
+}
+
+// SetVisibility sets the value of Visibility.
+func (s *CreateEmailActivityInput) SetVisibility(val OptThreadActivityVisibility) {
+	s.Visibility = val
+}
+
+type CreateEmailActivityInputData map[string]jx.Raw
+
+func (s *CreateEmailActivityInputData) init() CreateEmailActivityInputData {
+	m := *s
+	if m == nil {
+		m = map[string]jx.Raw{}
+		*s = m
+	}
+	return m
+}
+
+type CreateEmailActivityNotFound ErrorResponse
+
+func (*CreateEmailActivityNotFound) createEmailActivityRes() {}
+
+// Merged schema.
+type CreateEmailActivityOK struct {
+	Success bool                       `json:"success"`
+	Data    CreateThreadActivityResult `json:"data"`
+}
+
+// GetSuccess returns the value of Success.
+func (s *CreateEmailActivityOK) GetSuccess() bool {
+	return s.Success
+}
+
+// GetData returns the value of Data.
+func (s *CreateEmailActivityOK) GetData() CreateThreadActivityResult {
+	return s.Data
+}
+
+// SetSuccess sets the value of Success.
+func (s *CreateEmailActivityOK) SetSuccess(val bool) {
+	s.Success = val
+}
+
+// SetData sets the value of Data.
+func (s *CreateEmailActivityOK) SetData(val CreateThreadActivityResult) {
+	s.Data = val
+}
+
+func (*CreateEmailActivityOK) createEmailActivityRes() {}
+
+type CreateEmailActivityUnauthorized ErrorResponse
+
+func (*CreateEmailActivityUnauthorized) createEmailActivityRes() {}
 
 type CreateEmailRuleBadRequest ErrorResponse
 
@@ -16616,6 +17135,263 @@ func (s *CreateRouteInputMatchType) UnmarshalText(data []byte) error {
 		return errors.Errorf("invalid value: %q", data)
 	}
 }
+
+type CreateThreadActivityBadRequest ErrorResponse
+
+func (*CreateThreadActivityBadRequest) createThreadActivityRes() {}
+
+// Merged schema.
+type CreateThreadActivityCreated struct {
+	Success bool                       `json:"success"`
+	Data    CreateThreadActivityResult `json:"data"`
+}
+
+// GetSuccess returns the value of Success.
+func (s *CreateThreadActivityCreated) GetSuccess() bool {
+	return s.Success
+}
+
+// GetData returns the value of Data.
+func (s *CreateThreadActivityCreated) GetData() CreateThreadActivityResult {
+	return s.Data
+}
+
+// SetSuccess sets the value of Success.
+func (s *CreateThreadActivityCreated) SetSuccess(val bool) {
+	s.Success = val
+}
+
+// SetData sets the value of Data.
+func (s *CreateThreadActivityCreated) SetData(val CreateThreadActivityResult) {
+	s.Data = val
+}
+
+func (*CreateThreadActivityCreated) createThreadActivityRes() {}
+
+type CreateThreadActivityForbidden ErrorResponse
+
+func (*CreateThreadActivityForbidden) createThreadActivityRes() {}
+
+// Ref: #/components/schemas/CreateThreadActivityInput
+type CreateThreadActivityInput struct {
+	Kind OptThreadActivityKind `json:"kind"`
+	// Lowercase action slug (for example `brex.upload_invoice`).
+	Action         OptString                        `json:"action"`
+	Status         OptThreadActivityStatus          `json:"status"`
+	Summary        string                           `json:"summary"`
+	Detail         OptNilString                     `json:"detail"`
+	EmailID        OptUUID                          `json:"email_id"`
+	SentEmailID    OptUUID                          `json:"sent_email_id"`
+	ExternalRef    OptNilActivityExternalRef        `json:"external_ref"`
+	Data           OptCreateThreadActivityInputData `json:"data"`
+	RunID          OptNilString                     `json:"run_id"`
+	TraceURL       OptNilURI                        `json:"trace_url"`
+	IdempotencyKey OptString                        `json:"idempotency_key"`
+	Visibility     OptThreadActivityVisibility      `json:"visibility"`
+}
+
+// GetKind returns the value of Kind.
+func (s *CreateThreadActivityInput) GetKind() OptThreadActivityKind {
+	return s.Kind
+}
+
+// GetAction returns the value of Action.
+func (s *CreateThreadActivityInput) GetAction() OptString {
+	return s.Action
+}
+
+// GetStatus returns the value of Status.
+func (s *CreateThreadActivityInput) GetStatus() OptThreadActivityStatus {
+	return s.Status
+}
+
+// GetSummary returns the value of Summary.
+func (s *CreateThreadActivityInput) GetSummary() string {
+	return s.Summary
+}
+
+// GetDetail returns the value of Detail.
+func (s *CreateThreadActivityInput) GetDetail() OptNilString {
+	return s.Detail
+}
+
+// GetEmailID returns the value of EmailID.
+func (s *CreateThreadActivityInput) GetEmailID() OptUUID {
+	return s.EmailID
+}
+
+// GetSentEmailID returns the value of SentEmailID.
+func (s *CreateThreadActivityInput) GetSentEmailID() OptUUID {
+	return s.SentEmailID
+}
+
+// GetExternalRef returns the value of ExternalRef.
+func (s *CreateThreadActivityInput) GetExternalRef() OptNilActivityExternalRef {
+	return s.ExternalRef
+}
+
+// GetData returns the value of Data.
+func (s *CreateThreadActivityInput) GetData() OptCreateThreadActivityInputData {
+	return s.Data
+}
+
+// GetRunID returns the value of RunID.
+func (s *CreateThreadActivityInput) GetRunID() OptNilString {
+	return s.RunID
+}
+
+// GetTraceURL returns the value of TraceURL.
+func (s *CreateThreadActivityInput) GetTraceURL() OptNilURI {
+	return s.TraceURL
+}
+
+// GetIdempotencyKey returns the value of IdempotencyKey.
+func (s *CreateThreadActivityInput) GetIdempotencyKey() OptString {
+	return s.IdempotencyKey
+}
+
+// GetVisibility returns the value of Visibility.
+func (s *CreateThreadActivityInput) GetVisibility() OptThreadActivityVisibility {
+	return s.Visibility
+}
+
+// SetKind sets the value of Kind.
+func (s *CreateThreadActivityInput) SetKind(val OptThreadActivityKind) {
+	s.Kind = val
+}
+
+// SetAction sets the value of Action.
+func (s *CreateThreadActivityInput) SetAction(val OptString) {
+	s.Action = val
+}
+
+// SetStatus sets the value of Status.
+func (s *CreateThreadActivityInput) SetStatus(val OptThreadActivityStatus) {
+	s.Status = val
+}
+
+// SetSummary sets the value of Summary.
+func (s *CreateThreadActivityInput) SetSummary(val string) {
+	s.Summary = val
+}
+
+// SetDetail sets the value of Detail.
+func (s *CreateThreadActivityInput) SetDetail(val OptNilString) {
+	s.Detail = val
+}
+
+// SetEmailID sets the value of EmailID.
+func (s *CreateThreadActivityInput) SetEmailID(val OptUUID) {
+	s.EmailID = val
+}
+
+// SetSentEmailID sets the value of SentEmailID.
+func (s *CreateThreadActivityInput) SetSentEmailID(val OptUUID) {
+	s.SentEmailID = val
+}
+
+// SetExternalRef sets the value of ExternalRef.
+func (s *CreateThreadActivityInput) SetExternalRef(val OptNilActivityExternalRef) {
+	s.ExternalRef = val
+}
+
+// SetData sets the value of Data.
+func (s *CreateThreadActivityInput) SetData(val OptCreateThreadActivityInputData) {
+	s.Data = val
+}
+
+// SetRunID sets the value of RunID.
+func (s *CreateThreadActivityInput) SetRunID(val OptNilString) {
+	s.RunID = val
+}
+
+// SetTraceURL sets the value of TraceURL.
+func (s *CreateThreadActivityInput) SetTraceURL(val OptNilURI) {
+	s.TraceURL = val
+}
+
+// SetIdempotencyKey sets the value of IdempotencyKey.
+func (s *CreateThreadActivityInput) SetIdempotencyKey(val OptString) {
+	s.IdempotencyKey = val
+}
+
+// SetVisibility sets the value of Visibility.
+func (s *CreateThreadActivityInput) SetVisibility(val OptThreadActivityVisibility) {
+	s.Visibility = val
+}
+
+type CreateThreadActivityInputData map[string]jx.Raw
+
+func (s *CreateThreadActivityInputData) init() CreateThreadActivityInputData {
+	m := *s
+	if m == nil {
+		m = map[string]jx.Raw{}
+		*s = m
+	}
+	return m
+}
+
+type CreateThreadActivityNotFound ErrorResponse
+
+func (*CreateThreadActivityNotFound) createThreadActivityRes() {}
+
+// Merged schema.
+type CreateThreadActivityOK struct {
+	Success bool                       `json:"success"`
+	Data    CreateThreadActivityResult `json:"data"`
+}
+
+// GetSuccess returns the value of Success.
+func (s *CreateThreadActivityOK) GetSuccess() bool {
+	return s.Success
+}
+
+// GetData returns the value of Data.
+func (s *CreateThreadActivityOK) GetData() CreateThreadActivityResult {
+	return s.Data
+}
+
+// SetSuccess sets the value of Success.
+func (s *CreateThreadActivityOK) SetSuccess(val bool) {
+	s.Success = val
+}
+
+// SetData sets the value of Data.
+func (s *CreateThreadActivityOK) SetData(val CreateThreadActivityResult) {
+	s.Data = val
+}
+
+func (*CreateThreadActivityOK) createThreadActivityRes() {}
+
+// Ref: #/components/schemas/CreateThreadActivityResult
+type CreateThreadActivityResult struct {
+	Activity ThreadActivity `json:"activity"`
+	Updated  bool           `json:"updated"`
+}
+
+// GetActivity returns the value of Activity.
+func (s *CreateThreadActivityResult) GetActivity() ThreadActivity {
+	return s.Activity
+}
+
+// GetUpdated returns the value of Updated.
+func (s *CreateThreadActivityResult) GetUpdated() bool {
+	return s.Updated
+}
+
+// SetActivity sets the value of Activity.
+func (s *CreateThreadActivityResult) SetActivity(val ThreadActivity) {
+	s.Activity = val
+}
+
+// SetUpdated sets the value of Updated.
+func (s *CreateThreadActivityResult) SetUpdated(val bool) {
+	s.Updated = val
+}
+
+type CreateThreadActivityUnauthorized ErrorResponse
+
+func (*CreateThreadActivityUnauthorized) createThreadActivityRes() {}
 
 type CreateWakeAuthorizationBadRequest ErrorResponse
 
@@ -48715,6 +49491,8 @@ const (
 	ErrorResponseErrorCodeFunctionSuspended                        ErrorResponseErrorCode = "function_suspended"
 	ErrorResponseErrorCodeGithubBindingOwnerChanged                ErrorResponseErrorCode = "github_binding_owner_changed"
 	ErrorResponseErrorCodeGithubBindingPaused                      ErrorResponseErrorCode = "github_binding_paused"
+	ErrorResponseErrorCodeAccessReasonRequired                     ErrorResponseErrorCode = "access_reason_required"
+	ErrorResponseErrorCodeActivityHeaderInvalid                    ErrorResponseErrorCode = "activity_header_invalid"
 	ErrorResponseErrorCodeGrantForbidden                           ErrorResponseErrorCode = "grant_forbidden"
 	ErrorResponseErrorCodeGrantNotAvailable                        ErrorResponseErrorCode = "grant_not_available"
 	ErrorResponseErrorCodeHashMismatch                             ErrorResponseErrorCode = "hash_mismatch"
@@ -49080,6 +49858,8 @@ func (ErrorResponseErrorCode) AllValues() []ErrorResponseErrorCode {
 		ErrorResponseErrorCodeFunctionSuspended,
 		ErrorResponseErrorCodeGithubBindingOwnerChanged,
 		ErrorResponseErrorCodeGithubBindingPaused,
+		ErrorResponseErrorCodeAccessReasonRequired,
+		ErrorResponseErrorCodeActivityHeaderInvalid,
 		ErrorResponseErrorCodeGrantForbidden,
 		ErrorResponseErrorCodeGrantNotAvailable,
 		ErrorResponseErrorCodeHashMismatch,
@@ -49630,6 +50410,10 @@ func (s ErrorResponseErrorCode) MarshalText() ([]byte, error) {
 	case ErrorResponseErrorCodeGithubBindingOwnerChanged:
 		return []byte(s), nil
 	case ErrorResponseErrorCodeGithubBindingPaused:
+		return []byte(s), nil
+	case ErrorResponseErrorCodeAccessReasonRequired:
+		return []byte(s), nil
+	case ErrorResponseErrorCodeActivityHeaderInvalid:
 		return []byte(s), nil
 	case ErrorResponseErrorCodeGrantForbidden:
 		return []byte(s), nil
@@ -50543,6 +51327,12 @@ func (s *ErrorResponseErrorCode) UnmarshalText(data []byte) error {
 		return nil
 	case ErrorResponseErrorCodeGithubBindingPaused:
 		*s = ErrorResponseErrorCodeGithubBindingPaused
+		return nil
+	case ErrorResponseErrorCodeAccessReasonRequired:
+		*s = ErrorResponseErrorCodeAccessReasonRequired
+		return nil
+	case ErrorResponseErrorCodeActivityHeaderInvalid:
+		*s = ErrorResponseErrorCodeActivityHeaderInvalid
 		return nil
 	case ErrorResponseErrorCodeGrantForbidden:
 		*s = ErrorResponseErrorCodeGrantForbidden
@@ -56118,6 +56908,47 @@ func (*GetContactUnauthorized) getContactRes() {}
 type GetConversationBadRequest ErrorResponse
 
 func (*GetConversationBadRequest) getConversationRes() {}
+
+type GetConversationIncludeActivity string
+
+const (
+	GetConversationIncludeActivityTrue  GetConversationIncludeActivity = "true"
+	GetConversationIncludeActivityFalse GetConversationIncludeActivity = "false"
+)
+
+// AllValues returns all GetConversationIncludeActivity values.
+func (GetConversationIncludeActivity) AllValues() []GetConversationIncludeActivity {
+	return []GetConversationIncludeActivity{
+		GetConversationIncludeActivityTrue,
+		GetConversationIncludeActivityFalse,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s GetConversationIncludeActivity) MarshalText() ([]byte, error) {
+	switch s {
+	case GetConversationIncludeActivityTrue:
+		return []byte(s), nil
+	case GetConversationIncludeActivityFalse:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *GetConversationIncludeActivity) UnmarshalText(data []byte) error {
+	switch GetConversationIncludeActivity(data) {
+	case GetConversationIncludeActivityTrue:
+		*s = GetConversationIncludeActivityTrue
+		return nil
+	case GetConversationIncludeActivityFalse:
+		*s = GetConversationIncludeActivityFalse
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
 
 type GetConversationNotFound ErrorResponse
 
@@ -64462,6 +65293,173 @@ func (s *GetThreadOK) SetData(val Thread) {
 }
 
 func (*GetThreadOK) getThreadRes() {}
+
+type GetThreadTimelineAttention string
+
+const (
+	GetThreadTimelineAttentionTrue  GetThreadTimelineAttention = "true"
+	GetThreadTimelineAttentionFalse GetThreadTimelineAttention = "false"
+)
+
+// AllValues returns all GetThreadTimelineAttention values.
+func (GetThreadTimelineAttention) AllValues() []GetThreadTimelineAttention {
+	return []GetThreadTimelineAttention{
+		GetThreadTimelineAttentionTrue,
+		GetThreadTimelineAttentionFalse,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s GetThreadTimelineAttention) MarshalText() ([]byte, error) {
+	switch s {
+	case GetThreadTimelineAttentionTrue:
+		return []byte(s), nil
+	case GetThreadTimelineAttentionFalse:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *GetThreadTimelineAttention) UnmarshalText(data []byte) error {
+	switch GetThreadTimelineAttention(data) {
+	case GetThreadTimelineAttentionTrue:
+		*s = GetThreadTimelineAttentionTrue
+		return nil
+	case GetThreadTimelineAttentionFalse:
+		*s = GetThreadTimelineAttentionFalse
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+type GetThreadTimelineBadRequest ErrorResponse
+
+func (*GetThreadTimelineBadRequest) getThreadTimelineRes() {}
+
+type GetThreadTimelineForbidden ErrorResponse
+
+func (*GetThreadTimelineForbidden) getThreadTimelineRes() {}
+
+type GetThreadTimelineIncludePrivate string
+
+const (
+	GetThreadTimelineIncludePrivateTrue  GetThreadTimelineIncludePrivate = "true"
+	GetThreadTimelineIncludePrivateFalse GetThreadTimelineIncludePrivate = "false"
+)
+
+// AllValues returns all GetThreadTimelineIncludePrivate values.
+func (GetThreadTimelineIncludePrivate) AllValues() []GetThreadTimelineIncludePrivate {
+	return []GetThreadTimelineIncludePrivate{
+		GetThreadTimelineIncludePrivateTrue,
+		GetThreadTimelineIncludePrivateFalse,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s GetThreadTimelineIncludePrivate) MarshalText() ([]byte, error) {
+	switch s {
+	case GetThreadTimelineIncludePrivateTrue:
+		return []byte(s), nil
+	case GetThreadTimelineIncludePrivateFalse:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *GetThreadTimelineIncludePrivate) UnmarshalText(data []byte) error {
+	switch GetThreadTimelineIncludePrivate(data) {
+	case GetThreadTimelineIncludePrivateTrue:
+		*s = GetThreadTimelineIncludePrivateTrue
+		return nil
+	case GetThreadTimelineIncludePrivateFalse:
+		*s = GetThreadTimelineIncludePrivateFalse
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+type GetThreadTimelineNotFound ErrorResponse
+
+func (*GetThreadTimelineNotFound) getThreadTimelineRes() {}
+
+// Merged schema.
+type GetThreadTimelineOK struct {
+	Success bool                 `json:"success"`
+	Data    ThreadTimelineResult `json:"data"`
+}
+
+// GetSuccess returns the value of Success.
+func (s *GetThreadTimelineOK) GetSuccess() bool {
+	return s.Success
+}
+
+// GetData returns the value of Data.
+func (s *GetThreadTimelineOK) GetData() ThreadTimelineResult {
+	return s.Data
+}
+
+// SetSuccess sets the value of Success.
+func (s *GetThreadTimelineOK) SetSuccess(val bool) {
+	s.Success = val
+}
+
+// SetData sets the value of Data.
+func (s *GetThreadTimelineOK) SetData(val ThreadTimelineResult) {
+	s.Data = val
+}
+
+func (*GetThreadTimelineOK) getThreadTimelineRes() {}
+
+type GetThreadTimelineOrder string
+
+const (
+	GetThreadTimelineOrderDesc GetThreadTimelineOrder = "desc"
+	GetThreadTimelineOrderAsc  GetThreadTimelineOrder = "asc"
+)
+
+// AllValues returns all GetThreadTimelineOrder values.
+func (GetThreadTimelineOrder) AllValues() []GetThreadTimelineOrder {
+	return []GetThreadTimelineOrder{
+		GetThreadTimelineOrderDesc,
+		GetThreadTimelineOrderAsc,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s GetThreadTimelineOrder) MarshalText() ([]byte, error) {
+	switch s {
+	case GetThreadTimelineOrderDesc:
+		return []byte(s), nil
+	case GetThreadTimelineOrderAsc:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *GetThreadTimelineOrder) UnmarshalText(data []byte) error {
+	switch GetThreadTimelineOrder(data) {
+	case GetThreadTimelineOrderDesc:
+		*s = GetThreadTimelineOrderDesc
+		return nil
+	case GetThreadTimelineOrderAsc:
+		*s = GetThreadTimelineOrderAsc
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+type GetThreadTimelineUnauthorized ErrorResponse
+
+func (*GetThreadTimelineUnauthorized) getThreadTimelineRes() {}
 
 // Merged schema.
 type GetWakeScheduleOK struct {
@@ -76110,6 +77108,87 @@ type ListKeysUnauthorized ErrorResponseHeaders
 
 func (*ListKeysUnauthorized) listKeysRes() {}
 
+type ListMailActivityActorsBadRequest ErrorResponse
+
+func (*ListMailActivityActorsBadRequest) listMailActivityActorsRes() {}
+
+type ListMailActivityActorsForbidden ErrorResponse
+
+func (*ListMailActivityActorsForbidden) listMailActivityActorsRes() {}
+
+type ListMailActivityActorsIncludePrivate string
+
+const (
+	ListMailActivityActorsIncludePrivateTrue  ListMailActivityActorsIncludePrivate = "true"
+	ListMailActivityActorsIncludePrivateFalse ListMailActivityActorsIncludePrivate = "false"
+)
+
+// AllValues returns all ListMailActivityActorsIncludePrivate values.
+func (ListMailActivityActorsIncludePrivate) AllValues() []ListMailActivityActorsIncludePrivate {
+	return []ListMailActivityActorsIncludePrivate{
+		ListMailActivityActorsIncludePrivateTrue,
+		ListMailActivityActorsIncludePrivateFalse,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s ListMailActivityActorsIncludePrivate) MarshalText() ([]byte, error) {
+	switch s {
+	case ListMailActivityActorsIncludePrivateTrue:
+		return []byte(s), nil
+	case ListMailActivityActorsIncludePrivateFalse:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *ListMailActivityActorsIncludePrivate) UnmarshalText(data []byte) error {
+	switch ListMailActivityActorsIncludePrivate(data) {
+	case ListMailActivityActorsIncludePrivateTrue:
+		*s = ListMailActivityActorsIncludePrivateTrue
+		return nil
+	case ListMailActivityActorsIncludePrivateFalse:
+		*s = ListMailActivityActorsIncludePrivateFalse
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// Merged schema.
+type ListMailActivityActorsOK struct {
+	Success bool                     `json:"success"`
+	Data    MailActivityActorsResult `json:"data"`
+}
+
+// GetSuccess returns the value of Success.
+func (s *ListMailActivityActorsOK) GetSuccess() bool {
+	return s.Success
+}
+
+// GetData returns the value of Data.
+func (s *ListMailActivityActorsOK) GetData() MailActivityActorsResult {
+	return s.Data
+}
+
+// SetSuccess sets the value of Success.
+func (s *ListMailActivityActorsOK) SetSuccess(val bool) {
+	s.Success = val
+}
+
+// SetData sets the value of Data.
+func (s *ListMailActivityActorsOK) SetData(val MailActivityActorsResult) {
+	s.Data = val
+}
+
+func (*ListMailActivityActorsOK) listMailActivityActorsRes() {}
+
+type ListMailActivityActorsUnauthorized ErrorResponse
+
+func (*ListMailActivityActorsUnauthorized) listMailActivityActorsRes() {}
+
 type ListMailRoutingBadRequest ErrorResponse
 
 func (*ListMailRoutingBadRequest) listMailRoutingRes() {}
@@ -77220,6 +78299,169 @@ func (*ListOAuthGrantsTooManyRequests) listOAuthGrantsRes() {}
 type ListOAuthGrantsUnauthorized ErrorResponseHeaders
 
 func (*ListOAuthGrantsUnauthorized) listOAuthGrantsRes() {}
+
+type ListOrgMailActivityAttention string
+
+const (
+	ListOrgMailActivityAttentionTrue  ListOrgMailActivityAttention = "true"
+	ListOrgMailActivityAttentionFalse ListOrgMailActivityAttention = "false"
+)
+
+// AllValues returns all ListOrgMailActivityAttention values.
+func (ListOrgMailActivityAttention) AllValues() []ListOrgMailActivityAttention {
+	return []ListOrgMailActivityAttention{
+		ListOrgMailActivityAttentionTrue,
+		ListOrgMailActivityAttentionFalse,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s ListOrgMailActivityAttention) MarshalText() ([]byte, error) {
+	switch s {
+	case ListOrgMailActivityAttentionTrue:
+		return []byte(s), nil
+	case ListOrgMailActivityAttentionFalse:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *ListOrgMailActivityAttention) UnmarshalText(data []byte) error {
+	switch ListOrgMailActivityAttention(data) {
+	case ListOrgMailActivityAttentionTrue:
+		*s = ListOrgMailActivityAttentionTrue
+		return nil
+	case ListOrgMailActivityAttentionFalse:
+		*s = ListOrgMailActivityAttentionFalse
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+type ListOrgMailActivityBadRequest ErrorResponse
+
+func (*ListOrgMailActivityBadRequest) listOrgMailActivityRes() {}
+
+type ListOrgMailActivityForbidden ErrorResponse
+
+func (*ListOrgMailActivityForbidden) listOrgMailActivityRes() {}
+
+type ListOrgMailActivityFormat string
+
+const (
+	ListOrgMailActivityFormatJSON ListOrgMailActivityFormat = "json"
+	ListOrgMailActivityFormatCsv  ListOrgMailActivityFormat = "csv"
+)
+
+// AllValues returns all ListOrgMailActivityFormat values.
+func (ListOrgMailActivityFormat) AllValues() []ListOrgMailActivityFormat {
+	return []ListOrgMailActivityFormat{
+		ListOrgMailActivityFormatJSON,
+		ListOrgMailActivityFormatCsv,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s ListOrgMailActivityFormat) MarshalText() ([]byte, error) {
+	switch s {
+	case ListOrgMailActivityFormatJSON:
+		return []byte(s), nil
+	case ListOrgMailActivityFormatCsv:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *ListOrgMailActivityFormat) UnmarshalText(data []byte) error {
+	switch ListOrgMailActivityFormat(data) {
+	case ListOrgMailActivityFormatJSON:
+		*s = ListOrgMailActivityFormatJSON
+		return nil
+	case ListOrgMailActivityFormatCsv:
+		*s = ListOrgMailActivityFormatCsv
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+type ListOrgMailActivityIncludePrivate string
+
+const (
+	ListOrgMailActivityIncludePrivateTrue  ListOrgMailActivityIncludePrivate = "true"
+	ListOrgMailActivityIncludePrivateFalse ListOrgMailActivityIncludePrivate = "false"
+)
+
+// AllValues returns all ListOrgMailActivityIncludePrivate values.
+func (ListOrgMailActivityIncludePrivate) AllValues() []ListOrgMailActivityIncludePrivate {
+	return []ListOrgMailActivityIncludePrivate{
+		ListOrgMailActivityIncludePrivateTrue,
+		ListOrgMailActivityIncludePrivateFalse,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s ListOrgMailActivityIncludePrivate) MarshalText() ([]byte, error) {
+	switch s {
+	case ListOrgMailActivityIncludePrivateTrue:
+		return []byte(s), nil
+	case ListOrgMailActivityIncludePrivateFalse:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *ListOrgMailActivityIncludePrivate) UnmarshalText(data []byte) error {
+	switch ListOrgMailActivityIncludePrivate(data) {
+	case ListOrgMailActivityIncludePrivateTrue:
+		*s = ListOrgMailActivityIncludePrivateTrue
+		return nil
+	case ListOrgMailActivityIncludePrivateFalse:
+		*s = ListOrgMailActivityIncludePrivateFalse
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// Merged schema.
+type ListOrgMailActivityOK struct {
+	Success bool                  `json:"success"`
+	Data    OrgMailActivityResult `json:"data"`
+}
+
+// GetSuccess returns the value of Success.
+func (s *ListOrgMailActivityOK) GetSuccess() bool {
+	return s.Success
+}
+
+// GetData returns the value of Data.
+func (s *ListOrgMailActivityOK) GetData() OrgMailActivityResult {
+	return s.Data
+}
+
+// SetSuccess sets the value of Success.
+func (s *ListOrgMailActivityOK) SetSuccess(val bool) {
+	s.Success = val
+}
+
+// SetData sets the value of Data.
+func (s *ListOrgMailActivityOK) SetData(val OrgMailActivityResult) {
+	s.Data = val
+}
+
+func (*ListOrgMailActivityOK) listOrgMailActivityRes() {}
+
+type ListOrgMailActivityUnauthorized ErrorResponse
+
+func (*ListOrgMailActivityUnauthorized) listOrgMailActivityRes() {}
 
 // Merged schema.
 type ListOrgSecretsOK struct {
@@ -79099,6 +80341,448 @@ func (*LookupFunctionTooManyRequests) lookupFunctionRes() {}
 type LookupFunctionUnauthorized ErrorResponseHeaders
 
 func (*LookupFunctionUnauthorized) lookupFunctionRes() {}
+
+// System-verified mail action recorded automatically by Primitive.
+// Ref: #/components/schemas/MailActivityAction
+type MailActivityAction string
+
+const (
+	MailActivityActionEmailRead             MailActivityAction = "email.read"
+	MailActivityActionEmailReadableRead     MailActivityAction = "email.readable_read"
+	MailActivityActionEmailConversationRead MailActivityAction = "email.conversation_read"
+	MailActivityActionEmailRawRead          MailActivityAction = "email.raw_read"
+	MailActivityActionEmailAttachmentRead   MailActivityAction = "email.attachment_read"
+	MailActivityActionEmailReplied          MailActivityAction = "email.replied"
+	MailActivityActionEmailSent             MailActivityAction = "email.sent"
+	MailActivityActionEmailSignaled         MailActivityAction = "email.signaled"
+	MailActivityActionEmailDeleted          MailActivityAction = "email.deleted"
+	MailActivityActionEmailContentDiscarded MailActivityAction = "email.content_discarded"
+)
+
+// AllValues returns all MailActivityAction values.
+func (MailActivityAction) AllValues() []MailActivityAction {
+	return []MailActivityAction{
+		MailActivityActionEmailRead,
+		MailActivityActionEmailReadableRead,
+		MailActivityActionEmailConversationRead,
+		MailActivityActionEmailRawRead,
+		MailActivityActionEmailAttachmentRead,
+		MailActivityActionEmailReplied,
+		MailActivityActionEmailSent,
+		MailActivityActionEmailSignaled,
+		MailActivityActionEmailDeleted,
+		MailActivityActionEmailContentDiscarded,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s MailActivityAction) MarshalText() ([]byte, error) {
+	switch s {
+	case MailActivityActionEmailRead:
+		return []byte(s), nil
+	case MailActivityActionEmailReadableRead:
+		return []byte(s), nil
+	case MailActivityActionEmailConversationRead:
+		return []byte(s), nil
+	case MailActivityActionEmailRawRead:
+		return []byte(s), nil
+	case MailActivityActionEmailAttachmentRead:
+		return []byte(s), nil
+	case MailActivityActionEmailReplied:
+		return []byte(s), nil
+	case MailActivityActionEmailSent:
+		return []byte(s), nil
+	case MailActivityActionEmailSignaled:
+		return []byte(s), nil
+	case MailActivityActionEmailDeleted:
+		return []byte(s), nil
+	case MailActivityActionEmailContentDiscarded:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *MailActivityAction) UnmarshalText(data []byte) error {
+	switch MailActivityAction(data) {
+	case MailActivityActionEmailRead:
+		*s = MailActivityActionEmailRead
+		return nil
+	case MailActivityActionEmailReadableRead:
+		*s = MailActivityActionEmailReadableRead
+		return nil
+	case MailActivityActionEmailConversationRead:
+		*s = MailActivityActionEmailConversationRead
+		return nil
+	case MailActivityActionEmailRawRead:
+		*s = MailActivityActionEmailRawRead
+		return nil
+	case MailActivityActionEmailAttachmentRead:
+		*s = MailActivityActionEmailAttachmentRead
+		return nil
+	case MailActivityActionEmailReplied:
+		*s = MailActivityActionEmailReplied
+		return nil
+	case MailActivityActionEmailSent:
+		*s = MailActivityActionEmailSent
+		return nil
+	case MailActivityActionEmailSignaled:
+		*s = MailActivityActionEmailSignaled
+		return nil
+	case MailActivityActionEmailDeleted:
+		*s = MailActivityActionEmailDeleted
+		return nil
+	case MailActivityActionEmailContentDiscarded:
+		*s = MailActivityActionEmailContentDiscarded
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// Ref: #/components/schemas/MailActivityActorSummary
+type MailActivityActorSummary struct {
+	Actor           ActivityActor `json:"actor"`
+	ThreadsTouched  int           `json:"threads_touched"`
+	VerifiedEvents  int           `json:"verified_events"`
+	WorkTotal       int           `json:"work_total"`
+	WorkSucceeded   int           `json:"work_succeeded"`
+	WorkFailed      int           `json:"work_failed"`
+	WorkNeedsReview int           `json:"work_needs_review"`
+	WorkStarted     int           `json:"work_started"`
+	WorkSkipped     int           `json:"work_skipped"`
+	RecentActions   []string      `json:"recent_actions"`
+	FirstActiveAt   time.Time     `json:"first_active_at"`
+	LastActiveAt    time.Time     `json:"last_active_at"`
+}
+
+// GetActor returns the value of Actor.
+func (s *MailActivityActorSummary) GetActor() ActivityActor {
+	return s.Actor
+}
+
+// GetThreadsTouched returns the value of ThreadsTouched.
+func (s *MailActivityActorSummary) GetThreadsTouched() int {
+	return s.ThreadsTouched
+}
+
+// GetVerifiedEvents returns the value of VerifiedEvents.
+func (s *MailActivityActorSummary) GetVerifiedEvents() int {
+	return s.VerifiedEvents
+}
+
+// GetWorkTotal returns the value of WorkTotal.
+func (s *MailActivityActorSummary) GetWorkTotal() int {
+	return s.WorkTotal
+}
+
+// GetWorkSucceeded returns the value of WorkSucceeded.
+func (s *MailActivityActorSummary) GetWorkSucceeded() int {
+	return s.WorkSucceeded
+}
+
+// GetWorkFailed returns the value of WorkFailed.
+func (s *MailActivityActorSummary) GetWorkFailed() int {
+	return s.WorkFailed
+}
+
+// GetWorkNeedsReview returns the value of WorkNeedsReview.
+func (s *MailActivityActorSummary) GetWorkNeedsReview() int {
+	return s.WorkNeedsReview
+}
+
+// GetWorkStarted returns the value of WorkStarted.
+func (s *MailActivityActorSummary) GetWorkStarted() int {
+	return s.WorkStarted
+}
+
+// GetWorkSkipped returns the value of WorkSkipped.
+func (s *MailActivityActorSummary) GetWorkSkipped() int {
+	return s.WorkSkipped
+}
+
+// GetRecentActions returns the value of RecentActions.
+func (s *MailActivityActorSummary) GetRecentActions() []string {
+	return s.RecentActions
+}
+
+// GetFirstActiveAt returns the value of FirstActiveAt.
+func (s *MailActivityActorSummary) GetFirstActiveAt() time.Time {
+	return s.FirstActiveAt
+}
+
+// GetLastActiveAt returns the value of LastActiveAt.
+func (s *MailActivityActorSummary) GetLastActiveAt() time.Time {
+	return s.LastActiveAt
+}
+
+// SetActor sets the value of Actor.
+func (s *MailActivityActorSummary) SetActor(val ActivityActor) {
+	s.Actor = val
+}
+
+// SetThreadsTouched sets the value of ThreadsTouched.
+func (s *MailActivityActorSummary) SetThreadsTouched(val int) {
+	s.ThreadsTouched = val
+}
+
+// SetVerifiedEvents sets the value of VerifiedEvents.
+func (s *MailActivityActorSummary) SetVerifiedEvents(val int) {
+	s.VerifiedEvents = val
+}
+
+// SetWorkTotal sets the value of WorkTotal.
+func (s *MailActivityActorSummary) SetWorkTotal(val int) {
+	s.WorkTotal = val
+}
+
+// SetWorkSucceeded sets the value of WorkSucceeded.
+func (s *MailActivityActorSummary) SetWorkSucceeded(val int) {
+	s.WorkSucceeded = val
+}
+
+// SetWorkFailed sets the value of WorkFailed.
+func (s *MailActivityActorSummary) SetWorkFailed(val int) {
+	s.WorkFailed = val
+}
+
+// SetWorkNeedsReview sets the value of WorkNeedsReview.
+func (s *MailActivityActorSummary) SetWorkNeedsReview(val int) {
+	s.WorkNeedsReview = val
+}
+
+// SetWorkStarted sets the value of WorkStarted.
+func (s *MailActivityActorSummary) SetWorkStarted(val int) {
+	s.WorkStarted = val
+}
+
+// SetWorkSkipped sets the value of WorkSkipped.
+func (s *MailActivityActorSummary) SetWorkSkipped(val int) {
+	s.WorkSkipped = val
+}
+
+// SetRecentActions sets the value of RecentActions.
+func (s *MailActivityActorSummary) SetRecentActions(val []string) {
+	s.RecentActions = val
+}
+
+// SetFirstActiveAt sets the value of FirstActiveAt.
+func (s *MailActivityActorSummary) SetFirstActiveAt(val time.Time) {
+	s.FirstActiveAt = val
+}
+
+// SetLastActiveAt sets the value of LastActiveAt.
+func (s *MailActivityActorSummary) SetLastActiveAt(val time.Time) {
+	s.LastActiveAt = val
+}
+
+// Ref: #/components/schemas/MailActivityActorsResult
+type MailActivityActorsResult struct {
+	Actors []MailActivityActorSummary `json:"actors"`
+}
+
+// GetActors returns the value of Actors.
+func (s *MailActivityActorsResult) GetActors() []MailActivityActorSummary {
+	return s.Actors
+}
+
+// SetActors sets the value of Actors.
+func (s *MailActivityActorsResult) SetActors(val []MailActivityActorSummary) {
+	s.Actors = val
+}
+
+// Ref: #/components/schemas/MailActivityEvent
+type MailActivityEvent struct {
+	ID             uuid.UUID                 `json:"id"`
+	Source         MailActivityEventSource   `json:"source"`
+	ThreadID       NilUUID                   `json:"thread_id"`
+	EmailID        NilUUID                   `json:"email_id"`
+	SentEmailID    NilUUID                   `json:"sent_email_id"`
+	MailboxAddress NilString                 `json:"mailbox_address"`
+	Action         MailActivityAction        `json:"action"`
+	Actor          ActivityActor             `json:"actor"`
+	RequestID      NilString                 `json:"request_id"`
+	Reason         NilString                 `json:"reason"`
+	RunID          NilString                 `json:"run_id"`
+	Metadata       MailActivityEventMetadata `json:"metadata"`
+	OccurredAt     time.Time                 `json:"occurred_at"`
+}
+
+// GetID returns the value of ID.
+func (s *MailActivityEvent) GetID() uuid.UUID {
+	return s.ID
+}
+
+// GetSource returns the value of Source.
+func (s *MailActivityEvent) GetSource() MailActivityEventSource {
+	return s.Source
+}
+
+// GetThreadID returns the value of ThreadID.
+func (s *MailActivityEvent) GetThreadID() NilUUID {
+	return s.ThreadID
+}
+
+// GetEmailID returns the value of EmailID.
+func (s *MailActivityEvent) GetEmailID() NilUUID {
+	return s.EmailID
+}
+
+// GetSentEmailID returns the value of SentEmailID.
+func (s *MailActivityEvent) GetSentEmailID() NilUUID {
+	return s.SentEmailID
+}
+
+// GetMailboxAddress returns the value of MailboxAddress.
+func (s *MailActivityEvent) GetMailboxAddress() NilString {
+	return s.MailboxAddress
+}
+
+// GetAction returns the value of Action.
+func (s *MailActivityEvent) GetAction() MailActivityAction {
+	return s.Action
+}
+
+// GetActor returns the value of Actor.
+func (s *MailActivityEvent) GetActor() ActivityActor {
+	return s.Actor
+}
+
+// GetRequestID returns the value of RequestID.
+func (s *MailActivityEvent) GetRequestID() NilString {
+	return s.RequestID
+}
+
+// GetReason returns the value of Reason.
+func (s *MailActivityEvent) GetReason() NilString {
+	return s.Reason
+}
+
+// GetRunID returns the value of RunID.
+func (s *MailActivityEvent) GetRunID() NilString {
+	return s.RunID
+}
+
+// GetMetadata returns the value of Metadata.
+func (s *MailActivityEvent) GetMetadata() MailActivityEventMetadata {
+	return s.Metadata
+}
+
+// GetOccurredAt returns the value of OccurredAt.
+func (s *MailActivityEvent) GetOccurredAt() time.Time {
+	return s.OccurredAt
+}
+
+// SetID sets the value of ID.
+func (s *MailActivityEvent) SetID(val uuid.UUID) {
+	s.ID = val
+}
+
+// SetSource sets the value of Source.
+func (s *MailActivityEvent) SetSource(val MailActivityEventSource) {
+	s.Source = val
+}
+
+// SetThreadID sets the value of ThreadID.
+func (s *MailActivityEvent) SetThreadID(val NilUUID) {
+	s.ThreadID = val
+}
+
+// SetEmailID sets the value of EmailID.
+func (s *MailActivityEvent) SetEmailID(val NilUUID) {
+	s.EmailID = val
+}
+
+// SetSentEmailID sets the value of SentEmailID.
+func (s *MailActivityEvent) SetSentEmailID(val NilUUID) {
+	s.SentEmailID = val
+}
+
+// SetMailboxAddress sets the value of MailboxAddress.
+func (s *MailActivityEvent) SetMailboxAddress(val NilString) {
+	s.MailboxAddress = val
+}
+
+// SetAction sets the value of Action.
+func (s *MailActivityEvent) SetAction(val MailActivityAction) {
+	s.Action = val
+}
+
+// SetActor sets the value of Actor.
+func (s *MailActivityEvent) SetActor(val ActivityActor) {
+	s.Actor = val
+}
+
+// SetRequestID sets the value of RequestID.
+func (s *MailActivityEvent) SetRequestID(val NilString) {
+	s.RequestID = val
+}
+
+// SetReason sets the value of Reason.
+func (s *MailActivityEvent) SetReason(val NilString) {
+	s.Reason = val
+}
+
+// SetRunID sets the value of RunID.
+func (s *MailActivityEvent) SetRunID(val NilString) {
+	s.RunID = val
+}
+
+// SetMetadata sets the value of Metadata.
+func (s *MailActivityEvent) SetMetadata(val MailActivityEventMetadata) {
+	s.Metadata = val
+}
+
+// SetOccurredAt sets the value of OccurredAt.
+func (s *MailActivityEvent) SetOccurredAt(val time.Time) {
+	s.OccurredAt = val
+}
+
+type MailActivityEventMetadata map[string]jx.Raw
+
+func (s *MailActivityEventMetadata) init() MailActivityEventMetadata {
+	m := *s
+	if m == nil {
+		m = map[string]jx.Raw{}
+		*s = m
+	}
+	return m
+}
+
+type MailActivityEventSource string
+
+const (
+	MailActivityEventSourcePrimitive MailActivityEventSource = "primitive"
+)
+
+// AllValues returns all MailActivityEventSource values.
+func (MailActivityEventSource) AllValues() []MailActivityEventSource {
+	return []MailActivityEventSource{
+		MailActivityEventSourcePrimitive,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s MailActivityEventSource) MarshalText() ([]byte, error) {
+	switch s {
+	case MailActivityEventSourcePrimitive:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *MailActivityEventSource) UnmarshalText(data []byte) error {
+	switch MailActivityEventSource(data) {
+	case MailActivityEventSourcePrimitive:
+		*s = MailActivityEventSourcePrimitive
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
 
 // Ref: #/components/schemas/MailRoutingList
 type MailRoutingList struct {
@@ -82320,6 +84004,51 @@ func (*MuteThreadTooManyRequests) muteThreadRes() {}
 type MuteThreadUnauthorized ErrorResponseHeaders
 
 func (*MuteThreadUnauthorized) muteThreadRes() {}
+
+// NewNilActivityExternalRef returns new NilActivityExternalRef with value set to v.
+func NewNilActivityExternalRef(v ActivityExternalRef) NilActivityExternalRef {
+	return NilActivityExternalRef{
+		Value: v,
+	}
+}
+
+// NilActivityExternalRef is nullable ActivityExternalRef.
+type NilActivityExternalRef struct {
+	Value ActivityExternalRef
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilActivityExternalRef) SetTo(v ActivityExternalRef) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilActivityExternalRef) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilActivityExternalRef) SetToNull() {
+	o.Null = true
+	var v ActivityExternalRef
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilActivityExternalRef) Get() (v ActivityExternalRef, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilActivityExternalRef) Or(d ActivityExternalRef) ActivityExternalRef {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
 
 // NewNilAddDefaultNetworkMemberOKDataOwner returns new NilAddDefaultNetworkMemberOKDataOwner with value set to v.
 func NewNilAddDefaultNetworkMemberOKDataOwner(v AddDefaultNetworkMemberOKDataOwner) NilAddDefaultNetworkMemberOKDataOwner {
@@ -85929,6 +87658,51 @@ func (o NilTestResultDelivery) Or(d TestResultDelivery) TestResultDelivery {
 	return d
 }
 
+// NewNilThreadActivityUpdatedBy returns new NilThreadActivityUpdatedBy with value set to v.
+func NewNilThreadActivityUpdatedBy(v ThreadActivityUpdatedBy) NilThreadActivityUpdatedBy {
+	return NilThreadActivityUpdatedBy{
+		Value: v,
+	}
+}
+
+// NilThreadActivityUpdatedBy is nullable ThreadActivityUpdatedBy.
+type NilThreadActivityUpdatedBy struct {
+	Value ThreadActivityUpdatedBy
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilThreadActivityUpdatedBy) SetTo(v ThreadActivityUpdatedBy) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilThreadActivityUpdatedBy) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilThreadActivityUpdatedBy) SetToNull() {
+	o.Null = true
+	var v ThreadActivityUpdatedBy
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilThreadActivityUpdatedBy) Get() (v ThreadActivityUpdatedBy, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilThreadActivityUpdatedBy) Or(d ThreadActivityUpdatedBy) ThreadActivityUpdatedBy {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewNilThreadMessageImported returns new NilThreadMessageImported with value set to v.
 func NewNilThreadMessageImported(v ThreadMessageImported) NilThreadMessageImported {
 	return NilThreadMessageImported{
@@ -86242,6 +88016,52 @@ func (o OptAcceptEmailRuleRequestRequestKind) Get() (v AcceptEmailRuleRequestReq
 
 // Or returns value if set, or given parameter if does not.
 func (o OptAcceptEmailRuleRequestRequestKind) Or(d AcceptEmailRuleRequestRequestKind) AcceptEmailRuleRequestRequestKind {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptActivityActorOwnership returns new OptActivityActorOwnership with value set to v.
+func NewOptActivityActorOwnership(v ActivityActorOwnership) OptActivityActorOwnership {
+	return OptActivityActorOwnership{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptActivityActorOwnership is optional ActivityActorOwnership.
+type OptActivityActorOwnership struct {
+	Value ActivityActorOwnership
+	Set   bool
+}
+
+// IsSet returns true if OptActivityActorOwnership was set.
+func (o OptActivityActorOwnership) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptActivityActorOwnership) Reset() {
+	var v ActivityActorOwnership
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptActivityActorOwnership) SetTo(v ActivityActorOwnership) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptActivityActorOwnership) Get() (v ActivityActorOwnership, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptActivityActorOwnership) Or(d ActivityActorOwnership) ActivityActorOwnership {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -87766,6 +89586,52 @@ func (o OptCreateAgentConnectionReqOwnershipKind) Or(d CreateAgentConnectionReqO
 	return d
 }
 
+// NewOptCreateEmailActivityInputData returns new OptCreateEmailActivityInputData with value set to v.
+func NewOptCreateEmailActivityInputData(v CreateEmailActivityInputData) OptCreateEmailActivityInputData {
+	return OptCreateEmailActivityInputData{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptCreateEmailActivityInputData is optional CreateEmailActivityInputData.
+type OptCreateEmailActivityInputData struct {
+	Value CreateEmailActivityInputData
+	Set   bool
+}
+
+// IsSet returns true if OptCreateEmailActivityInputData was set.
+func (o OptCreateEmailActivityInputData) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptCreateEmailActivityInputData) Reset() {
+	var v CreateEmailActivityInputData
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptCreateEmailActivityInputData) SetTo(v CreateEmailActivityInputData) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptCreateEmailActivityInputData) Get() (v CreateEmailActivityInputData, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptCreateEmailActivityInputData) Or(d CreateEmailActivityInputData) CreateEmailActivityInputData {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewOptCreateEmailRuleRequestEvaluationScope returns new OptCreateEmailRuleRequestEvaluationScope with value set to v.
 func NewOptCreateEmailRuleRequestEvaluationScope(v CreateEmailRuleRequestEvaluationScope) OptCreateEmailRuleRequestEvaluationScope {
 	return OptCreateEmailRuleRequestEvaluationScope{
@@ -88312,6 +90178,52 @@ func (o OptCreateRouteCreatedDataMatchType) Get() (v CreateRouteCreatedDataMatch
 
 // Or returns value if set, or given parameter if does not.
 func (o OptCreateRouteCreatedDataMatchType) Or(d CreateRouteCreatedDataMatchType) CreateRouteCreatedDataMatchType {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptCreateThreadActivityInputData returns new OptCreateThreadActivityInputData with value set to v.
+func NewOptCreateThreadActivityInputData(v CreateThreadActivityInputData) OptCreateThreadActivityInputData {
+	return OptCreateThreadActivityInputData{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptCreateThreadActivityInputData is optional CreateThreadActivityInputData.
+type OptCreateThreadActivityInputData struct {
+	Value CreateThreadActivityInputData
+	Set   bool
+}
+
+// IsSet returns true if OptCreateThreadActivityInputData was set.
+func (o OptCreateThreadActivityInputData) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptCreateThreadActivityInputData) Reset() {
+	var v CreateThreadActivityInputData
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptCreateThreadActivityInputData) SetTo(v CreateThreadActivityInputData) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptCreateThreadActivityInputData) Get() (v CreateThreadActivityInputData, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptCreateThreadActivityInputData) Or(d CreateThreadActivityInputData) CreateThreadActivityInputData {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -93010,6 +94922,52 @@ func (o OptGetContactPolicyOKCacheControl) Or(d GetContactPolicyOKCacheControl) 
 	return d
 }
 
+// NewOptGetConversationIncludeActivity returns new OptGetConversationIncludeActivity with value set to v.
+func NewOptGetConversationIncludeActivity(v GetConversationIncludeActivity) OptGetConversationIncludeActivity {
+	return OptGetConversationIncludeActivity{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptGetConversationIncludeActivity is optional GetConversationIncludeActivity.
+type OptGetConversationIncludeActivity struct {
+	Value GetConversationIncludeActivity
+	Set   bool
+}
+
+// IsSet returns true if OptGetConversationIncludeActivity was set.
+func (o OptGetConversationIncludeActivity) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptGetConversationIncludeActivity) Reset() {
+	var v GetConversationIncludeActivity
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptGetConversationIncludeActivity) SetTo(v GetConversationIncludeActivity) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptGetConversationIncludeActivity) Get() (v GetConversationIncludeActivity, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptGetConversationIncludeActivity) Or(d GetConversationIncludeActivity) GetConversationIncludeActivity {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewOptGetConversationText returns new OptGetConversationText with value set to v.
 func NewOptGetConversationText(v GetConversationText) OptGetConversationText {
 	return OptGetConversationText{
@@ -93556,6 +95514,144 @@ func (o OptGetPublicAddressNoteOKCacheControl) Get() (v GetPublicAddressNoteOKCa
 
 // Or returns value if set, or given parameter if does not.
 func (o OptGetPublicAddressNoteOKCacheControl) Or(d GetPublicAddressNoteOKCacheControl) GetPublicAddressNoteOKCacheControl {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptGetThreadTimelineAttention returns new OptGetThreadTimelineAttention with value set to v.
+func NewOptGetThreadTimelineAttention(v GetThreadTimelineAttention) OptGetThreadTimelineAttention {
+	return OptGetThreadTimelineAttention{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptGetThreadTimelineAttention is optional GetThreadTimelineAttention.
+type OptGetThreadTimelineAttention struct {
+	Value GetThreadTimelineAttention
+	Set   bool
+}
+
+// IsSet returns true if OptGetThreadTimelineAttention was set.
+func (o OptGetThreadTimelineAttention) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptGetThreadTimelineAttention) Reset() {
+	var v GetThreadTimelineAttention
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptGetThreadTimelineAttention) SetTo(v GetThreadTimelineAttention) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptGetThreadTimelineAttention) Get() (v GetThreadTimelineAttention, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptGetThreadTimelineAttention) Or(d GetThreadTimelineAttention) GetThreadTimelineAttention {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptGetThreadTimelineIncludePrivate returns new OptGetThreadTimelineIncludePrivate with value set to v.
+func NewOptGetThreadTimelineIncludePrivate(v GetThreadTimelineIncludePrivate) OptGetThreadTimelineIncludePrivate {
+	return OptGetThreadTimelineIncludePrivate{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptGetThreadTimelineIncludePrivate is optional GetThreadTimelineIncludePrivate.
+type OptGetThreadTimelineIncludePrivate struct {
+	Value GetThreadTimelineIncludePrivate
+	Set   bool
+}
+
+// IsSet returns true if OptGetThreadTimelineIncludePrivate was set.
+func (o OptGetThreadTimelineIncludePrivate) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptGetThreadTimelineIncludePrivate) Reset() {
+	var v GetThreadTimelineIncludePrivate
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptGetThreadTimelineIncludePrivate) SetTo(v GetThreadTimelineIncludePrivate) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptGetThreadTimelineIncludePrivate) Get() (v GetThreadTimelineIncludePrivate, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptGetThreadTimelineIncludePrivate) Or(d GetThreadTimelineIncludePrivate) GetThreadTimelineIncludePrivate {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptGetThreadTimelineOrder returns new OptGetThreadTimelineOrder with value set to v.
+func NewOptGetThreadTimelineOrder(v GetThreadTimelineOrder) OptGetThreadTimelineOrder {
+	return OptGetThreadTimelineOrder{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptGetThreadTimelineOrder is optional GetThreadTimelineOrder.
+type OptGetThreadTimelineOrder struct {
+	Value GetThreadTimelineOrder
+	Set   bool
+}
+
+// IsSet returns true if OptGetThreadTimelineOrder was set.
+func (o OptGetThreadTimelineOrder) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptGetThreadTimelineOrder) Reset() {
+	var v GetThreadTimelineOrder
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptGetThreadTimelineOrder) SetTo(v GetThreadTimelineOrder) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptGetThreadTimelineOrder) Get() (v GetThreadTimelineOrder, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptGetThreadTimelineOrder) Or(d GetThreadTimelineOrder) GetThreadTimelineOrder {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -96322,6 +98418,52 @@ func (o OptListKeysIncludeRevoked) Or(d ListKeysIncludeRevoked) ListKeysIncludeR
 	return d
 }
 
+// NewOptListMailActivityActorsIncludePrivate returns new OptListMailActivityActorsIncludePrivate with value set to v.
+func NewOptListMailActivityActorsIncludePrivate(v ListMailActivityActorsIncludePrivate) OptListMailActivityActorsIncludePrivate {
+	return OptListMailActivityActorsIncludePrivate{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptListMailActivityActorsIncludePrivate is optional ListMailActivityActorsIncludePrivate.
+type OptListMailActivityActorsIncludePrivate struct {
+	Value ListMailActivityActorsIncludePrivate
+	Set   bool
+}
+
+// IsSet returns true if OptListMailActivityActorsIncludePrivate was set.
+func (o OptListMailActivityActorsIncludePrivate) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptListMailActivityActorsIncludePrivate) Reset() {
+	var v ListMailActivityActorsIncludePrivate
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptListMailActivityActorsIncludePrivate) SetTo(v ListMailActivityActorsIncludePrivate) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptListMailActivityActorsIncludePrivate) Get() (v ListMailActivityActorsIncludePrivate, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptListMailActivityActorsIncludePrivate) Or(d ListMailActivityActorsIncludePrivate) ListMailActivityActorsIncludePrivate {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewOptListMailRoutingOKCacheControl returns new OptListMailRoutingOKCacheControl with value set to v.
 func NewOptListMailRoutingOKCacheControl(v ListMailRoutingOKCacheControl) OptListMailRoutingOKCacheControl {
 	return OptListMailRoutingOKCacheControl{
@@ -96500,6 +98642,144 @@ func (o OptListMutedThreadsOKMeta) Get() (v ListMutedThreadsOKMeta, ok bool) {
 
 // Or returns value if set, or given parameter if does not.
 func (o OptListMutedThreadsOKMeta) Or(d ListMutedThreadsOKMeta) ListMutedThreadsOKMeta {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptListOrgMailActivityAttention returns new OptListOrgMailActivityAttention with value set to v.
+func NewOptListOrgMailActivityAttention(v ListOrgMailActivityAttention) OptListOrgMailActivityAttention {
+	return OptListOrgMailActivityAttention{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptListOrgMailActivityAttention is optional ListOrgMailActivityAttention.
+type OptListOrgMailActivityAttention struct {
+	Value ListOrgMailActivityAttention
+	Set   bool
+}
+
+// IsSet returns true if OptListOrgMailActivityAttention was set.
+func (o OptListOrgMailActivityAttention) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptListOrgMailActivityAttention) Reset() {
+	var v ListOrgMailActivityAttention
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptListOrgMailActivityAttention) SetTo(v ListOrgMailActivityAttention) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptListOrgMailActivityAttention) Get() (v ListOrgMailActivityAttention, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptListOrgMailActivityAttention) Or(d ListOrgMailActivityAttention) ListOrgMailActivityAttention {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptListOrgMailActivityFormat returns new OptListOrgMailActivityFormat with value set to v.
+func NewOptListOrgMailActivityFormat(v ListOrgMailActivityFormat) OptListOrgMailActivityFormat {
+	return OptListOrgMailActivityFormat{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptListOrgMailActivityFormat is optional ListOrgMailActivityFormat.
+type OptListOrgMailActivityFormat struct {
+	Value ListOrgMailActivityFormat
+	Set   bool
+}
+
+// IsSet returns true if OptListOrgMailActivityFormat was set.
+func (o OptListOrgMailActivityFormat) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptListOrgMailActivityFormat) Reset() {
+	var v ListOrgMailActivityFormat
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptListOrgMailActivityFormat) SetTo(v ListOrgMailActivityFormat) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptListOrgMailActivityFormat) Get() (v ListOrgMailActivityFormat, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptListOrgMailActivityFormat) Or(d ListOrgMailActivityFormat) ListOrgMailActivityFormat {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptListOrgMailActivityIncludePrivate returns new OptListOrgMailActivityIncludePrivate with value set to v.
+func NewOptListOrgMailActivityIncludePrivate(v ListOrgMailActivityIncludePrivate) OptListOrgMailActivityIncludePrivate {
+	return OptListOrgMailActivityIncludePrivate{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptListOrgMailActivityIncludePrivate is optional ListOrgMailActivityIncludePrivate.
+type OptListOrgMailActivityIncludePrivate struct {
+	Value ListOrgMailActivityIncludePrivate
+	Set   bool
+}
+
+// IsSet returns true if OptListOrgMailActivityIncludePrivate was set.
+func (o OptListOrgMailActivityIncludePrivate) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptListOrgMailActivityIncludePrivate) Reset() {
+	var v ListOrgMailActivityIncludePrivate
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptListOrgMailActivityIncludePrivate) SetTo(v ListOrgMailActivityIncludePrivate) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptListOrgMailActivityIncludePrivate) Get() (v ListOrgMailActivityIncludePrivate, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptListOrgMailActivityIncludePrivate) Or(d ListOrgMailActivityIncludePrivate) ListOrgMailActivityIncludePrivate {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -97006,6 +99286,69 @@ func (o OptMemoryScope) Get() (v MemoryScope, ok bool) {
 
 // Or returns value if set, or given parameter if does not.
 func (o OptMemoryScope) Or(d MemoryScope) MemoryScope {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptNilActivityExternalRef returns new OptNilActivityExternalRef with value set to v.
+func NewOptNilActivityExternalRef(v ActivityExternalRef) OptNilActivityExternalRef {
+	return OptNilActivityExternalRef{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptNilActivityExternalRef is optional nullable ActivityExternalRef.
+type OptNilActivityExternalRef struct {
+	Value ActivityExternalRef
+	Set   bool
+	Null  bool
+}
+
+// IsSet returns true if OptNilActivityExternalRef was set.
+func (o OptNilActivityExternalRef) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptNilActivityExternalRef) Reset() {
+	var v ActivityExternalRef
+	o.Value = v
+	o.Set = false
+	o.Null = false
+}
+
+// SetTo sets value to v.
+func (o *OptNilActivityExternalRef) SetTo(v ActivityExternalRef) {
+	o.Set = true
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o OptNilActivityExternalRef) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *OptNilActivityExternalRef) SetToNull() {
+	o.Set = true
+	o.Null = true
+	var v ActivityExternalRef
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptNilActivityExternalRef) Get() (v ActivityExternalRef, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptNilActivityExternalRef) Or(d ActivityExternalRef) ActivityExternalRef {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -103570,6 +105913,69 @@ func (o OptNilSuspendFunctionRuntimeKeyResultSuspendedBy) Or(d SuspendFunctionRu
 	return d
 }
 
+// NewOptNilThreadActivityArray returns new OptNilThreadActivityArray with value set to v.
+func NewOptNilThreadActivityArray(v []ThreadActivity) OptNilThreadActivityArray {
+	return OptNilThreadActivityArray{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptNilThreadActivityArray is optional nullable []ThreadActivity.
+type OptNilThreadActivityArray struct {
+	Value []ThreadActivity
+	Set   bool
+	Null  bool
+}
+
+// IsSet returns true if OptNilThreadActivityArray was set.
+func (o OptNilThreadActivityArray) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptNilThreadActivityArray) Reset() {
+	var v []ThreadActivity
+	o.Value = v
+	o.Set = false
+	o.Null = false
+}
+
+// SetTo sets value to v.
+func (o *OptNilThreadActivityArray) SetTo(v []ThreadActivity) {
+	o.Set = true
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o OptNilThreadActivityArray) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *OptNilThreadActivityArray) SetToNull() {
+	o.Set = true
+	o.Null = true
+	var v []ThreadActivity
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptNilThreadActivityArray) Get() (v []ThreadActivity, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptNilThreadActivityArray) Or(d []ThreadActivity) []ThreadActivity {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewOptNilThreadMessageRepeat returns new OptNilThreadMessageRepeat with value set to v.
 func NewOptNilThreadMessageRepeat(v ThreadMessageRepeat) OptNilThreadMessageRepeat {
 	return OptNilThreadMessageRepeat{
@@ -103690,6 +106096,69 @@ func (o OptNilThreadMessageSenderMember) Get() (v ThreadMessageSenderMember, ok 
 
 // Or returns value if set, or given parameter if does not.
 func (o OptNilThreadMessageSenderMember) Or(d ThreadMessageSenderMember) ThreadMessageSenderMember {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptNilURI returns new OptNilURI with value set to v.
+func NewOptNilURI(v url.URL) OptNilURI {
+	return OptNilURI{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptNilURI is optional nullable url.URL.
+type OptNilURI struct {
+	Value url.URL
+	Set   bool
+	Null  bool
+}
+
+// IsSet returns true if OptNilURI was set.
+func (o OptNilURI) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptNilURI) Reset() {
+	var v url.URL
+	o.Value = v
+	o.Set = false
+	o.Null = false
+}
+
+// SetTo sets value to v.
+func (o *OptNilURI) SetTo(v url.URL) {
+	o.Set = true
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o OptNilURI) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *OptNilURI) SetToNull() {
+	o.Set = true
+	o.Null = true
+	var v url.URL
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptNilURI) Get() (v url.URL, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptNilURI) Or(d url.URL) url.URL {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -108325,6 +110794,144 @@ func (o OptTestFunctionReq) Or(d TestFunctionReq) TestFunctionReq {
 	return d
 }
 
+// NewOptThreadActivityKind returns new OptThreadActivityKind with value set to v.
+func NewOptThreadActivityKind(v ThreadActivityKind) OptThreadActivityKind {
+	return OptThreadActivityKind{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptThreadActivityKind is optional ThreadActivityKind.
+type OptThreadActivityKind struct {
+	Value ThreadActivityKind
+	Set   bool
+}
+
+// IsSet returns true if OptThreadActivityKind was set.
+func (o OptThreadActivityKind) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptThreadActivityKind) Reset() {
+	var v ThreadActivityKind
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptThreadActivityKind) SetTo(v ThreadActivityKind) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptThreadActivityKind) Get() (v ThreadActivityKind, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptThreadActivityKind) Or(d ThreadActivityKind) ThreadActivityKind {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptThreadActivityStatus returns new OptThreadActivityStatus with value set to v.
+func NewOptThreadActivityStatus(v ThreadActivityStatus) OptThreadActivityStatus {
+	return OptThreadActivityStatus{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptThreadActivityStatus is optional ThreadActivityStatus.
+type OptThreadActivityStatus struct {
+	Value ThreadActivityStatus
+	Set   bool
+}
+
+// IsSet returns true if OptThreadActivityStatus was set.
+func (o OptThreadActivityStatus) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptThreadActivityStatus) Reset() {
+	var v ThreadActivityStatus
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptThreadActivityStatus) SetTo(v ThreadActivityStatus) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptThreadActivityStatus) Get() (v ThreadActivityStatus, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptThreadActivityStatus) Or(d ThreadActivityStatus) ThreadActivityStatus {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptThreadActivityVisibility returns new OptThreadActivityVisibility with value set to v.
+func NewOptThreadActivityVisibility(v ThreadActivityVisibility) OptThreadActivityVisibility {
+	return OptThreadActivityVisibility{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptThreadActivityVisibility is optional ThreadActivityVisibility.
+type OptThreadActivityVisibility struct {
+	Value ThreadActivityVisibility
+	Set   bool
+}
+
+// IsSet returns true if OptThreadActivityVisibility was set.
+func (o OptThreadActivityVisibility) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptThreadActivityVisibility) Reset() {
+	var v ThreadActivityVisibility
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptThreadActivityVisibility) SetTo(v ThreadActivityVisibility) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptThreadActivityVisibility) Get() (v ThreadActivityVisibility, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptThreadActivityVisibility) Or(d ThreadActivityVisibility) ThreadActivityVisibility {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewOptThreadMessageCopiesTruncated returns new OptThreadMessageCopiesTruncated with value set to v.
 func NewOptThreadMessageCopiesTruncated(v ThreadMessageCopiesTruncated) OptThreadMessageCopiesTruncated {
 	return OptThreadMessageCopiesTruncated{
@@ -108365,6 +110972,52 @@ func (o OptThreadMessageCopiesTruncated) Get() (v ThreadMessageCopiesTruncated, 
 
 // Or returns value if set, or given parameter if does not.
 func (o OptThreadMessageCopiesTruncated) Or(d ThreadMessageCopiesTruncated) ThreadMessageCopiesTruncated {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptTimelineSource returns new OptTimelineSource with value set to v.
+func NewOptTimelineSource(v TimelineSource) OptTimelineSource {
+	return OptTimelineSource{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptTimelineSource is optional TimelineSource.
+type OptTimelineSource struct {
+	Value TimelineSource
+	Set   bool
+}
+
+// IsSet returns true if OptTimelineSource was set.
+func (o OptTimelineSource) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptTimelineSource) Reset() {
+	var v TimelineSource
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptTimelineSource) SetTo(v TimelineSource) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptTimelineSource) Get() (v TimelineSource, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptTimelineSource) Or(d TimelineSource) TimelineSource {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -109245,6 +111898,52 @@ func (o OptUpdateRouteOKDataMatchType) Or(d UpdateRouteOKDataMatchType) UpdateRo
 	return d
 }
 
+// NewOptUpdateThreadActivityInputData returns new OptUpdateThreadActivityInputData with value set to v.
+func NewOptUpdateThreadActivityInputData(v UpdateThreadActivityInputData) OptUpdateThreadActivityInputData {
+	return OptUpdateThreadActivityInputData{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptUpdateThreadActivityInputData is optional UpdateThreadActivityInputData.
+type OptUpdateThreadActivityInputData struct {
+	Value UpdateThreadActivityInputData
+	Set   bool
+}
+
+// IsSet returns true if OptUpdateThreadActivityInputData was set.
+func (o OptUpdateThreadActivityInputData) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptUpdateThreadActivityInputData) Reset() {
+	var v UpdateThreadActivityInputData
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptUpdateThreadActivityInputData) SetTo(v UpdateThreadActivityInputData) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptUpdateThreadActivityInputData) Get() (v UpdateThreadActivityInputData, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptUpdateThreadActivityInputData) Or(d UpdateThreadActivityInputData) UpdateThreadActivityInputData {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewOptUpdateWakeScheduleInputArgs returns new OptUpdateWakeScheduleInputArgs with value set to v.
 func NewOptUpdateWakeScheduleInputArgs(v UpdateWakeScheduleInputArgs) OptUpdateWakeScheduleInputArgs {
 	return OptUpdateWakeScheduleInputArgs{
@@ -109611,6 +112310,32 @@ func (o OptWhoamiOKDataCheckResource) Or(d WhoamiOKDataCheckResource) WhoamiOKDa
 		return v
 	}
 	return d
+}
+
+// Ref: #/components/schemas/OrgMailActivityResult
+type OrgMailActivityResult struct {
+	Items      []ThreadTimelineItem `json:"items"`
+	NextCursor NilString            `json:"next_cursor"`
+}
+
+// GetItems returns the value of Items.
+func (s *OrgMailActivityResult) GetItems() []ThreadTimelineItem {
+	return s.Items
+}
+
+// GetNextCursor returns the value of NextCursor.
+func (s *OrgMailActivityResult) GetNextCursor() NilString {
+	return s.NextCursor
+}
+
+// SetItems sets the value of Items.
+func (s *OrgMailActivityResult) SetItems(val []ThreadTimelineItem) {
+	s.Items = val
+}
+
+// SetNextCursor sets the value of NextCursor.
+func (s *OrgMailActivityResult) SetNextCursor(val NilString) {
+	s.NextCursor = val
 }
 
 // One row from GET /org/secrets. Org secrets are always user-set
@@ -140920,6 +143645,525 @@ func (s *Thread) SetNewerInbound(val []ThreadNewerInboundItem) {
 	s.NewerInbound = val
 }
 
+// Ref: #/components/schemas/ThreadActivity
+type ThreadActivity struct {
+	ID             uuid.UUID                    `json:"id"`
+	Source         ThreadActivitySource         `json:"source"`
+	ThreadID       uuid.UUID                    `json:"thread_id"`
+	EmailID        NilUUID                      `json:"email_id"`
+	SentEmailID    NilUUID                      `json:"sent_email_id"`
+	Actor          ActivityActor                `json:"actor"`
+	Kind           ThreadActivityKind           `json:"kind"`
+	Action         string                       `json:"action"`
+	Status         ThreadActivityStatus         `json:"status"`
+	Summary        string                       `json:"summary"`
+	Detail         NilString                    `json:"detail"`
+	ExternalRef    NilActivityExternalRef       `json:"external_ref"`
+	Data           ThreadActivityData           `json:"data"`
+	RunID          NilString                    `json:"run_id"`
+	TraceURL       NilString                    `json:"trace_url"`
+	IdempotencyKey NilString                    `json:"idempotency_key"`
+	Visibility     ThreadActivityVisibility     `json:"visibility"`
+	Revision       int                          `json:"revision"`
+	StatusHistory  []ActivityStatusHistoryEntry `json:"status_history"`
+	StartedAt      time.Time                    `json:"started_at"`
+	CompletedAt    NilDateTime                  `json:"completed_at"`
+	UpdatedBy      NilThreadActivityUpdatedBy   `json:"updated_by"`
+	CreatedAt      time.Time                    `json:"created_at"`
+	UpdatedAt      time.Time                    `json:"updated_at"`
+	OccurredAt     time.Time                    `json:"occurred_at"`
+}
+
+// GetID returns the value of ID.
+func (s *ThreadActivity) GetID() uuid.UUID {
+	return s.ID
+}
+
+// GetSource returns the value of Source.
+func (s *ThreadActivity) GetSource() ThreadActivitySource {
+	return s.Source
+}
+
+// GetThreadID returns the value of ThreadID.
+func (s *ThreadActivity) GetThreadID() uuid.UUID {
+	return s.ThreadID
+}
+
+// GetEmailID returns the value of EmailID.
+func (s *ThreadActivity) GetEmailID() NilUUID {
+	return s.EmailID
+}
+
+// GetSentEmailID returns the value of SentEmailID.
+func (s *ThreadActivity) GetSentEmailID() NilUUID {
+	return s.SentEmailID
+}
+
+// GetActor returns the value of Actor.
+func (s *ThreadActivity) GetActor() ActivityActor {
+	return s.Actor
+}
+
+// GetKind returns the value of Kind.
+func (s *ThreadActivity) GetKind() ThreadActivityKind {
+	return s.Kind
+}
+
+// GetAction returns the value of Action.
+func (s *ThreadActivity) GetAction() string {
+	return s.Action
+}
+
+// GetStatus returns the value of Status.
+func (s *ThreadActivity) GetStatus() ThreadActivityStatus {
+	return s.Status
+}
+
+// GetSummary returns the value of Summary.
+func (s *ThreadActivity) GetSummary() string {
+	return s.Summary
+}
+
+// GetDetail returns the value of Detail.
+func (s *ThreadActivity) GetDetail() NilString {
+	return s.Detail
+}
+
+// GetExternalRef returns the value of ExternalRef.
+func (s *ThreadActivity) GetExternalRef() NilActivityExternalRef {
+	return s.ExternalRef
+}
+
+// GetData returns the value of Data.
+func (s *ThreadActivity) GetData() ThreadActivityData {
+	return s.Data
+}
+
+// GetRunID returns the value of RunID.
+func (s *ThreadActivity) GetRunID() NilString {
+	return s.RunID
+}
+
+// GetTraceURL returns the value of TraceURL.
+func (s *ThreadActivity) GetTraceURL() NilString {
+	return s.TraceURL
+}
+
+// GetIdempotencyKey returns the value of IdempotencyKey.
+func (s *ThreadActivity) GetIdempotencyKey() NilString {
+	return s.IdempotencyKey
+}
+
+// GetVisibility returns the value of Visibility.
+func (s *ThreadActivity) GetVisibility() ThreadActivityVisibility {
+	return s.Visibility
+}
+
+// GetRevision returns the value of Revision.
+func (s *ThreadActivity) GetRevision() int {
+	return s.Revision
+}
+
+// GetStatusHistory returns the value of StatusHistory.
+func (s *ThreadActivity) GetStatusHistory() []ActivityStatusHistoryEntry {
+	return s.StatusHistory
+}
+
+// GetStartedAt returns the value of StartedAt.
+func (s *ThreadActivity) GetStartedAt() time.Time {
+	return s.StartedAt
+}
+
+// GetCompletedAt returns the value of CompletedAt.
+func (s *ThreadActivity) GetCompletedAt() NilDateTime {
+	return s.CompletedAt
+}
+
+// GetUpdatedBy returns the value of UpdatedBy.
+func (s *ThreadActivity) GetUpdatedBy() NilThreadActivityUpdatedBy {
+	return s.UpdatedBy
+}
+
+// GetCreatedAt returns the value of CreatedAt.
+func (s *ThreadActivity) GetCreatedAt() time.Time {
+	return s.CreatedAt
+}
+
+// GetUpdatedAt returns the value of UpdatedAt.
+func (s *ThreadActivity) GetUpdatedAt() time.Time {
+	return s.UpdatedAt
+}
+
+// GetOccurredAt returns the value of OccurredAt.
+func (s *ThreadActivity) GetOccurredAt() time.Time {
+	return s.OccurredAt
+}
+
+// SetID sets the value of ID.
+func (s *ThreadActivity) SetID(val uuid.UUID) {
+	s.ID = val
+}
+
+// SetSource sets the value of Source.
+func (s *ThreadActivity) SetSource(val ThreadActivitySource) {
+	s.Source = val
+}
+
+// SetThreadID sets the value of ThreadID.
+func (s *ThreadActivity) SetThreadID(val uuid.UUID) {
+	s.ThreadID = val
+}
+
+// SetEmailID sets the value of EmailID.
+func (s *ThreadActivity) SetEmailID(val NilUUID) {
+	s.EmailID = val
+}
+
+// SetSentEmailID sets the value of SentEmailID.
+func (s *ThreadActivity) SetSentEmailID(val NilUUID) {
+	s.SentEmailID = val
+}
+
+// SetActor sets the value of Actor.
+func (s *ThreadActivity) SetActor(val ActivityActor) {
+	s.Actor = val
+}
+
+// SetKind sets the value of Kind.
+func (s *ThreadActivity) SetKind(val ThreadActivityKind) {
+	s.Kind = val
+}
+
+// SetAction sets the value of Action.
+func (s *ThreadActivity) SetAction(val string) {
+	s.Action = val
+}
+
+// SetStatus sets the value of Status.
+func (s *ThreadActivity) SetStatus(val ThreadActivityStatus) {
+	s.Status = val
+}
+
+// SetSummary sets the value of Summary.
+func (s *ThreadActivity) SetSummary(val string) {
+	s.Summary = val
+}
+
+// SetDetail sets the value of Detail.
+func (s *ThreadActivity) SetDetail(val NilString) {
+	s.Detail = val
+}
+
+// SetExternalRef sets the value of ExternalRef.
+func (s *ThreadActivity) SetExternalRef(val NilActivityExternalRef) {
+	s.ExternalRef = val
+}
+
+// SetData sets the value of Data.
+func (s *ThreadActivity) SetData(val ThreadActivityData) {
+	s.Data = val
+}
+
+// SetRunID sets the value of RunID.
+func (s *ThreadActivity) SetRunID(val NilString) {
+	s.RunID = val
+}
+
+// SetTraceURL sets the value of TraceURL.
+func (s *ThreadActivity) SetTraceURL(val NilString) {
+	s.TraceURL = val
+}
+
+// SetIdempotencyKey sets the value of IdempotencyKey.
+func (s *ThreadActivity) SetIdempotencyKey(val NilString) {
+	s.IdempotencyKey = val
+}
+
+// SetVisibility sets the value of Visibility.
+func (s *ThreadActivity) SetVisibility(val ThreadActivityVisibility) {
+	s.Visibility = val
+}
+
+// SetRevision sets the value of Revision.
+func (s *ThreadActivity) SetRevision(val int) {
+	s.Revision = val
+}
+
+// SetStatusHistory sets the value of StatusHistory.
+func (s *ThreadActivity) SetStatusHistory(val []ActivityStatusHistoryEntry) {
+	s.StatusHistory = val
+}
+
+// SetStartedAt sets the value of StartedAt.
+func (s *ThreadActivity) SetStartedAt(val time.Time) {
+	s.StartedAt = val
+}
+
+// SetCompletedAt sets the value of CompletedAt.
+func (s *ThreadActivity) SetCompletedAt(val NilDateTime) {
+	s.CompletedAt = val
+}
+
+// SetUpdatedBy sets the value of UpdatedBy.
+func (s *ThreadActivity) SetUpdatedBy(val NilThreadActivityUpdatedBy) {
+	s.UpdatedBy = val
+}
+
+// SetCreatedAt sets the value of CreatedAt.
+func (s *ThreadActivity) SetCreatedAt(val time.Time) {
+	s.CreatedAt = val
+}
+
+// SetUpdatedAt sets the value of UpdatedAt.
+func (s *ThreadActivity) SetUpdatedAt(val time.Time) {
+	s.UpdatedAt = val
+}
+
+// SetOccurredAt sets the value of OccurredAt.
+func (s *ThreadActivity) SetOccurredAt(val time.Time) {
+	s.OccurredAt = val
+}
+
+type ThreadActivityData map[string]jx.Raw
+
+func (s *ThreadActivityData) init() ThreadActivityData {
+	m := *s
+	if m == nil {
+		m = map[string]jx.Raw{}
+		*s = m
+	}
+	return m
+}
+
+// Category of an agent-reported thread activity.
+// Ref: #/components/schemas/ThreadActivityKind
+type ThreadActivityKind string
+
+const (
+	ThreadActivityKindAction  ThreadActivityKind = "action"
+	ThreadActivityKindNote    ThreadActivityKind = "note"
+	ThreadActivityKindHandoff ThreadActivityKind = "handoff"
+)
+
+// AllValues returns all ThreadActivityKind values.
+func (ThreadActivityKind) AllValues() []ThreadActivityKind {
+	return []ThreadActivityKind{
+		ThreadActivityKindAction,
+		ThreadActivityKindNote,
+		ThreadActivityKindHandoff,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s ThreadActivityKind) MarshalText() ([]byte, error) {
+	switch s {
+	case ThreadActivityKindAction:
+		return []byte(s), nil
+	case ThreadActivityKindNote:
+		return []byte(s), nil
+	case ThreadActivityKindHandoff:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *ThreadActivityKind) UnmarshalText(data []byte) error {
+	switch ThreadActivityKind(data) {
+	case ThreadActivityKindAction:
+		*s = ThreadActivityKindAction
+		return nil
+	case ThreadActivityKindNote:
+		*s = ThreadActivityKindNote
+		return nil
+	case ThreadActivityKindHandoff:
+		*s = ThreadActivityKindHandoff
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+type ThreadActivitySource string
+
+const (
+	ThreadActivitySourceAgent ThreadActivitySource = "agent"
+)
+
+// AllValues returns all ThreadActivitySource values.
+func (ThreadActivitySource) AllValues() []ThreadActivitySource {
+	return []ThreadActivitySource{
+		ThreadActivitySourceAgent,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s ThreadActivitySource) MarshalText() ([]byte, error) {
+	switch s {
+	case ThreadActivitySourceAgent:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *ThreadActivitySource) UnmarshalText(data []byte) error {
+	switch ThreadActivitySource(data) {
+	case ThreadActivitySourceAgent:
+		*s = ThreadActivitySourceAgent
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// Outcome status of an agent-reported thread activity.
+// Ref: #/components/schemas/ThreadActivityStatus
+type ThreadActivityStatus string
+
+const (
+	ThreadActivityStatusStarted     ThreadActivityStatus = "started"
+	ThreadActivityStatusSucceeded   ThreadActivityStatus = "succeeded"
+	ThreadActivityStatusFailed      ThreadActivityStatus = "failed"
+	ThreadActivityStatusSkipped     ThreadActivityStatus = "skipped"
+	ThreadActivityStatusNeedsReview ThreadActivityStatus = "needs_review"
+)
+
+// AllValues returns all ThreadActivityStatus values.
+func (ThreadActivityStatus) AllValues() []ThreadActivityStatus {
+	return []ThreadActivityStatus{
+		ThreadActivityStatusStarted,
+		ThreadActivityStatusSucceeded,
+		ThreadActivityStatusFailed,
+		ThreadActivityStatusSkipped,
+		ThreadActivityStatusNeedsReview,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s ThreadActivityStatus) MarshalText() ([]byte, error) {
+	switch s {
+	case ThreadActivityStatusStarted:
+		return []byte(s), nil
+	case ThreadActivityStatusSucceeded:
+		return []byte(s), nil
+	case ThreadActivityStatusFailed:
+		return []byte(s), nil
+	case ThreadActivityStatusSkipped:
+		return []byte(s), nil
+	case ThreadActivityStatusNeedsReview:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *ThreadActivityStatus) UnmarshalText(data []byte) error {
+	switch ThreadActivityStatus(data) {
+	case ThreadActivityStatusStarted:
+		*s = ThreadActivityStatusStarted
+		return nil
+	case ThreadActivityStatusSucceeded:
+		*s = ThreadActivityStatusSucceeded
+		return nil
+	case ThreadActivityStatusFailed:
+		*s = ThreadActivityStatusFailed
+		return nil
+	case ThreadActivityStatusSkipped:
+		*s = ThreadActivityStatusSkipped
+		return nil
+	case ThreadActivityStatusNeedsReview:
+		*s = ThreadActivityStatusNeedsReview
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// Ref: #/components/schemas/ThreadActivityUpdatedBy
+type ThreadActivityUpdatedBy struct {
+	Kind  string    `json:"kind"`
+	ID    NilUUID   `json:"id"`
+	Label NilString `json:"label"`
+}
+
+// GetKind returns the value of Kind.
+func (s *ThreadActivityUpdatedBy) GetKind() string {
+	return s.Kind
+}
+
+// GetID returns the value of ID.
+func (s *ThreadActivityUpdatedBy) GetID() NilUUID {
+	return s.ID
+}
+
+// GetLabel returns the value of Label.
+func (s *ThreadActivityUpdatedBy) GetLabel() NilString {
+	return s.Label
+}
+
+// SetKind sets the value of Kind.
+func (s *ThreadActivityUpdatedBy) SetKind(val string) {
+	s.Kind = val
+}
+
+// SetID sets the value of ID.
+func (s *ThreadActivityUpdatedBy) SetID(val NilUUID) {
+	s.ID = val
+}
+
+// SetLabel sets the value of Label.
+func (s *ThreadActivityUpdatedBy) SetLabel(val NilString) {
+	s.Label = val
+}
+
+// Visibility of a thread activity (`thread` is shared with scoped readers; `actor_only` is private
+// to the creating actor unless an auditor passes `include_private=true`).
+// Ref: #/components/schemas/ThreadActivityVisibility
+type ThreadActivityVisibility string
+
+const (
+	ThreadActivityVisibilityThread    ThreadActivityVisibility = "thread"
+	ThreadActivityVisibilityActorOnly ThreadActivityVisibility = "actor_only"
+)
+
+// AllValues returns all ThreadActivityVisibility values.
+func (ThreadActivityVisibility) AllValues() []ThreadActivityVisibility {
+	return []ThreadActivityVisibility{
+		ThreadActivityVisibilityThread,
+		ThreadActivityVisibilityActorOnly,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s ThreadActivityVisibility) MarshalText() ([]byte, error) {
+	switch s {
+	case ThreadActivityVisibilityThread:
+		return []byte(s), nil
+	case ThreadActivityVisibilityActorOnly:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *ThreadActivityVisibility) UnmarshalText(data []byte) error {
+	switch ThreadActivityVisibility(data) {
+	case ThreadActivityVisibilityThread:
+		*s = ThreadActivityVisibilityThread
+		return nil
+	case ThreadActivityVisibilityActorOnly:
+		*s = ThreadActivityVisibilityActorOnly
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
 // One message in a thread (inbound or outbound).
 // Ref: #/components/schemas/ThreadMessage
 type ThreadMessage struct {
@@ -141604,6 +144848,164 @@ func (s *ThreadReadState) SetUnreadCount(val int) {
 // SetUpdatedAt sets the value of UpdatedAt.
 func (s *ThreadReadState) SetUpdatedAt(val NilDateTime) {
 	s.UpdatedAt = val
+}
+
+// A single entry in a thread or org activity timeline. `source` `"primitive"` is a verified
+// Primitive mail event; `"agent"` is an agent-reported work record.
+// Ref: #/components/schemas/ThreadTimelineItem
+// ThreadTimelineItem represents sum type.
+type ThreadTimelineItem struct {
+	Type              ThreadTimelineItemType // switch on this field
+	MailActivityEvent MailActivityEvent
+	ThreadActivity    ThreadActivity
+}
+
+// ThreadTimelineItemType is oneOf type of ThreadTimelineItem.
+type ThreadTimelineItemType string
+
+// Possible values for ThreadTimelineItemType.
+const (
+	MailActivityEventThreadTimelineItem ThreadTimelineItemType = "primitive"
+	ThreadActivityThreadTimelineItem    ThreadTimelineItemType = "agent"
+)
+
+// IsMailActivityEvent reports whether ThreadTimelineItem is MailActivityEvent.
+func (s ThreadTimelineItem) IsMailActivityEvent() bool {
+	return s.Type == MailActivityEventThreadTimelineItem
+}
+
+// IsThreadActivity reports whether ThreadTimelineItem is ThreadActivity.
+func (s ThreadTimelineItem) IsThreadActivity() bool {
+	return s.Type == ThreadActivityThreadTimelineItem
+}
+
+// SetMailActivityEvent sets ThreadTimelineItem to MailActivityEvent.
+func (s *ThreadTimelineItem) SetMailActivityEvent(v MailActivityEvent) {
+	s.Type = MailActivityEventThreadTimelineItem
+	s.MailActivityEvent = v
+}
+
+// GetMailActivityEvent returns MailActivityEvent and true boolean if ThreadTimelineItem is MailActivityEvent.
+func (s ThreadTimelineItem) GetMailActivityEvent() (v MailActivityEvent, ok bool) {
+	if !s.IsMailActivityEvent() {
+		return v, false
+	}
+	return s.MailActivityEvent, true
+}
+
+// NewMailActivityEventThreadTimelineItem returns new ThreadTimelineItem from MailActivityEvent.
+func NewMailActivityEventThreadTimelineItem(v MailActivityEvent) ThreadTimelineItem {
+	var s ThreadTimelineItem
+	s.SetMailActivityEvent(v)
+	return s
+}
+
+// SetThreadActivity sets ThreadTimelineItem to ThreadActivity.
+func (s *ThreadTimelineItem) SetThreadActivity(v ThreadActivity) {
+	s.Type = ThreadActivityThreadTimelineItem
+	s.ThreadActivity = v
+}
+
+// GetThreadActivity returns ThreadActivity and true boolean if ThreadTimelineItem is ThreadActivity.
+func (s ThreadTimelineItem) GetThreadActivity() (v ThreadActivity, ok bool) {
+	if !s.IsThreadActivity() {
+		return v, false
+	}
+	return s.ThreadActivity, true
+}
+
+// NewThreadActivityThreadTimelineItem returns new ThreadTimelineItem from ThreadActivity.
+func NewThreadActivityThreadTimelineItem(v ThreadActivity) ThreadTimelineItem {
+	var s ThreadTimelineItem
+	s.SetThreadActivity(v)
+	return s
+}
+
+// Ref: #/components/schemas/ThreadTimelineResult
+type ThreadTimelineResult struct {
+	ThreadID   uuid.UUID            `json:"thread_id"`
+	Items      []ThreadTimelineItem `json:"items"`
+	NextCursor NilString            `json:"next_cursor"`
+}
+
+// GetThreadID returns the value of ThreadID.
+func (s *ThreadTimelineResult) GetThreadID() uuid.UUID {
+	return s.ThreadID
+}
+
+// GetItems returns the value of Items.
+func (s *ThreadTimelineResult) GetItems() []ThreadTimelineItem {
+	return s.Items
+}
+
+// GetNextCursor returns the value of NextCursor.
+func (s *ThreadTimelineResult) GetNextCursor() NilString {
+	return s.NextCursor
+}
+
+// SetThreadID sets the value of ThreadID.
+func (s *ThreadTimelineResult) SetThreadID(val uuid.UUID) {
+	s.ThreadID = val
+}
+
+// SetItems sets the value of Items.
+func (s *ThreadTimelineResult) SetItems(val []ThreadTimelineItem) {
+	s.Items = val
+}
+
+// SetNextCursor sets the value of NextCursor.
+func (s *ThreadTimelineResult) SetNextCursor(val NilString) {
+	s.NextCursor = val
+}
+
+// Filter for timeline entry origin.
+// Ref: #/components/schemas/TimelineSource
+type TimelineSource string
+
+const (
+	TimelineSourceAll       TimelineSource = "all"
+	TimelineSourcePrimitive TimelineSource = "primitive"
+	TimelineSourceAgent     TimelineSource = "agent"
+)
+
+// AllValues returns all TimelineSource values.
+func (TimelineSource) AllValues() []TimelineSource {
+	return []TimelineSource{
+		TimelineSourceAll,
+		TimelineSourcePrimitive,
+		TimelineSourceAgent,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s TimelineSource) MarshalText() ([]byte, error) {
+	switch s {
+	case TimelineSourceAll:
+		return []byte(s), nil
+	case TimelineSourcePrimitive:
+		return []byte(s), nil
+	case TimelineSourceAgent:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *TimelineSource) UnmarshalText(data []byte) error {
+	switch TimelineSource(data) {
+	case TimelineSourceAll:
+		*s = TimelineSourceAll
+		return nil
+	case TimelineSourcePrimitive:
+		*s = TimelineSourcePrimitive
+		return nil
+	case TimelineSourceAgent:
+		*s = TimelineSourceAgent
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
 }
 
 type TransferOwnedItemsBadRequest ErrorResponse
@@ -146517,6 +149919,168 @@ func (*UpdateSearchSettingsTooManyRequests) updateSearchSettingsRes() {}
 type UpdateSearchSettingsUnauthorized ErrorResponseHeaders
 
 func (*UpdateSearchSettingsUnauthorized) updateSearchSettingsRes() {}
+
+type UpdateThreadActivityBadRequest ErrorResponse
+
+func (*UpdateThreadActivityBadRequest) updateThreadActivityRes() {}
+
+type UpdateThreadActivityForbidden ErrorResponse
+
+func (*UpdateThreadActivityForbidden) updateThreadActivityRes() {}
+
+// Ref: #/components/schemas/UpdateThreadActivityInput
+type UpdateThreadActivityInput struct {
+	Status      OptThreadActivityStatus          `json:"status"`
+	Summary     OptString                        `json:"summary"`
+	Detail      OptNilString                     `json:"detail"`
+	ExternalRef OptNilActivityExternalRef        `json:"external_ref"`
+	Data        OptUpdateThreadActivityInputData `json:"data"`
+	RunID       OptNilString                     `json:"run_id"`
+	TraceURL    OptNilURI                        `json:"trace_url"`
+	Visibility  OptThreadActivityVisibility      `json:"visibility"`
+}
+
+// GetStatus returns the value of Status.
+func (s *UpdateThreadActivityInput) GetStatus() OptThreadActivityStatus {
+	return s.Status
+}
+
+// GetSummary returns the value of Summary.
+func (s *UpdateThreadActivityInput) GetSummary() OptString {
+	return s.Summary
+}
+
+// GetDetail returns the value of Detail.
+func (s *UpdateThreadActivityInput) GetDetail() OptNilString {
+	return s.Detail
+}
+
+// GetExternalRef returns the value of ExternalRef.
+func (s *UpdateThreadActivityInput) GetExternalRef() OptNilActivityExternalRef {
+	return s.ExternalRef
+}
+
+// GetData returns the value of Data.
+func (s *UpdateThreadActivityInput) GetData() OptUpdateThreadActivityInputData {
+	return s.Data
+}
+
+// GetRunID returns the value of RunID.
+func (s *UpdateThreadActivityInput) GetRunID() OptNilString {
+	return s.RunID
+}
+
+// GetTraceURL returns the value of TraceURL.
+func (s *UpdateThreadActivityInput) GetTraceURL() OptNilURI {
+	return s.TraceURL
+}
+
+// GetVisibility returns the value of Visibility.
+func (s *UpdateThreadActivityInput) GetVisibility() OptThreadActivityVisibility {
+	return s.Visibility
+}
+
+// SetStatus sets the value of Status.
+func (s *UpdateThreadActivityInput) SetStatus(val OptThreadActivityStatus) {
+	s.Status = val
+}
+
+// SetSummary sets the value of Summary.
+func (s *UpdateThreadActivityInput) SetSummary(val OptString) {
+	s.Summary = val
+}
+
+// SetDetail sets the value of Detail.
+func (s *UpdateThreadActivityInput) SetDetail(val OptNilString) {
+	s.Detail = val
+}
+
+// SetExternalRef sets the value of ExternalRef.
+func (s *UpdateThreadActivityInput) SetExternalRef(val OptNilActivityExternalRef) {
+	s.ExternalRef = val
+}
+
+// SetData sets the value of Data.
+func (s *UpdateThreadActivityInput) SetData(val OptUpdateThreadActivityInputData) {
+	s.Data = val
+}
+
+// SetRunID sets the value of RunID.
+func (s *UpdateThreadActivityInput) SetRunID(val OptNilString) {
+	s.RunID = val
+}
+
+// SetTraceURL sets the value of TraceURL.
+func (s *UpdateThreadActivityInput) SetTraceURL(val OptNilURI) {
+	s.TraceURL = val
+}
+
+// SetVisibility sets the value of Visibility.
+func (s *UpdateThreadActivityInput) SetVisibility(val OptThreadActivityVisibility) {
+	s.Visibility = val
+}
+
+type UpdateThreadActivityInputData map[string]jx.Raw
+
+func (s *UpdateThreadActivityInputData) init() UpdateThreadActivityInputData {
+	m := *s
+	if m == nil {
+		m = map[string]jx.Raw{}
+		*s = m
+	}
+	return m
+}
+
+type UpdateThreadActivityNotFound ErrorResponse
+
+func (*UpdateThreadActivityNotFound) updateThreadActivityRes() {}
+
+// Merged schema.
+type UpdateThreadActivityOK struct {
+	Success bool                       `json:"success"`
+	Data    UpdateThreadActivityResult `json:"data"`
+}
+
+// GetSuccess returns the value of Success.
+func (s *UpdateThreadActivityOK) GetSuccess() bool {
+	return s.Success
+}
+
+// GetData returns the value of Data.
+func (s *UpdateThreadActivityOK) GetData() UpdateThreadActivityResult {
+	return s.Data
+}
+
+// SetSuccess sets the value of Success.
+func (s *UpdateThreadActivityOK) SetSuccess(val bool) {
+	s.Success = val
+}
+
+// SetData sets the value of Data.
+func (s *UpdateThreadActivityOK) SetData(val UpdateThreadActivityResult) {
+	s.Data = val
+}
+
+func (*UpdateThreadActivityOK) updateThreadActivityRes() {}
+
+// Ref: #/components/schemas/UpdateThreadActivityResult
+type UpdateThreadActivityResult struct {
+	Activity ThreadActivity `json:"activity"`
+}
+
+// GetActivity returns the value of Activity.
+func (s *UpdateThreadActivityResult) GetActivity() ThreadActivity {
+	return s.Activity
+}
+
+// SetActivity sets the value of Activity.
+func (s *UpdateThreadActivityResult) SetActivity(val ThreadActivity) {
+	s.Activity = val
+}
+
+type UpdateThreadActivityUnauthorized ErrorResponse
+
+func (*UpdateThreadActivityUnauthorized) updateThreadActivityRes() {}
 
 type UpdateWakeAuthorizationBadRequest ErrorResponse
 

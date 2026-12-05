@@ -37,6 +37,9 @@ const HAND_ROLLED_VISIBLE_TOPICS = new Set([
   "repeats",
   // Local machine setup checks; no API operation behind the topic.
   "machine",
+  // Live caller-scoped CLI skill sync; /v1/cli/skill is not a generated
+  // operation, so this topic has no spec tag.
+  "skill",
 ]);
 
 describe("oclif topics", () => {

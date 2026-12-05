@@ -1,7 +1,24 @@
 import { readFileSync } from "node:fs";
 import { Args, Command, Errors, Flags } from "@oclif/core";
-import { createAuthenticatedCliApiClient } from "../api-client.js";
+import {
+  cliActivityHeadersFromEnv,
+  PRIMITIVE_REASON_HEADER,
+  PRIMITIVE_RUN_ID_HEADER,
+  validateActivityReason,
+  validateActivityRunId,
+} from "../activity-context.js";
+import {
+  createAuthenticatedCliApiClient,
+  mergeHeadersCaseInsensitive,
+} from "../api-client.js";
 import { parseHeaderAssignment } from "../cli-config.js";
+
+const BLOCKED_CUSTOM_HEADERS = new Set([
+  "authorization",
+  "cookie",
+  "host",
+  "proxy-authorization",
+]);
 
 const ALLOWED_METHODS = new Set([
   "GET",
@@ -118,6 +135,23 @@ export default class ApiCommand extends Command {
         "Additional request header as name=value (repeatable; Authorization is managed automatically)",
       multiple: true,
     }),
+    query: Flags.string({
+      char: "q",
+      description:
+        "Query parameter as key=value (repeatable; safely URL-encoded)",
+      multiple: true,
+    }),
+    reason: Flags.string({
+      description:
+        "Short explanation sent as X-Primitive-Reason (also reads PRIMITIVE_REASON)",
+    }),
+    "run-id": Flags.string({
+      description:
+        "Correlation ID sent as X-Primitive-Run-Id (also reads PRIMITIVE_RUN_ID)",
+    }),
+    "idempotency-key": Flags.string({
+      description: "Idempotency-Key header for safe retries",
+    }),
     "api-key": Flags.string({
       description: "Override the Primitive API key for this request",
       env: "PRIMITIVE_API_KEY",
@@ -167,18 +201,45 @@ export default class ApiCommand extends Command {
       );
     }
 
-    const headers: Record<string, string> = {
-      accept: "application/json",
-      ...(authenticated.auth.agentPass || authenticated.auth.connectedAgent
-        ? {}
-        : (authenticated.requestConfig.headers ?? {})),
-    };
+    const envActivityHeaders = cliActivityHeadersFromEnv();
+    const explicitFlagsHeaders: Record<string, string> = {};
+    if (flags.reason !== undefined) {
+      explicitFlagsHeaders[PRIMITIVE_REASON_HEADER] = validateActivityReason(
+        flags.reason,
+        "--reason",
+      );
+    }
+    if (flags["run-id"] !== undefined) {
+      explicitFlagsHeaders[PRIMITIVE_RUN_ID_HEADER] = validateActivityRunId(
+        flags["run-id"],
+        "--run-id",
+      );
+    }
+    if (flags["idempotency-key"] !== undefined) {
+      const key = flags["idempotency-key"].trim();
+      if (!key || key.length > 255 || !/^[\x21-\x7e]+$/.test(key)) {
+        throw new Errors.CLIError(
+          "--idempotency-key must be 1 to 255 printable ASCII characters without spaces.",
+          { exit: 2 },
+        );
+      }
+      explicitFlagsHeaders["Idempotency-Key"] = key;
+    }
+    const headers: Record<string, string> =
+      mergeHeadersCaseInsensitive(
+        { accept: "application/json" },
+        authenticated.auth.agentPass || authenticated.auth.connectedAgent
+          ? undefined
+          : authenticated.requestConfig.headers,
+        envActivityHeaders,
+        explicitFlagsHeaders,
+      ) ?? {};
     for (const rawHeader of flags.header ?? []) {
       const [name, value] = parseHeaderAssignment(rawHeader);
       const lower = name.toLowerCase();
-      if (lower === "authorization") {
+      if (BLOCKED_CUSTOM_HEADERS.has(lower)) {
         throw new Errors.CLIError(
-          "Authorization header is managed automatically and cannot be overridden with -H.",
+          `${name} header is managed automatically and cannot be overridden with -H.`,
           { exit: 1 },
         );
       }
@@ -207,12 +268,30 @@ export default class ApiCommand extends Command {
       }
     }
 
-    const url = `${authenticated.auth.apiBaseUrl.replace(/\/+$/, "")}${path}`;
+    const requestUrl = new URL(
+      `${authenticated.auth.apiBaseUrl.replace(/\/+$/, "")}${path}`,
+    );
+    for (const rawQuery of flags.query ?? []) {
+      const eqIdx = rawQuery.indexOf("=");
+      if (eqIdx <= 0) {
+        throw new Errors.CLIError(
+          `Invalid --query value "${rawQuery}". Expected key=value.`,
+          { exit: 2 },
+        );
+      }
+      requestUrl.searchParams.append(
+        rawQuery.slice(0, eqIdx),
+        rawQuery.slice(eqIdx + 1),
+      );
+    }
+
     let response: Response;
     try {
-      response = await fetch(url, {
+      response = await fetch(requestUrl.toString(), {
         method,
         headers,
+        redirect: "manual",
+        signal: AbortSignal.timeout(30_000),
         ...(body !== undefined ? { body } : {}),
       });
     } catch (error) {

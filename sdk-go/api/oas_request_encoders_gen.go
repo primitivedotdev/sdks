@@ -324,6 +324,20 @@ func encodeCreateAgentConnectionRequest(
 	return nil
 }
 
+func encodeCreateEmailActivityRequest(
+	req *CreateEmailActivityInput,
+	r *http.Request,
+) error {
+	const contentType = "application/json"
+	e := new(jx.Encoder)
+	{
+		req.Encode(e)
+	}
+	encoded := e.Bytes()
+	ht.SetBody(r, bytes.NewReader(encoded), contentType)
+	return nil
+}
+
 func encodeCreateEmailRuleRequest(
 	req *CreateEmailRuleRequest,
 	r *http.Request,
@@ -494,6 +508,20 @@ func encodeCreateRoleRequest(
 
 func encodeCreateRouteRequest(
 	req *CreateRouteInput,
+	r *http.Request,
+) error {
+	const contentType = "application/json"
+	e := new(jx.Encoder)
+	{
+		req.Encode(e)
+	}
+	encoded := e.Bytes()
+	ht.SetBody(r, bytes.NewReader(encoded), contentType)
+	return nil
+}
+
+func encodeCreateThreadActivityRequest(
+	req *CreateThreadActivityInput,
 	r *http.Request,
 ) error {
 	const contentType = "application/json"
@@ -1838,6 +1866,20 @@ func encodeUpdateRouteRequest(
 
 func encodeUpdateSearchSettingsRequest(
 	req *OrgSettingsUpdateSearchSettingsInput,
+	r *http.Request,
+) error {
+	const contentType = "application/json"
+	e := new(jx.Encoder)
+	{
+		req.Encode(e)
+	}
+	encoded := e.Bytes()
+	ht.SetBody(r, bytes.NewReader(encoded), contentType)
+	return nil
+}
+
+func encodeUpdateThreadActivityRequest(
+	req *UpdateThreadActivityInput,
 	r *http.Request,
 ) error {
 	const contentType = "application/json"

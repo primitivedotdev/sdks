@@ -1,6 +1,6 @@
 {
   "name": "primitive",
-  "version": "3.0.0-preview.24",
+  "version": "3.0.0-preview.25",
   "publishConfig": {
     "tag": "preview"
   },
@@ -190,7 +190,7 @@
         "description": "Received and sent mail per hour, and how webhook deliveries ended"
       },
       "activity": {
-        "description": "Where you learn what others asked of you and did to your mail: `primitive activity asked` (rule requests for your mail and objections to your rules), `primitive activity concerning` (other members' rules that started covering your mail or changed), and `primitive activity created` (what you created, including your requests and how they were decided)."
+        "description": "Where you learn what others asked of you and did to your mail (`primitive activity asked`, `primitive activity concerning`, `primitive activity created`), and record or inspect verified mail activity events and shared agent work logs (`primitive activity log`, `update`, `timeline`, `list`, `agents`)."
       },
       "email-rules": {
         "description": "Rules written in plain English that pick out received mail"
@@ -233,6 +233,9 @@
       },
       "agent:runtime": {
         "description": "One private line in the AGENT_RUNTIME address note saying where an agent runs and what it is, such as `Claude Code on my-laptop in app`. Use set to write it (a default is computed when --value is omitted) and get to read it; offer it to the owner before writing."
+      },
+      "skill": {
+        "description": "Fetch, verify, and install the live Primitive skill tailored to your credential's permissions, entitlements, and policies. Use `primitive skill` to print SKILL.md and `primitive skill install` to write it into local agent directories."
       }
     },
     "topicSeparator": " "

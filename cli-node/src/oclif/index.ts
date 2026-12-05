@@ -1,5 +1,6 @@
 import { Args, Command, Errors } from "@oclif/core";
 import type { PrimitiveOperationManifest } from "@primitivedotdev/api-core";
+import { attachActivityContextFlags } from "./activity-context.js";
 import { createOperationCommand } from "./api-command.js";
 import { setKnownCommands } from "./api-path-commands.js";
 import {
@@ -116,6 +117,13 @@ import ListenPendingCommand from "./commands/listen-pending.js";
 import LogoutCommand from "./commands/logout.js";
 import MachineDoctorCommand from "./commands/machine-doctor.js";
 import {
+  ActivityAgentsCommand,
+  ActivityListCommand,
+  ActivityLogCommand,
+  ActivityTimelineCommand,
+  ActivityUpdateCommand,
+} from "./commands/mail-activity.js";
+import {
   MemoriesDeleteCommand,
   MemoriesGetCommand,
   MemoriesSearchCommand,
@@ -193,6 +201,7 @@ import SignupCommand, {
   SignupResendCommand,
   SignupStatusCommand,
 } from "./commands/signup.js";
+import SkillCommand, { SkillInstallCommand } from "./commands/skill.js";
 import SkillsInstallCommand from "./commands/skills-install.js";
 import {
   ThreadsMuteCommand,
@@ -960,6 +969,14 @@ const rawCommands: Record<string, typeof Command> = {
   "wake:authorizations:update": WakeAuthorizationsUpdateCommand,
   "wake:authorizations:delete": WakeAuthorizationsDeleteCommand,
   "wake:dispatches:list": WakeDispatchesListCommand,
+  // Caller-scoped live skill delivery and thread activity ledger commands.
+  skill: SkillCommand,
+  "skill:install": SkillInstallCommand,
+  "activity:log": ActivityLogCommand,
+  "activity:update": ActivityUpdateCommand,
+  "activity:timeline": ActivityTimelineCommand,
+  "activity:list": ActivityListCommand,
+  "activity:agents": ActivityAgentsCommand,
 };
 
 // Fold each task/API pair before rekeying: different implementations never
@@ -997,6 +1014,10 @@ for (const command of new Set(Object.values(COMMANDS))) {
 
 // Server messages that name an API route get the command that calls it.
 setKnownCommands(Object.keys(COMMANDS), CANONICAL_OPERATION_ALIASES);
+
+// Support --reason and --run-id globally on every command that does not already
+// declare those flags, before guardJsonOutputCommands wraps --json output.
+attachActivityContextFlags(COMMANDS);
 
 // With --json, every command except the streaming `listen` prints one JSON
 // document on stdout and nothing on stderr, so `2>&1` output still parses.
