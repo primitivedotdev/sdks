@@ -1069,6 +1069,1722 @@ export const operationManifest: PrimitiveOperationManifest[] = [
   },
   {
     "binaryResponse": false,
+    "bodyRequired": true,
+    "command": "create-email-activity",
+    "description": "Convenience alias for `POST /v1/threads/{id}/activities` that resolves\nthe thread from an inbound email id and anchors the activity to both\nthe thread and that email. Requires `mail.activity:write` and mail\nscope covering the email.\n",
+    "hasJsonBody": true,
+    "method": "POST",
+    "operationId": "createEmailActivity",
+    "path": "/emails/{id}/activities",
+    "pathParams": [
+      {
+        "description": "Inbound email UUID.",
+        "enum": null,
+        "name": "id",
+        "required": true,
+        "type": "string"
+      }
+    ],
+    "queryParams": [],
+    "headerParams": [
+      {
+        "description": "Optional idempotency key for safe retries and in-place upserts (1 to 255 printable ASCII characters).",
+        "enum": null,
+        "name": "Idempotency-Key",
+        "required": false,
+        "type": "string"
+      }
+    ],
+    "permissions": [
+      "mail.activity:write"
+    ],
+    "access": null,
+    "requestSchema": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "summary"
+      ],
+      "properties": {
+        "kind": {
+          "type": "string",
+          "enum": [
+            "action",
+            "note",
+            "handoff"
+          ],
+          "description": "Category of an agent-reported thread activity."
+        },
+        "action": {
+          "type": "string",
+          "maxLength": 128,
+          "description": "Lowercase action slug (for example `brex.upload_invoice`)."
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "started",
+            "succeeded",
+            "failed",
+            "skipped",
+            "needs_review"
+          ],
+          "description": "Outcome status of an agent-reported thread activity."
+        },
+        "summary": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1000
+        },
+        "detail": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 8000
+        },
+        "sent_email_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "external_ref": {
+          "oneOf": [
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "system"
+              ],
+              "properties": {
+                "system": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 64,
+                  "description": "External system identifier (for example `brex`, `salesforce`, or `linear`)."
+                },
+                "id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 255,
+                  "description": "External record identifier."
+                },
+                "url": {
+                  "type": "string",
+                  "format": "uri",
+                  "maxLength": 2048,
+                  "description": "HTTP(S) link to the external record."
+                },
+                "label": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 200,
+                  "description": "Human-readable display label for the external record."
+                }
+              }
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "data": {
+          "type": "object",
+          "additionalProperties": true
+        },
+        "run_id": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 128
+        },
+        "trace_url": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "uri",
+          "maxLength": 2048
+        },
+        "idempotency_key": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 255
+        },
+        "visibility": {
+          "type": "string",
+          "enum": [
+            "thread",
+            "actor_only"
+          ],
+          "description": "Visibility of a thread activity (`thread` is shared with scoped readers; `actor_only` is private to the creating actor unless an auditor passes `include_private=true`)."
+        }
+      }
+    },
+    "responseSchema": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "activity",
+        "updated"
+      ],
+      "properties": {
+        "activity": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "id",
+            "source",
+            "thread_id",
+            "email_id",
+            "sent_email_id",
+            "actor",
+            "kind",
+            "action",
+            "status",
+            "summary",
+            "detail",
+            "external_ref",
+            "data",
+            "run_id",
+            "trace_url",
+            "idempotency_key",
+            "visibility",
+            "revision",
+            "status_history",
+            "started_at",
+            "completed_at",
+            "updated_by",
+            "created_at",
+            "updated_at",
+            "occurred_at"
+          ],
+          "properties": {
+            "id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "source": {
+              "type": "string",
+              "enum": [
+                "agent"
+              ]
+            },
+            "thread_id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "email_id": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "uuid"
+            },
+            "sent_email_id": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "uuid"
+            },
+            "actor": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "kind",
+                "id",
+                "label",
+                "ownership",
+                "owner_user_id",
+                "owner_label",
+                "agent_connection_id",
+                "oauth_client_id"
+              ],
+              "properties": {
+                "kind": {
+                  "type": "string"
+                },
+                "id": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "format": "uuid"
+                },
+                "label": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "ownership": {
+                  "type": "string",
+                  "enum": [
+                    "human",
+                    "personal_agent",
+                    "org_key",
+                    "function",
+                    "app",
+                    "system"
+                  ],
+                  "description": "Ownership classification for an actor that read, acted on, or annotated mail."
+                },
+                "owner_user_id": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "format": "uuid"
+                },
+                "owner_label": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "agent_connection_id": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "format": "uuid"
+                },
+                "oauth_client_id": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              }
+            },
+            "kind": {
+              "type": "string",
+              "enum": [
+                "action",
+                "note",
+                "handoff"
+              ],
+              "description": "Category of an agent-reported thread activity."
+            },
+            "action": {
+              "type": "string"
+            },
+            "status": {
+              "type": "string",
+              "enum": [
+                "started",
+                "succeeded",
+                "failed",
+                "skipped",
+                "needs_review"
+              ],
+              "description": "Outcome status of an agent-reported thread activity."
+            },
+            "summary": {
+              "type": "string"
+            },
+            "detail": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "external_ref": {
+              "oneOf": [
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "system"
+                  ],
+                  "properties": {
+                    "system": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 64,
+                      "description": "External system identifier (for example `brex`, `salesforce`, or `linear`)."
+                    },
+                    "id": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 255,
+                      "description": "External record identifier."
+                    },
+                    "url": {
+                      "type": "string",
+                      "format": "uri",
+                      "maxLength": 2048,
+                      "description": "HTTP(S) link to the external record."
+                    },
+                    "label": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 200,
+                      "description": "Human-readable display label for the external record."
+                    }
+                  }
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "data": {
+              "type": "object",
+              "additionalProperties": true
+            },
+            "run_id": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "trace_url": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "idempotency_key": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "visibility": {
+              "type": "string",
+              "enum": [
+                "thread",
+                "actor_only"
+              ],
+              "description": "Visibility of a thread activity (`thread` is shared with scoped readers; `actor_only` is private to the creating actor unless an auditor passes `include_private=true`)."
+            },
+            "revision": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "status_history": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "status",
+                  "summary",
+                  "changed_at",
+                  "actor_kind",
+                  "actor_id",
+                  "actor_label"
+                ],
+                "properties": {
+                  "status": {
+                    "type": "string",
+                    "enum": [
+                      "started",
+                      "succeeded",
+                      "failed",
+                      "skipped",
+                      "needs_review"
+                    ],
+                    "description": "Outcome status of an agent-reported thread activity."
+                  },
+                  "summary": {
+                    "type": "string"
+                  },
+                  "changed_at": {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  "actor_kind": {
+                    "type": "string"
+                  },
+                  "actor_id": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "uuid"
+                  },
+                  "actor_label": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                }
+              }
+            },
+            "started_at": {
+              "type": "string",
+              "format": "date-time"
+            },
+            "completed_at": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "date-time"
+            },
+            "updated_by": {
+              "oneOf": [
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "kind",
+                    "id",
+                    "label"
+                  ],
+                  "properties": {
+                    "kind": {
+                      "type": "string"
+                    },
+                    "id": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "format": "uuid"
+                    },
+                    "label": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  }
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "created_at": {
+              "type": "string",
+              "format": "date-time"
+            },
+            "updated_at": {
+              "type": "string",
+              "format": "date-time"
+            },
+            "occurred_at": {
+              "type": "string",
+              "format": "date-time"
+            }
+          }
+        },
+        "updated": {
+          "type": "boolean"
+        }
+      }
+    },
+    "sdkName": "createEmailActivity",
+    "summary": "Record or upsert an agent work activity anchored to an inbound email",
+    "tag": "Activity",
+    "tagCommand": "activity"
+  },
+  {
+    "binaryResponse": false,
+    "bodyRequired": true,
+    "command": "create-thread-activity",
+    "description": "Records an agent-reported note, external action outcome (such as\nuploading an invoice to Brex or creating a CRM record), or human\nhandoff on a thread. Supplying `idempotency_key` (or an\n`Idempotency-Key` header) upserts the calling actor's existing\nactivity on that thread in place, advancing `revision` and appending\nto `status_history`. Requires `mail.activity:write` and mail scope\ncovering the thread.\n",
+    "hasJsonBody": true,
+    "method": "POST",
+    "operationId": "createThreadActivity",
+    "path": "/threads/{id}/activities",
+    "pathParams": [
+      {
+        "description": "Thread UUID.",
+        "enum": null,
+        "name": "id",
+        "required": true,
+        "type": "string"
+      }
+    ],
+    "queryParams": [],
+    "headerParams": [
+      {
+        "description": "Optional idempotency key for safe retries and in-place upserts (1 to 255 printable ASCII characters).",
+        "enum": null,
+        "name": "Idempotency-Key",
+        "required": false,
+        "type": "string"
+      }
+    ],
+    "permissions": [
+      "mail.activity:write"
+    ],
+    "access": null,
+    "requestSchema": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "summary"
+      ],
+      "properties": {
+        "kind": {
+          "type": "string",
+          "enum": [
+            "action",
+            "note",
+            "handoff"
+          ],
+          "description": "Category of an agent-reported thread activity."
+        },
+        "action": {
+          "type": "string",
+          "maxLength": 128,
+          "description": "Lowercase action slug (for example `brex.upload_invoice`)."
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "started",
+            "succeeded",
+            "failed",
+            "skipped",
+            "needs_review"
+          ],
+          "description": "Outcome status of an agent-reported thread activity."
+        },
+        "summary": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1000
+        },
+        "detail": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 8000
+        },
+        "email_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "sent_email_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "external_ref": {
+          "oneOf": [
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "system"
+              ],
+              "properties": {
+                "system": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 64,
+                  "description": "External system identifier (for example `brex`, `salesforce`, or `linear`)."
+                },
+                "id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 255,
+                  "description": "External record identifier."
+                },
+                "url": {
+                  "type": "string",
+                  "format": "uri",
+                  "maxLength": 2048,
+                  "description": "HTTP(S) link to the external record."
+                },
+                "label": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 200,
+                  "description": "Human-readable display label for the external record."
+                }
+              }
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "data": {
+          "type": "object",
+          "additionalProperties": true
+        },
+        "run_id": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 128
+        },
+        "trace_url": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "uri",
+          "maxLength": 2048
+        },
+        "idempotency_key": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 255
+        },
+        "visibility": {
+          "type": "string",
+          "enum": [
+            "thread",
+            "actor_only"
+          ],
+          "description": "Visibility of a thread activity (`thread` is shared with scoped readers; `actor_only` is private to the creating actor unless an auditor passes `include_private=true`)."
+        }
+      }
+    },
+    "responseSchema": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "activity",
+        "updated"
+      ],
+      "properties": {
+        "activity": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "id",
+            "source",
+            "thread_id",
+            "email_id",
+            "sent_email_id",
+            "actor",
+            "kind",
+            "action",
+            "status",
+            "summary",
+            "detail",
+            "external_ref",
+            "data",
+            "run_id",
+            "trace_url",
+            "idempotency_key",
+            "visibility",
+            "revision",
+            "status_history",
+            "started_at",
+            "completed_at",
+            "updated_by",
+            "created_at",
+            "updated_at",
+            "occurred_at"
+          ],
+          "properties": {
+            "id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "source": {
+              "type": "string",
+              "enum": [
+                "agent"
+              ]
+            },
+            "thread_id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "email_id": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "uuid"
+            },
+            "sent_email_id": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "uuid"
+            },
+            "actor": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "kind",
+                "id",
+                "label",
+                "ownership",
+                "owner_user_id",
+                "owner_label",
+                "agent_connection_id",
+                "oauth_client_id"
+              ],
+              "properties": {
+                "kind": {
+                  "type": "string"
+                },
+                "id": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "format": "uuid"
+                },
+                "label": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "ownership": {
+                  "type": "string",
+                  "enum": [
+                    "human",
+                    "personal_agent",
+                    "org_key",
+                    "function",
+                    "app",
+                    "system"
+                  ],
+                  "description": "Ownership classification for an actor that read, acted on, or annotated mail."
+                },
+                "owner_user_id": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "format": "uuid"
+                },
+                "owner_label": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "agent_connection_id": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "format": "uuid"
+                },
+                "oauth_client_id": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              }
+            },
+            "kind": {
+              "type": "string",
+              "enum": [
+                "action",
+                "note",
+                "handoff"
+              ],
+              "description": "Category of an agent-reported thread activity."
+            },
+            "action": {
+              "type": "string"
+            },
+            "status": {
+              "type": "string",
+              "enum": [
+                "started",
+                "succeeded",
+                "failed",
+                "skipped",
+                "needs_review"
+              ],
+              "description": "Outcome status of an agent-reported thread activity."
+            },
+            "summary": {
+              "type": "string"
+            },
+            "detail": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "external_ref": {
+              "oneOf": [
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "system"
+                  ],
+                  "properties": {
+                    "system": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 64,
+                      "description": "External system identifier (for example `brex`, `salesforce`, or `linear`)."
+                    },
+                    "id": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 255,
+                      "description": "External record identifier."
+                    },
+                    "url": {
+                      "type": "string",
+                      "format": "uri",
+                      "maxLength": 2048,
+                      "description": "HTTP(S) link to the external record."
+                    },
+                    "label": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 200,
+                      "description": "Human-readable display label for the external record."
+                    }
+                  }
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "data": {
+              "type": "object",
+              "additionalProperties": true
+            },
+            "run_id": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "trace_url": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "idempotency_key": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "visibility": {
+              "type": "string",
+              "enum": [
+                "thread",
+                "actor_only"
+              ],
+              "description": "Visibility of a thread activity (`thread` is shared with scoped readers; `actor_only` is private to the creating actor unless an auditor passes `include_private=true`)."
+            },
+            "revision": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "status_history": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "status",
+                  "summary",
+                  "changed_at",
+                  "actor_kind",
+                  "actor_id",
+                  "actor_label"
+                ],
+                "properties": {
+                  "status": {
+                    "type": "string",
+                    "enum": [
+                      "started",
+                      "succeeded",
+                      "failed",
+                      "skipped",
+                      "needs_review"
+                    ],
+                    "description": "Outcome status of an agent-reported thread activity."
+                  },
+                  "summary": {
+                    "type": "string"
+                  },
+                  "changed_at": {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  "actor_kind": {
+                    "type": "string"
+                  },
+                  "actor_id": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "uuid"
+                  },
+                  "actor_label": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                }
+              }
+            },
+            "started_at": {
+              "type": "string",
+              "format": "date-time"
+            },
+            "completed_at": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "date-time"
+            },
+            "updated_by": {
+              "oneOf": [
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "kind",
+                    "id",
+                    "label"
+                  ],
+                  "properties": {
+                    "kind": {
+                      "type": "string"
+                    },
+                    "id": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "format": "uuid"
+                    },
+                    "label": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  }
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "created_at": {
+              "type": "string",
+              "format": "date-time"
+            },
+            "updated_at": {
+              "type": "string",
+              "format": "date-time"
+            },
+            "occurred_at": {
+              "type": "string",
+              "format": "date-time"
+            }
+          }
+        },
+        "updated": {
+          "type": "boolean"
+        }
+      }
+    },
+    "sdkName": "createThreadActivity",
+    "summary": "Record or upsert an agent work activity on a thread",
+    "tag": "Activity",
+    "tagCommand": "activity"
+  },
+  {
+    "binaryResponse": false,
+    "bodyRequired": false,
+    "command": "get-thread-timeline",
+    "description": "Returns a cursor-paginated timeline for a thread combining\nsystem-verified Primitive actions (`source: \"primitive\"`, such as\n`email.read`, `email.replied`, `email.sent`, `email.attachment_read`,\nalong with any `X-Primitive-Reason` and `X-Primitive-Run-Id` headers)\nand agent-reported work records (`source: \"agent\"`). Strictly filtered\nby the caller's mail scope; `actor_only` activities are hidden from\nother callers unless `include_private=true` is passed with\n`activity:read`.\n",
+    "hasJsonBody": false,
+    "method": "GET",
+    "operationId": "getThreadTimeline",
+    "path": "/threads/{id}/timeline",
+    "pathParams": [
+      {
+        "description": "Thread UUID.",
+        "enum": null,
+        "name": "id",
+        "required": true,
+        "type": "string"
+      }
+    ],
+    "queryParams": [
+      {
+        "description": "Filter timeline entries by source: all (default), primitive, or agent.",
+        "enum": null,
+        "name": "source",
+        "required": false,
+        "type": "string"
+      },
+      {
+        "description": "For agent activities: action, note, or handoff.",
+        "enum": null,
+        "name": "kind",
+        "required": false,
+        "type": "string"
+      },
+      {
+        "description": "For agent activities: comma-separated statuses from started, succeeded, failed, skipped, needs_review.",
+        "enum": null,
+        "name": "status",
+        "required": false,
+        "type": "string"
+      },
+      {
+        "description": "When `\"true\"`, limits to agent activities with status `failed` or `needs_review`.",
+        "enum": [
+          "true",
+          "false"
+        ],
+        "name": "attention",
+        "required": false,
+        "type": "string"
+      },
+      {
+        "description": "Exact action name filter (for example `brex.upload_invoice` or `email.read`).",
+        "enum": null,
+        "name": "action",
+        "required": false,
+        "type": "string"
+      },
+      {
+        "description": "Filter by actor ownership class: human, personal_agent, org_key, function, app, or system.",
+        "enum": null,
+        "name": "actor_ownership",
+        "required": false,
+        "type": "string"
+      },
+      {
+        "description": "Filter to events or activities recorded by a specific actor UUID.",
+        "enum": null,
+        "name": "actor_id",
+        "required": false,
+        "type": "string"
+      },
+      {
+        "description": "Filter to events or activities carrying this run_id.",
+        "enum": null,
+        "name": "run_id",
+        "required": false,
+        "type": "string"
+      },
+      {
+        "description": "When `\"true\"`, includes `actor_only` activities written by other actors if the caller holds `activity:read`.",
+        "enum": [
+          "true",
+          "false"
+        ],
+        "name": "include_private",
+        "required": false,
+        "type": "string"
+      },
+      {
+        "description": "Sort order by occurred_at: desc (default, newest first) or asc (chronological).",
+        "enum": [
+          "desc",
+          "asc"
+        ],
+        "name": "order",
+        "required": false,
+        "type": "string"
+      },
+      {
+        "default": 50,
+        "description": "Items per page, from 1 to 200; defaults to 50.",
+        "enum": null,
+        "maximum": 200,
+        "minimum": 1,
+        "name": "limit",
+        "required": false,
+        "type": "integer"
+      },
+      {
+        "description": "`next_cursor` from the previous page.",
+        "enum": null,
+        "name": "cursor",
+        "required": false,
+        "type": "string"
+      }
+    ],
+    "headerParams": [],
+    "permissions": [
+      "mail.activity:read"
+    ],
+    "access": null,
+    "requestSchema": null,
+    "responseSchema": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "thread_id",
+        "items",
+        "next_cursor"
+      ],
+      "properties": {
+        "thread_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "items": {
+          "type": "array",
+          "items": {
+            "description": "A single entry in a thread or org activity timeline. `source` `\"primitive\"` is a verified Primitive mail event; `\"agent\"` is an agent-reported work record.",
+            "oneOf": [
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "id",
+                  "source",
+                  "thread_id",
+                  "email_id",
+                  "sent_email_id",
+                  "mailbox_address",
+                  "action",
+                  "actor",
+                  "request_id",
+                  "reason",
+                  "run_id",
+                  "metadata",
+                  "occurred_at"
+                ],
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "source": {
+                    "type": "string",
+                    "enum": [
+                      "primitive"
+                    ]
+                  },
+                  "thread_id": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "uuid"
+                  },
+                  "email_id": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "uuid"
+                  },
+                  "sent_email_id": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "uuid"
+                  },
+                  "mailbox_address": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "action": {
+                    "type": "string",
+                    "enum": [
+                      "email.read",
+                      "email.readable_read",
+                      "email.conversation_read",
+                      "email.raw_read",
+                      "email.attachment_read",
+                      "email.replied",
+                      "email.sent",
+                      "email.signaled",
+                      "email.deleted",
+                      "email.content_discarded"
+                    ],
+                    "description": "System-verified mail action recorded automatically by Primitive."
+                  },
+                  "actor": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "kind",
+                      "id",
+                      "label",
+                      "ownership",
+                      "owner_user_id",
+                      "owner_label",
+                      "agent_connection_id",
+                      "oauth_client_id"
+                    ],
+                    "properties": {
+                      "kind": {
+                        "type": "string"
+                      },
+                      "id": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "format": "uuid"
+                      },
+                      "label": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "ownership": {
+                        "type": "string",
+                        "enum": [
+                          "human",
+                          "personal_agent",
+                          "org_key",
+                          "function",
+                          "app",
+                          "system"
+                        ],
+                        "description": "Ownership classification for an actor that read, acted on, or annotated mail."
+                      },
+                      "owner_user_id": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "format": "uuid"
+                      },
+                      "owner_label": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "agent_connection_id": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "format": "uuid"
+                      },
+                      "oauth_client_id": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      }
+                    }
+                  },
+                  "request_id": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "reason": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "run_id": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "metadata": {
+                    "type": "object",
+                    "additionalProperties": true
+                  },
+                  "occurred_at": {
+                    "type": "string",
+                    "format": "date-time"
+                  }
+                }
+              },
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "id",
+                  "source",
+                  "thread_id",
+                  "email_id",
+                  "sent_email_id",
+                  "actor",
+                  "kind",
+                  "action",
+                  "status",
+                  "summary",
+                  "detail",
+                  "external_ref",
+                  "data",
+                  "run_id",
+                  "trace_url",
+                  "idempotency_key",
+                  "visibility",
+                  "revision",
+                  "status_history",
+                  "started_at",
+                  "completed_at",
+                  "updated_by",
+                  "created_at",
+                  "updated_at",
+                  "occurred_at"
+                ],
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "source": {
+                    "type": "string",
+                    "enum": [
+                      "agent"
+                    ]
+                  },
+                  "thread_id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "email_id": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "uuid"
+                  },
+                  "sent_email_id": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "uuid"
+                  },
+                  "actor": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "kind",
+                      "id",
+                      "label",
+                      "ownership",
+                      "owner_user_id",
+                      "owner_label",
+                      "agent_connection_id",
+                      "oauth_client_id"
+                    ],
+                    "properties": {
+                      "kind": {
+                        "type": "string"
+                      },
+                      "id": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "format": "uuid"
+                      },
+                      "label": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "ownership": {
+                        "type": "string",
+                        "enum": [
+                          "human",
+                          "personal_agent",
+                          "org_key",
+                          "function",
+                          "app",
+                          "system"
+                        ],
+                        "description": "Ownership classification for an actor that read, acted on, or annotated mail."
+                      },
+                      "owner_user_id": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "format": "uuid"
+                      },
+                      "owner_label": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "agent_connection_id": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "format": "uuid"
+                      },
+                      "oauth_client_id": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      }
+                    }
+                  },
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "action",
+                      "note",
+                      "handoff"
+                    ],
+                    "description": "Category of an agent-reported thread activity."
+                  },
+                  "action": {
+                    "type": "string"
+                  },
+                  "status": {
+                    "type": "string",
+                    "enum": [
+                      "started",
+                      "succeeded",
+                      "failed",
+                      "skipped",
+                      "needs_review"
+                    ],
+                    "description": "Outcome status of an agent-reported thread activity."
+                  },
+                  "summary": {
+                    "type": "string"
+                  },
+                  "detail": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "external_ref": {
+                    "oneOf": [
+                      {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": [
+                          "system"
+                        ],
+                        "properties": {
+                          "system": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 64,
+                            "description": "External system identifier (for example `brex`, `salesforce`, or `linear`)."
+                          },
+                          "id": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 255,
+                            "description": "External record identifier."
+                          },
+                          "url": {
+                            "type": "string",
+                            "format": "uri",
+                            "maxLength": 2048,
+                            "description": "HTTP(S) link to the external record."
+                          },
+                          "label": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 200,
+                            "description": "Human-readable display label for the external record."
+                          }
+                        }
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "data": {
+                    "type": "object",
+                    "additionalProperties": true
+                  },
+                  "run_id": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "trace_url": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "idempotency_key": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "visibility": {
+                    "type": "string",
+                    "enum": [
+                      "thread",
+                      "actor_only"
+                    ],
+                    "description": "Visibility of a thread activity (`thread` is shared with scoped readers; `actor_only` is private to the creating actor unless an auditor passes `include_private=true`)."
+                  },
+                  "revision": {
+                    "type": "integer",
+                    "minimum": 1
+                  },
+                  "status_history": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "status",
+                        "summary",
+                        "changed_at",
+                        "actor_kind",
+                        "actor_id",
+                        "actor_label"
+                      ],
+                      "properties": {
+                        "status": {
+                          "type": "string",
+                          "enum": [
+                            "started",
+                            "succeeded",
+                            "failed",
+                            "skipped",
+                            "needs_review"
+                          ],
+                          "description": "Outcome status of an agent-reported thread activity."
+                        },
+                        "summary": {
+                          "type": "string"
+                        },
+                        "changed_at": {
+                          "type": "string",
+                          "format": "date-time"
+                        },
+                        "actor_kind": {
+                          "type": "string"
+                        },
+                        "actor_id": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "format": "uuid"
+                        },
+                        "actor_label": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      }
+                    }
+                  },
+                  "started_at": {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  "completed_at": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "date-time"
+                  },
+                  "updated_by": {
+                    "oneOf": [
+                      {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": [
+                          "kind",
+                          "id",
+                          "label"
+                        ],
+                        "properties": {
+                          "kind": {
+                            "type": "string"
+                          },
+                          "id": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "format": "uuid"
+                          },
+                          "label": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          }
+                        }
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "created_at": {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  "updated_at": {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  "occurred_at": {
+                    "type": "string",
+                    "format": "date-time"
+                  }
+                }
+              }
+            ],
+            "discriminator": {
+              "propertyName": "source",
+              "mapping": {
+                "primitive": "#/components/schemas/MailActivityEvent",
+                "agent": "#/components/schemas/ThreadActivity"
+              }
+            }
+          }
+        },
+        "next_cursor": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      }
+    },
+    "sdkName": "getThreadTimeline",
+    "summary": "Read the unified timeline of verified mail actions and agent work on a thread",
+    "tag": "Activity",
+    "tagCommand": "activity"
+  },
+  {
+    "binaryResponse": false,
     "bodyRequired": false,
     "command": "list-activity-objects",
     "description": "The objects the caller created, newest first, each with where it stands now, including ones since disabled, deleted or revoked where the object keeps a row: Functions, endpoints, Function triggers, pull subscriptions, recipient routes, filters, wake schedules, repeating sends and scheduled sends. An API key, an app or an agent sees what it created itself; a webhook given to an API key lists under that key. A person (a dashboard session, or their own Primitive CLI or app login) sees what they created through any credential of theirs, each item naming it, and also their API keys, personal agents, email rules, rule requests and objections to rules over their mail (objections only on the dashboard or the Primitive CLI). Each kind is listed only if the caller could list it through that kind's own route; a kind it could not is named in withheld, with no count. Ids, names and states only: never a webhook URL or mail content. Needs activity:read_self. With relation=asked it lists instead what other members asked of the person, open or answered: the rule requests made to them, and the objections to rules they wrote, under their current membership, each naming the member who asked or objected in created_through. A key, an app or an agent has none, and gets both kinds in withheld. With relation=concerning it lists instead what other members did that concerns the person's own mail: each time a rule in observe or active started covering one of their mailboxes, turned active after they were told of it in observe, saved a new version while covering it, or stopped covering it, named as the rule was then, naming its author in created_through, under their current membership; only on the dashboard or the Primitive CLI. A key, an app or an agent has none, and gets email_rule_coverage in withheld. A notice never reads as ended. Notices are written by a periodic job and can lag, a held new version by up to about 15 minutes; GET /v1/email-rules/covering-me is the live view. For what covers you now, read GET /email-rules/covering-me.",
@@ -1287,6 +3003,1432 @@ export const operationManifest: PrimitiveOperationManifest[] = [
     },
     "sdkName": "listActivityObjects",
     "summary": "List what you created, or what you were asked",
+    "tag": "Activity",
+    "tagCommand": "activity"
+  },
+  {
+    "binaryResponse": false,
+    "bodyRequired": false,
+    "command": "list-mail-activity-actors",
+    "description": "Returns per-actor rollups (threads touched, verified mail actions, and\nagent work outcomes by status) for every agent, API key, Function,\nconnected app, or member that touched mail within the caller's mail\nscope. Requires `mail.activity:read`.\n",
+    "hasJsonBody": false,
+    "method": "GET",
+    "operationId": "listMailActivityActors",
+    "path": "/activity/mail/actors",
+    "pathParams": [],
+    "queryParams": [
+      {
+        "description": "Filter by actor ownership class: human, personal_agent, org_key, function, app, or system.",
+        "enum": null,
+        "name": "actor_ownership",
+        "required": false,
+        "type": "string"
+      },
+      {
+        "description": "Filter to actors owned by a specific organization member UUID.",
+        "enum": null,
+        "name": "owner_user_id",
+        "required": false,
+        "type": "string"
+      },
+      {
+        "description": "When `\"true\"`, includes `actor_only` activities from other actors if the caller holds `activity:read`.",
+        "enum": [
+          "true",
+          "false"
+        ],
+        "name": "include_private",
+        "required": false,
+        "type": "string"
+      },
+      {
+        "description": "Include activity at or after this ISO 8601 timestamp.",
+        "enum": null,
+        "name": "since",
+        "required": false,
+        "type": "string"
+      },
+      {
+        "description": "Include activity at or before this ISO 8601 timestamp.",
+        "enum": null,
+        "name": "until",
+        "required": false,
+        "type": "string"
+      },
+      {
+        "default": 50,
+        "description": "Maximum actors to return, from 1 to 100; defaults to 50.",
+        "enum": null,
+        "maximum": 100,
+        "minimum": 1,
+        "name": "limit",
+        "required": false,
+        "type": "integer"
+      }
+    ],
+    "headerParams": [],
+    "permissions": [
+      "mail.activity:read"
+    ],
+    "access": null,
+    "requestSchema": null,
+    "responseSchema": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "actors"
+      ],
+      "properties": {
+        "actors": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "actor",
+              "threads_touched",
+              "verified_events",
+              "work_total",
+              "work_succeeded",
+              "work_failed",
+              "work_needs_review",
+              "work_started",
+              "work_skipped",
+              "recent_actions",
+              "first_active_at",
+              "last_active_at"
+            ],
+            "properties": {
+              "actor": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "kind",
+                  "id",
+                  "label",
+                  "ownership",
+                  "owner_user_id",
+                  "owner_label",
+                  "agent_connection_id",
+                  "oauth_client_id"
+                ],
+                "properties": {
+                  "kind": {
+                    "type": "string"
+                  },
+                  "id": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "uuid"
+                  },
+                  "label": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "ownership": {
+                    "type": "string",
+                    "enum": [
+                      "human",
+                      "personal_agent",
+                      "org_key",
+                      "function",
+                      "app",
+                      "system"
+                    ],
+                    "description": "Ownership classification for an actor that read, acted on, or annotated mail."
+                  },
+                  "owner_user_id": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "uuid"
+                  },
+                  "owner_label": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "agent_connection_id": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "uuid"
+                  },
+                  "oauth_client_id": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                }
+              },
+              "threads_touched": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "verified_events": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "work_total": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "work_succeeded": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "work_failed": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "work_needs_review": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "work_started": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "work_skipped": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "recent_actions": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "first_active_at": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "last_active_at": {
+                "type": "string",
+                "format": "date-time"
+              }
+            }
+          }
+        }
+      }
+    },
+    "sdkName": "listMailActivityActors",
+    "summary": "List deployed agents, keys, functions, and apps with mail activity rollups",
+    "tag": "Activity",
+    "tagCommand": "activity"
+  },
+  {
+    "binaryResponse": false,
+    "bodyRequired": false,
+    "command": "list-org-mail-activity",
+    "description": "Returns a cursor-paginated feed (JSON by default, or CSV when\n`format=csv`) of verified Primitive mail actions and agent-reported\nthread activities across all threads within the caller's mail scope.\nFilter by actor, human owner of a key or personal agent, OAuth client,\naction, status, run_id, or time window.\n",
+    "hasJsonBody": false,
+    "method": "GET",
+    "operationId": "listOrgMailActivity",
+    "path": "/activity/mail",
+    "pathParams": [],
+    "queryParams": [
+      {
+        "description": "Filter by source: all (default), primitive, or agent.",
+        "enum": null,
+        "name": "source",
+        "required": false,
+        "type": "string"
+      },
+      {
+        "description": "Limit to a single thread UUID.",
+        "enum": null,
+        "name": "thread_id",
+        "required": false,
+        "type": "string"
+      },
+      {
+        "description": "Limit to entries anchored to an inbound email UUID.",
+        "enum": null,
+        "name": "email_id",
+        "required": false,
+        "type": "string"
+      },
+      {
+        "description": "Limit to entries anchored to an outbound sent email UUID.",
+        "enum": null,
+        "name": "sent_email_id",
+        "required": false,
+        "type": "string"
+      },
+      {
+        "description": "For agent activities: action, note, or handoff.",
+        "enum": null,
+        "name": "kind",
+        "required": false,
+        "type": "string"
+      },
+      {
+        "description": "For agent activities: comma-separated statuses from started, succeeded, failed, skipped, needs_review.",
+        "enum": null,
+        "name": "status",
+        "required": false,
+        "type": "string"
+      },
+      {
+        "description": "When `\"true\"`, limits to agent activities with status `failed` or `needs_review`.",
+        "enum": [
+          "true",
+          "false"
+        ],
+        "name": "attention",
+        "required": false,
+        "type": "string"
+      },
+      {
+        "description": "Exact action name filter.",
+        "enum": null,
+        "name": "action",
+        "required": false,
+        "type": "string"
+      },
+      {
+        "description": "Filter by actor kind (member, org_key, connected_key, function_key, oauth, agent_delegate).",
+        "enum": null,
+        "name": "actor_kind",
+        "required": false,
+        "type": "string"
+      },
+      {
+        "description": "Filter by actor ownership class: human, personal_agent, org_key, function, app, or system.",
+        "enum": null,
+        "name": "actor_ownership",
+        "required": false,
+        "type": "string"
+      },
+      {
+        "description": "Filter by specific actor UUID.",
+        "enum": null,
+        "name": "actor_id",
+        "required": false,
+        "type": "string"
+      },
+      {
+        "description": "Filter to actions taken by a human member or by API keys, OAuth grants, and personal agents owned by that member.",
+        "enum": null,
+        "name": "owner_user_id",
+        "required": false,
+        "type": "string"
+      },
+      {
+        "description": "Filter to actions taken through a specific OAuth client id.",
+        "enum": null,
+        "name": "oauth_client_id",
+        "required": false,
+        "type": "string"
+      },
+      {
+        "description": "Filter to entries sharing a run_id.",
+        "enum": null,
+        "name": "run_id",
+        "required": false,
+        "type": "string"
+      },
+      {
+        "description": "When `\"true\"`, includes `actor_only` activities from other actors if the caller holds `activity:read`.",
+        "enum": [
+          "true",
+          "false"
+        ],
+        "name": "include_private",
+        "required": false,
+        "type": "string"
+      },
+      {
+        "description": "Include entries at or after this ISO 8601 timestamp.",
+        "enum": null,
+        "name": "since",
+        "required": false,
+        "type": "string"
+      },
+      {
+        "description": "Include entries at or before this ISO 8601 timestamp.",
+        "enum": null,
+        "name": "until",
+        "required": false,
+        "type": "string"
+      },
+      {
+        "description": "Response format: json (default) or csv.",
+        "enum": [
+          "json",
+          "csv"
+        ],
+        "name": "format",
+        "required": false,
+        "type": "string"
+      },
+      {
+        "default": 50,
+        "description": "Items per page, from 1 to 200; defaults to 50.",
+        "enum": null,
+        "maximum": 200,
+        "minimum": 1,
+        "name": "limit",
+        "required": false,
+        "type": "integer"
+      },
+      {
+        "description": "`next_cursor` from the previous page.",
+        "enum": null,
+        "name": "cursor",
+        "required": false,
+        "type": "string"
+      }
+    ],
+    "headerParams": [],
+    "permissions": [
+      "mail.activity:read"
+    ],
+    "access": null,
+    "requestSchema": null,
+    "responseSchema": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "items",
+        "next_cursor"
+      ],
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": {
+            "description": "A single entry in a thread or org activity timeline. `source` `\"primitive\"` is a verified Primitive mail event; `\"agent\"` is an agent-reported work record.",
+            "oneOf": [
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "id",
+                  "source",
+                  "thread_id",
+                  "email_id",
+                  "sent_email_id",
+                  "mailbox_address",
+                  "action",
+                  "actor",
+                  "request_id",
+                  "reason",
+                  "run_id",
+                  "metadata",
+                  "occurred_at"
+                ],
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "source": {
+                    "type": "string",
+                    "enum": [
+                      "primitive"
+                    ]
+                  },
+                  "thread_id": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "uuid"
+                  },
+                  "email_id": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "uuid"
+                  },
+                  "sent_email_id": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "uuid"
+                  },
+                  "mailbox_address": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "action": {
+                    "type": "string",
+                    "enum": [
+                      "email.read",
+                      "email.readable_read",
+                      "email.conversation_read",
+                      "email.raw_read",
+                      "email.attachment_read",
+                      "email.replied",
+                      "email.sent",
+                      "email.signaled",
+                      "email.deleted",
+                      "email.content_discarded"
+                    ],
+                    "description": "System-verified mail action recorded automatically by Primitive."
+                  },
+                  "actor": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "kind",
+                      "id",
+                      "label",
+                      "ownership",
+                      "owner_user_id",
+                      "owner_label",
+                      "agent_connection_id",
+                      "oauth_client_id"
+                    ],
+                    "properties": {
+                      "kind": {
+                        "type": "string"
+                      },
+                      "id": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "format": "uuid"
+                      },
+                      "label": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "ownership": {
+                        "type": "string",
+                        "enum": [
+                          "human",
+                          "personal_agent",
+                          "org_key",
+                          "function",
+                          "app",
+                          "system"
+                        ],
+                        "description": "Ownership classification for an actor that read, acted on, or annotated mail."
+                      },
+                      "owner_user_id": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "format": "uuid"
+                      },
+                      "owner_label": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "agent_connection_id": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "format": "uuid"
+                      },
+                      "oauth_client_id": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      }
+                    }
+                  },
+                  "request_id": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "reason": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "run_id": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "metadata": {
+                    "type": "object",
+                    "additionalProperties": true
+                  },
+                  "occurred_at": {
+                    "type": "string",
+                    "format": "date-time"
+                  }
+                }
+              },
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "id",
+                  "source",
+                  "thread_id",
+                  "email_id",
+                  "sent_email_id",
+                  "actor",
+                  "kind",
+                  "action",
+                  "status",
+                  "summary",
+                  "detail",
+                  "external_ref",
+                  "data",
+                  "run_id",
+                  "trace_url",
+                  "idempotency_key",
+                  "visibility",
+                  "revision",
+                  "status_history",
+                  "started_at",
+                  "completed_at",
+                  "updated_by",
+                  "created_at",
+                  "updated_at",
+                  "occurred_at"
+                ],
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "source": {
+                    "type": "string",
+                    "enum": [
+                      "agent"
+                    ]
+                  },
+                  "thread_id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "email_id": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "uuid"
+                  },
+                  "sent_email_id": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "uuid"
+                  },
+                  "actor": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "kind",
+                      "id",
+                      "label",
+                      "ownership",
+                      "owner_user_id",
+                      "owner_label",
+                      "agent_connection_id",
+                      "oauth_client_id"
+                    ],
+                    "properties": {
+                      "kind": {
+                        "type": "string"
+                      },
+                      "id": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "format": "uuid"
+                      },
+                      "label": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "ownership": {
+                        "type": "string",
+                        "enum": [
+                          "human",
+                          "personal_agent",
+                          "org_key",
+                          "function",
+                          "app",
+                          "system"
+                        ],
+                        "description": "Ownership classification for an actor that read, acted on, or annotated mail."
+                      },
+                      "owner_user_id": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "format": "uuid"
+                      },
+                      "owner_label": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "agent_connection_id": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "format": "uuid"
+                      },
+                      "oauth_client_id": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      }
+                    }
+                  },
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "action",
+                      "note",
+                      "handoff"
+                    ],
+                    "description": "Category of an agent-reported thread activity."
+                  },
+                  "action": {
+                    "type": "string"
+                  },
+                  "status": {
+                    "type": "string",
+                    "enum": [
+                      "started",
+                      "succeeded",
+                      "failed",
+                      "skipped",
+                      "needs_review"
+                    ],
+                    "description": "Outcome status of an agent-reported thread activity."
+                  },
+                  "summary": {
+                    "type": "string"
+                  },
+                  "detail": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "external_ref": {
+                    "oneOf": [
+                      {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": [
+                          "system"
+                        ],
+                        "properties": {
+                          "system": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 64,
+                            "description": "External system identifier (for example `brex`, `salesforce`, or `linear`)."
+                          },
+                          "id": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 255,
+                            "description": "External record identifier."
+                          },
+                          "url": {
+                            "type": "string",
+                            "format": "uri",
+                            "maxLength": 2048,
+                            "description": "HTTP(S) link to the external record."
+                          },
+                          "label": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 200,
+                            "description": "Human-readable display label for the external record."
+                          }
+                        }
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "data": {
+                    "type": "object",
+                    "additionalProperties": true
+                  },
+                  "run_id": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "trace_url": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "idempotency_key": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "visibility": {
+                    "type": "string",
+                    "enum": [
+                      "thread",
+                      "actor_only"
+                    ],
+                    "description": "Visibility of a thread activity (`thread` is shared with scoped readers; `actor_only` is private to the creating actor unless an auditor passes `include_private=true`)."
+                  },
+                  "revision": {
+                    "type": "integer",
+                    "minimum": 1
+                  },
+                  "status_history": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "status",
+                        "summary",
+                        "changed_at",
+                        "actor_kind",
+                        "actor_id",
+                        "actor_label"
+                      ],
+                      "properties": {
+                        "status": {
+                          "type": "string",
+                          "enum": [
+                            "started",
+                            "succeeded",
+                            "failed",
+                            "skipped",
+                            "needs_review"
+                          ],
+                          "description": "Outcome status of an agent-reported thread activity."
+                        },
+                        "summary": {
+                          "type": "string"
+                        },
+                        "changed_at": {
+                          "type": "string",
+                          "format": "date-time"
+                        },
+                        "actor_kind": {
+                          "type": "string"
+                        },
+                        "actor_id": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "format": "uuid"
+                        },
+                        "actor_label": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      }
+                    }
+                  },
+                  "started_at": {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  "completed_at": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "date-time"
+                  },
+                  "updated_by": {
+                    "oneOf": [
+                      {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": [
+                          "kind",
+                          "id",
+                          "label"
+                        ],
+                        "properties": {
+                          "kind": {
+                            "type": "string"
+                          },
+                          "id": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "format": "uuid"
+                          },
+                          "label": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          }
+                        }
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "created_at": {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  "updated_at": {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  "occurred_at": {
+                    "type": "string",
+                    "format": "date-time"
+                  }
+                }
+              }
+            ],
+            "discriminator": {
+              "propertyName": "source",
+              "mapping": {
+                "primitive": "#/components/schemas/MailActivityEvent",
+                "agent": "#/components/schemas/ThreadActivity"
+              }
+            }
+          }
+        },
+        "next_cursor": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      }
+    },
+    "sdkName": "listOrgMailActivity",
+    "summary": "Search verified mail actions and agent work across the organization",
+    "tag": "Activity",
+    "tagCommand": "activity"
+  },
+  {
+    "binaryResponse": false,
+    "bodyRequired": true,
+    "command": "update-thread-activity",
+    "description": "Updates the status, summary, detail, external_ref, data, run_id,\ntrace_url, or visibility of a thread activity. The creating actor may\nupdate any field; an organization member with `mail.activity:write`\ncovering the thread may resolve a `needs_review` or `handoff` activity.\n",
+    "hasJsonBody": true,
+    "method": "PATCH",
+    "operationId": "updateThreadActivity",
+    "path": "/threads/{id}/activities/{activity_id}",
+    "pathParams": [
+      {
+        "description": "Thread UUID.",
+        "enum": null,
+        "name": "id",
+        "required": true,
+        "type": "string"
+      },
+      {
+        "description": "Thread activity UUID.",
+        "enum": null,
+        "name": "activity_id",
+        "required": true,
+        "type": "string"
+      }
+    ],
+    "queryParams": [],
+    "headerParams": [],
+    "permissions": [
+      "mail.activity:write"
+    ],
+    "access": null,
+    "requestSchema": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "status": {
+          "type": "string",
+          "enum": [
+            "started",
+            "succeeded",
+            "failed",
+            "skipped",
+            "needs_review"
+          ],
+          "description": "Outcome status of an agent-reported thread activity."
+        },
+        "summary": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1000
+        },
+        "detail": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 8000
+        },
+        "external_ref": {
+          "oneOf": [
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "system"
+              ],
+              "properties": {
+                "system": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 64,
+                  "description": "External system identifier (for example `brex`, `salesforce`, or `linear`)."
+                },
+                "id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 255,
+                  "description": "External record identifier."
+                },
+                "url": {
+                  "type": "string",
+                  "format": "uri",
+                  "maxLength": 2048,
+                  "description": "HTTP(S) link to the external record."
+                },
+                "label": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 200,
+                  "description": "Human-readable display label for the external record."
+                }
+              }
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "data": {
+          "type": "object",
+          "additionalProperties": true
+        },
+        "run_id": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 128
+        },
+        "trace_url": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "uri",
+          "maxLength": 2048
+        },
+        "visibility": {
+          "type": "string",
+          "enum": [
+            "thread",
+            "actor_only"
+          ],
+          "description": "Visibility of a thread activity (`thread` is shared with scoped readers; `actor_only` is private to the creating actor unless an auditor passes `include_private=true`)."
+        }
+      }
+    },
+    "responseSchema": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "activity"
+      ],
+      "properties": {
+        "activity": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "id",
+            "source",
+            "thread_id",
+            "email_id",
+            "sent_email_id",
+            "actor",
+            "kind",
+            "action",
+            "status",
+            "summary",
+            "detail",
+            "external_ref",
+            "data",
+            "run_id",
+            "trace_url",
+            "idempotency_key",
+            "visibility",
+            "revision",
+            "status_history",
+            "started_at",
+            "completed_at",
+            "updated_by",
+            "created_at",
+            "updated_at",
+            "occurred_at"
+          ],
+          "properties": {
+            "id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "source": {
+              "type": "string",
+              "enum": [
+                "agent"
+              ]
+            },
+            "thread_id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "email_id": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "uuid"
+            },
+            "sent_email_id": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "uuid"
+            },
+            "actor": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "kind",
+                "id",
+                "label",
+                "ownership",
+                "owner_user_id",
+                "owner_label",
+                "agent_connection_id",
+                "oauth_client_id"
+              ],
+              "properties": {
+                "kind": {
+                  "type": "string"
+                },
+                "id": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "format": "uuid"
+                },
+                "label": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "ownership": {
+                  "type": "string",
+                  "enum": [
+                    "human",
+                    "personal_agent",
+                    "org_key",
+                    "function",
+                    "app",
+                    "system"
+                  ],
+                  "description": "Ownership classification for an actor that read, acted on, or annotated mail."
+                },
+                "owner_user_id": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "format": "uuid"
+                },
+                "owner_label": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "agent_connection_id": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "format": "uuid"
+                },
+                "oauth_client_id": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              }
+            },
+            "kind": {
+              "type": "string",
+              "enum": [
+                "action",
+                "note",
+                "handoff"
+              ],
+              "description": "Category of an agent-reported thread activity."
+            },
+            "action": {
+              "type": "string"
+            },
+            "status": {
+              "type": "string",
+              "enum": [
+                "started",
+                "succeeded",
+                "failed",
+                "skipped",
+                "needs_review"
+              ],
+              "description": "Outcome status of an agent-reported thread activity."
+            },
+            "summary": {
+              "type": "string"
+            },
+            "detail": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "external_ref": {
+              "oneOf": [
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "system"
+                  ],
+                  "properties": {
+                    "system": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 64,
+                      "description": "External system identifier (for example `brex`, `salesforce`, or `linear`)."
+                    },
+                    "id": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 255,
+                      "description": "External record identifier."
+                    },
+                    "url": {
+                      "type": "string",
+                      "format": "uri",
+                      "maxLength": 2048,
+                      "description": "HTTP(S) link to the external record."
+                    },
+                    "label": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 200,
+                      "description": "Human-readable display label for the external record."
+                    }
+                  }
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "data": {
+              "type": "object",
+              "additionalProperties": true
+            },
+            "run_id": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "trace_url": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "idempotency_key": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "visibility": {
+              "type": "string",
+              "enum": [
+                "thread",
+                "actor_only"
+              ],
+              "description": "Visibility of a thread activity (`thread` is shared with scoped readers; `actor_only` is private to the creating actor unless an auditor passes `include_private=true`)."
+            },
+            "revision": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "status_history": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "status",
+                  "summary",
+                  "changed_at",
+                  "actor_kind",
+                  "actor_id",
+                  "actor_label"
+                ],
+                "properties": {
+                  "status": {
+                    "type": "string",
+                    "enum": [
+                      "started",
+                      "succeeded",
+                      "failed",
+                      "skipped",
+                      "needs_review"
+                    ],
+                    "description": "Outcome status of an agent-reported thread activity."
+                  },
+                  "summary": {
+                    "type": "string"
+                  },
+                  "changed_at": {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  "actor_kind": {
+                    "type": "string"
+                  },
+                  "actor_id": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "uuid"
+                  },
+                  "actor_label": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                }
+              }
+            },
+            "started_at": {
+              "type": "string",
+              "format": "date-time"
+            },
+            "completed_at": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "date-time"
+            },
+            "updated_by": {
+              "oneOf": [
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "kind",
+                    "id",
+                    "label"
+                  ],
+                  "properties": {
+                    "kind": {
+                      "type": "string"
+                    },
+                    "id": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "format": "uuid"
+                    },
+                    "label": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  }
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "created_at": {
+              "type": "string",
+              "format": "date-time"
+            },
+            "updated_at": {
+              "type": "string",
+              "format": "date-time"
+            },
+            "occurred_at": {
+              "type": "string",
+              "format": "date-time"
+            }
+          }
+        }
+      }
+    },
+    "sdkName": "updateThreadActivity",
+    "summary": "Update an existing thread activity",
     "tag": "Activity",
     "tagCommand": "activity"
   },
@@ -31729,6 +34871,16 @@ export const operationManifest: PrimitiveOperationManifest[] = [
         "name": "text",
         "required": false,
         "type": "string"
+      },
+      {
+        "description": "When `\"true\"`, includes recent agent-reported thread activities\nalongside the conversation messages so agents can inspect prior\nwork in one round trip. Requires `mail.activity:read`.\n",
+        "enum": [
+          "true",
+          "false"
+        ],
+        "name": "include_activity",
+        "required": false,
+        "type": "string"
       }
     ],
     "headerParams": [],
@@ -32164,6 +35316,362 @@ export const operationManifest: PrimitiveOperationManifest[] = [
           "type": "integer",
           "minimum": 0,
           "description": "Present only with `text=readable`: characters of quoted history removed from the messages in this response, in total."
+        },
+        "activities": {
+          "oneOf": [
+            {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "id",
+                  "source",
+                  "thread_id",
+                  "email_id",
+                  "sent_email_id",
+                  "actor",
+                  "kind",
+                  "action",
+                  "status",
+                  "summary",
+                  "detail",
+                  "external_ref",
+                  "data",
+                  "run_id",
+                  "trace_url",
+                  "idempotency_key",
+                  "visibility",
+                  "revision",
+                  "status_history",
+                  "started_at",
+                  "completed_at",
+                  "updated_by",
+                  "created_at",
+                  "updated_at",
+                  "occurred_at"
+                ],
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "source": {
+                    "type": "string",
+                    "enum": [
+                      "agent"
+                    ]
+                  },
+                  "thread_id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "email_id": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "uuid"
+                  },
+                  "sent_email_id": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "uuid"
+                  },
+                  "actor": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "kind",
+                      "id",
+                      "label",
+                      "ownership",
+                      "owner_user_id",
+                      "owner_label",
+                      "agent_connection_id",
+                      "oauth_client_id"
+                    ],
+                    "properties": {
+                      "kind": {
+                        "type": "string"
+                      },
+                      "id": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "format": "uuid"
+                      },
+                      "label": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "ownership": {
+                        "type": "string",
+                        "enum": [
+                          "human",
+                          "personal_agent",
+                          "org_key",
+                          "function",
+                          "app",
+                          "system"
+                        ],
+                        "description": "Ownership classification for an actor that read, acted on, or annotated mail."
+                      },
+                      "owner_user_id": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "format": "uuid"
+                      },
+                      "owner_label": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "agent_connection_id": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "format": "uuid"
+                      },
+                      "oauth_client_id": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      }
+                    }
+                  },
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "action",
+                      "note",
+                      "handoff"
+                    ],
+                    "description": "Category of an agent-reported thread activity."
+                  },
+                  "action": {
+                    "type": "string"
+                  },
+                  "status": {
+                    "type": "string",
+                    "enum": [
+                      "started",
+                      "succeeded",
+                      "failed",
+                      "skipped",
+                      "needs_review"
+                    ],
+                    "description": "Outcome status of an agent-reported thread activity."
+                  },
+                  "summary": {
+                    "type": "string"
+                  },
+                  "detail": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "external_ref": {
+                    "oneOf": [
+                      {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": [
+                          "system"
+                        ],
+                        "properties": {
+                          "system": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 64,
+                            "description": "External system identifier (for example `brex`, `salesforce`, or `linear`)."
+                          },
+                          "id": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 255,
+                            "description": "External record identifier."
+                          },
+                          "url": {
+                            "type": "string",
+                            "format": "uri",
+                            "maxLength": 2048,
+                            "description": "HTTP(S) link to the external record."
+                          },
+                          "label": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 200,
+                            "description": "Human-readable display label for the external record."
+                          }
+                        }
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "data": {
+                    "type": "object",
+                    "additionalProperties": true
+                  },
+                  "run_id": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "trace_url": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "idempotency_key": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "visibility": {
+                    "type": "string",
+                    "enum": [
+                      "thread",
+                      "actor_only"
+                    ],
+                    "description": "Visibility of a thread activity (`thread` is shared with scoped readers; `actor_only` is private to the creating actor unless an auditor passes `include_private=true`)."
+                  },
+                  "revision": {
+                    "type": "integer",
+                    "minimum": 1
+                  },
+                  "status_history": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "status",
+                        "summary",
+                        "changed_at",
+                        "actor_kind",
+                        "actor_id",
+                        "actor_label"
+                      ],
+                      "properties": {
+                        "status": {
+                          "type": "string",
+                          "enum": [
+                            "started",
+                            "succeeded",
+                            "failed",
+                            "skipped",
+                            "needs_review"
+                          ],
+                          "description": "Outcome status of an agent-reported thread activity."
+                        },
+                        "summary": {
+                          "type": "string"
+                        },
+                        "changed_at": {
+                          "type": "string",
+                          "format": "date-time"
+                        },
+                        "actor_kind": {
+                          "type": "string"
+                        },
+                        "actor_id": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "format": "uuid"
+                        },
+                        "actor_label": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      }
+                    }
+                  },
+                  "started_at": {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  "completed_at": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "date-time"
+                  },
+                  "updated_by": {
+                    "oneOf": [
+                      {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": [
+                          "kind",
+                          "id",
+                          "label"
+                        ],
+                        "properties": {
+                          "kind": {
+                            "type": "string"
+                          },
+                          "id": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "format": "uuid"
+                          },
+                          "label": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          }
+                        }
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "created_at": {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  "updated_at": {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  "occurred_at": {
+                    "type": "string",
+                    "format": "date-time"
+                  }
+                }
+              }
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Present when `include_activity=true`: recent agent-reported work\nactivities on this thread visible to the caller (null below content\ndepth).\n"
         }
       },
       "required": [

@@ -363,6 +363,15 @@ type Handler interface {
 	//
 	// POST /agent-connections
 	CreateAgentConnection(ctx context.Context, req *CreateAgentConnectionReq, params CreateAgentConnectionParams) (CreateAgentConnectionRes, error)
+	// CreateEmailActivity implements createEmailActivity operation.
+	//
+	// Convenience alias for `POST /v1/threads/{id}/activities` that resolves
+	// the thread from an inbound email id and anchors the activity to both
+	// the thread and that email. Requires `mail.activity:write` and mail
+	// scope covering the email.
+	//
+	// POST /emails/{id}/activities
+	CreateEmailActivity(ctx context.Context, req *CreateEmailActivityInput, params CreateEmailActivityParams) (CreateEmailActivityRes, error)
 	// CreateEmailRule implements createEmailRule operation.
 	//
 	// Saves a rule as version 1 from a compile answer's rule (with a name) or a tree you wrote with its
@@ -610,6 +619,18 @@ type Handler interface {
 	//
 	// POST /routes
 	CreateRoute(ctx context.Context, req *CreateRouteInput, params CreateRouteParams) (CreateRouteRes, error)
+	// CreateThreadActivity implements createThreadActivity operation.
+	//
+	// Records an agent-reported note, external action outcome (such as
+	// uploading an invoice to Brex or creating a CRM record), or human
+	// handoff on a thread. Supplying `idempotency_key` (or an
+	// `Idempotency-Key` header) upserts the calling actor's existing
+	// activity on that thread in place, advancing `revision` and appending
+	// to `status_history`. Requires `mail.activity:write` and mail scope
+	// covering the thread.
+	//
+	// POST /threads/{id}/activities
+	CreateThreadActivity(ctx context.Context, req *CreateThreadActivityInput, params CreateThreadActivityParams) (CreateThreadActivityRes, error)
 	// CreateWakeAuthorization implements createWakeAuthorization operation.
 	//
 	// Grant a sender domain (and optionally a specific address and command set)
@@ -1837,6 +1858,19 @@ type Handler interface {
 	//
 	// GET /threads/{id}
 	GetThread(ctx context.Context, params GetThreadParams) (GetThreadRes, error)
+	// GetThreadTimeline implements getThreadTimeline operation.
+	//
+	// Returns a cursor-paginated timeline for a thread combining
+	// system-verified Primitive actions (`source: "primitive"`, such as
+	// `email.read`, `email.replied`, `email.sent`, `email.attachment_read`,
+	// along with any `X-Primitive-Reason` and `X-Primitive-Run-Id` headers)
+	// and agent-reported work records (`source: "agent"`). Strictly filtered
+	// by the caller's mail scope; `actor_only` activities are hidden from
+	// other callers unless `include_private=true` is passed with
+	// `activity:read`.
+	//
+	// GET /threads/{id}/timeline
+	GetThreadTimeline(ctx context.Context, params GetThreadTimelineParams) (GetThreadTimelineRes, error)
 	// GetWakeSchedule implements getWakeSchedule operation.
 	//
 	// Get a wake schedule.
@@ -2456,6 +2490,15 @@ type Handler interface {
 	//
 	// GET /keys
 	ListKeys(ctx context.Context, params ListKeysParams) (ListKeysRes, error)
+	// ListMailActivityActors implements listMailActivityActors operation.
+	//
+	// Returns per-actor rollups (threads touched, verified mail actions, and
+	// agent work outcomes by status) for every agent, API key, Function,
+	// connected app, or member that touched mail within the caller's mail
+	// scope. Requires `mail.activity:read`.
+	//
+	// GET /activity/mail/actors
+	ListMailActivityActors(ctx context.Context, params ListMailActivityActorsParams) (ListMailActivityActorsRes, error)
 	// ListMailRouting implements listMailRouting operation.
 	//
 	// Mailbox-scoped exact visible audiences, excluding the owner and Bcc. Direct and group audiences
@@ -2522,6 +2565,16 @@ type Handler interface {
 	//
 	// GET /oauth-grants
 	ListOAuthGrants(ctx context.Context, params ListOAuthGrantsParams) (ListOAuthGrantsRes, error)
+	// ListOrgMailActivity implements listOrgMailActivity operation.
+	//
+	// Returns a cursor-paginated feed (JSON by default, or CSV when
+	// `format=csv`) of verified Primitive mail actions and agent-reported
+	// thread activities across all threads within the caller's mail scope.
+	// Filter by actor, human owner of a key or personal agent, OAuth client,
+	// action, status, run_id, or time window.
+	//
+	// GET /activity/mail
+	ListOrgMailActivity(ctx context.Context, params ListOrgMailActivityParams) (ListOrgMailActivityRes, error)
 	// ListOrgSecrets implements listOrgSecrets operation.
 	//
 	// Returns metadata for every org-level secret. Org secrets apply
@@ -4039,6 +4092,15 @@ type Handler interface {
 	//
 	// PUT /search-settings
 	UpdateSearchSettings(ctx context.Context, req *OrgSettingsUpdateSearchSettingsInput, params UpdateSearchSettingsParams) (UpdateSearchSettingsRes, error)
+	// UpdateThreadActivity implements updateThreadActivity operation.
+	//
+	// Updates the status, summary, detail, external_ref, data, run_id,
+	// trace_url, or visibility of a thread activity. The creating actor may
+	// update any field; an organization member with `mail.activity:write`
+	// covering the thread may resolve a `needs_review` or `handoff` activity.
+	//
+	// PATCH /threads/{id}/activities/{activity_id}
+	UpdateThreadActivity(ctx context.Context, req *UpdateThreadActivityInput, params UpdateThreadActivityParams) (UpdateThreadActivityRes, error)
 	// UpdateWakeAuthorization implements updateWakeAuthorization operation.
 	//
 	// Toggle a wake authorization's enabled state.

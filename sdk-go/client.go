@@ -3,11 +3,13 @@ package primitive
 import (
 	"context"
 	"fmt"
+	"net/http"
 	"regexp"
 	"strings"
 	"time"
 
 	"github.com/google/uuid"
+	ht "github.com/ogen-go/ogen/http"
 	primitiveapi "github.com/primitivedotdev/sdks/sdk-go/v3/api"
 )
 
@@ -239,9 +241,10 @@ func (e *APIError) Error() string {
 //     /send-mail and /emails/{id}/reply, with a larger request body cap
 //     to support attachment sends and replies.
 type Client struct {
-	Events  *EventsResource
-	api     sendAPI
-	apiSend sendAPI
+	Events   *EventsResource
+	Activity *ActivityResource
+	api      sendAPI
+	apiSend  sendAPI
 }
 
 // ClientOptions configures a NewClient call. Both base URLs default
@@ -253,6 +256,15 @@ type ClientOptions struct {
 	APIBaseURL1 string
 	// APIBaseURL2 overrides the attachments-supporting send host. Empty = production default.
 	APIBaseURL2 string
+	// Reason sets a default X-Primitive-Reason header on every request made by this client.
+	// Per-request overrides can be passed via WithReason or WithActivityContext.
+	Reason string
+	// RunID sets a default X-Primitive-Run-Id header on every request made by this client.
+	// Per-request overrides can be passed via WithRunID or WithActivityContext.
+	RunID string
+	// HTTPClient optionally supplies the underlying *http.Client whose transport is
+	// wrapped to propagate X-Primitive-Reason and X-Primitive-Run-Id headers.
+	HTTPClient *http.Client
 	// Extra options forwarded to both underlying ogen clients (TLS, HTTP
 	// client, telemetry middleware, etc.).
 	Extra []primitiveapi.ClientOption
@@ -276,16 +288,47 @@ func NewClientWithOptions(apiKey string, options ClientOptions) (*Client, error)
 		baseURL2 = primitiveapi.DefaultAPIBaseURL2
 	}
 
-	apiClient, err := primitiveapi.NewClient(baseURL1, tokenSource, options.Extra...)
+	var validReason string
+	var validRunID string
+	if options.Reason != "" {
+		var err error
+		validReason, err = ValidateActivityReason(options.Reason)
+		if err != nil {
+			return nil, err
+		}
+	}
+	if options.RunID != "" {
+		var err error
+		validRunID, err = ValidateActivityRunID(options.RunID)
+		if err != nil {
+			return nil, err
+		}
+	}
+
+	clientOpts := make([]primitiveapi.ClientOption, 0, len(options.Extra)+2)
+	if options.HTTPClient != nil {
+		clientOpts = append(clientOpts, primitiveapi.WithClient(options.HTTPClient))
+	}
+	clientOpts = append(clientOpts, options.Extra...)
+	clientOpts = append(clientOpts, primitiveapi.WithClientWrapper(func(base ht.Client) ht.Client {
+		return wrapActivityHTClient(base, validReason, validRunID)
+	}))
+
+	apiClient, err := primitiveapi.NewClient(baseURL1, tokenSource, clientOpts...)
 	if err != nil {
 		return nil, err
 	}
-	apiSendClient, err := primitiveapi.NewClient(baseURL2, tokenSource, options.Extra...)
+	apiSendClient, err := primitiveapi.NewClient(baseURL2, tokenSource, clientOpts...)
 	if err != nil {
 		return nil, err
 	}
 
-	return &Client{api: apiClient, apiSend: apiSendClient, Events: newEventsResource(apiClient)}, nil
+	return &Client{
+		api:      apiClient,
+		apiSend:  apiSendClient,
+		Events:   newEventsResource(apiClient),
+		Activity: newActivityResource(apiClient),
+	}, nil
 }
 
 // NewClientFromAPI wraps a customer-supplied generated client. Useful
@@ -295,7 +338,12 @@ func NewClientWithOptions(apiKey string, options ClientOptions) (*Client, error)
 // host that can serve both shapes (typically only happens in tests
 // against a mock).
 func NewClientFromAPI(apiClient sendAPI) *Client {
-	return &Client{api: apiClient, apiSend: apiClient, Events: newEventsResource(apiClient)}
+	return &Client{
+		api:      apiClient,
+		apiSend:  apiClient,
+		Events:   newEventsResource(apiClient),
+		Activity: newActivityResource(apiClient),
+	}
 }
 
 func validateAddressHeader(field string, value string) error {

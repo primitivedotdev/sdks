@@ -3,6 +3,7 @@ package api
 import (
 	"context"
 
+	ht "github.com/ogen-go/ogen/http"
 	"github.com/ogen-go/ogen/ogenerrors"
 )
 
@@ -53,4 +54,16 @@ func (s StaticTokenSource) DownloadToken(_ context.Context, _ OperationName) (Do
 
 func NewAPIClient(apiKey string, opts ...ClientOption) (*Client, error) {
 	return NewClient(DefaultBaseURL, NewStaticTokenSource(apiKey, ""), opts...)
+}
+
+// WithClientWrapper wraps whichever ht.Client was configured by earlier ClientOptions.
+func WithClientWrapper(wrap func(ht.Client) ht.Client) ClientOption {
+	return optionFunc[clientConfig](func(cfg *clientConfig) {
+		if wrap == nil {
+			return
+		}
+		if wrapped := wrap(cfg.Client); wrapped != nil {
+			cfg.Client = wrapped
+		}
+	})
 }

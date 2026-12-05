@@ -50,6 +50,7 @@ export type {
 export {
   type Account,
   AccountResource,
+  ActivityResource,
   type AttachmentPartDownload,
   BUILTIN_ROLE_KEYS,
   type BuiltinRoleKey,
@@ -69,6 +70,7 @@ export {
   isGrantForbiddenError,
   type KeyStepUpOptions,
   KeysResource,
+  type MailActivityActorsQuery,
   MemoriesResource,
   type MemoryDeleteInput,
   type MemoryGetInput,
@@ -79,8 +81,11 @@ export {
   type MemorySearchResponse,
   type MemorySetInput,
   OPERATION_PERMISSIONS,
+  type OrgMailActivityQuery,
   PERMISSIONS,
   type Permission,
+  PRIMITIVE_REASON_HEADER,
+  PRIMITIVE_RUN_ID_HEADER,
   PrimitiveApiError,
   PrimitiveClient,
   type PrimitiveClientOptions,
@@ -98,6 +103,9 @@ export {
   type SendInput,
   type SendResult,
   type SendThreadInput,
+  type ThreadTimelineQuery,
+  validateActivityReason,
+  validateActivityRunId,
   type WaitForNextOptions,
 } from "./api/index.js";
 export * from "./webhook/index.js";

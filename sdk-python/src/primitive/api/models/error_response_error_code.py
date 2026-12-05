@@ -3,6 +3,8 @@ from enum import StrEnum
 class ErrorResponseErrorCode(StrEnum):
     ACCESS_DENIED = "access_denied"
     ACCESS_MODE_UNAVAILABLE = "access_mode_unavailable"
+    ACCESS_REASON_REQUIRED = "access_reason_required"
+    ACTIVITY_HEADER_INVALID = "activity_header_invalid"
     ADDRESS_NOTE_CONFLICT = "address_note_conflict"
     ADDRESS_NOT_CONTROLLED = "address_not_controlled"
     ADDRESS_TAKEN = "address_taken"

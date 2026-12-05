@@ -51,7 +51,7 @@ export const COMMAND_RENAMES: Readonly<Record<string, string>> = {
   "account:leave-organization": "roles-and-members:leave",
   "account:show": "account:get",
   "account:update-account": "account:update",
-  "activity:list-activity-objects": "activity:list",
+  "activity:list-activity-objects": "activity:objects",
   "address-notes:delete-address-note": "address-notes:delete",
   "address-notes:get-address-note": "address-notes:get",
   "address-notes:get-public-address-note": "address-notes:get-public",

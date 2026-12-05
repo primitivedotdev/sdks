@@ -121,6 +121,10 @@ type CreateAgentConnectionRes interface {
 	createAgentConnectionRes()
 }
 
+type CreateEmailActivityRes interface {
+	createEmailActivityRes()
+}
+
 type CreateEmailRuleObjectionRes interface {
 	createEmailRuleObjectionRes()
 }
@@ -171,6 +175,10 @@ type CreateRoleRes interface {
 
 type CreateRouteRes interface {
 	createRouteRes()
+}
+
+type CreateThreadActivityRes interface {
+	createThreadActivityRes()
 }
 
 type CreateWakeAuthorizationRes interface {
@@ -593,6 +601,10 @@ type GetThreadRes interface {
 	getThreadRes()
 }
 
+type GetThreadTimelineRes interface {
+	getThreadTimelineRes()
+}
+
 type GetWakeScheduleRes interface {
 	getWakeScheduleRes()
 }
@@ -801,6 +813,10 @@ type ListKeysRes interface {
 	listKeysRes()
 }
 
+type ListMailActivityActorsRes interface {
+	listMailActivityActorsRes()
+}
+
 type ListMailRoutingRes interface {
 	listMailRoutingRes()
 }
@@ -827,6 +843,10 @@ type ListMyGrantsRes interface {
 
 type ListOAuthGrantsRes interface {
 	listOAuthGrantsRes()
+}
+
+type ListOrgMailActivityRes interface {
+	listOrgMailActivityRes()
 }
 
 type ListOrgSecretsRes interface {
@@ -1315,6 +1335,10 @@ type UpdateRouteRes interface {
 
 type UpdateSearchSettingsRes interface {
 	updateSearchSettingsRes()
+}
+
+type UpdateThreadActivityRes interface {
+	updateThreadActivityRes()
 }
 
 type UpdateWakeAuthorizationRes interface {
