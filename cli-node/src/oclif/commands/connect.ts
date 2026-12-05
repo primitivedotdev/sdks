@@ -137,6 +137,7 @@ export default class ConnectCommand extends Command {
             JSON.stringify({
               status: "reused",
               pass: meta,
+              skill_command: "primitive skill",
               revoke_command: revokeCommand,
             }),
           );
@@ -148,6 +149,9 @@ export default class ConnectCommand extends Command {
         if (meta.slice_summary) this.log(`Scope: ${meta.slice_summary}`);
         if (meta.manage_url)
           this.log(`Manage / extend / promote: ${meta.manage_url}`);
+        this.log(
+          "Live scoped skill: `primitive skill` (or `primitive skill install`)",
+        );
         this.log(
           `This pass expires automatically. Only run \`${revokeCommand}\` if explicitly asked to revoke access early.`,
         );
@@ -190,6 +194,7 @@ export default class ConnectCommand extends Command {
             pass: meta,
             preview: claimed.preview,
             guide: claimed.guide,
+            skill_command: "primitive skill",
             revoke_command: revokeCommand,
           }),
         );
@@ -202,6 +207,9 @@ export default class ConnectCommand extends Command {
       if (meta.slice_summary) this.log(`Scope: ${meta.slice_summary}`);
       if (meta.manage_url)
         this.log(`Manage / extend / promote: ${meta.manage_url}`);
+      this.log(
+        "Live scoped skill: `primitive skill` (or `primitive skill install`)",
+      );
       if (typeof claimed.guide === "string" && claimed.guide.trim()) {
         this.log("");
         this.log(claimed.guide.trim());

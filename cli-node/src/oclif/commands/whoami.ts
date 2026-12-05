@@ -446,6 +446,7 @@ class WhoamiCommand extends Command {
                 auth_method: "agent_pass",
                 pass,
                 grant,
+                skill_command: "primitive skill",
                 revoke_command: revokeCommand,
               },
               null,
@@ -464,6 +465,7 @@ class WhoamiCommand extends Command {
           lines.push(`Manage / extend / promote: ${pass.manage_url}`);
         }
         if (perms.length > 0) lines.push(`Permissions: ${perms.join(", ")}`);
+        lines.push("Live scoped skill: `primitive skill`");
         lines.push(`Disconnect and revoke: ${revokeCommand}`);
         this.log(lines.join("\n"));
         return;
