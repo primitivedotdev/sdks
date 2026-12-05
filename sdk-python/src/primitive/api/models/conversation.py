@@ -13,6 +13,7 @@ from uuid import UUID
 
 if TYPE_CHECKING:
   from ..models.conversation_message import ConversationMessage
+  from ..models.thread_activity import ThreadActivity
 
 
 
@@ -53,6 +54,10 @@ class Conversation:
                 newer-timestamped message. Present on a full read and a window
                 read of a threaded conversation; null when no message in the
                 thread is visible; absent on a `since` delta.
+            activities (list[ThreadActivity] | None | Unset): Present when `include_activity=true`: recent agent-reported
+                work
+                activities on this thread visible to the caller (null below content
+                depth).
      """
 
     thread_id: None | UUID
@@ -62,6 +67,7 @@ class Conversation:
     subject: None | str | Unset = UNSET
     cursor: str | Unset = UNSET
     latest_message_id: None | Unset | UUID = UNSET
+    activities: list[ThreadActivity] | None | Unset = UNSET
     additional_properties: dict[str, Any] = _attrs_field(init=False, factory=dict)
 
 
@@ -70,6 +76,7 @@ class Conversation:
 
     def to_dict(self) -> dict[str, Any]:
         from ..models.conversation_message import ConversationMessage # noqa: PLC0415
+        from ..models.thread_activity import ThreadActivity # noqa: PLC0415
         thread_id: None | str
         if isinstance(self.thread_id, UUID):
             thread_id = str(self.thread_id)
@@ -103,6 +110,19 @@ class Conversation:
         else:
             latest_message_id = self.latest_message_id
 
+        activities: list[dict[str, Any]] | None | Unset
+        if isinstance(self.activities, Unset):
+            activities = UNSET
+        elif isinstance(self.activities, list):
+            activities = []
+            for activities_type_0_item_data in self.activities:
+                activities_type_0_item = activities_type_0_item_data.to_dict()
+                activities.append(activities_type_0_item)
+
+
+        else:
+            activities = self.activities
+
 
         field_dict: dict[str, Any] = {}
         field_dict.update(self.additional_properties)
@@ -118,6 +138,8 @@ class Conversation:
             field_dict["cursor"] = cursor
         if latest_message_id is not UNSET:
             field_dict["latest_message_id"] = latest_message_id
+        if activities is not UNSET:
+            field_dict["activities"] = activities
 
         return field_dict
 
@@ -126,6 +148,7 @@ class Conversation:
     @classmethod
     def from_dict(cls: type[T], src_dict: Mapping[str, Any]) -> T:
         from ..models.conversation_message import ConversationMessage # noqa: PLC0415
+        from ..models.thread_activity import ThreadActivity # noqa: PLC0415
         d = dict(src_dict)
         def _parse_thread_id(data: object) -> None | UUID:
             if data is None:
@@ -191,6 +214,31 @@ class Conversation:
         latest_message_id = _parse_latest_message_id(d.pop("latest_message_id", UNSET))
 
 
+        def _parse_activities(data: object) -> list[ThreadActivity] | None | Unset:
+            if data is None:
+                return data
+            if isinstance(data, Unset):
+                return data
+            try:
+                if not isinstance(data, list):
+                    raise TypeError()
+                activities_type_0 = []
+                _activities_type_0 = data
+                for activities_type_0_item_data in (_activities_type_0):
+                    activities_type_0_item = ThreadActivity.from_dict(activities_type_0_item_data)
+
+
+
+                    activities_type_0.append(activities_type_0_item)
+
+                return activities_type_0
+            except (TypeError, ValueError, AttributeError, KeyError):
+                pass
+            return cast(list[ThreadActivity] | None | Unset, data)
+
+        activities = _parse_activities(d.pop("activities", UNSET))
+
+
         conversation = cls(
             thread_id=thread_id,
             message_count=message_count,
@@ -199,6 +247,7 @@ class Conversation:
             subject=subject,
             cursor=cursor,
             latest_message_id=latest_message_id,
+            activities=activities,
         )
 
 

@@ -1,5 +1,11 @@
 import { type Command, Errors, Flags } from "@oclif/core";
 import { getEmail } from "@primitivedotdev/api-core";
+import {
+  assertUuid,
+  callActivityApi,
+  formatTimelineItemLine,
+  type TimelineItem,
+} from "../activity-api.js";
 import { createAuthenticatedCliApiClient } from "../api-client.js";
 import {
   extractErrorCode,
@@ -77,6 +83,40 @@ export async function clearPendingAfterRead(
 const NO_SIGNAL_DESCRIPTION =
   "Do not report working to the sender, and stop a working report an earlier read of this email started; nothing is sent. Only a --context read reports working; on any other read this flag just stops the earlier report. By default, reading mail from the verified owner or a same-organization member (not another agent) that a receiver surfaced to this session reports working in the background until you answer (also disabled by PRIMITIVE_NO_AUTO_SIGNALS=1).";
 
+const WITH_ACTIVITY_DESCRIPTION =
+  "Also fetch recent verified mail actions and shared agent work logs for this email's thread (requires mail.activity:read).";
+
+async function fetchEmailThreadActivity(
+  command: Command,
+  threadId: string | null | undefined,
+  flags: { "api-key"?: string; "api-base-url"?: string },
+  authenticated?: Awaited<ReturnType<typeof createAuthenticatedCliApiClient>>,
+): Promise<TimelineItem[]> {
+  if (!threadId) return [];
+  const validThreadId = assertUuid(threadId, "thread_id");
+  const res = await callActivityApi<{
+    thread_id: string;
+    items: TimelineItem[];
+    next_cursor: string | null;
+  }>({
+    configDir: command.config.configDir,
+    apiKey: flags["api-key"],
+    apiBaseUrl: flags["api-base-url"],
+    authenticated,
+    method: "GET",
+    path: `/threads/${validThreadId}/timeline`,
+    query: { source: "all", limit: 20 },
+  });
+  return res.data.items;
+}
+
+function renderThreadActivitySection(items: readonly TimelineItem[]): string {
+  if (items.length === 0) {
+    return "\nThread Activity:\n  (none recorded yet)";
+  }
+  return `\nThread Activity:\n${items.map((item) => `  ${formatTimelineItemLine(item)}`).join("\n")}`;
+}
+
 /**
  * The line a brief ends with once it has started reporting working: the
  * agent only knows whether it will act after reading, so the way out has to
@@ -108,6 +148,7 @@ export function workingStopLine(command: string): string {
 type BriefFlags = {
   id: string;
   "no-signal"?: boolean;
+  "with-activity"?: boolean;
   json?: boolean;
   time?: boolean;
   "api-key"?: string;
@@ -125,12 +166,12 @@ async function runBrief(command: Command, flags: BriefFlags): Promise<void> {
         { emailIds: [flags.id] },
         "not_acting",
       );
-    const { apiClient, auth, baseUrlOverridden } =
-      await createAuthenticatedCliApiClient({
-        configDir: command.config.configDir,
-        apiKey: flags["api-key"],
-        apiBaseUrl: flags["api-base-url"],
-      });
+    const authenticated = await createAuthenticatedCliApiClient({
+      configDir: command.config.configDir,
+      apiKey: flags["api-key"],
+      apiBaseUrl: flags["api-base-url"],
+    });
+    const { apiClient, auth, baseUrlOverridden } = authenticated;
     const result = await getEmail({
       client: apiClient.client,
       path: { id: flags.id },
@@ -164,6 +205,14 @@ async function runBrief(command: Command, flags: BriefFlags): Promise<void> {
       isOwnSignal: (sentId) => isSentSignal(command.config.configDir, sentId),
       signal: AbortSignal.timeout(30_000),
     });
+    const activity = flags["with-activity"]
+      ? await fetchEmailThreadActivity(
+          command,
+          detail.thread_id,
+          flags,
+          authenticated,
+        )
+      : undefined;
     // Detached and silent, so stdout stays one document and stderr empty.
     // Recheck the sender here: a claim saved before agent senders stopped
     // qualifying must not start Working toward another agent.
@@ -189,11 +238,15 @@ async function runBrief(command: Command, flags: BriefFlags): Promise<void> {
     command.log(
       flags.json
         ? JSON.stringify(
-            stop ? { ...brief, working_signal: { stop_command: stop } } : brief,
+            {
+              ...brief,
+              ...(stop ? { working_signal: { stop_command: stop } } : {}),
+              ...(activity !== undefined ? { activity } : {}),
+            },
             null,
             2,
           )
-        : `${renderEmailBrief(brief)}${stop ? `\n${workingStopLine(stop)}` : ""}`,
+        : `${renderEmailBrief(brief)}${activity !== undefined ? renderThreadActivitySection(activity) : ""}${stop ? `\n${workingStopLine(stop)}` : ""}`,
     );
     await clearPendingAfterRead(command.config.configDir, detail.id, detail);
   });
@@ -213,12 +266,12 @@ async function runCompact(
   flags: CompactFlags,
 ): Promise<void> {
   await runWithTiming(flags.time === true, async () => {
-    const { apiClient, auth, baseUrlOverridden } =
-      await createAuthenticatedCliApiClient({
-        configDir: command.config.configDir,
-        apiKey: flags["api-key"],
-        apiBaseUrl: flags["api-base-url"],
-      });
+    const authenticated = await createAuthenticatedCliApiClient({
+      configDir: command.config.configDir,
+      apiKey: flags["api-key"],
+      apiBaseUrl: flags["api-base-url"],
+    });
+    const { apiClient, auth, baseUrlOverridden } = authenticated;
     const fail = async (error: unknown): Promise<void> => {
       const payload = extractErrorPayload(error);
       writeErrorWithHints(payload);
@@ -240,7 +293,23 @@ async function runCompact(
       ...(flags.links !== undefined ? { links: flags.links } : {}),
     });
     if (readable.kind === "ok") {
-      command.log(JSON.stringify(readable.data, null, 2));
+      const activity = flags["with-activity"]
+        ? await fetchEmailThreadActivity(
+            command,
+            readable.data.thread_id,
+            flags,
+            authenticated,
+          )
+        : undefined;
+      command.log(
+        JSON.stringify(
+          activity !== undefined
+            ? { ...readable.data, activity }
+            : readable.data,
+          null,
+          2,
+        ),
+      );
       await clearPendingAfterRead(
         command.config.configDir,
         readable.data.id,
@@ -263,8 +332,24 @@ async function runCompact(
       await fail(result.error);
       return;
     }
+    const activity = flags["with-activity"]
+      ? await fetchEmailThreadActivity(
+          command,
+          detail.thread_id,
+          flags,
+          authenticated,
+        )
+      : undefined;
     process.stderr.write(ROUTE_MISSING_NOTICE);
-    command.log(JSON.stringify(buildEmailCompact(detail), null, 2));
+    command.log(
+      JSON.stringify(
+        activity !== undefined
+          ? { ...buildEmailCompact(detail), activity }
+          : buildEmailCompact(detail),
+        null,
+        2,
+      ),
+    );
     await clearPendingAfterRead(command.config.configDir, detail.id, detail);
   });
 }
@@ -307,6 +392,9 @@ export function createEmailsGetCommand(base: typeof Command): typeof Command {
       }),
       "no-signal": Flags.boolean({
         description: NO_SIGNAL_DESCRIPTION,
+      }),
+      "with-activity": Flags.boolean({
+        description: WITH_ACTIVITY_DESCRIPTION,
       }),
     } as never;
 
@@ -375,8 +463,52 @@ export function createEmailsGetCommand(base: typeof Command): typeof Command {
         await runCompact(this, parsed);
         return;
       }
+      if (parsed["with-activity"]) {
+        await runWithTiming(parsed.time === true, async () => {
+          const authenticated = await createAuthenticatedCliApiClient({
+            configDir: this.config.configDir,
+            apiKey: parsed["api-key"],
+            apiBaseUrl: parsed["api-base-url"],
+          });
+          const { apiClient, auth, baseUrlOverridden } = authenticated;
+          const result = await getEmail({
+            client: apiClient.client,
+            path: { id: parsed.id },
+            responseStyle: "fields",
+          });
+          const detail = result.data?.data;
+          if (result.error || !detail) {
+            const payload = extractErrorPayload(result.error);
+            writeErrorWithHints(payload);
+            surfaceUnauthorizedHint({
+              auth,
+              baseUrlOverridden,
+              configDir: this.config.configDir,
+              payload,
+            });
+            if (extractErrorCode(payload) === "not_found")
+              await explainPendingMailNotFound(
+                this.config.configDir,
+                parsed.id,
+              );
+            process.exitCode = 1;
+            return;
+          }
+          const activity = await fetchEmailThreadActivity(
+            this,
+            detail.thread_id,
+            parsed,
+            authenticated,
+          );
+          this.log(JSON.stringify({ ...detail, activity }, null, 2));
+          await clearPendingAfterRead(this.config.configDir, detail.id, detail);
+        });
+        return;
+      }
       // The generated read parses its own flags, which do not include this one.
-      this.argv = this.argv.filter((arg) => arg !== "--no-signal");
+      this.argv = this.argv.filter(
+        (arg) => arg !== "--no-signal" && arg !== "--with-activity",
+      );
       const before = process.exitCode;
       await (base.prototype as Command).run.call(this);
       if (process.exitCode === before || process.exitCode === 0)

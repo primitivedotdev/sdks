@@ -2,6 +2,8 @@ from enum import StrEnum
 
 class ErrorResponseErrorCode(StrEnum):
     ACCESS_DENIED = "access_denied"
+    ACCESS_REASON_REQUIRED = "access_reason_required"
+    ACTIVITY_HEADER_INVALID = "activity_header_invalid"
     ADDRESS_IN_USE = "address_in_use"
     ADDRESS_NOTE_CONFLICT = "address_note_conflict"
     ADDRESS_NOT_CONTROLLED = "address_not_controlled"
@@ -95,6 +97,7 @@ class ErrorResponseErrorCode(StrEnum):
     FUNCTION_GITHUB_LINKED = "function_github_linked"
     FUNCTION_NOT_DEPLOYED = "function_not_deployed"
     FUNCTION_SCOPE_FORBIDDEN = "function_scope_forbidden"
+    GRANT_FORBIDDEN = "grant_forbidden"
     HANDLE_IN_COOLDOWN = "handle_in_cooldown"
     HANDLE_RESERVED = "handle_reserved"
     HANDLE_TAKEN = "handle_taken"

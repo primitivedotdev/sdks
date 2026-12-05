@@ -286,6 +286,12 @@ tags:
       permission to perform tasks, use tools, or read private information.
   - name: Contacts
     description: Organization contacts and per-address agent preferences.
+  - name: Activity
+    description: |
+      Verified Primitive mail activity events and agent-reported thread work
+      logs. Use these endpoints to inspect what agents, keys, functions, apps,
+      or members did on scoped threads and to record structured work outcomes
+      and handoffs.
 paths:
   /cli/login/start:
     post:
@@ -3426,6 +3432,18 @@ paths:
             older writes are still committing), so upsert messages by
             `id`. Deleted messages are not reported; a periodic
             `since=start` read (or a read without `since`) reconciles.
+        - name: include_activity
+          in: query
+          required: false
+          schema:
+            type: string
+            enum:
+              - "true"
+              - "false"
+          description: |
+            When `"true"`, includes recent agent-reported thread activities
+            alongside the conversation messages so agents can inspect prior
+            work in one round trip. Requires `mail.activity:read`.
       responses:
         "200":
           description: Conversation
@@ -7474,6 +7492,591 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "404":
           $ref: "#/components/responses/NotFound"
+  /threads/{id}/activities:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        description: Thread UUID.
+        schema:
+          type: string
+          format: uuid
+    post:
+      operationId: createThreadActivity
+      summary: Record or upsert an agent work activity on a thread
+      description: |
+        Records an agent-reported note, external action outcome (such as
+        uploading an invoice to Brex or creating a CRM record), or human
+        handoff on a thread. Supplying `idempotency_key` (or an
+        `Idempotency-Key` header) upserts the calling actor's existing
+        activity on that thread in place, advancing `revision` and appending
+        to `status_history`. Requires `mail.activity:write` and mail scope
+        covering the thread.
+      tags:
+        - Activity
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          required: false
+          description: Optional idempotency key for safe retries and in-place upserts (1 to 255 printable ASCII characters).
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 255
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateThreadActivityInput"
+      responses:
+        "200":
+          description: Existing thread activity updated via idempotency_key upsert
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/SuccessEnvelope"
+                  - type: object
+                    required:
+                      - data
+                    properties:
+                      data:
+                        $ref: "#/components/schemas/CreateThreadActivityResult"
+        "201":
+          description: Thread activity created
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/SuccessEnvelope"
+                  - type: object
+                    required:
+                      - data
+                    properties:
+                      data:
+                        $ref: "#/components/schemas/CreateThreadActivityResult"
+        "400":
+          $ref: "#/components/responses/ValidationError"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+  /emails/{id}/activities:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        description: Inbound email UUID.
+        schema:
+          type: string
+          format: uuid
+    post:
+      operationId: createEmailActivity
+      summary: Record or upsert an agent work activity anchored to an inbound email
+      description: |
+        Convenience alias for `POST /v1/threads/{id}/activities` that resolves
+        the thread from an inbound email id and anchors the activity to both
+        the thread and that email. Requires `mail.activity:write` and mail
+        scope covering the email.
+      tags:
+        - Activity
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          required: false
+          description: Optional idempotency key for safe retries and in-place upserts (1 to 255 printable ASCII characters).
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 255
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateEmailActivityInput"
+      responses:
+        "200":
+          description: Existing email-anchored thread activity updated via idempotency_key upsert
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/SuccessEnvelope"
+                  - type: object
+                    required:
+                      - data
+                    properties:
+                      data:
+                        $ref: "#/components/schemas/CreateThreadActivityResult"
+        "201":
+          description: Thread activity created
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/SuccessEnvelope"
+                  - type: object
+                    required:
+                      - data
+                    properties:
+                      data:
+                        $ref: "#/components/schemas/CreateThreadActivityResult"
+        "400":
+          $ref: "#/components/responses/ValidationError"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+  /threads/{id}/activities/{activity_id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        description: Thread UUID.
+        schema:
+          type: string
+          format: uuid
+      - name: activity_id
+        in: path
+        required: true
+        description: Thread activity UUID.
+        schema:
+          type: string
+          format: uuid
+    patch:
+      operationId: updateThreadActivity
+      summary: Update an existing thread activity
+      description: |
+        Updates the status, summary, detail, external_ref, data, run_id,
+        trace_url, or visibility of a thread activity. The creating actor may
+        update any field; an organization member with `mail.activity:write`
+        covering the thread may resolve a `needs_review` or `handoff` activity.
+      tags:
+        - Activity
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateThreadActivityInput"
+      responses:
+        "200":
+          description: Updated thread activity
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/SuccessEnvelope"
+                  - type: object
+                    required:
+                      - data
+                    properties:
+                      data:
+                        $ref: "#/components/schemas/UpdateThreadActivityResult"
+        "400":
+          $ref: "#/components/responses/ValidationError"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+  /threads/{id}/timeline:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        description: Thread UUID.
+        schema:
+          type: string
+          format: uuid
+    get:
+      operationId: getThreadTimeline
+      summary: Read the unified timeline of verified mail actions and agent work on a thread
+      description: |
+        Returns a cursor-paginated timeline for a thread combining
+        system-verified Primitive actions (`source: "primitive"`, such as
+        `email.read`, `email.replied`, `email.sent`, `email.attachment_read`,
+        along with any `X-Primitive-Reason` and `X-Primitive-Run-Id` headers)
+        and agent-reported work records (`source: "agent"`). Strictly filtered
+        by the caller's mail scope; `actor_only` activities are hidden from
+        other callers unless `include_private=true` is passed with
+        `activity:read`.
+      tags:
+        - Activity
+      parameters:
+        - name: source
+          in: query
+          required: false
+          description: "Filter timeline entries by source: all (default), primitive, or agent."
+          schema:
+            $ref: "#/components/schemas/TimelineSource"
+        - name: kind
+          in: query
+          required: false
+          description: "For agent activities: action, note, or handoff."
+          schema:
+            $ref: "#/components/schemas/ThreadActivityKind"
+        - name: status
+          in: query
+          required: false
+          description: "For agent activities: comma-separated statuses from started, succeeded, failed, skipped, needs_review."
+          schema:
+            type: string
+            maxLength: 128
+        - name: attention
+          in: query
+          required: false
+          description: When `"true"`, limits to agent activities with status `failed` or `needs_review`.
+          schema:
+            type: string
+            enum:
+              - "true"
+              - "false"
+        - name: action
+          in: query
+          required: false
+          description: Exact action name filter (for example `brex.upload_invoice` or `email.read`).
+          schema:
+            type: string
+            maxLength: 128
+        - name: actor_ownership
+          in: query
+          required: false
+          description: "Filter by actor ownership class: human, personal_agent, org_key, function, app, or system."
+          schema:
+            $ref: "#/components/schemas/ActivityActorOwnership"
+        - name: actor_id
+          in: query
+          required: false
+          description: Filter to events or activities recorded by a specific actor UUID.
+          schema:
+            type: string
+            format: uuid
+        - name: run_id
+          in: query
+          required: false
+          description: Filter to events or activities carrying this run_id.
+          schema:
+            type: string
+            maxLength: 128
+        - name: include_private
+          in: query
+          required: false
+          description: When `"true"`, includes `actor_only` activities written by other actors if the caller holds `activity:read`.
+          schema:
+            type: string
+            enum:
+              - "true"
+              - "false"
+        - name: order
+          in: query
+          required: false
+          description: "Sort order by occurred_at: desc (default, newest first) or asc (chronological)."
+          schema:
+            type: string
+            enum:
+              - desc
+              - asc
+        - name: limit
+          in: query
+          required: false
+          description: Items per page, from 1 to 200; defaults to 50.
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 200
+            default: 50
+        - name: cursor
+          in: query
+          required: false
+          description: "`next_cursor` from the previous page."
+          schema:
+            type: string
+            maxLength: 256
+      responses:
+        "200":
+          description: Thread activity timeline
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/SuccessEnvelope"
+                  - type: object
+                    required:
+                      - data
+                    properties:
+                      data:
+                        $ref: "#/components/schemas/ThreadTimelineResult"
+        "400":
+          $ref: "#/components/responses/ValidationError"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+  /activity/mail:
+    get:
+      operationId: listOrgMailActivity
+      summary: Search verified mail actions and agent work across the organization
+      description: |
+        Returns a cursor-paginated feed (JSON by default, or CSV when
+        `format=csv`) of verified Primitive mail actions and agent-reported
+        thread activities across all threads within the caller's mail scope.
+        Filter by actor, human owner of a key or personal agent, OAuth client,
+        action, status, run_id, or time window.
+      tags:
+        - Activity
+      parameters:
+        - name: source
+          in: query
+          required: false
+          description: "Filter by source: all (default), primitive, or agent."
+          schema:
+            $ref: "#/components/schemas/TimelineSource"
+        - name: thread_id
+          in: query
+          required: false
+          description: Limit to a single thread UUID.
+          schema:
+            type: string
+            format: uuid
+        - name: email_id
+          in: query
+          required: false
+          description: Limit to entries anchored to an inbound email UUID.
+          schema:
+            type: string
+            format: uuid
+        - name: sent_email_id
+          in: query
+          required: false
+          description: Limit to entries anchored to an outbound sent email UUID.
+          schema:
+            type: string
+            format: uuid
+        - name: kind
+          in: query
+          required: false
+          description: "For agent activities: action, note, or handoff."
+          schema:
+            $ref: "#/components/schemas/ThreadActivityKind"
+        - name: status
+          in: query
+          required: false
+          description: "For agent activities: comma-separated statuses from started, succeeded, failed, skipped, needs_review."
+          schema:
+            type: string
+            maxLength: 128
+        - name: attention
+          in: query
+          required: false
+          description: When `"true"`, limits to agent activities with status `failed` or `needs_review`.
+          schema:
+            type: string
+            enum:
+              - "true"
+              - "false"
+        - name: action
+          in: query
+          required: false
+          description: Exact action name filter.
+          schema:
+            type: string
+            maxLength: 128
+        - name: actor_kind
+          in: query
+          required: false
+          description: Filter by actor kind (member, org_key, connected_key, function_key, oauth, agent_delegate).
+          schema:
+            type: string
+            maxLength: 32
+        - name: actor_ownership
+          in: query
+          required: false
+          description: "Filter by actor ownership class: human, personal_agent, org_key, function, app, or system."
+          schema:
+            $ref: "#/components/schemas/ActivityActorOwnership"
+        - name: actor_id
+          in: query
+          required: false
+          description: Filter by specific actor UUID.
+          schema:
+            type: string
+            format: uuid
+        - name: owner_user_id
+          in: query
+          required: false
+          description: Filter to actions taken by a human member or by API keys, OAuth grants, and personal agents owned by that member.
+          schema:
+            type: string
+            format: uuid
+        - name: oauth_client_id
+          in: query
+          required: false
+          description: Filter to actions taken through a specific OAuth client id.
+          schema:
+            type: string
+            maxLength: 128
+        - name: run_id
+          in: query
+          required: false
+          description: Filter to entries sharing a run_id.
+          schema:
+            type: string
+            maxLength: 128
+        - name: include_private
+          in: query
+          required: false
+          description: When `"true"`, includes `actor_only` activities from other actors if the caller holds `activity:read`.
+          schema:
+            type: string
+            enum:
+              - "true"
+              - "false"
+        - name: since
+          in: query
+          required: false
+          description: Include entries at or after this ISO 8601 timestamp.
+          schema:
+            type: string
+            format: date-time
+        - name: until
+          in: query
+          required: false
+          description: Include entries at or before this ISO 8601 timestamp.
+          schema:
+            type: string
+            format: date-time
+        - name: format
+          in: query
+          required: false
+          description: "Response format: json (default) or csv."
+          schema:
+            type: string
+            enum:
+              - json
+              - csv
+        - name: limit
+          in: query
+          required: false
+          description: Items per page, from 1 to 200; defaults to 50.
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 200
+            default: 50
+        - name: cursor
+          in: query
+          required: false
+          description: "`next_cursor` from the previous page."
+          schema:
+            type: string
+            maxLength: 256
+      responses:
+        "200":
+          description: Organization mail activity feed
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/SuccessEnvelope"
+                  - type: object
+                    required:
+                      - data
+                    properties:
+                      data:
+                        $ref: "#/components/schemas/OrgMailActivityResult"
+        "400":
+          $ref: "#/components/responses/ValidationError"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+  /activity/mail/actors:
+    get:
+      operationId: listMailActivityActors
+      summary: List deployed agents, keys, functions, and apps with mail activity rollups
+      description: |
+        Returns per-actor rollups (threads touched, verified mail actions, and
+        agent work outcomes by status) for every agent, API key, Function,
+        connected app, or member that touched mail within the caller's mail
+        scope. Requires `mail.activity:read`.
+      tags:
+        - Activity
+      parameters:
+        - name: actor_ownership
+          in: query
+          required: false
+          description: "Filter by actor ownership class: human, personal_agent, org_key, function, app, or system."
+          schema:
+            $ref: "#/components/schemas/ActivityActorOwnership"
+        - name: owner_user_id
+          in: query
+          required: false
+          description: Filter to actors owned by a specific organization member UUID.
+          schema:
+            type: string
+            format: uuid
+        - name: include_private
+          in: query
+          required: false
+          description: When `"true"`, includes `actor_only` activities from other actors if the caller holds `activity:read`.
+          schema:
+            type: string
+            enum:
+              - "true"
+              - "false"
+        - name: since
+          in: query
+          required: false
+          description: Include activity at or after this ISO 8601 timestamp.
+          schema:
+            type: string
+            format: date-time
+        - name: until
+          in: query
+          required: false
+          description: Include activity at or before this ISO 8601 timestamp.
+          schema:
+            type: string
+            format: date-time
+        - name: limit
+          in: query
+          required: false
+          description: Maximum actors to return, from 1 to 100; defaults to 50.
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 50
+      responses:
+        "200":
+          description: Per-actor mail activity rollups
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/SuccessEnvelope"
+                  - type: object
+                    required:
+                      - data
+                    properties:
+                      data:
+                        $ref: "#/components/schemas/MailActivityActorsResult"
+        "400":
+          $ref: "#/components/responses/ValidationError"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
   /functions:
     get:
       operationId: listFunctions
@@ -13903,6 +14506,9 @@ components:
                 - upstream_error
                 - usage_limit_exceeded
                 - vendor_unavailable
+                - grant_forbidden
+                - access_reason_required
+                - activity_header_invalid
             message:
               type: string
             details:
@@ -17252,6 +17858,16 @@ components:
             newer-timestamped message. Present on a full read and a window
             read of a threaded conversation; null when no message in the
             thread is visible; absent on a `since` delta.
+        activities:
+          oneOf:
+            - type: array
+              items:
+                $ref: "#/components/schemas/ThreadActivity"
+            - type: "null"
+          description: |
+            Present when `include_activity=true`: recent agent-reported work
+            activities on this thread visible to the caller (null below content
+            depth).
       required:
         - thread_id
         - message_count
@@ -22623,3 +23239,617 @@ components:
         - key_id
         - member_address
         - member_address_suggestion
+    ActivityActorOwnership:
+      type: string
+      enum:
+        - human
+        - personal_agent
+        - org_key
+        - function
+        - app
+        - system
+      description: Ownership classification for an actor that read, acted on, or annotated mail.
+    ThreadActivityKind:
+      type: string
+      enum:
+        - action
+        - note
+        - handoff
+      description: Category of an agent-reported thread activity.
+    ThreadActivityStatus:
+      type: string
+      enum:
+        - started
+        - succeeded
+        - failed
+        - skipped
+        - needs_review
+      description: Outcome status of an agent-reported thread activity.
+    ThreadActivityVisibility:
+      type: string
+      enum:
+        - thread
+        - actor_only
+      description: Visibility of a thread activity (`thread` is shared with scoped readers; `actor_only` is private to the creating actor unless an auditor passes `include_private=true`).
+    MailActivityAction:
+      type: string
+      enum:
+        - email.read
+        - email.readable_read
+        - email.conversation_read
+        - email.raw_read
+        - email.attachment_read
+        - email.replied
+        - email.sent
+        - email.signaled
+        - email.deleted
+        - email.content_discarded
+      description: System-verified mail action recorded automatically by Primitive.
+    TimelineSource:
+      type: string
+      enum:
+        - all
+        - primitive
+        - agent
+      description: Filter for timeline entry origin.
+    ActivityExternalRef:
+      type: object
+      additionalProperties: false
+      required:
+        - system
+      properties:
+        system:
+          type: string
+          minLength: 1
+          maxLength: 64
+          description: External system identifier (for example `brex`, `salesforce`, or `linear`).
+        id:
+          type: string
+          minLength: 1
+          maxLength: 255
+          description: External record identifier.
+        url:
+          type: string
+          format: uri
+          maxLength: 2048
+          description: HTTP(S) link to the external record.
+        label:
+          type: string
+          minLength: 1
+          maxLength: 200
+          description: Human-readable display label for the external record.
+    ActivityActor:
+      type: object
+      additionalProperties: false
+      required:
+        - kind
+        - id
+        - label
+        - ownership
+        - owner_user_id
+        - owner_label
+        - agent_connection_id
+        - oauth_client_id
+      properties:
+        kind:
+          type: string
+        id:
+          type:
+            - string
+            - "null"
+          format: uuid
+        label:
+          type:
+            - string
+            - "null"
+        ownership:
+          $ref: "#/components/schemas/ActivityActorOwnership"
+        owner_user_id:
+          type:
+            - string
+            - "null"
+          format: uuid
+        owner_label:
+          type:
+            - string
+            - "null"
+        agent_connection_id:
+          type:
+            - string
+            - "null"
+          format: uuid
+        oauth_client_id:
+          type:
+            - string
+            - "null"
+    ActivityStatusHistoryEntry:
+      type: object
+      additionalProperties: false
+      required:
+        - status
+        - summary
+        - changed_at
+        - actor_kind
+        - actor_id
+        - actor_label
+      properties:
+        status:
+          $ref: "#/components/schemas/ThreadActivityStatus"
+        summary:
+          type: string
+        changed_at:
+          type: string
+          format: date-time
+        actor_kind:
+          type: string
+        actor_id:
+          type:
+            - string
+            - "null"
+          format: uuid
+        actor_label:
+          type:
+            - string
+            - "null"
+    ThreadActivityUpdatedBy:
+      type: object
+      additionalProperties: false
+      required:
+        - kind
+        - id
+        - label
+      properties:
+        kind:
+          type: string
+        id:
+          type:
+            - string
+            - "null"
+          format: uuid
+        label:
+          type:
+            - string
+            - "null"
+    ThreadActivity:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - source
+        - thread_id
+        - email_id
+        - sent_email_id
+        - actor
+        - kind
+        - action
+        - status
+        - summary
+        - detail
+        - external_ref
+        - data
+        - run_id
+        - trace_url
+        - idempotency_key
+        - visibility
+        - revision
+        - status_history
+        - started_at
+        - completed_at
+        - updated_by
+        - created_at
+        - updated_at
+        - occurred_at
+      properties:
+        id:
+          type: string
+          format: uuid
+        source:
+          type: string
+          enum:
+            - agent
+        thread_id:
+          type: string
+          format: uuid
+        email_id:
+          type:
+            - string
+            - "null"
+          format: uuid
+        sent_email_id:
+          type:
+            - string
+            - "null"
+          format: uuid
+        actor:
+          $ref: "#/components/schemas/ActivityActor"
+        kind:
+          $ref: "#/components/schemas/ThreadActivityKind"
+        action:
+          type: string
+        status:
+          $ref: "#/components/schemas/ThreadActivityStatus"
+        summary:
+          type: string
+        detail:
+          type:
+            - string
+            - "null"
+        external_ref:
+          oneOf:
+            - $ref: "#/components/schemas/ActivityExternalRef"
+            - type: "null"
+        data:
+          type: object
+          additionalProperties: true
+        run_id:
+          type:
+            - string
+            - "null"
+        trace_url:
+          type:
+            - string
+            - "null"
+        idempotency_key:
+          type:
+            - string
+            - "null"
+        visibility:
+          $ref: "#/components/schemas/ThreadActivityVisibility"
+        revision:
+          type: integer
+          minimum: 1
+        status_history:
+          type: array
+          items:
+            $ref: "#/components/schemas/ActivityStatusHistoryEntry"
+        started_at:
+          type: string
+          format: date-time
+        completed_at:
+          type:
+            - string
+            - "null"
+          format: date-time
+        updated_by:
+          oneOf:
+            - $ref: "#/components/schemas/ThreadActivityUpdatedBy"
+            - type: "null"
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+        occurred_at:
+          type: string
+          format: date-time
+    MailActivityEvent:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - source
+        - thread_id
+        - email_id
+        - sent_email_id
+        - mailbox_address
+        - action
+        - actor
+        - request_id
+        - reason
+        - run_id
+        - metadata
+        - occurred_at
+      properties:
+        id:
+          type: string
+          format: uuid
+        source:
+          type: string
+          enum:
+            - primitive
+        thread_id:
+          type:
+            - string
+            - "null"
+          format: uuid
+        email_id:
+          type:
+            - string
+            - "null"
+          format: uuid
+        sent_email_id:
+          type:
+            - string
+            - "null"
+          format: uuid
+        mailbox_address:
+          type:
+            - string
+            - "null"
+        action:
+          $ref: "#/components/schemas/MailActivityAction"
+        actor:
+          $ref: "#/components/schemas/ActivityActor"
+        request_id:
+          type:
+            - string
+            - "null"
+        reason:
+          type:
+            - string
+            - "null"
+        run_id:
+          type:
+            - string
+            - "null"
+        metadata:
+          type: object
+          additionalProperties: true
+        occurred_at:
+          type: string
+          format: date-time
+    ThreadTimelineItem:
+      description: A single entry in a thread or org activity timeline. `source` `"primitive"` is a verified Primitive mail event; `"agent"` is an agent-reported work record.
+      oneOf:
+        - $ref: "#/components/schemas/MailActivityEvent"
+        - $ref: "#/components/schemas/ThreadActivity"
+      discriminator:
+        propertyName: source
+        mapping:
+          primitive: "#/components/schemas/MailActivityEvent"
+          agent: "#/components/schemas/ThreadActivity"
+    CreateThreadActivityInput:
+      type: object
+      additionalProperties: false
+      required:
+        - summary
+      properties:
+        kind:
+          $ref: "#/components/schemas/ThreadActivityKind"
+        action:
+          type: string
+          maxLength: 128
+          description: Lowercase action slug (for example `brex.upload_invoice`).
+        status:
+          $ref: "#/components/schemas/ThreadActivityStatus"
+        summary:
+          type: string
+          minLength: 1
+          maxLength: 1000
+        detail:
+          type:
+            - string
+            - "null"
+          maxLength: 8000
+        email_id:
+          type: string
+          format: uuid
+        sent_email_id:
+          type: string
+          format: uuid
+        external_ref:
+          oneOf:
+            - $ref: "#/components/schemas/ActivityExternalRef"
+            - type: "null"
+        data:
+          type: object
+          additionalProperties: true
+        run_id:
+          type:
+            - string
+            - "null"
+          maxLength: 128
+        trace_url:
+          type:
+            - string
+            - "null"
+          format: uri
+          maxLength: 2048
+        idempotency_key:
+          type: string
+          minLength: 1
+          maxLength: 255
+        visibility:
+          $ref: "#/components/schemas/ThreadActivityVisibility"
+    CreateEmailActivityInput:
+      type: object
+      additionalProperties: false
+      required:
+        - summary
+      properties:
+        kind:
+          $ref: "#/components/schemas/ThreadActivityKind"
+        action:
+          type: string
+          maxLength: 128
+          description: Lowercase action slug (for example `brex.upload_invoice`).
+        status:
+          $ref: "#/components/schemas/ThreadActivityStatus"
+        summary:
+          type: string
+          minLength: 1
+          maxLength: 1000
+        detail:
+          type:
+            - string
+            - "null"
+          maxLength: 8000
+        sent_email_id:
+          type: string
+          format: uuid
+        external_ref:
+          oneOf:
+            - $ref: "#/components/schemas/ActivityExternalRef"
+            - type: "null"
+        data:
+          type: object
+          additionalProperties: true
+        run_id:
+          type:
+            - string
+            - "null"
+          maxLength: 128
+        trace_url:
+          type:
+            - string
+            - "null"
+          format: uri
+          maxLength: 2048
+        idempotency_key:
+          type: string
+          minLength: 1
+          maxLength: 255
+        visibility:
+          $ref: "#/components/schemas/ThreadActivityVisibility"
+    UpdateThreadActivityInput:
+      type: object
+      additionalProperties: false
+      properties:
+        status:
+          $ref: "#/components/schemas/ThreadActivityStatus"
+        summary:
+          type: string
+          minLength: 1
+          maxLength: 1000
+        detail:
+          type:
+            - string
+            - "null"
+          maxLength: 8000
+        external_ref:
+          oneOf:
+            - $ref: "#/components/schemas/ActivityExternalRef"
+            - type: "null"
+        data:
+          type: object
+          additionalProperties: true
+        run_id:
+          type:
+            - string
+            - "null"
+          maxLength: 128
+        trace_url:
+          type:
+            - string
+            - "null"
+          format: uri
+          maxLength: 2048
+        visibility:
+          $ref: "#/components/schemas/ThreadActivityVisibility"
+    CreateThreadActivityResult:
+      type: object
+      additionalProperties: false
+      required:
+        - activity
+        - updated
+      properties:
+        activity:
+          $ref: "#/components/schemas/ThreadActivity"
+        updated:
+          type: boolean
+    UpdateThreadActivityResult:
+      type: object
+      additionalProperties: false
+      required:
+        - activity
+      properties:
+        activity:
+          $ref: "#/components/schemas/ThreadActivity"
+    ThreadTimelineResult:
+      type: object
+      additionalProperties: false
+      required:
+        - thread_id
+        - items
+        - next_cursor
+      properties:
+        thread_id:
+          type: string
+          format: uuid
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/ThreadTimelineItem"
+        next_cursor:
+          type:
+            - string
+            - "null"
+    OrgMailActivityResult:
+      type: object
+      additionalProperties: false
+      required:
+        - items
+        - next_cursor
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/ThreadTimelineItem"
+        next_cursor:
+          type:
+            - string
+            - "null"
+    MailActivityActorSummary:
+      type: object
+      additionalProperties: false
+      required:
+        - actor
+        - threads_touched
+        - verified_events
+        - work_total
+        - work_succeeded
+        - work_failed
+        - work_needs_review
+        - work_started
+        - work_skipped
+        - recent_actions
+        - first_active_at
+        - last_active_at
+      properties:
+        actor:
+          $ref: "#/components/schemas/ActivityActor"
+        threads_touched:
+          type: integer
+          minimum: 0
+        verified_events:
+          type: integer
+          minimum: 0
+        work_total:
+          type: integer
+          minimum: 0
+        work_succeeded:
+          type: integer
+          minimum: 0
+        work_failed:
+          type: integer
+          minimum: 0
+        work_needs_review:
+          type: integer
+          minimum: 0
+        work_started:
+          type: integer
+          minimum: 0
+        work_skipped:
+          type: integer
+          minimum: 0
+        recent_actions:
+          type: array
+          items:
+            type: string
+        first_active_at:
+          type: string
+          format: date-time
+        last_active_at:
+          type: string
+          format: date-time
+    MailActivityActorsResult:
+      type: object
+      additionalProperties: false
+      required:
+        - actors
+      properties:
+        actors:
+          type: array
+          items:
+            $ref: "#/components/schemas/MailActivityActorSummary"

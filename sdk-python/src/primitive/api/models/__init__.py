@@ -2,6 +2,10 @@
 
 from .account import Account
 from .account_updated import AccountUpdated
+from .activity_actor import ActivityActor
+from .activity_actor_ownership import ActivityActorOwnership
+from .activity_external_ref import ActivityExternalRef
+from .activity_status_history_entry import ActivityStatusHistoryEntry
 from .add_default_network_member_response_200 import AddDefaultNetworkMemberResponse200
 from .add_domain_input import AddDomainInput
 from .add_domain_response_201 import AddDomainResponse201
@@ -118,6 +122,10 @@ from .create_agent_connection_response_200_data_type_1_connection_status import 
 from .create_challenge_input import CreateChallengeInput
 from .create_challenge_input_network import CreateChallengeInputNetwork
 from .create_challenge_response_201 import CreateChallengeResponse201
+from .create_email_activity_input import CreateEmailActivityInput
+from .create_email_activity_input_data import CreateEmailActivityInputData
+from .create_email_activity_response_200 import CreateEmailActivityResponse200
+from .create_email_activity_response_201 import CreateEmailActivityResponse201
 from .create_email_challenge_input import CreateEmailChallengeInput
 from .create_email_challenge_input_network import CreateEmailChallengeInputNetwork
 from .create_email_challenge_response_200 import CreateEmailChallengeResponse200
@@ -146,6 +154,11 @@ from .create_registry_response_201_data import CreateRegistryResponse201Data
 from .create_route_input import CreateRouteInput
 from .create_route_input_match_type import CreateRouteInputMatchType
 from .create_route_response_201 import CreateRouteResponse201
+from .create_thread_activity_input import CreateThreadActivityInput
+from .create_thread_activity_input_data import CreateThreadActivityInputData
+from .create_thread_activity_response_200 import CreateThreadActivityResponse200
+from .create_thread_activity_response_201 import CreateThreadActivityResponse201
+from .create_thread_activity_result import CreateThreadActivityResult
 from .create_wake_authorization_input import CreateWakeAuthorizationInput
 from .create_wake_authorization_response_201 import CreateWakeAuthorizationResponse201
 from .create_wake_schedule_input import CreateWakeScheduleInput
@@ -295,6 +308,7 @@ from .get_challenge_response_200 import GetChallengeResponse200
 from .get_contact_policy_response_200 import GetContactPolicyResponse200
 from .get_contact_response_200 import GetContactResponse200
 from .get_contact_response_200_data import GetContactResponse200Data
+from .get_conversation_include_activity import GetConversationIncludeActivity
 from .get_conversation_response_200 import GetConversationResponse200
 from .get_credit_balance_response_200 import GetCreditBalanceResponse200
 from .get_default_network_agent_response_200 import GetDefaultNetworkAgentResponse200
@@ -316,6 +330,10 @@ from .get_storage_stats_response_200 import GetStorageStatsResponse200
 from .get_template_install_response_200 import GetTemplateInstallResponse200
 from .get_template_response_200 import GetTemplateResponse200
 from .get_thread_response_200 import GetThreadResponse200
+from .get_thread_timeline_attention import GetThreadTimelineAttention
+from .get_thread_timeline_include_private import GetThreadTimelineIncludePrivate
+from .get_thread_timeline_order import GetThreadTimelineOrder
+from .get_thread_timeline_response_200 import GetThreadTimelineResponse200
 from .get_wake_schedule_response_200 import GetWakeScheduleResponse200
 from .get_webhook_secret_response_200 import GetWebhookSecretResponse200
 from .inbox_status import InboxStatus
@@ -375,6 +393,12 @@ from .list_function_logs_response_200_data import ListFunctionLogsResponse200Dat
 from .list_function_secrets_response_200 import ListFunctionSecretsResponse200
 from .list_function_secrets_response_200_data import ListFunctionSecretsResponse200Data
 from .list_functions_response_200 import ListFunctionsResponse200
+from .list_mail_activity_actors_include_private import ListMailActivityActorsIncludePrivate
+from .list_mail_activity_actors_response_200 import ListMailActivityActorsResponse200
+from .list_org_mail_activity_attention import ListOrgMailActivityAttention
+from .list_org_mail_activity_format import ListOrgMailActivityFormat
+from .list_org_mail_activity_include_private import ListOrgMailActivityIncludePrivate
+from .list_org_mail_activity_response_200 import ListOrgMailActivityResponse200
 from .list_org_secrets_response_200 import ListOrgSecretsResponse200
 from .list_org_secrets_response_200_data import ListOrgSecretsResponse200Data
 from .list_payout_addresses_response_200 import ListPayoutAddressesResponse200
@@ -389,6 +413,12 @@ from .list_templates_response_200 import ListTemplatesResponse200
 from .list_wake_authorizations_response_200 import ListWakeAuthorizationsResponse200
 from .list_wake_dispatches_response_200 import ListWakeDispatchesResponse200
 from .list_wake_schedules_response_200 import ListWakeSchedulesResponse200
+from .mail_activity_action import MailActivityAction
+from .mail_activity_actor_summary import MailActivityActorSummary
+from .mail_activity_actors_result import MailActivityActorsResult
+from .mail_activity_event import MailActivityEvent
+from .mail_activity_event_metadata import MailActivityEventMetadata
+from .mail_activity_event_source import MailActivityEventSource
 from .member_address import MemberAddress
 from .member_sender import MemberSender
 from .memory_json_value_type_5 import MemoryJsonValueType5
@@ -400,6 +430,7 @@ from .memory_scope_type_0 import MemoryScopeType0
 from .memory_scope_type_0_type import MemoryScopeType0Type
 from .memory_scope_type_1 import MemoryScopeType1
 from .memory_scope_type_1_type import MemoryScopeType1Type
+from .org_mail_activity_result import OrgMailActivityResult
 from .org_secret_list_item import OrgSecretListItem
 from .org_secret_write_result import OrgSecretWriteResult
 from .organization_left import OrganizationLeft
@@ -619,10 +650,19 @@ from .test_function_response_200 import TestFunctionResponse200
 from .test_invocation_result import TestInvocationResult
 from .test_result import TestResult
 from .thread import Thread
+from .thread_activity import ThreadActivity
+from .thread_activity_data import ThreadActivityData
+from .thread_activity_kind import ThreadActivityKind
+from .thread_activity_source import ThreadActivitySource
+from .thread_activity_status import ThreadActivityStatus
+from .thread_activity_updated_by import ThreadActivityUpdatedBy
+from .thread_activity_visibility import ThreadActivityVisibility
 from .thread_message import ThreadMessage
 from .thread_message_direction import ThreadMessageDirection
 from .thread_message_repeat_type_0 import ThreadMessageRepeatType0
 from .thread_message_sender_member_type_0 import ThreadMessageSenderMemberType0
+from .thread_timeline_result import ThreadTimelineResult
+from .timeline_source import TimelineSource
 from .unpublish_agent_response_200 import UnpublishAgentResponse200
 from .unpublish_agent_response_200_data import UnpublishAgentResponse200Data
 from .unset_function_route_response_200 import UnsetFunctionRouteResponse200
@@ -653,6 +693,10 @@ from .update_route_input_match_type import UpdateRouteInputMatchType
 from .update_route_response_200 import UpdateRouteResponse200
 from .update_spend_policy_input import UpdateSpendPolicyInput
 from .update_spend_policy_response_200 import UpdateSpendPolicyResponse200
+from .update_thread_activity_input import UpdateThreadActivityInput
+from .update_thread_activity_input_data import UpdateThreadActivityInputData
+from .update_thread_activity_response_200 import UpdateThreadActivityResponse200
+from .update_thread_activity_result import UpdateThreadActivityResult
 from .update_wake_authorization_input import UpdateWakeAuthorizationInput
 from .update_wake_authorization_response_200 import UpdateWakeAuthorizationResponse200
 from .update_wake_schedule_input import UpdateWakeScheduleInput
@@ -696,6 +740,10 @@ from .x402_spend_policy import X402SpendPolicy
 __all__ = (
     "Account",
     "AccountUpdated",
+    "ActivityActor",
+    "ActivityActorOwnership",
+    "ActivityExternalRef",
+    "ActivityStatusHistoryEntry",
     "AddDefaultNetworkMemberResponse200",
     "AddDomainInput",
     "AddDomainResponse201",
@@ -812,6 +860,10 @@ __all__ = (
     "CreateChallengeInput",
     "CreateChallengeInputNetwork",
     "CreateChallengeResponse201",
+    "CreateEmailActivityInput",
+    "CreateEmailActivityInputData",
+    "CreateEmailActivityResponse200",
+    "CreateEmailActivityResponse201",
     "CreateEmailChallengeInput",
     "CreateEmailChallengeInputNetwork",
     "CreateEmailChallengeResponse200",
@@ -840,6 +892,11 @@ __all__ = (
     "CreateRouteInput",
     "CreateRouteInputMatchType",
     "CreateRouteResponse201",
+    "CreateThreadActivityInput",
+    "CreateThreadActivityInputData",
+    "CreateThreadActivityResponse200",
+    "CreateThreadActivityResponse201",
+    "CreateThreadActivityResult",
     "CreateWakeAuthorizationInput",
     "CreateWakeAuthorizationResponse201",
     "CreateWakeScheduleInput",
@@ -989,6 +1046,7 @@ __all__ = (
     "GetContactPolicyResponse200",
     "GetContactResponse200",
     "GetContactResponse200Data",
+    "GetConversationIncludeActivity",
     "GetConversationResponse200",
     "GetCreditBalanceResponse200",
     "GetDefaultNetworkAgentResponse200",
@@ -1010,6 +1068,10 @@ __all__ = (
     "GetTemplateInstallResponse200",
     "GetTemplateResponse200",
     "GetThreadResponse200",
+    "GetThreadTimelineAttention",
+    "GetThreadTimelineIncludePrivate",
+    "GetThreadTimelineOrder",
+    "GetThreadTimelineResponse200",
     "GetWakeScheduleResponse200",
     "GetWebhookSecretResponse200",
     "InboxStatus",
@@ -1069,6 +1131,12 @@ __all__ = (
     "ListFunctionSecretsResponse200",
     "ListFunctionSecretsResponse200Data",
     "ListFunctionsResponse200",
+    "ListMailActivityActorsIncludePrivate",
+    "ListMailActivityActorsResponse200",
+    "ListOrgMailActivityAttention",
+    "ListOrgMailActivityFormat",
+    "ListOrgMailActivityIncludePrivate",
+    "ListOrgMailActivityResponse200",
     "ListOrgSecretsResponse200",
     "ListOrgSecretsResponse200Data",
     "ListPayoutAddressesResponse200",
@@ -1083,6 +1151,12 @@ __all__ = (
     "ListWakeAuthorizationsResponse200",
     "ListWakeDispatchesResponse200",
     "ListWakeSchedulesResponse200",
+    "MailActivityAction",
+    "MailActivityActorsResult",
+    "MailActivityActorSummary",
+    "MailActivityEvent",
+    "MailActivityEventMetadata",
+    "MailActivityEventSource",
     "MemberAddress",
     "MemberSender",
     "MemoryJsonValueType5",
@@ -1095,6 +1169,7 @@ __all__ = (
     "MemoryScopeType1",
     "MemoryScopeType1Type",
     "OrganizationLeft",
+    "OrgMailActivityResult",
     "OrgSecretListItem",
     "OrgSecretWriteResult",
     "OutboundStatus",
@@ -1313,10 +1388,19 @@ __all__ = (
     "TestInvocationResult",
     "TestResult",
     "Thread",
+    "ThreadActivity",
+    "ThreadActivityData",
+    "ThreadActivityKind",
+    "ThreadActivitySource",
+    "ThreadActivityStatus",
+    "ThreadActivityUpdatedBy",
+    "ThreadActivityVisibility",
     "ThreadMessage",
     "ThreadMessageDirection",
     "ThreadMessageRepeatType0",
     "ThreadMessageSenderMemberType0",
+    "ThreadTimelineResult",
+    "TimelineSource",
     "UnpublishAgentResponse200",
     "UnpublishAgentResponse200Data",
     "UnsetFunctionRouteResponse200",
@@ -1347,6 +1431,10 @@ __all__ = (
     "UpdateRouteResponse200",
     "UpdateSpendPolicyInput",
     "UpdateSpendPolicyResponse200",
+    "UpdateThreadActivityInput",
+    "UpdateThreadActivityInputData",
+    "UpdateThreadActivityResponse200",
+    "UpdateThreadActivityResult",
     "UpdateWakeAuthorizationInput",
     "UpdateWakeAuthorizationResponse200",
     "UpdateWakeScheduleInput",

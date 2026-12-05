@@ -1,5 +1,6 @@
 import { Errors } from "@oclif/core";
 import { PrimitiveApiClient } from "@primitivedotdev/api-core";
+import { cliActivityHeadersFromEnv } from "./activity-context.js";
 import { AGENT_PASS_PROFILE_ENV, loadActiveAgentPass } from "./agent-pass.js";
 import {
   acquireCliCredentialsLock,
@@ -45,17 +46,30 @@ export type ResolvedCliApiRequestConfig = {
   headers?: Record<string, string>;
 };
 
-function mergeHeaders(
+export function mergeHeadersCaseInsensitive(
   ...headers: Array<Record<string, string> | undefined>
 ): Record<string, string> | undefined {
   const merged: Record<string, string> = {};
+  const keyByLower = new Map<string, string>();
   for (const headerSet of headers) {
     if (!headerSet) continue;
     for (const [name, value] of Object.entries(headerSet)) {
+      const lower = name.toLowerCase();
+      const existingKey = keyByLower.get(lower);
+      if (existingKey !== undefined && existingKey !== name) {
+        delete merged[existingKey];
+      }
       merged[name] = value;
+      keyByLower.set(lower, name);
     }
   }
   return Object.keys(merged).length > 0 ? merged : undefined;
+}
+
+function mergeHeaders(
+  ...headers: Array<Record<string, string> | undefined>
+): Record<string, string> | undefined {
+  return mergeHeadersCaseInsensitive(...headers);
 }
 
 function parseHeadersJson(raw: string): Record<string, string> {
@@ -384,16 +398,20 @@ export async function createAuthenticatedCliApiClient(params: {
       credentials: refreshed,
     };
   }
+  const activityHeaders = cliActivityHeadersFromEnv(params.env);
   return {
     apiClient: new PrimitiveApiClient({
       apiKey: auth.apiKey,
       apiBaseUrl: auth.apiBaseUrl,
       // A connected profile or Access Pass is bound to its trusted claim origin;
-      // ambient request-header configuration is not part of that private binding.
-      headers:
+      // ambient request-header configuration is not part of that private binding,
+      // while X-Primitive-Reason and X-Primitive-Run-Id apply across all auth modes.
+      headers: mergeHeaders(
         auth.connectedAgent || auth.agentPass
           ? undefined
           : requestConfig.headers,
+        activityHeaders,
+      ),
     }),
     auth,
     baseUrlOverridden: requestConfig.baseUrlOverridden,
