@@ -133,6 +133,18 @@ export async function runLogoutWithCredentialLock(params: {
     throw error;
   }
   const freshCredentials = authenticated.auth.credentials ?? credentials;
+  if (
+    authenticated.auth.source === "agent-pass" &&
+    authenticated.auth.agentPass
+  ) {
+    const disconnectCmd =
+      authenticated.auth.agentPass.binding.kind === "profile"
+        ? `primitive disconnect --profile ${authenticated.auth.agentPass.binding.profile}`
+        : "primitive disconnect";
+    throw cliError(
+      `An Access Pass ("${authenticated.auth.agentPass.label}") is active in this context. Run \`${disconnectCmd}\` to disconnect the Access Pass, or run \`primitive logout\` outside the bound session to log out of your saved Primitive CLI login.`,
+    );
+  }
 
   const result = await deps.cliLogout({
     body: { key_id: freshCredentials.oauth_grant_id },

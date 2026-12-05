@@ -504,11 +504,121 @@ export function loadCachedAgentPassByToken(params: {
   const cachePath = agentPassClaimCachePath(params.configDir, hash);
   try {
     const cached = readAgentPassFile(cachePath);
-    if (!cached || isAgentPassExpired(cached, params.now)) return null;
+    // Only skip locally-revoked cached passes; passes extended in place on the
+    // server past their initial claim-time expires_at must still reuse the cache
+    // rather than failing with 409 trying to re-claim a single-use pit_v1_ token.
+    if (!cached || cached.revoked_at) return null;
     return cached;
   } catch {
     return null;
   }
+}
+
+export function extractWhoamiGrantDetails(grantData: unknown): {
+  permissions: string[];
+  expiresAt: string | null;
+  accessPass: {
+    id: string | null;
+    name: string | null;
+    mode: string | null;
+    manageUrl: string | null;
+  } | null;
+} {
+  if (!isRecord(grantData)) {
+    return { permissions: [], expiresAt: null, accessPass: null };
+  }
+  const root = isRecord(grantData.data) ? grantData.data : grantData;
+  const grantObj = isRecord(root.grant) ? root.grant : null;
+  const rawPerms = Array.isArray(grantObj?.permissions)
+    ? grantObj.permissions
+    : Array.isArray(root.permissions)
+      ? root.permissions
+      : [];
+  const permissions = rawPerms.filter(
+    (p): p is string => typeof p === "string",
+  );
+  const rawExpires =
+    typeof grantObj?.expires_at === "string" &&
+    !Number.isNaN(Date.parse(grantObj.expires_at))
+      ? grantObj.expires_at
+      : null;
+  const rawPass = isRecord(root.access_pass) ? root.access_pass : null;
+  const accessPass = rawPass
+    ? {
+        id: typeof rawPass.id === "string" ? rawPass.id : null,
+        name:
+          typeof rawPass.name === "string" && rawPass.name.trim()
+            ? rawPass.name.trim()
+            : null,
+        mode:
+          typeof rawPass.mode === "string" && rawPass.mode.trim()
+            ? rawPass.mode.trim()
+            : null,
+        manageUrl:
+          typeof rawPass.manage_url === "string" && rawPass.manage_url.trim()
+            ? rawPass.manage_url.trim()
+            : null,
+      }
+    : null;
+  return { permissions, expiresAt: rawExpires, accessPass };
+}
+
+export function syncAgentPassMetadataFromGrant(params: {
+  configDir: string;
+  pass: AgentPassMetadata;
+  grantData: unknown;
+  env?: Env;
+}): { pass: AgentPassMetadata; permissions: string[] } {
+  const details = extractWhoamiGrantDetails(params.grantData);
+  const updatedMeta: AgentPassMetadata = {
+    ...params.pass,
+    ...(details.expiresAt ? { expires_at: details.expiresAt } : {}),
+    ...(details.accessPass?.id ? { pass_id: details.accessPass.id } : {}),
+    ...(details.accessPass?.name ? { label: details.accessPass.name } : {}),
+    ...(details.accessPass?.mode ? { mode: details.accessPass.mode } : {}),
+    ...(details.accessPass?.manageUrl
+      ? { manage_url: details.accessPass.manageUrl }
+      : {}),
+  };
+  const changed =
+    updatedMeta.expires_at !== params.pass.expires_at ||
+    updatedMeta.label !== params.pass.label ||
+    updatedMeta.mode !== params.pass.mode ||
+    updatedMeta.pass_id !== params.pass.pass_id ||
+    updatedMeta.manage_url !== params.pass.manage_url;
+  if (changed) {
+    try {
+      const explicitProfile =
+        params.pass.binding.kind === "profile"
+          ? params.pass.binding.profile
+          : undefined;
+      const slot = resolveAgentPassSlot({
+        configDir: params.configDir,
+        profile: explicitProfile,
+        env: params.env,
+      });
+      const existing = readAgentPassFile(slot.path);
+      if (existing && !existing.revoked_at) {
+        saveAgentPass({
+          configDir: params.configDir,
+          slotPath: slot.path,
+          pass: {
+            ...existing,
+            expires_at: updatedMeta.expires_at,
+            label: updatedMeta.label,
+            mode: updatedMeta.mode,
+            pass_id: updatedMeta.pass_id,
+            ...(updatedMeta.manage_url
+              ? { manage_url: updatedMeta.manage_url }
+              : {}),
+          },
+        });
+      }
+    } catch {
+      // Best-effort local metadata sync; never fail read commands on disk write errors.
+    }
+  }
+  return { pass: updatedMeta, permissions: details.permissions };
 }
 
 export function loadActiveAgentPass(params: {

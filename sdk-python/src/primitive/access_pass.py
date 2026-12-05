@@ -51,6 +51,7 @@ class AccessPassMetadata:
     purpose: str | None = None
     profile_hint: str | None = None
     mcp_url: str | None = None
+    manage_url: str | None = None
 
 
 @dataclass(frozen=True)
@@ -252,16 +253,6 @@ def _parse_iso_datetime(value: str) -> datetime:
     return dt
 
 
-def _is_expired(record: dict[str, Any], now: datetime) -> bool:
-    if record.get("revoked_at"):
-        return True
-    current = now if now.tzinfo is not None else now.replace(tzinfo=timezone.utc)
-    try:
-        return _parse_iso_datetime(str(record["expires_at"])) <= current
-    except Exception:
-        return True
-
-
 def _record_to_metadata(record: dict[str, Any]) -> AccessPassMetadata:
     binding_raw = record.get("binding")
     binding: dict[str, str] = {"kind": "default"}
@@ -300,6 +291,12 @@ def _record_to_metadata(record: dict[str, Any]) -> AccessPassMetadata:
         ),
         mcp_url=(
             record.get("mcp_url") if isinstance(record.get("mcp_url"), str) else None
+        ),
+        manage_url=(
+            record["manage_url"].strip()
+            if isinstance(record.get("manage_url"), str)
+            and record["manage_url"].strip()
+            else None
         ),
     )
 
@@ -660,7 +657,7 @@ def claim_access_pass(
     if cached_raw is not None:
         try:
             cached = _validate_pass_record(cached_raw)
-            if not _is_expired(cached, current_time):
+            if not cached.get("revoked_at"):
                 effective = (
                     {**cached, "binding": binding} if bind_to_session else cached
                 )
@@ -791,6 +788,11 @@ def claim_access_pass(
         "mcp_url": (
             data["mcp_url"].strip()
             if isinstance(data.get("mcp_url"), str) and data["mcp_url"].strip()
+            else None
+        ),
+        "manage_url": (
+            data["manage_url"].strip()
+            if isinstance(data.get("manage_url"), str) and data["manage_url"].strip()
             else None
         ),
         "expires_at": expires_at,

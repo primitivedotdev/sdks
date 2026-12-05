@@ -55,6 +55,7 @@ type AccessPassMetadata struct {
 	Purpose      string            `json:"purpose,omitempty"`
 	ProfileHint  string            `json:"profile_hint,omitempty"`
 	MCPURL       string            `json:"mcp_url,omitempty"`
+	ManageURL    string            `json:"manage_url,omitempty"`
 	APIBaseURL   string            `json:"api_base_url"`
 	ExpiresAt    string            `json:"expires_at"`
 	SliceSummary string            `json:"slice_summary,omitempty"`
@@ -75,6 +76,7 @@ type storedAccessPassRecord struct {
 	Purpose      string            `json:"purpose,omitempty"`
 	ProfileHint  string            `json:"profile_hint,omitempty"`
 	MCPURL       string            `json:"mcp_url,omitempty"`
+	ManageURL    string            `json:"manage_url,omitempty"`
 	ExpiresAt    string            `json:"expires_at"`
 	SliceSummary string            `json:"slice_summary,omitempty"`
 	ClaimedAt    string            `json:"claimed_at"`
@@ -332,17 +334,6 @@ func readPassRecord(path string) (*storedAccessPassRecord, bool, error) {
 	return &rec, true, nil
 }
 
-func isPassExpired(rec *storedAccessPassRecord, now time.Time) bool {
-	if strings.TrimSpace(rec.RevokedAt) != "" {
-		return true
-	}
-	exp, err := parsePassExpiry(rec.ExpiresAt)
-	if err != nil {
-		return true
-	}
-	return !exp.After(now)
-}
-
 func ensurePrivateDir(dir string, stopAt string) error {
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return err
@@ -437,6 +428,7 @@ func passRecordToMetadata(rec *storedAccessPassRecord) AccessPassMetadata {
 		Purpose:      rec.Purpose,
 		ProfileHint:  rec.ProfileHint,
 		MCPURL:       rec.MCPURL,
+		ManageURL:    strings.TrimSpace(rec.ManageURL),
 		APIBaseURL:   normalizeAccessBaseURL(rec.APIBaseURL),
 		ExpiresAt:    rec.ExpiresAt,
 		SliceSummary: rec.SliceSummary,
@@ -695,7 +687,7 @@ func ClaimAccessPass(ctx context.Context, tokenOrURL string, opts ClaimAccessPas
 		}
 	}
 
-	if cached, exists, err := readPassRecord(cachePath); err == nil && exists && !isPassExpired(cached, nowFn()) {
+	if cached, exists, err := readPassRecord(cachePath); err == nil && exists && strings.TrimSpace(cached.RevokedAt) == "" {
 		effective := *cached
 		if !opts.SkipBind {
 			effective.Binding = binding
@@ -811,6 +803,7 @@ func ClaimAccessPass(ctx context.Context, tokenOrURL string, opts ClaimAccessPas
 	}
 	profileHint, _ := data["profile_hint"].(string)
 	mcpURL, _ := data["mcp_url"].(string)
+	manageURL, _ := data["manage_url"].(string)
 	sliceSummary := deriveSliceSummary(data, grantSummary)
 
 	rec := &storedAccessPassRecord{
@@ -825,6 +818,7 @@ func ClaimAccessPass(ctx context.Context, tokenOrURL string, opts ClaimAccessPas
 		Purpose:      strings.TrimSpace(purpose),
 		ProfileHint:  strings.TrimSpace(profileHint),
 		MCPURL:       strings.TrimSpace(mcpURL),
+		ManageURL:    strings.TrimSpace(manageURL),
 		ExpiresAt:    expiresAt,
 		SliceSummary: sliceSummary,
 		ClaimedAt:    nowTime.Format(time.RFC3339),

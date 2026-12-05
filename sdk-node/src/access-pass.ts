@@ -46,6 +46,7 @@ export type AccessPassMetadata = {
   purpose?: string | null;
   profile_hint?: string | null;
   mcp_url?: string | null;
+  manage_url?: string | null;
   api_base_url: string;
   expires_at: string;
   slice_summary: string | null;
@@ -429,6 +430,9 @@ function parsePassRecord(raw: unknown): StoredAccessPassRecord {
       ? { profile_hint: raw.profile_hint }
       : {}),
     ...(typeof raw.mcp_url === "string" ? { mcp_url: raw.mcp_url } : {}),
+    ...(typeof raw.manage_url === "string" && raw.manage_url.trim()
+      ? { manage_url: raw.manage_url.trim() }
+      : {}),
     expires_at: raw.expires_at,
     slice_summary:
       typeof raw.slice_summary === "string" ? raw.slice_summary : null,
@@ -451,13 +455,6 @@ function toMetadata(record: StoredAccessPassRecord): AccessPassMetadata {
     ...meta
   } = record;
   return meta;
-}
-
-function isExpired(
-  record: Pick<StoredAccessPassRecord, "expires_at" | "revoked_at">,
-  now: () => number,
-): boolean {
-  return Boolean(record.revoked_at) || Date.parse(record.expires_at) <= now();
 }
 
 function resolveSlot(
@@ -729,7 +726,7 @@ export async function claimAccessPass(
   if (cachedLoaded.exists) {
     try {
       const cached = parsePassRecord(cachedLoaded.value);
-      if (!isExpired(cached, now)) {
+      if (!cached.revoked_at) {
         const effective: StoredAccessPassRecord = slot
           ? { ...cached, binding: slot.binding }
           : cached;
@@ -840,6 +837,9 @@ export async function claimAccessPass(
       : {}),
     ...(typeof data.mcp_url === "string" && data.mcp_url.trim()
       ? { mcp_url: data.mcp_url.trim() }
+      : {}),
+    ...(typeof data.manage_url === "string" && data.manage_url.trim()
+      ? { manage_url: data.manage_url.trim() }
       : {}),
     expires_at: expiresAt,
     slice_summary: deriveSliceSummary(data, grantSummary),

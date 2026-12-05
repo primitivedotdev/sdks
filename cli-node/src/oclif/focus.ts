@@ -497,6 +497,7 @@ export type ResolveFocusParams = {
   auth: {
     credentials?: { org_id?: string } | null | undefined;
     connectedAgent?: { profileName: string; orgId?: string } | undefined;
+    agentPass?: unknown;
   };
   client: DomainsClient;
   flags: FocusFlagValues;
@@ -549,6 +550,11 @@ export async function resolveFocus(
       },
     };
   }
+
+  // An Access Pass already carries an explicit scoped slice; unless the caller
+  // explicitly passed --domain / PRIMITIVE_FOCUS_DOMAINS, skip both GET /domains
+  // and the human member's global focus.json.
+  if (!asked && params.auth.agentPass) return NO_FOCUS;
 
   const profile = focusProfile(params.configDir, params.auth);
   // A refusal is kept only when the domains came from the server itself.
