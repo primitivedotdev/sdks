@@ -540,6 +540,36 @@ func (s *ActivityExternalRef) Validate() error {
 		})
 	}
 	if err := func() error {
+		if value, ok := s.URL.Get(); ok {
+			if err := func() error {
+				if err := (validate.String{
+					MinLength:     0,
+					MinLengthSet:  false,
+					MaxLength:     2048,
+					MaxLengthSet:  true,
+					Email:         false,
+					Hostname:      false,
+					Regex:         nil,
+					MinNumeric:    0,
+					MinNumericSet: false,
+					MaxNumeric:    0,
+					MaxNumericSet: false,
+				}).Validate(string(value)); err != nil {
+					return errors.Wrap(err, "string")
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "url",
+			Error: err,
+		})
+	}
+	if err := func() error {
 		if value, ok := s.Label.Get(); ok {
 			if err := func() error {
 				if err := (validate.String{
@@ -9467,13 +9497,13 @@ func (s *CreateEmailActivityInput) Validate() error {
 		if value, ok := s.Action.Get(); ok {
 			if err := func() error {
 				if err := (validate.String{
-					MinLength:     0,
-					MinLengthSet:  false,
+					MinLength:     1,
+					MinLengthSet:  true,
 					MaxLength:     128,
 					MaxLengthSet:  true,
 					Email:         false,
 					Hostname:      false,
-					Regex:         nil,
+					Regex:         regexMap["^[a-z0-9][a-z0-9._:-]{0,127}$"],
 					MinNumeric:    0,
 					MinNumericSet: false,
 					MaxNumeric:    0,
@@ -9586,13 +9616,13 @@ func (s *CreateEmailActivityInput) Validate() error {
 		if value, ok := s.RunID.Get(); ok {
 			if err := func() error {
 				if err := (validate.String{
-					MinLength:     0,
-					MinLengthSet:  false,
+					MinLength:     1,
+					MinLengthSet:  true,
 					MaxLength:     128,
 					MaxLengthSet:  true,
 					Email:         false,
 					Hostname:      false,
-					Regex:         nil,
+					Regex:         regexMap["^[A-Za-z0-9._:/-]{1,128}$"],
 					MinNumeric:    0,
 					MinNumericSet: false,
 					MaxNumeric:    0,
@@ -9613,6 +9643,36 @@ func (s *CreateEmailActivityInput) Validate() error {
 		})
 	}
 	if err := func() error {
+		if value, ok := s.TraceURL.Get(); ok {
+			if err := func() error {
+				if err := (validate.String{
+					MinLength:     0,
+					MinLengthSet:  false,
+					MaxLength:     2048,
+					MaxLengthSet:  true,
+					Email:         false,
+					Hostname:      false,
+					Regex:         nil,
+					MinNumeric:    0,
+					MinNumericSet: false,
+					MaxNumeric:    0,
+					MaxNumericSet: false,
+				}).Validate(string(value)); err != nil {
+					return errors.Wrap(err, "string")
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "trace_url",
+			Error: err,
+		})
+	}
+	if err := func() error {
 		if value, ok := s.IdempotencyKey.Get(); ok {
 			if err := func() error {
 				if err := (validate.String{
@@ -9622,7 +9682,7 @@ func (s *CreateEmailActivityInput) Validate() error {
 					MaxLengthSet:  true,
 					Email:         false,
 					Hostname:      false,
-					Regex:         nil,
+					Regex:         regexMap["^[!-~]{1,255}$"],
 					MinNumeric:    0,
 					MinNumericSet: false,
 					MaxNumeric:    0,
@@ -9666,6 +9726,14 @@ func (s *CreateEmailActivityInput) Validate() error {
 	return nil
 }
 
+func (s *CreateEmailActivityInternalServerError) Validate() error {
+	alias := (*ErrorResponse)(s)
+	if err := alias.Validate(); err != nil {
+		return err
+	}
+	return nil
+}
+
 func (s *CreateEmailActivityNotFound) Validate() error {
 	alias := (*ErrorResponse)(s)
 	if err := alias.Validate(); err != nil {
@@ -9693,6 +9761,14 @@ func (s *CreateEmailActivityOK) Validate() error {
 	}
 	if len(failures) > 0 {
 		return &validate.Error{Fields: failures}
+	}
+	return nil
+}
+
+func (s *CreateEmailActivityServiceUnavailable) Validate() error {
+	alias := (*ErrorResponse)(s)
+	if err := alias.Validate(); err != nil {
+		return err
 	}
 	return nil
 }
@@ -12647,13 +12723,13 @@ func (s *CreateThreadActivityInput) Validate() error {
 		if value, ok := s.Action.Get(); ok {
 			if err := func() error {
 				if err := (validate.String{
-					MinLength:     0,
-					MinLengthSet:  false,
+					MinLength:     1,
+					MinLengthSet:  true,
 					MaxLength:     128,
 					MaxLengthSet:  true,
 					Email:         false,
 					Hostname:      false,
-					Regex:         nil,
+					Regex:         regexMap["^[a-z0-9][a-z0-9._:-]{0,127}$"],
 					MinNumeric:    0,
 					MinNumericSet: false,
 					MaxNumeric:    0,
@@ -12766,13 +12842,13 @@ func (s *CreateThreadActivityInput) Validate() error {
 		if value, ok := s.RunID.Get(); ok {
 			if err := func() error {
 				if err := (validate.String{
-					MinLength:     0,
-					MinLengthSet:  false,
+					MinLength:     1,
+					MinLengthSet:  true,
 					MaxLength:     128,
 					MaxLengthSet:  true,
 					Email:         false,
 					Hostname:      false,
-					Regex:         nil,
+					Regex:         regexMap["^[A-Za-z0-9._:/-]{1,128}$"],
 					MinNumeric:    0,
 					MinNumericSet: false,
 					MaxNumeric:    0,
@@ -12793,6 +12869,36 @@ func (s *CreateThreadActivityInput) Validate() error {
 		})
 	}
 	if err := func() error {
+		if value, ok := s.TraceURL.Get(); ok {
+			if err := func() error {
+				if err := (validate.String{
+					MinLength:     0,
+					MinLengthSet:  false,
+					MaxLength:     2048,
+					MaxLengthSet:  true,
+					Email:         false,
+					Hostname:      false,
+					Regex:         nil,
+					MinNumeric:    0,
+					MinNumericSet: false,
+					MaxNumeric:    0,
+					MaxNumericSet: false,
+				}).Validate(string(value)); err != nil {
+					return errors.Wrap(err, "string")
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "trace_url",
+			Error: err,
+		})
+	}
+	if err := func() error {
 		if value, ok := s.IdempotencyKey.Get(); ok {
 			if err := func() error {
 				if err := (validate.String{
@@ -12802,7 +12908,7 @@ func (s *CreateThreadActivityInput) Validate() error {
 					MaxLengthSet:  true,
 					Email:         false,
 					Hostname:      false,
-					Regex:         nil,
+					Regex:         regexMap["^[!-~]{1,255}$"],
 					MinNumeric:    0,
 					MinNumericSet: false,
 					MaxNumeric:    0,
@@ -12842,6 +12948,14 @@ func (s *CreateThreadActivityInput) Validate() error {
 	}
 	if len(failures) > 0 {
 		return &validate.Error{Fields: failures}
+	}
+	return nil
+}
+
+func (s *CreateThreadActivityInternalServerError) Validate() error {
+	alias := (*ErrorResponse)(s)
+	if err := alias.Validate(); err != nil {
+		return err
 	}
 	return nil
 }
@@ -12896,6 +13010,14 @@ func (s *CreateThreadActivityResult) Validate() error {
 	}
 	if len(failures) > 0 {
 		return &validate.Error{Fields: failures}
+	}
+	return nil
+}
+
+func (s *CreateThreadActivityServiceUnavailable) Validate() error {
+	alias := (*ErrorResponse)(s)
+	if err := alias.Validate(); err != nil {
+		return err
 	}
 	return nil
 }
@@ -34234,6 +34356,14 @@ func (s *GetConversationBadRequest) Validate() error {
 	return nil
 }
 
+func (s *GetConversationForbidden) Validate() error {
+	alias := (*ErrorResponse)(s)
+	if err := alias.Validate(); err != nil {
+		return err
+	}
+	return nil
+}
+
 func (s GetConversationIncludeActivity) Validate() error {
 	switch s {
 	case "true":
@@ -34285,6 +34415,22 @@ func (s GetConversationText) Validate() error {
 		// Added to the API after this client was generated.
 		return nil
 	}
+}
+
+func (s *GetConversationTooManyRequests) Validate() error {
+	alias := (*ErrorResponseHeaders)(s)
+	if err := alias.Validate(); err != nil {
+		return err
+	}
+	return nil
+}
+
+func (s *GetConversationUnauthorized) Validate() error {
+	alias := (*ErrorResponseHeaders)(s)
+	if err := alias.Validate(); err != nil {
+		return err
+	}
+	return nil
 }
 
 func (s *GetCredentialPolicyBadRequest) Validate() error {
@@ -40454,6 +40600,14 @@ func (s GetThreadTimelineIncludePrivate) Validate() error {
 	}
 }
 
+func (s *GetThreadTimelineInternalServerError) Validate() error {
+	alias := (*ErrorResponse)(s)
+	if err := alias.Validate(); err != nil {
+		return err
+	}
+	return nil
+}
+
 func (s *GetThreadTimelineNotFound) Validate() error {
 	alias := (*ErrorResponse)(s)
 	if err := alias.Validate(); err != nil {
@@ -40495,6 +40649,14 @@ func (s GetThreadTimelineOrder) Validate() error {
 		// Added to the API after this client was generated.
 		return nil
 	}
+}
+
+func (s *GetThreadTimelineServiceUnavailable) Validate() error {
+	alias := (*ErrorResponse)(s)
+	if err := alias.Validate(); err != nil {
+		return err
+	}
+	return nil
 }
 
 func (s *GetThreadTimelineUnauthorized) Validate() error {
@@ -48751,6 +48913,14 @@ func (s ListMailActivityActorsIncludePrivate) Validate() error {
 	}
 }
 
+func (s *ListMailActivityActorsInternalServerError) Validate() error {
+	alias := (*ErrorResponse)(s)
+	if err := alias.Validate(); err != nil {
+		return err
+	}
+	return nil
+}
+
 func (s *ListMailActivityActorsOK) Validate() error {
 	if s == nil {
 		return validate.ErrNilPointer
@@ -48770,6 +48940,14 @@ func (s *ListMailActivityActorsOK) Validate() error {
 	}
 	if len(failures) > 0 {
 		return &validate.Error{Fields: failures}
+	}
+	return nil
+}
+
+func (s *ListMailActivityActorsServiceUnavailable) Validate() error {
+	alias := (*ErrorResponse)(s)
+	if err := alias.Validate(); err != nil {
+		return err
 	}
 	return nil
 }
@@ -49764,6 +49942,14 @@ func (s ListOrgMailActivityIncludePrivate) Validate() error {
 	}
 }
 
+func (s *ListOrgMailActivityInternalServerError) Validate() error {
+	alias := (*ErrorResponse)(s)
+	if err := alias.Validate(); err != nil {
+		return err
+	}
+	return nil
+}
+
 func (s *ListOrgMailActivityOK) Validate() error {
 	if s == nil {
 		return validate.ErrNilPointer
@@ -49783,6 +49969,14 @@ func (s *ListOrgMailActivityOK) Validate() error {
 	}
 	if len(failures) > 0 {
 		return &validate.Error{Fields: failures}
+	}
+	return nil
+}
+
+func (s *ListOrgMailActivityServiceUnavailable) Validate() error {
+	alias := (*ErrorResponse)(s)
+	if err := alias.Validate(); err != nil {
+		return err
 	}
 	return nil
 }
@@ -83648,9 +83842,39 @@ func (s *UpdateThreadActivityInput) Validate() error {
 		if value, ok := s.RunID.Get(); ok {
 			if err := func() error {
 				if err := (validate.String{
+					MinLength:     1,
+					MinLengthSet:  true,
+					MaxLength:     128,
+					MaxLengthSet:  true,
+					Email:         false,
+					Hostname:      false,
+					Regex:         regexMap["^[A-Za-z0-9._:/-]{1,128}$"],
+					MinNumeric:    0,
+					MinNumericSet: false,
+					MaxNumeric:    0,
+					MaxNumericSet: false,
+				}).Validate(string(value)); err != nil {
+					return errors.Wrap(err, "string")
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "run_id",
+			Error: err,
+		})
+	}
+	if err := func() error {
+		if value, ok := s.TraceURL.Get(); ok {
+			if err := func() error {
+				if err := (validate.String{
 					MinLength:     0,
 					MinLengthSet:  false,
-					MaxLength:     128,
+					MaxLength:     2048,
 					MaxLengthSet:  true,
 					Email:         false,
 					Hostname:      false,
@@ -83670,7 +83894,7 @@ func (s *UpdateThreadActivityInput) Validate() error {
 		return nil
 	}(); err != nil {
 		failures = append(failures, validate.FieldError{
-			Name:  "run_id",
+			Name:  "trace_url",
 			Error: err,
 		})
 	}
@@ -83694,6 +83918,14 @@ func (s *UpdateThreadActivityInput) Validate() error {
 	}
 	if len(failures) > 0 {
 		return &validate.Error{Fields: failures}
+	}
+	return nil
+}
+
+func (s *UpdateThreadActivityInternalServerError) Validate() error {
+	alias := (*ErrorResponse)(s)
+	if err := alias.Validate(); err != nil {
+		return err
 	}
 	return nil
 }
@@ -83748,6 +83980,14 @@ func (s *UpdateThreadActivityResult) Validate() error {
 	}
 	if len(failures) > 0 {
 		return &validate.Error{Fields: failures}
+	}
+	return nil
+}
+
+func (s *UpdateThreadActivityServiceUnavailable) Validate() error {
+	alias := (*ErrorResponse)(s)
+	if err := alias.Validate(); err != nil {
+		return err
 	}
 	return nil
 }

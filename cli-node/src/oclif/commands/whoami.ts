@@ -11,6 +11,7 @@ import {
   getOwnGrant,
   listDomains,
 } from "@primitivedotdev/api-core";
+import { cliActivityHeadersFromEnv } from "../activity-context.js";
 import { receiverStatusCommand } from "../agent-connect.js";
 import { cliInvocation } from "../agent-identity-suggestions.js";
 import { syncAgentPassMetadataFromGrant } from "../agent-pass.js";
@@ -403,6 +404,7 @@ class WhoamiCommand extends Command {
             {
               method: "GET",
               headers: {
+                ...cliActivityHeadersFromEnv(),
                 authorization: `Bearer ${auth.apiKey ?? ""}`,
                 accept: "application/json",
               },

@@ -256,4 +256,7 @@ def sync_conversation(
             )
         return parsed.data
 
+    if isinstance(client, PrimitiveClient):
+        with client._apply_request_options():
+            return run_conversation_sync(read, state)
     return run_conversation_sync(read, state)

@@ -640,8 +640,8 @@ type ActivityExternalRef struct {
 	System string `json:"system"`
 	// External record identifier.
 	ID OptString `json:"id"`
-	// HTTP(S) link to the external record.
-	URL OptURI `json:"url"`
+	// HTTP(S) link to the external record (validated as an `http://` or `https://` URL).
+	URL OptString `json:"url"`
 	// Human-readable display label for the external record.
 	Label OptString `json:"label"`
 }
@@ -657,7 +657,7 @@ func (s *ActivityExternalRef) GetID() OptString {
 }
 
 // GetURL returns the value of URL.
-func (s *ActivityExternalRef) GetURL() OptURI {
+func (s *ActivityExternalRef) GetURL() OptString {
 	return s.URL
 }
 
@@ -677,7 +677,7 @@ func (s *ActivityExternalRef) SetID(val OptString) {
 }
 
 // SetURL sets the value of URL.
-func (s *ActivityExternalRef) SetURL(val OptURI) {
+func (s *ActivityExternalRef) SetURL(val OptString) {
 	s.URL = val
 }
 
@@ -13703,17 +13703,18 @@ func (*CreateEmailActivityForbidden) createEmailActivityRes() {}
 type CreateEmailActivityInput struct {
 	Kind OptThreadActivityKind `json:"kind"`
 	// Lowercase action slug (for example `brex.upload_invoice`).
-	Action         OptString                       `json:"action"`
-	Status         OptThreadActivityStatus         `json:"status"`
-	Summary        string                          `json:"summary"`
-	Detail         OptNilString                    `json:"detail"`
-	SentEmailID    OptUUID                         `json:"sent_email_id"`
-	ExternalRef    OptNilActivityExternalRef       `json:"external_ref"`
-	Data           OptCreateEmailActivityInputData `json:"data"`
-	RunID          OptNilString                    `json:"run_id"`
-	TraceURL       OptNilURI                       `json:"trace_url"`
-	IdempotencyKey OptString                       `json:"idempotency_key"`
-	Visibility     OptThreadActivityVisibility     `json:"visibility"`
+	Action      OptString                       `json:"action"`
+	Status      OptThreadActivityStatus         `json:"status"`
+	Summary     string                          `json:"summary"`
+	Detail      OptNilString                    `json:"detail"`
+	SentEmailID OptUUID                         `json:"sent_email_id"`
+	ExternalRef OptNilActivityExternalRef       `json:"external_ref"`
+	Data        OptCreateEmailActivityInputData `json:"data"`
+	RunID       OptNilString                    `json:"run_id"`
+	// Optional `http://` or `https://` URL linking to an execution trace for this activity.
+	TraceURL       OptNilString                `json:"trace_url"`
+	IdempotencyKey OptString                   `json:"idempotency_key"`
+	Visibility     OptThreadActivityVisibility `json:"visibility"`
 }
 
 // GetKind returns the value of Kind.
@@ -13762,7 +13763,7 @@ func (s *CreateEmailActivityInput) GetRunID() OptNilString {
 }
 
 // GetTraceURL returns the value of TraceURL.
-func (s *CreateEmailActivityInput) GetTraceURL() OptNilURI {
+func (s *CreateEmailActivityInput) GetTraceURL() OptNilString {
 	return s.TraceURL
 }
 
@@ -13822,7 +13823,7 @@ func (s *CreateEmailActivityInput) SetRunID(val OptNilString) {
 }
 
 // SetTraceURL sets the value of TraceURL.
-func (s *CreateEmailActivityInput) SetTraceURL(val OptNilURI) {
+func (s *CreateEmailActivityInput) SetTraceURL(val OptNilString) {
 	s.TraceURL = val
 }
 
@@ -13846,6 +13847,10 @@ func (s *CreateEmailActivityInputData) init() CreateEmailActivityInputData {
 	}
 	return m
 }
+
+type CreateEmailActivityInternalServerError ErrorResponse
+
+func (*CreateEmailActivityInternalServerError) createEmailActivityRes() {}
 
 type CreateEmailActivityNotFound ErrorResponse
 
@@ -13878,6 +13883,10 @@ func (s *CreateEmailActivityOK) SetData(val CreateThreadActivityResult) {
 }
 
 func (*CreateEmailActivityOK) createEmailActivityRes() {}
+
+type CreateEmailActivityServiceUnavailable ErrorResponse
+
+func (*CreateEmailActivityServiceUnavailable) createEmailActivityRes() {}
 
 type CreateEmailActivityUnauthorized ErrorResponse
 
@@ -17176,18 +17185,19 @@ func (*CreateThreadActivityForbidden) createThreadActivityRes() {}
 type CreateThreadActivityInput struct {
 	Kind OptThreadActivityKind `json:"kind"`
 	// Lowercase action slug (for example `brex.upload_invoice`).
-	Action         OptString                        `json:"action"`
-	Status         OptThreadActivityStatus          `json:"status"`
-	Summary        string                           `json:"summary"`
-	Detail         OptNilString                     `json:"detail"`
-	EmailID        OptUUID                          `json:"email_id"`
-	SentEmailID    OptUUID                          `json:"sent_email_id"`
-	ExternalRef    OptNilActivityExternalRef        `json:"external_ref"`
-	Data           OptCreateThreadActivityInputData `json:"data"`
-	RunID          OptNilString                     `json:"run_id"`
-	TraceURL       OptNilURI                        `json:"trace_url"`
-	IdempotencyKey OptString                        `json:"idempotency_key"`
-	Visibility     OptThreadActivityVisibility      `json:"visibility"`
+	Action      OptString                        `json:"action"`
+	Status      OptThreadActivityStatus          `json:"status"`
+	Summary     string                           `json:"summary"`
+	Detail      OptNilString                     `json:"detail"`
+	EmailID     OptUUID                          `json:"email_id"`
+	SentEmailID OptUUID                          `json:"sent_email_id"`
+	ExternalRef OptNilActivityExternalRef        `json:"external_ref"`
+	Data        OptCreateThreadActivityInputData `json:"data"`
+	RunID       OptNilString                     `json:"run_id"`
+	// Optional `http://` or `https://` URL linking to an execution trace for this activity.
+	TraceURL       OptNilString                `json:"trace_url"`
+	IdempotencyKey OptString                   `json:"idempotency_key"`
+	Visibility     OptThreadActivityVisibility `json:"visibility"`
 }
 
 // GetKind returns the value of Kind.
@@ -17241,7 +17251,7 @@ func (s *CreateThreadActivityInput) GetRunID() OptNilString {
 }
 
 // GetTraceURL returns the value of TraceURL.
-func (s *CreateThreadActivityInput) GetTraceURL() OptNilURI {
+func (s *CreateThreadActivityInput) GetTraceURL() OptNilString {
 	return s.TraceURL
 }
 
@@ -17306,7 +17316,7 @@ func (s *CreateThreadActivityInput) SetRunID(val OptNilString) {
 }
 
 // SetTraceURL sets the value of TraceURL.
-func (s *CreateThreadActivityInput) SetTraceURL(val OptNilURI) {
+func (s *CreateThreadActivityInput) SetTraceURL(val OptNilString) {
 	s.TraceURL = val
 }
 
@@ -17330,6 +17340,10 @@ func (s *CreateThreadActivityInputData) init() CreateThreadActivityInputData {
 	}
 	return m
 }
+
+type CreateThreadActivityInternalServerError ErrorResponse
+
+func (*CreateThreadActivityInternalServerError) createThreadActivityRes() {}
 
 type CreateThreadActivityNotFound ErrorResponse
 
@@ -17388,6 +17402,10 @@ func (s *CreateThreadActivityResult) SetActivity(val ThreadActivity) {
 func (s *CreateThreadActivityResult) SetUpdated(val bool) {
 	s.Updated = val
 }
+
+type CreateThreadActivityServiceUnavailable ErrorResponse
+
+func (*CreateThreadActivityServiceUnavailable) createThreadActivityRes() {}
 
 type CreateThreadActivityUnauthorized ErrorResponse
 
@@ -52214,12 +52232,14 @@ func (*ErrorResponseHeaders) awaitReplyRes()                    {}
 func (*ErrorResponseHeaders) cancelSentEmailRes()               {}
 func (*ErrorResponseHeaders) cliLogoutRes()                     {}
 func (*ErrorResponseHeaders) createAgentAccountRes()            {}
+func (*ErrorResponseHeaders) createEmailActivityRes()           {}
 func (*ErrorResponseHeaders) createEndpointRes()                {}
 func (*ErrorResponseHeaders) createFilterRes()                  {}
 func (*ErrorResponseHeaders) createFunctionRes()                {}
 func (*ErrorResponseHeaders) createFunctionSecretRes()          {}
 func (*ErrorResponseHeaders) createOrgSecretRes()               {}
 func (*ErrorResponseHeaders) createRouteRes()                   {}
+func (*ErrorResponseHeaders) createThreadActivityRes()          {}
 func (*ErrorResponseHeaders) createWakeAuthorizationRes()       {}
 func (*ErrorResponseHeaders) createWakeScheduleRes()            {}
 func (*ErrorResponseHeaders) deleteDomainRes()                  {}
@@ -52235,7 +52255,6 @@ func (*ErrorResponseHeaders) deleteWakeAuthorizationRes()       {}
 func (*ErrorResponseHeaders) deleteWakeScheduleRes()            {}
 func (*ErrorResponseHeaders) downloadRawEmailRes()              {}
 func (*ErrorResponseHeaders) getAccountRes()                    {}
-func (*ErrorResponseHeaders) getConversationRes()               {}
 func (*ErrorResponseHeaders) getEmailRes()                      {}
 func (*ErrorResponseHeaders) getEndpointRes()                   {}
 func (*ErrorResponseHeaders) getEndpointSigningSecretRes()      {}
@@ -52251,6 +52270,7 @@ func (*ErrorResponseHeaders) getSentEmailRes()                  {}
 func (*ErrorResponseHeaders) getStorageStatsRes()               {}
 func (*ErrorResponseHeaders) getTemplateRes()                   {}
 func (*ErrorResponseHeaders) getThreadRes()                     {}
+func (*ErrorResponseHeaders) getThreadTimelineRes()             {}
 func (*ErrorResponseHeaders) getWakeScheduleRes()               {}
 func (*ErrorResponseHeaders) getWebhookSecretRes()              {}
 func (*ErrorResponseHeaders) importGoogleMailMessageRes()       {}
@@ -52263,6 +52283,8 @@ func (*ErrorResponseHeaders) listFiltersRes()                   {}
 func (*ErrorResponseHeaders) listFunctionLogsRes()              {}
 func (*ErrorResponseHeaders) listFunctionSecretsRes()           {}
 func (*ErrorResponseHeaders) listFunctionsRes()                 {}
+func (*ErrorResponseHeaders) listMailActivityActorsRes()        {}
+func (*ErrorResponseHeaders) listOrgMailActivityRes()           {}
 func (*ErrorResponseHeaders) listOrgSecretsRes()                {}
 func (*ErrorResponseHeaders) listPublicAddressNotesRes()        {}
 func (*ErrorResponseHeaders) listRepeatingSendsRes()            {}
@@ -52298,6 +52320,7 @@ func (*ErrorResponseHeaders) updateFilterRes()                  {}
 func (*ErrorResponseHeaders) updateFunctionRes()                {}
 func (*ErrorResponseHeaders) updateRepeatingSendRes()           {}
 func (*ErrorResponseHeaders) updateRouteRes()                   {}
+func (*ErrorResponseHeaders) updateThreadActivityRes()          {}
 func (*ErrorResponseHeaders) updateWakeAuthorizationRes()       {}
 func (*ErrorResponseHeaders) updateWakeScheduleRes()            {}
 func (*ErrorResponseHeaders) verifyAgentSignupRes()             {}
@@ -56909,6 +56932,10 @@ type GetConversationBadRequest ErrorResponse
 
 func (*GetConversationBadRequest) getConversationRes() {}
 
+type GetConversationForbidden ErrorResponse
+
+func (*GetConversationForbidden) getConversationRes() {}
+
 type GetConversationIncludeActivity string
 
 const (
@@ -57015,6 +57042,14 @@ func (s *GetConversationText) UnmarshalText(data []byte) error {
 		return errors.Errorf("invalid value: %q", data)
 	}
 }
+
+type GetConversationTooManyRequests ErrorResponseHeaders
+
+func (*GetConversationTooManyRequests) getConversationRes() {}
+
+type GetConversationUnauthorized ErrorResponseHeaders
+
+func (*GetConversationUnauthorized) getConversationRes() {}
 
 type GetCredentialPolicyBadRequest ErrorResponse
 
@@ -65384,6 +65419,10 @@ func (s *GetThreadTimelineIncludePrivate) UnmarshalText(data []byte) error {
 	}
 }
 
+type GetThreadTimelineInternalServerError ErrorResponse
+
+func (*GetThreadTimelineInternalServerError) getThreadTimelineRes() {}
+
 type GetThreadTimelineNotFound ErrorResponse
 
 func (*GetThreadTimelineNotFound) getThreadTimelineRes() {}
@@ -65456,6 +65495,10 @@ func (s *GetThreadTimelineOrder) UnmarshalText(data []byte) error {
 		return errors.Errorf("invalid value: %q", data)
 	}
 }
+
+type GetThreadTimelineServiceUnavailable ErrorResponse
+
+func (*GetThreadTimelineServiceUnavailable) getThreadTimelineRes() {}
 
 type GetThreadTimelineUnauthorized ErrorResponse
 
@@ -77157,6 +77200,10 @@ func (s *ListMailActivityActorsIncludePrivate) UnmarshalText(data []byte) error 
 	}
 }
 
+type ListMailActivityActorsInternalServerError ErrorResponse
+
+func (*ListMailActivityActorsInternalServerError) listMailActivityActorsRes() {}
+
 // Merged schema.
 type ListMailActivityActorsOK struct {
 	Success bool                     `json:"success"`
@@ -77184,6 +77231,10 @@ func (s *ListMailActivityActorsOK) SetData(val MailActivityActorsResult) {
 }
 
 func (*ListMailActivityActorsOK) listMailActivityActorsRes() {}
+
+type ListMailActivityActorsServiceUnavailable ErrorResponse
+
+func (*ListMailActivityActorsServiceUnavailable) listMailActivityActorsRes() {}
 
 type ListMailActivityActorsUnauthorized ErrorResponse
 
@@ -78431,6 +78482,10 @@ func (s *ListOrgMailActivityIncludePrivate) UnmarshalText(data []byte) error {
 	}
 }
 
+type ListOrgMailActivityInternalServerError ErrorResponse
+
+func (*ListOrgMailActivityInternalServerError) listOrgMailActivityRes() {}
+
 // Merged schema.
 type ListOrgMailActivityOK struct {
 	Success bool                  `json:"success"`
@@ -78458,6 +78513,10 @@ func (s *ListOrgMailActivityOK) SetData(val OrgMailActivityResult) {
 }
 
 func (*ListOrgMailActivityOK) listOrgMailActivityRes() {}
+
+type ListOrgMailActivityServiceUnavailable ErrorResponse
+
+func (*ListOrgMailActivityServiceUnavailable) listOrgMailActivityRes() {}
 
 type ListOrgMailActivityUnauthorized ErrorResponse
 
@@ -106096,69 +106155,6 @@ func (o OptNilThreadMessageSenderMember) Get() (v ThreadMessageSenderMember, ok 
 
 // Or returns value if set, or given parameter if does not.
 func (o OptNilThreadMessageSenderMember) Or(d ThreadMessageSenderMember) ThreadMessageSenderMember {
-	if v, ok := o.Get(); ok {
-		return v
-	}
-	return d
-}
-
-// NewOptNilURI returns new OptNilURI with value set to v.
-func NewOptNilURI(v url.URL) OptNilURI {
-	return OptNilURI{
-		Value: v,
-		Set:   true,
-	}
-}
-
-// OptNilURI is optional nullable url.URL.
-type OptNilURI struct {
-	Value url.URL
-	Set   bool
-	Null  bool
-}
-
-// IsSet returns true if OptNilURI was set.
-func (o OptNilURI) IsSet() bool { return o.Set }
-
-// Reset unsets value.
-func (o *OptNilURI) Reset() {
-	var v url.URL
-	o.Value = v
-	o.Set = false
-	o.Null = false
-}
-
-// SetTo sets value to v.
-func (o *OptNilURI) SetTo(v url.URL) {
-	o.Set = true
-	o.Null = false
-	o.Value = v
-}
-
-// IsNull returns true if value is Null.
-func (o OptNilURI) IsNull() bool { return o.Null }
-
-// SetToNull sets value to null.
-func (o *OptNilURI) SetToNull() {
-	o.Set = true
-	o.Null = true
-	var v url.URL
-	o.Value = v
-}
-
-// Get returns value and boolean that denotes whether value was set.
-func (o OptNilURI) Get() (v url.URL, ok bool) {
-	if o.Null {
-		return v, false
-	}
-	if !o.Set {
-		return v, false
-	}
-	return o.Value, true
-}
-
-// Or returns value if set, or given parameter if does not.
-func (o OptNilURI) Or(d url.URL) url.URL {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -149936,8 +149932,9 @@ type UpdateThreadActivityInput struct {
 	ExternalRef OptNilActivityExternalRef        `json:"external_ref"`
 	Data        OptUpdateThreadActivityInputData `json:"data"`
 	RunID       OptNilString                     `json:"run_id"`
-	TraceURL    OptNilURI                        `json:"trace_url"`
-	Visibility  OptThreadActivityVisibility      `json:"visibility"`
+	// Optional `http://` or `https://` URL linking to an execution trace for this activity.
+	TraceURL   OptNilString                `json:"trace_url"`
+	Visibility OptThreadActivityVisibility `json:"visibility"`
 }
 
 // GetStatus returns the value of Status.
@@ -149971,7 +149968,7 @@ func (s *UpdateThreadActivityInput) GetRunID() OptNilString {
 }
 
 // GetTraceURL returns the value of TraceURL.
-func (s *UpdateThreadActivityInput) GetTraceURL() OptNilURI {
+func (s *UpdateThreadActivityInput) GetTraceURL() OptNilString {
 	return s.TraceURL
 }
 
@@ -150011,7 +150008,7 @@ func (s *UpdateThreadActivityInput) SetRunID(val OptNilString) {
 }
 
 // SetTraceURL sets the value of TraceURL.
-func (s *UpdateThreadActivityInput) SetTraceURL(val OptNilURI) {
+func (s *UpdateThreadActivityInput) SetTraceURL(val OptNilString) {
 	s.TraceURL = val
 }
 
@@ -150030,6 +150027,10 @@ func (s *UpdateThreadActivityInputData) init() UpdateThreadActivityInputData {
 	}
 	return m
 }
+
+type UpdateThreadActivityInternalServerError ErrorResponse
+
+func (*UpdateThreadActivityInternalServerError) updateThreadActivityRes() {}
 
 type UpdateThreadActivityNotFound ErrorResponse
 
@@ -150077,6 +150078,10 @@ func (s *UpdateThreadActivityResult) GetActivity() ThreadActivity {
 func (s *UpdateThreadActivityResult) SetActivity(val ThreadActivity) {
 	s.Activity = val
 }
+
+type UpdateThreadActivityServiceUnavailable ErrorResponse
+
+func (*UpdateThreadActivityServiceUnavailable) updateThreadActivityRes() {}
 
 type UpdateThreadActivityUnauthorized ErrorResponse
 

@@ -3,6 +3,7 @@ package primitive
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"sync"
@@ -186,6 +187,12 @@ func TestGoActivityResourceAndHeaders(t *testing.T) {
 		Action:  primitiveapi.NewOptString("brex.upload_invoice"),
 		Status:  primitiveapi.NewOptThreadActivityStatus(primitiveapi.ThreadActivityStatusSucceeded),
 		Summary: "Uploaded invoice to Brex",
+		ExternalRef: primitiveapi.NewOptNilActivityExternalRef(primitiveapi.ActivityExternalRef{
+			System: "brex",
+			ID:     primitiveapi.NewOptString("inv_42"),
+			URL:    primitiveapi.NewOptString("https://dashboard.brex.com/expenses/inv_42"),
+		}),
+		TraceURL: primitiveapi.NewOptNilString("https://traces.example.test/runs/1"),
 	}, "inv_42:v1")
 	if err != nil {
 		t.Fatalf("LogThread failed: %v", err)
@@ -199,13 +206,15 @@ func TestGoActivityResourceAndHeaders(t *testing.T) {
 		t.Fatalf("WithActivityContext failed: %v", err)
 	}
 	if _, err := client.Activity.LogEmail(overrideCtx, emailID, &primitiveapi.CreateEmailActivityInput{
-		Summary: "Anchored to email",
+		Summary:  "Anchored to email",
+		TraceURL: primitiveapi.NewOptNilString("https://traces.example.test/runs/2"),
 	}, ""); err != nil {
 		t.Fatalf("LogEmail failed: %v", err)
 	}
 
 	updated, err := client.Activity.Update(ctx, threadID, activityID, &primitiveapi.UpdateThreadActivityInput{
-		Status: primitiveapi.NewOptThreadActivityStatus(primitiveapi.ThreadActivityStatusNeedsReview),
+		Status:   primitiveapi.NewOptThreadActivityStatus(primitiveapi.ThreadActivityStatusNeedsReview),
+		TraceURL: primitiveapi.NewOptNilString("https://traces.example.test/runs/3"),
 	})
 	if err != nil {
 		t.Fatalf("Update failed: %v", err)
@@ -259,5 +268,143 @@ func TestGoActivityResourceAndHeaders(t *testing.T) {
 	last := seen[len(seen)-1]
 	if last.reason != "Extra client default" || last.runID != "run_extra_1" {
 		t.Fatalf("expected Extra WithClient to preserve activity headers, got %+v", last)
+	}
+
+	// WithoutReason / WithoutRunID clear client defaults and parent context values.
+	noReasonCtx := WithoutReason(overrideCtx)
+	if _, err := client.Activity.Actors(noReasonCtx, primitiveapi.ListMailActivityActorsParams{}); err != nil {
+		t.Fatalf("Actors with WithoutReason failed: %v", err)
+	}
+	last = seen[len(seen)-1]
+	if last.reason != "" || last.runID != "run_override_2" {
+		t.Fatalf("expected WithoutReason to clear only reason, got %+v", last)
+	}
+
+	noHeadersCtx := WithoutRunID(noReasonCtx)
+	if _, err := client.Activity.Actors(noHeadersCtx, primitiveapi.ListMailActivityActorsParams{}); err != nil {
+		t.Fatalf("Actors with WithoutReason+WithoutRunID failed: %v", err)
+	}
+	last = seen[len(seen)-1]
+	if last.reason != "" || last.runID != "" {
+		t.Fatalf("expected WithoutReason+WithoutRunID to clear both headers, got %+v", last)
+	}
+
+	// WithReason / WithRunID re-enable headers on a cleared context.
+	restoredCtx, err := WithReason(noHeadersCtx, "Restored reason")
+	if err != nil {
+		t.Fatalf("WithReason on cleared context failed: %v", err)
+	}
+	restoredCtx, err = WithRunID(restoredCtx, "run_restored_3")
+	if err != nil {
+		t.Fatalf("WithRunID on cleared context failed: %v", err)
+	}
+	if _, err := client.Activity.Actors(restoredCtx, primitiveapi.ListMailActivityActorsParams{}); err != nil {
+		t.Fatalf("Actors with restored context failed: %v", err)
+	}
+	last = seen[len(seen)-1]
+	if last.reason != "Restored reason" || last.runID != "run_restored_3" {
+		t.Fatalf("expected WithReason/WithRunID to re-enable headers, got %+v", last)
+	}
+}
+
+func TestActivityNilInputGuard(t *testing.T) {
+	threadID := uuid.MustParse("11111111-1111-4111-8111-111111111111")
+	emailID := uuid.MustParse("22222222-2222-4222-8222-222222222222")
+	activityID := uuid.MustParse("33333333-3333-4333-8333-333333333333")
+
+	client, err := NewClientWithOptions("prim_test_key", ClientOptions{
+		APIBaseURL1: "http://127.0.0.1:1/v1",
+		APIBaseURL2: "http://127.0.0.1:1/v1",
+	})
+	if err != nil {
+		t.Fatalf("NewClientWithOptions failed: %v", err)
+	}
+
+	ctx := context.Background()
+	if _, err := client.Activity.LogThread(ctx, threadID, nil, ""); err == nil || err.Error() != "input is required" {
+		t.Fatalf("expected nil input error from LogThread, got %v", err)
+	}
+	if _, err := client.Activity.LogEmail(ctx, emailID, nil, ""); err == nil || err.Error() != "input is required" {
+		t.Fatalf("expected nil input error from LogEmail, got %v", err)
+	}
+	if _, err := client.Activity.Update(ctx, threadID, activityID, nil); err == nil || err.Error() != "input is required" {
+		t.Fatalf("expected nil input error from Update, got %v", err)
+	}
+}
+
+func TestActivityErrorResponseDecoding(t *testing.T) {
+	threadID := uuid.MustParse("11111111-1111-4111-8111-111111111111")
+
+	var statusToReturn int
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		switch statusToReturn {
+		case http.StatusTooManyRequests:
+			w.Header().Set("Retry-After", "12")
+			w.Header().Set("ratelimit-limit", "60")
+			w.Header().Set("ratelimit-remaining", "0")
+			w.Header().Set("ratelimit-reset", "12")
+			w.WriteHeader(http.StatusTooManyRequests)
+			_ = json.NewEncoder(w).Encode(map[string]any{
+				"success": false,
+				"error":   map[string]any{"code": "rate_limit_exceeded", "message": "Rate limit exceeded"},
+			})
+		case http.StatusInternalServerError:
+			w.WriteHeader(http.StatusInternalServerError)
+			_ = json.NewEncoder(w).Encode(map[string]any{
+				"success": false,
+				"error":   map[string]any{"code": "internal_error", "message": "Internal server error"},
+			})
+		case http.StatusServiceUnavailable:
+			w.WriteHeader(http.StatusServiceUnavailable)
+			_ = json.NewEncoder(w).Encode(map[string]any{
+				"success": false,
+				"error":   map[string]any{"code": "service_unavailable", "message": "Service temporarily unavailable"},
+			})
+		}
+	}))
+	defer srv.Close()
+
+	client, err := NewClientWithOptions("prim_test_key", ClientOptions{
+		APIBaseURL1: srv.URL + "/v1",
+		APIBaseURL2: srv.URL + "/v1",
+		HTTPClient:  srv.Client(),
+	})
+	if err != nil {
+		t.Fatalf("NewClientWithOptions failed: %v", err)
+	}
+
+	ctx := context.Background()
+
+	statusToReturn = http.StatusTooManyRequests
+	_, err = client.Activity.LogThread(ctx, threadID, &primitiveapi.CreateThreadActivityInput{
+		Summary: "Rate limited check",
+	}, "")
+	var apiErr *APIError
+	if !errors.As(err, &apiErr) {
+		t.Fatalf("expected *APIError on 429, got %T (%v)", err, err)
+	}
+	if apiErr.StatusCode != http.StatusTooManyRequests || apiErr.Code != "rate_limit_exceeded" {
+		t.Fatalf("unexpected 429 APIError: status=%d code=%q", apiErr.StatusCode, apiErr.Code)
+	}
+	if apiErr.RetryAfter == nil || *apiErr.RetryAfter != 12 {
+		t.Fatalf("expected RetryAfter=12, got %v", apiErr.RetryAfter)
+	}
+	if apiErr.RateLimit == nil || apiErr.RateLimit.Limit == nil || *apiErr.RateLimit.Limit != 60 || apiErr.RateLimit.Remaining == nil || *apiErr.RateLimit.Remaining != 0 {
+		t.Fatalf("expected RateLimit headers decoded, got %+v", apiErr.RateLimit)
+	}
+
+	statusToReturn = http.StatusInternalServerError
+	_, err = client.Activity.List(ctx, primitiveapi.ListOrgMailActivityParams{})
+	apiErr = nil
+	if !errors.As(err, &apiErr) || apiErr.StatusCode != http.StatusInternalServerError || apiErr.Code != "internal_error" {
+		t.Fatalf("expected 500 internal_error APIError, got %T (%v)", err, err)
+	}
+
+	statusToReturn = http.StatusServiceUnavailable
+	_, err = client.Activity.Actors(ctx, primitiveapi.ListMailActivityActorsParams{})
+	apiErr = nil
+	if !errors.As(err, &apiErr) || apiErr.StatusCode != http.StatusServiceUnavailable || apiErr.Code != "service_unavailable" {
+		t.Fatalf("expected 503 service_unavailable APIError, got %T (%v)", err, err)
 	}
 }

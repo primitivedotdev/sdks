@@ -231,5 +231,85 @@ describe("sdk-node activity resource and reason/runId headers", () => {
     await expect(client.activity.timeline("not-a-uuid")).rejects.toThrow(
       TypeError,
     );
+
+    // Per-call reason: null / runId: null clears client defaults for that single request
+    await client.activity.actors({ limit: 5 }, { reason: null, runId: null });
+    expect(seen.at(-1)?.headers.has(PRIMITIVE_REASON_HEADER)).toBe(false);
+    expect(seen.at(-1)?.headers.has(PRIMITIVE_RUN_ID_HEADER)).toBe(false);
+
+    // Clearing only reason preserves client default runId, and also clears case-insensitive raw header
+    await client.activity.actors(
+      { limit: 5 },
+      { reason: null, headers: { "x-primitive-reason": "should-be-cleared" } },
+    );
+    expect(seen.at(-1)?.headers.has(PRIMITIVE_REASON_HEADER)).toBe(false);
+    expect(seen.at(-1)?.headers.get(PRIMITIVE_RUN_ID_HEADER)).toBe(
+      "run_default_1",
+    );
+
+    // Client defaults remain intact on the next call
+    await client.activity.actors({ limit: 5 });
+    expect(seen.at(-1)?.headers.get(PRIMITIVE_REASON_HEADER)).toBe(
+      "Default invoice pass",
+    );
+    expect(seen.at(-1)?.headers.get(PRIMITIVE_RUN_ID_HEADER)).toBe(
+      "run_default_1",
+    );
+  });
+
+  it("forwards and clears reason and runId on inbox.stream and inbox.waitForNext", async () => {
+    const seen: Headers[] = [];
+    const sampleEmail = {
+      id: EMAIL_ID,
+      sender: "billing@acme.test",
+      recipient: "agent@company.test",
+      subject: "Invoice #42",
+      status: "received",
+      domain: "company.test",
+      created_at: "2026-12-04T19:00:00.000Z",
+      received_at: "2026-12-04T19:00:00.000Z",
+    };
+
+    const client = new PrimitiveClient({
+      apiKey: "prim_test_key",
+      apiBaseUrl: "https://api.example.test/v1",
+      reason: "Default inbox pass",
+      runId: "run_inbox_default",
+      fetch: async (input) => {
+        const req = input as Request;
+        seen.push(new Headers(req.headers));
+        return jsonResp(200, {
+          success: true,
+          data: [sampleEmail],
+          meta: { cursor: "cur_1" },
+        });
+      },
+    });
+
+    const controller = new AbortController();
+    for await (const email of client.inbox.stream({
+      reason: "Tail vendor invoices",
+      runId: "run_stream_1",
+      signal: controller.signal,
+    })) {
+      expect(email.id).toBe(EMAIL_ID);
+      controller.abort();
+      break;
+    }
+    expect(seen[0]?.get(PRIMITIVE_REASON_HEADER)).toBe("Tail vendor invoices");
+    expect(seen[0]?.get(PRIMITIVE_RUN_ID_HEADER)).toBe("run_stream_1");
+
+    const next = await client.inbox.waitForNext({
+      reason: "Wait for confirmation",
+      runId: "run_wait_2",
+    });
+    expect(next?.id).toBe(EMAIL_ID);
+    expect(seen[1]?.get(PRIMITIVE_REASON_HEADER)).toBe("Wait for confirmation");
+    expect(seen[1]?.get(PRIMITIVE_RUN_ID_HEADER)).toBe("run_wait_2");
+
+    // Passing null clears client defaults on waitForNext and stream
+    await client.inbox.waitForNext({ reason: null, runId: null });
+    expect(seen[2]?.has(PRIMITIVE_REASON_HEADER)).toBe(false);
+    expect(seen[2]?.has(PRIMITIVE_RUN_ID_HEADER)).toBe(false);
   });
 });

@@ -845,6 +845,10 @@ export function extractErrorCode(payload: unknown): string | undefined {
 const ERROR_CODE_HINTS = {
   [API_ERROR_CODES.unauthorized]:
     "Hint: run `primitive signin`, pass --api-key explicitly, or set PRIMITIVE_API_KEY in your environment. `primitive whoami` is the fastest way to verify auth is live.",
+  access_reason_required:
+    'Hint: this organization requires an access reason on mail requests. Pass --reason "..." or set PRIMITIVE_REASON.',
+  activity_header_invalid:
+    "Hint: X-Primitive-Reason must be 1 to 500 printable ASCII characters without newlines; X-Primitive-Run-Id must be 1 to 128 characters matching [A-Za-z0-9._:/-].",
 } as const satisfies Partial<Record<ApiErrorCode, string>>;
 
 // Network-layer hints keyed by Node's `cause.code` on a fetch failure.

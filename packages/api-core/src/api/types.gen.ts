@@ -11758,7 +11758,7 @@ export type ActivityExternalRef = {
      */
     id?: string;
     /**
-     * HTTP(S) link to the external record.
+     * HTTP(S) link to the external record (validated as an `http://` or `https://` URL).
      */
     url?: string;
     /**
@@ -11866,6 +11866,9 @@ export type CreateThreadActivityInput = {
         [key: string]: unknown;
     };
     run_id?: string | null;
+    /**
+     * Optional `http://` or `https://` URL linking to an execution trace for this activity.
+     */
     trace_url?: string | null;
     idempotency_key?: string;
     visibility?: ThreadActivityVisibility;
@@ -11886,6 +11889,9 @@ export type CreateEmailActivityInput = {
         [key: string]: unknown;
     };
     run_id?: string | null;
+    /**
+     * Optional `http://` or `https://` URL linking to an execution trace for this activity.
+     */
     trace_url?: string | null;
     idempotency_key?: string;
     visibility?: ThreadActivityVisibility;
@@ -11900,6 +11906,9 @@ export type UpdateThreadActivityInput = {
         [key: string]: unknown;
     };
     run_id?: string | null;
+    /**
+     * Optional `http://` or `https://` URL linking to an execution trace for this activity.
+     */
     trace_url?: string | null;
     visibility?: ThreadActivityVisibility;
 };
@@ -14199,9 +14208,17 @@ export type GetConversationErrors = {
      */
     401: ErrorResponse;
     /**
+     * Authenticated caller lacks permission for the operation
+     */
+    403: ErrorResponse;
+    /**
      * Resource not found
      */
     404: ErrorResponse;
+    /**
+     * Rate limit exceeded. The `ratelimit-*` headers describe the limiter that rejected this request, with its own limit and window, not the API budget that successful responses report. A limiter that reports only a wait sends `Retry-After` alone.
+     */
+    429: ErrorResponse;
 };
 
 export type GetConversationError = GetConversationErrors[keyof GetConversationErrors];
@@ -30398,6 +30415,18 @@ export type CreateThreadActivityErrors = {
      * Resource not found
      */
     404: ErrorResponse;
+    /**
+     * Rate limit exceeded. The `ratelimit-*` headers describe the limiter that rejected this request, with its own limit and window, not the API budget that successful responses report. A limiter that reports only a wait sends `Retry-After` alone.
+     */
+    429: ErrorResponse;
+    /**
+     * Primitive encountered an internal error
+     */
+    500: ErrorResponse;
+    /**
+     * Primitive is temporarily unable to process the request
+     */
+    503: ErrorResponse;
 };
 
 export type CreateThreadActivityError = CreateThreadActivityErrors[keyof CreateThreadActivityErrors];
@@ -30454,6 +30483,18 @@ export type CreateEmailActivityErrors = {
      * Resource not found
      */
     404: ErrorResponse;
+    /**
+     * Rate limit exceeded. The `ratelimit-*` headers describe the limiter that rejected this request, with its own limit and window, not the API budget that successful responses report. A limiter that reports only a wait sends `Retry-After` alone.
+     */
+    429: ErrorResponse;
+    /**
+     * Primitive encountered an internal error
+     */
+    500: ErrorResponse;
+    /**
+     * Primitive is temporarily unable to process the request
+     */
+    503: ErrorResponse;
 };
 
 export type CreateEmailActivityError = CreateEmailActivityErrors[keyof CreateEmailActivityErrors];
@@ -30508,6 +30549,18 @@ export type UpdateThreadActivityErrors = {
      * Resource not found
      */
     404: ErrorResponse;
+    /**
+     * Rate limit exceeded. The `ratelimit-*` headers describe the limiter that rejected this request, with its own limit and window, not the API budget that successful responses report. A limiter that reports only a wait sends `Retry-After` alone.
+     */
+    429: ErrorResponse;
+    /**
+     * Primitive encountered an internal error
+     */
+    500: ErrorResponse;
+    /**
+     * Primitive is temporarily unable to process the request
+     */
+    503: ErrorResponse;
 };
 
 export type UpdateThreadActivityError = UpdateThreadActivityErrors[keyof UpdateThreadActivityErrors];
@@ -30601,6 +30654,18 @@ export type GetThreadTimelineErrors = {
      * Resource not found
      */
     404: ErrorResponse;
+    /**
+     * Rate limit exceeded. The `ratelimit-*` headers describe the limiter that rejected this request, with its own limit and window, not the API budget that successful responses report. A limiter that reports only a wait sends `Retry-After` alone.
+     */
+    429: ErrorResponse;
+    /**
+     * Primitive encountered an internal error
+     */
+    500: ErrorResponse;
+    /**
+     * Primitive is temporarily unable to process the request
+     */
+    503: ErrorResponse;
 };
 
 export type GetThreadTimelineError = GetThreadTimelineErrors[keyof GetThreadTimelineErrors];
@@ -30717,6 +30782,18 @@ export type ListOrgMailActivityErrors = {
      * Forbidden
      */
     403: ErrorResponse;
+    /**
+     * Rate limit exceeded. The `ratelimit-*` headers describe the limiter that rejected this request, with its own limit and window, not the API budget that successful responses report. A limiter that reports only a wait sends `Retry-After` alone.
+     */
+    429: ErrorResponse;
+    /**
+     * Primitive encountered an internal error
+     */
+    500: ErrorResponse;
+    /**
+     * Primitive is temporarily unable to process the request
+     */
+    503: ErrorResponse;
 };
 
 export type ListOrgMailActivityError = ListOrgMailActivityErrors[keyof ListOrgMailActivityErrors];
@@ -30777,6 +30854,18 @@ export type ListMailActivityActorsErrors = {
      * Forbidden
      */
     403: ErrorResponse;
+    /**
+     * Rate limit exceeded. The `ratelimit-*` headers describe the limiter that rejected this request, with its own limit and window, not the API budget that successful responses report. A limiter that reports only a wait sends `Retry-After` alone.
+     */
+    429: ErrorResponse;
+    /**
+     * Primitive encountered an internal error
+     */
+    500: ErrorResponse;
+    /**
+     * Primitive is temporarily unable to process the request
+     */
+    503: ErrorResponse;
 };
 
 export type ListMailActivityActorsError = ListMailActivityActorsErrors[keyof ListMailActivityActorsErrors];

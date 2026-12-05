@@ -1117,7 +1117,9 @@ export const operationManifest: PrimitiveOperationManifest[] = [
         },
         "action": {
           "type": "string",
+          "minLength": 1,
           "maxLength": 128,
+          "pattern": "^[a-z0-9][a-z0-9._:-]{0,127}$",
           "description": "Lowercase action slug (for example `brex.upload_invoice`)."
         },
         "status": {
@@ -1170,9 +1172,8 @@ export const operationManifest: PrimitiveOperationManifest[] = [
                 },
                 "url": {
                   "type": "string",
-                  "format": "uri",
                   "maxLength": 2048,
-                  "description": "HTTP(S) link to the external record."
+                  "description": "HTTP(S) link to the external record (validated as an `http://` or `https://` URL)."
                 },
                 "label": {
                   "type": "string",
@@ -1196,20 +1197,23 @@ export const operationManifest: PrimitiveOperationManifest[] = [
             "string",
             "null"
           ],
-          "maxLength": 128
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[A-Za-z0-9._:/-]{1,128}$"
         },
         "trace_url": {
           "type": [
             "string",
             "null"
           ],
-          "format": "uri",
-          "maxLength": 2048
+          "maxLength": 2048,
+          "description": "Optional `http://` or `https://` URL linking to an execution trace for this activity."
         },
         "idempotency_key": {
           "type": "string",
           "minLength": 1,
-          "maxLength": 255
+          "maxLength": 255,
+          "pattern": "^[!-~]{1,255}$"
         },
         "visibility": {
           "type": "string",
@@ -1413,9 +1417,8 @@ export const operationManifest: PrimitiveOperationManifest[] = [
                     },
                     "url": {
                       "type": "string",
-                      "format": "uri",
                       "maxLength": 2048,
-                      "description": "HTTP(S) link to the external record."
+                      "description": "HTTP(S) link to the external record (validated as an `http://` or `https://` URL)."
                     },
                     "label": {
                       "type": "string",
@@ -1634,7 +1637,9 @@ export const operationManifest: PrimitiveOperationManifest[] = [
         },
         "action": {
           "type": "string",
+          "minLength": 1,
           "maxLength": 128,
+          "pattern": "^[a-z0-9][a-z0-9._:-]{0,127}$",
           "description": "Lowercase action slug (for example `brex.upload_invoice`)."
         },
         "status": {
@@ -1691,9 +1696,8 @@ export const operationManifest: PrimitiveOperationManifest[] = [
                 },
                 "url": {
                   "type": "string",
-                  "format": "uri",
                   "maxLength": 2048,
-                  "description": "HTTP(S) link to the external record."
+                  "description": "HTTP(S) link to the external record (validated as an `http://` or `https://` URL)."
                 },
                 "label": {
                   "type": "string",
@@ -1717,20 +1721,23 @@ export const operationManifest: PrimitiveOperationManifest[] = [
             "string",
             "null"
           ],
-          "maxLength": 128
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[A-Za-z0-9._:/-]{1,128}$"
         },
         "trace_url": {
           "type": [
             "string",
             "null"
           ],
-          "format": "uri",
-          "maxLength": 2048
+          "maxLength": 2048,
+          "description": "Optional `http://` or `https://` URL linking to an execution trace for this activity."
         },
         "idempotency_key": {
           "type": "string",
           "minLength": 1,
-          "maxLength": 255
+          "maxLength": 255,
+          "pattern": "^[!-~]{1,255}$"
         },
         "visibility": {
           "type": "string",
@@ -1934,9 +1941,8 @@ export const operationManifest: PrimitiveOperationManifest[] = [
                     },
                     "url": {
                       "type": "string",
-                      "format": "uri",
                       "maxLength": 2048,
-                      "description": "HTTP(S) link to the external record."
+                      "description": "HTTP(S) link to the external record (validated as an `http://` or `https://` URL)."
                     },
                     "label": {
                       "type": "string",
@@ -2599,9 +2605,8 @@ export const operationManifest: PrimitiveOperationManifest[] = [
                           },
                           "url": {
                             "type": "string",
-                            "format": "uri",
                             "maxLength": 2048,
-                            "description": "HTTP(S) link to the external record."
+                            "description": "HTTP(S) link to the external record (validated as an `http://` or `https://` URL)."
                           },
                           "label": {
                             "type": "string",
@@ -3762,9 +3767,8 @@ export const operationManifest: PrimitiveOperationManifest[] = [
                           },
                           "url": {
                             "type": "string",
-                            "format": "uri",
                             "maxLength": 2048,
-                            "description": "HTTP(S) link to the external record."
+                            "description": "HTTP(S) link to the external record (validated as an `http://` or `https://` URL)."
                           },
                           "label": {
                             "type": "string",
@@ -4027,9 +4031,8 @@ export const operationManifest: PrimitiveOperationManifest[] = [
                 },
                 "url": {
                   "type": "string",
-                  "format": "uri",
                   "maxLength": 2048,
-                  "description": "HTTP(S) link to the external record."
+                  "description": "HTTP(S) link to the external record (validated as an `http://` or `https://` URL)."
                 },
                 "label": {
                   "type": "string",
@@ -4053,15 +4056,17 @@ export const operationManifest: PrimitiveOperationManifest[] = [
             "string",
             "null"
           ],
-          "maxLength": 128
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[A-Za-z0-9._:/-]{1,128}$"
         },
         "trace_url": {
           "type": [
             "string",
             "null"
           ],
-          "format": "uri",
-          "maxLength": 2048
+          "maxLength": 2048,
+          "description": "Optional `http://` or `https://` URL linking to an execution trace for this activity."
         },
         "visibility": {
           "type": "string",
@@ -4264,9 +4269,8 @@ export const operationManifest: PrimitiveOperationManifest[] = [
                     },
                     "url": {
                       "type": "string",
-                      "format": "uri",
                       "maxLength": 2048,
-                      "description": "HTTP(S) link to the external record."
+                      "description": "HTTP(S) link to the external record (validated as an `http://` or `https://` URL)."
                     },
                     "label": {
                       "type": "string",
@@ -35505,9 +35509,8 @@ export const operationManifest: PrimitiveOperationManifest[] = [
                           },
                           "url": {
                             "type": "string",
-                            "format": "uri",
                             "maxLength": 2048,
-                            "description": "HTTP(S) link to the external record."
+                            "description": "HTTP(S) link to the external record (validated as an `http://` or `https://` URL)."
                           },
                           "label": {
                             "type": "string",

@@ -599,6 +599,14 @@ const OVERRIDDEN_OPERATION_IDS = new Set<string>([
   // `cli:list-cli-orgs` needs the login's identity token, not the per-org
   // token every generated command sends; `primitive orgs` serves the id.
   "cli:list-cli-orgs",
+  // The 6 mail-activity operations are owned by the hand-rolled
+  // `primitive activity log|update|timeline|list|agents` commands.
+  "activity:create-email-activity",
+  "activity:create-thread-activity",
+  "activity:get-thread-timeline",
+  "activity:list-mail-activity-actors",
+  "activity:list-org-mail-activity",
+  "activity:update-thread-activity",
 ]);
 
 const generatedCommands = Object.fromEntries(

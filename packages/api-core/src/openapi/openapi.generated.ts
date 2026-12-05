@@ -7442,6 +7442,23 @@ export const openapiDocument: Record<string, unknown> = {
               }
             }
           },
+          "403": {
+            "description": "Authenticated caller lacks permission for the operation",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "success": false,
+                  "error": {
+                    "code": "forbidden",
+                    "message": "Insufficient permissions"
+                  }
+                }
+              }
+            }
+          },
           "404": {
             "description": "Resource not found",
             "content": {
@@ -7454,6 +7471,43 @@ export const openapiDocument: Record<string, unknown> = {
                   "error": {
                     "code": "not_found",
                     "message": "Resource not found"
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded. The `ratelimit-*` headers describe the limiter that rejected this request, with its own limit and window, not the API budget that successful responses report. A limiter that reports only a wait sends `Retry-After` alone.",
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer"
+                },
+                "description": "Seconds to wait before retrying"
+              },
+              "ratelimit-limit": {
+                "$ref": "#/components/headers/ratelimit-limit-429"
+              },
+              "ratelimit-remaining": {
+                "$ref": "#/components/headers/ratelimit-remaining-429"
+              },
+              "ratelimit-reset": {
+                "$ref": "#/components/headers/ratelimit-reset"
+              },
+              "ratelimit-policy": {
+                "$ref": "#/components/headers/ratelimit-policy-429"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "success": false,
+                  "error": {
+                    "code": "rate_limit_exceeded",
+                    "message": "Rate limit exceeded"
                   }
                 }
               }
@@ -66609,6 +66663,77 @@ export const openapiDocument: Record<string, unknown> = {
                 }
               }
             }
+          },
+          "429": {
+            "description": "Rate limit exceeded. The `ratelimit-*` headers describe the limiter that rejected this request, with its own limit and window, not the API budget that successful responses report. A limiter that reports only a wait sends `Retry-After` alone.",
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer"
+                },
+                "description": "Seconds to wait before retrying"
+              },
+              "ratelimit-limit": {
+                "$ref": "#/components/headers/ratelimit-limit-429"
+              },
+              "ratelimit-remaining": {
+                "$ref": "#/components/headers/ratelimit-remaining-429"
+              },
+              "ratelimit-reset": {
+                "$ref": "#/components/headers/ratelimit-reset"
+              },
+              "ratelimit-policy": {
+                "$ref": "#/components/headers/ratelimit-policy-429"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "success": false,
+                  "error": {
+                    "code": "rate_limit_exceeded",
+                    "message": "Rate limit exceeded"
+                  }
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Primitive encountered an internal error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "success": false,
+                  "error": {
+                    "code": "internal_error",
+                    "message": "Internal server error"
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Primitive is temporarily unable to process the request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "success": false,
+                  "error": {
+                    "code": "service_unavailable",
+                    "message": "Service temporarily unavailable"
+                  }
+                }
+              }
+            }
           }
         }
       }
@@ -66749,6 +66874,77 @@ export const openapiDocument: Record<string, unknown> = {
                 }
               }
             }
+          },
+          "429": {
+            "description": "Rate limit exceeded. The `ratelimit-*` headers describe the limiter that rejected this request, with its own limit and window, not the API budget that successful responses report. A limiter that reports only a wait sends `Retry-After` alone.",
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer"
+                },
+                "description": "Seconds to wait before retrying"
+              },
+              "ratelimit-limit": {
+                "$ref": "#/components/headers/ratelimit-limit-429"
+              },
+              "ratelimit-remaining": {
+                "$ref": "#/components/headers/ratelimit-remaining-429"
+              },
+              "ratelimit-reset": {
+                "$ref": "#/components/headers/ratelimit-reset"
+              },
+              "ratelimit-policy": {
+                "$ref": "#/components/headers/ratelimit-policy-429"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "success": false,
+                  "error": {
+                    "code": "rate_limit_exceeded",
+                    "message": "Rate limit exceeded"
+                  }
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Primitive encountered an internal error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "success": false,
+                  "error": {
+                    "code": "internal_error",
+                    "message": "Internal server error"
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Primitive is temporarily unable to process the request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "success": false,
+                  "error": {
+                    "code": "service_unavailable",
+                    "message": "Service temporarily unavailable"
+                  }
+                }
+              }
+            }
           }
         }
       }
@@ -66861,6 +67057,77 @@ export const openapiDocument: Record<string, unknown> = {
                 }
               }
             }
+          },
+          "429": {
+            "description": "Rate limit exceeded. The `ratelimit-*` headers describe the limiter that rejected this request, with its own limit and window, not the API budget that successful responses report. A limiter that reports only a wait sends `Retry-After` alone.",
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer"
+                },
+                "description": "Seconds to wait before retrying"
+              },
+              "ratelimit-limit": {
+                "$ref": "#/components/headers/ratelimit-limit-429"
+              },
+              "ratelimit-remaining": {
+                "$ref": "#/components/headers/ratelimit-remaining-429"
+              },
+              "ratelimit-reset": {
+                "$ref": "#/components/headers/ratelimit-reset"
+              },
+              "ratelimit-policy": {
+                "$ref": "#/components/headers/ratelimit-policy-429"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "success": false,
+                  "error": {
+                    "code": "rate_limit_exceeded",
+                    "message": "Rate limit exceeded"
+                  }
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Primitive encountered an internal error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "success": false,
+                  "error": {
+                    "code": "internal_error",
+                    "message": "Internal server error"
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Primitive is temporarily unable to process the request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "success": false,
+                  "error": {
+                    "code": "service_unavailable",
+                    "message": "Service temporarily unavailable"
+                  }
+                }
+              }
+            }
           }
         }
       }
@@ -66914,6 +67181,7 @@ export const openapiDocument: Record<string, unknown> = {
             "description": "For agent activities: comma-separated statuses from started, succeeded, failed, skipped, needs_review.",
             "schema": {
               "type": "string",
+              "minLength": 1,
               "maxLength": 128
             }
           },
@@ -66937,6 +67205,7 @@ export const openapiDocument: Record<string, unknown> = {
             "description": "Exact action name filter (for example `brex.upload_invoice` or `email.read`).",
             "schema": {
               "type": "string",
+              "minLength": 1,
               "maxLength": 128
             }
           },
@@ -66966,6 +67235,7 @@ export const openapiDocument: Record<string, unknown> = {
             "description": "Filter to events or activities carrying this run_id.",
             "schema": {
               "type": "string",
+              "minLength": 1,
               "maxLength": 128
             }
           },
@@ -67083,6 +67353,77 @@ export const openapiDocument: Record<string, unknown> = {
                 }
               }
             }
+          },
+          "429": {
+            "description": "Rate limit exceeded. The `ratelimit-*` headers describe the limiter that rejected this request, with its own limit and window, not the API budget that successful responses report. A limiter that reports only a wait sends `Retry-After` alone.",
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer"
+                },
+                "description": "Seconds to wait before retrying"
+              },
+              "ratelimit-limit": {
+                "$ref": "#/components/headers/ratelimit-limit-429"
+              },
+              "ratelimit-remaining": {
+                "$ref": "#/components/headers/ratelimit-remaining-429"
+              },
+              "ratelimit-reset": {
+                "$ref": "#/components/headers/ratelimit-reset"
+              },
+              "ratelimit-policy": {
+                "$ref": "#/components/headers/ratelimit-policy-429"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "success": false,
+                  "error": {
+                    "code": "rate_limit_exceeded",
+                    "message": "Rate limit exceeded"
+                  }
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Primitive encountered an internal error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "success": false,
+                  "error": {
+                    "code": "internal_error",
+                    "message": "Internal server error"
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Primitive is temporarily unable to process the request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "success": false,
+                  "error": {
+                    "code": "service_unavailable",
+                    "message": "Service temporarily unavailable"
+                  }
+                }
+              }
+            }
           }
         }
       }
@@ -67154,6 +67495,7 @@ export const openapiDocument: Record<string, unknown> = {
             "description": "For agent activities: comma-separated statuses from started, succeeded, failed, skipped, needs_review.",
             "schema": {
               "type": "string",
+              "minLength": 1,
               "maxLength": 128
             }
           },
@@ -67177,6 +67519,7 @@ export const openapiDocument: Record<string, unknown> = {
             "description": "Exact action name filter.",
             "schema": {
               "type": "string",
+              "minLength": 1,
               "maxLength": 128
             }
           },
@@ -67187,6 +67530,7 @@ export const openapiDocument: Record<string, unknown> = {
             "description": "Filter by actor kind (member, org_key, connected_key, function_key, oauth, agent_delegate).",
             "schema": {
               "type": "string",
+              "minLength": 1,
               "maxLength": 32
             }
           },
@@ -67226,6 +67570,7 @@ export const openapiDocument: Record<string, unknown> = {
             "description": "Filter to actions taken through a specific OAuth client id.",
             "schema": {
               "type": "string",
+              "minLength": 1,
               "maxLength": 128
             }
           },
@@ -67236,6 +67581,7 @@ export const openapiDocument: Record<string, unknown> = {
             "description": "Filter to entries sharing a run_id.",
             "schema": {
               "type": "string",
+              "minLength": 1,
               "maxLength": 128
             }
           },
@@ -67360,6 +67706,77 @@ export const openapiDocument: Record<string, unknown> = {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded. The `ratelimit-*` headers describe the limiter that rejected this request, with its own limit and window, not the API budget that successful responses report. A limiter that reports only a wait sends `Retry-After` alone.",
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer"
+                },
+                "description": "Seconds to wait before retrying"
+              },
+              "ratelimit-limit": {
+                "$ref": "#/components/headers/ratelimit-limit-429"
+              },
+              "ratelimit-remaining": {
+                "$ref": "#/components/headers/ratelimit-remaining-429"
+              },
+              "ratelimit-reset": {
+                "$ref": "#/components/headers/ratelimit-reset"
+              },
+              "ratelimit-policy": {
+                "$ref": "#/components/headers/ratelimit-policy-429"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "success": false,
+                  "error": {
+                    "code": "rate_limit_exceeded",
+                    "message": "Rate limit exceeded"
+                  }
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Primitive encountered an internal error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "success": false,
+                  "error": {
+                    "code": "internal_error",
+                    "message": "Internal server error"
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Primitive is temporarily unable to process the request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "success": false,
+                  "error": {
+                    "code": "service_unavailable",
+                    "message": "Service temporarily unavailable"
+                  }
                 }
               }
             }
@@ -67496,6 +67913,77 @@ export const openapiDocument: Record<string, unknown> = {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded. The `ratelimit-*` headers describe the limiter that rejected this request, with its own limit and window, not the API budget that successful responses report. A limiter that reports only a wait sends `Retry-After` alone.",
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer"
+                },
+                "description": "Seconds to wait before retrying"
+              },
+              "ratelimit-limit": {
+                "$ref": "#/components/headers/ratelimit-limit-429"
+              },
+              "ratelimit-remaining": {
+                "$ref": "#/components/headers/ratelimit-remaining-429"
+              },
+              "ratelimit-reset": {
+                "$ref": "#/components/headers/ratelimit-reset"
+              },
+              "ratelimit-policy": {
+                "$ref": "#/components/headers/ratelimit-policy-429"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "success": false,
+                  "error": {
+                    "code": "rate_limit_exceeded",
+                    "message": "Rate limit exceeded"
+                  }
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Primitive encountered an internal error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "success": false,
+                  "error": {
+                    "code": "internal_error",
+                    "message": "Internal server error"
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Primitive is temporarily unable to process the request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "success": false,
+                  "error": {
+                    "code": "service_unavailable",
+                    "message": "Service temporarily unavailable"
+                  }
                 }
               }
             }
@@ -100825,9 +101313,8 @@ export const openapiDocument: Record<string, unknown> = {
           },
           "url": {
             "type": "string",
-            "format": "uri",
             "maxLength": 2048,
-            "description": "HTTP(S) link to the external record."
+            "description": "HTTP(S) link to the external record (validated as an `http://` or `https://` URL)."
           },
           "label": {
             "type": "string",
@@ -101245,7 +101732,9 @@ export const openapiDocument: Record<string, unknown> = {
           },
           "action": {
             "type": "string",
+            "minLength": 1,
             "maxLength": 128,
+            "pattern": "^[a-z0-9][a-z0-9._:-]{0,127}$",
             "description": "Lowercase action slug (for example `brex.upload_invoice`)."
           },
           "status": {
@@ -101290,20 +101779,23 @@ export const openapiDocument: Record<string, unknown> = {
               "string",
               "null"
             ],
-            "maxLength": 128
+            "minLength": 1,
+            "maxLength": 128,
+            "pattern": "^[A-Za-z0-9._:/-]{1,128}$"
           },
           "trace_url": {
             "type": [
               "string",
               "null"
             ],
-            "format": "uri",
-            "maxLength": 2048
+            "maxLength": 2048,
+            "description": "Optional `http://` or `https://` URL linking to an execution trace for this activity."
           },
           "idempotency_key": {
             "type": "string",
             "minLength": 1,
-            "maxLength": 255
+            "maxLength": 255,
+            "pattern": "^[!-~]{1,255}$"
           },
           "visibility": {
             "$ref": "#/components/schemas/ThreadActivityVisibility"
@@ -101322,7 +101814,9 @@ export const openapiDocument: Record<string, unknown> = {
           },
           "action": {
             "type": "string",
+            "minLength": 1,
             "maxLength": 128,
+            "pattern": "^[a-z0-9][a-z0-9._:-]{0,127}$",
             "description": "Lowercase action slug (for example `brex.upload_invoice`)."
           },
           "status": {
@@ -101363,20 +101857,23 @@ export const openapiDocument: Record<string, unknown> = {
               "string",
               "null"
             ],
-            "maxLength": 128
+            "minLength": 1,
+            "maxLength": 128,
+            "pattern": "^[A-Za-z0-9._:/-]{1,128}$"
           },
           "trace_url": {
             "type": [
               "string",
               "null"
             ],
-            "format": "uri",
-            "maxLength": 2048
+            "maxLength": 2048,
+            "description": "Optional `http://` or `https://` URL linking to an execution trace for this activity."
           },
           "idempotency_key": {
             "type": "string",
             "minLength": 1,
-            "maxLength": 255
+            "maxLength": 255,
+            "pattern": "^[!-~]{1,255}$"
           },
           "visibility": {
             "$ref": "#/components/schemas/ThreadActivityVisibility"
@@ -101421,15 +101918,17 @@ export const openapiDocument: Record<string, unknown> = {
               "string",
               "null"
             ],
-            "maxLength": 128
+            "minLength": 1,
+            "maxLength": 128,
+            "pattern": "^[A-Za-z0-9._:/-]{1,128}$"
           },
           "trace_url": {
             "type": [
               "string",
               "null"
             ],
-            "format": "uri",
-            "maxLength": 2048
+            "maxLength": 2048,
+            "description": "Optional `http://` or `https://` URL linking to an execution trace for this activity."
           },
           "visibility": {
             "$ref": "#/components/schemas/ThreadActivityVisibility"

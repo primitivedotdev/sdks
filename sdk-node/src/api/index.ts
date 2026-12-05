@@ -345,10 +345,10 @@ export interface RequestOptions {
   headers?: Record<string, string>;
   /** Idempotency key for safe retries. Sent as the Idempotency-Key request header. */
   idempotencyKey?: string;
-  /** Per-call X-Primitive-Reason header explaining why this action is being performed. */
-  reason?: string;
-  /** Per-call X-Primitive-Run-Id header correlating requests across one agent run. */
-  runId?: string;
+  /** Per-call X-Primitive-Reason header explaining why this action is being performed. Pass null to clear a client default. */
+  reason?: string | null;
+  /** Per-call X-Primitive-Run-Id header correlating requests across one agent run. Pass null to clear a client default. */
+  runId?: string | null;
 }
 
 /**
@@ -736,7 +736,7 @@ export interface AttachmentPartDownload {
 
 interface ResolvedRequestOptions {
   signal?: AbortSignal;
-  headers?: Record<string, string>;
+  headers?: Record<string, string | null>;
 }
 
 function resolveRequestOptions(
@@ -759,19 +759,29 @@ function resolveRequestOptions(
   if (options?.idempotencyKey) {
     headersObj.set("Idempotency-Key", options.idempotencyKey);
   }
-  if (options?.reason !== undefined) {
+  if (options?.reason !== undefined && options.reason !== null) {
     headersObj.set(
       PRIMITIVE_REASON_HEADER,
       validateActivityReason(options.reason),
     );
   }
-  if (options?.runId !== undefined) {
+  if (options?.runId !== undefined && options.runId !== null) {
     headersObj.set(
       PRIMITIVE_RUN_ID_HEADER,
       validateActivityRunId(options.runId),
     );
   }
-  const headers = Object.fromEntries(headersObj.entries());
+  const headers: Record<string, string | null> = Object.fromEntries(
+    headersObj.entries(),
+  );
+  if (options?.reason === null) {
+    delete headers[PRIMITIVE_REASON_HEADER.toLowerCase()];
+    headers[PRIMITIVE_REASON_HEADER] = null;
+  }
+  if (options?.runId === null) {
+    delete headers[PRIMITIVE_RUN_ID_HEADER.toLowerCase()];
+    headers[PRIMITIVE_RUN_ID_HEADER] = null;
+  }
 
   const resolved: ResolvedRequestOptions = {};
   if (signal) resolved.signal = signal;
@@ -1051,6 +1061,10 @@ export interface InboxStreamOptions {
    * server. Omit for all mail. A server without the filter rejects it.
    */
   automated?: boolean;
+  /** Per-call X-Primitive-Reason header. Pass null to clear a client default. */
+  reason?: string | null;
+  /** Per-call X-Primitive-Run-Id header. Pass null to clear a client default. */
+  runId?: string | null;
 }
 
 export interface WaitForNextOptions {
@@ -1063,6 +1077,10 @@ export interface WaitForNextOptions {
    * server. Omit for all mail. A server without the filter rejects it.
    */
   automated?: boolean;
+  /** Per-call X-Primitive-Reason header. Pass null to clear a client default. */
+  reason?: string | null;
+  /** Per-call X-Primitive-Run-Id header. Pass null to clear a client default. */
+  runId?: string | null;
 }
 
 function automatedQuery(automated: boolean | undefined): {
@@ -1194,12 +1212,17 @@ export class InboxResource {
   ): AsyncGenerator<InboundEmail, void, void> {
     let since = options.since ?? INBOX_EPOCH_CURSOR;
     const wait = options.waitSeconds ?? DEFAULT_WAIT_SECONDS;
+    const requestOptions = resolveRequestOptions({
+      signal: options.signal,
+      reason: options.reason,
+      runId: options.runId,
+    });
     while (!options.signal?.aborted) {
       const result = await generatedOperations.listEmails({
         // limit 1 makes each page exactly one email, so meta.cursor is the
         // per-email resume position (yielded as email.cursor).
         query: { since, wait, limit: 1, ...automatedQuery(options.automated) },
-        ...resolveRequestOptions({ signal: options.signal }),
+        ...requestOptions,
         client: this.client,
         responseStyle: "fields",
       });
@@ -1235,7 +1258,11 @@ export class InboxResource {
     const wait = options.waitSeconds ?? DEFAULT_WAIT_SECONDS;
     const result = await generatedOperations.listEmails({
       query: { since, wait, limit: 1, ...automatedQuery(options.automated) },
-      ...resolveRequestOptions({ signal: options.signal }),
+      ...resolveRequestOptions({
+        signal: options.signal,
+        reason: options.reason,
+        runId: options.runId,
+      }),
       client: this.client,
       responseStyle: "fields",
     });

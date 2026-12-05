@@ -1,9 +1,5 @@
 import { Command, Errors, Flags } from "@oclif/core";
-import { cliActivityHeadersFromEnv } from "../activity-context.js";
-import {
-  createAuthenticatedCliApiClient,
-  mergeHeadersCaseInsensitive,
-} from "../api-client.js";
+import { createAuthenticatedCliApiClient } from "../api-client.js";
 import { runWithTiming } from "../api-command.js";
 import {
   DEFAULT_LIVE_SKILL_NAME,
@@ -60,25 +56,17 @@ async function fetchCliSkill(options: {
     );
   }
 
-  const headers: Record<string, string> =
-    mergeHeadersCaseInsensitive(
-      authenticated.auth.agentPass || authenticated.auth.connectedAgent
-        ? undefined
-        : authenticated.requestConfig.headers,
-      cliActivityHeadersFromEnv(),
-      {
-        accept: "application/json",
-        authorization: `Bearer ${authenticated.auth.apiKey}`,
-        ...(options.ifNoneMatch && SKILL_ETAG_RE.test(options.ifNoneMatch)
-          ? { "if-none-match": `"${options.ifNoneMatch}"` }
-          : {}),
-      },
-    ) ?? {};
+  const headers: Record<string, string> = {
+    accept: "application/json",
+    ...(options.ifNoneMatch && SKILL_ETAG_RE.test(options.ifNoneMatch)
+      ? { "if-none-match": `"${options.ifNoneMatch}"` }
+      : {}),
+  };
 
   const baseUrl = authenticated.auth.apiBaseUrl.replace(/\/+$/, "");
   let response: Response;
   try {
-    response = await fetch(`${baseUrl}/cli/skill`, {
+    response = await authenticated.fetch(`${baseUrl}/cli/skill`, {
       method: "GET",
       headers,
       redirect: "manual",
@@ -112,10 +100,14 @@ async function fetchCliSkill(options: {
       parsed && typeof parsed === "object" && "error" in parsed
         ? (parsed as { error?: { code?: string; message?: string } }).error
         : undefined;
+    const code = errObj?.code;
     const message =
       errObj?.message ||
       `Primitive API returned HTTP ${response.status} for GET /v1/cli/skill.`;
-    throw new Errors.CLIError(message, { exit: 1 });
+    throw new Errors.CLIError(message, {
+      exit: 1,
+      ...(code ? { code } : {}),
+    });
   }
 
   const data =
@@ -175,6 +167,17 @@ function reportSkillCheckResult(
         state: overall,
         etag: params.serverEtag,
         targets: statuses,
+        ...(!allFresh
+          ? {
+              error: {
+                code: overall === "missing" ? "skill_missing" : "skill_stale",
+                message:
+                  overall === "missing"
+                    ? "Installed Primitive skill is missing. Run `primitive skill install` to install."
+                    : "Installed Primitive skill is out of date. Run `primitive skill install` to update.",
+              },
+            }
+          : {}),
       }),
     );
   } else {
@@ -331,6 +334,9 @@ export class SkillCommand extends Command {
           },
           { force: true },
         );
+        if (outcome.warning) {
+          process.stderr.write(`Warning: ${outcome.warning}\n`);
+        }
         if (flags.json) {
           this.log(
             JSON.stringify({
@@ -338,6 +344,7 @@ export class SkillCommand extends Command {
               path: target.filePath,
               etag: result.data.etag,
               modules: result.data.modules,
+              ...(outcome.warning ? { warning: outcome.warning } : {}),
             }),
           );
         } else {
@@ -414,7 +421,8 @@ export class SkillInstallCommand extends Command {
         "Dry-run freshness check against server ETag without writing files (exits 0 fresh, 2 stale/missing)",
     }),
     force: Flags.boolean({
-      description: "Rewrite SKILL.md even if the installed ETag matches",
+      description:
+        "Rewrite SKILL.md even if the installed ETag matches or an unmanaged file exists",
     }),
     json: Flags.boolean({
       description: "Output installation summary as JSON",
@@ -514,11 +522,15 @@ export class SkillInstallCommand extends Command {
           },
           { force: flags.force },
         );
+        if (outcome.warning) {
+          process.stderr.write(`Warning: ${outcome.warning}\n`);
+        }
         return {
           target: t.target,
           path: t.filePath,
           state: outcome.state,
           previous_etag: outcome.previousEtag,
+          ...(outcome.warning ? { warning: outcome.warning } : {}),
         };
       });
 

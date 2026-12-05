@@ -6,10 +6,19 @@ import {
   readFileSync,
   renameSync,
   rmSync,
+  statSync,
   writeFileSync,
 } from "node:fs";
 import { homedir } from "node:os";
-import { basename, dirname, join, relative, resolve, sep } from "node:path";
+import {
+  basename,
+  dirname,
+  extname,
+  join,
+  relative,
+  resolve,
+  sep,
+} from "node:path";
 import { Errors } from "@oclif/core";
 import { CONNECT_SKILL_NAME } from "./connect-skill.js";
 
@@ -47,6 +56,12 @@ export type ResolvedSkillTarget = {
   filePath: string;
   metaPath: string;
   boundary: string;
+};
+
+export type InstallSkillTargetResult = {
+  state: "installed" | "updated" | "unchanged";
+  previousEtag: string | null;
+  warning?: string;
 };
 
 type Env = Record<string, string | undefined>;
@@ -200,9 +215,26 @@ export function resolveSkillTargets(options: {
       throw new Errors.CLIError("--out must be a non-empty path.", { exit: 2 });
     }
     const resolvedOut = resolve(cwd, options.out);
-    const isFilePath = basename(resolvedOut).toLowerCase() === "skill.md";
+    const base = basename(resolvedOut);
+    const hasTrailingSep = /[\\/]$/.test(options.out.trim());
+    const existingDir = (() => {
+      try {
+        return lstatSync(resolvedOut).isDirectory();
+      } catch {
+        return false;
+      }
+    })();
+    const ext = extname(base);
+    const isFilePath =
+      !hasTrailingSep &&
+      !existingDir &&
+      (base.toLowerCase() === "skill.md" ||
+        (ext.length > 1 && !base.startsWith(".")));
     const directory = isFilePath ? dirname(resolvedOut) : resolvedOut;
-    if (basename(directory).toLowerCase() === CONNECT_SKILL_NAME) {
+    if (
+      basename(directory).toLowerCase() === CONNECT_SKILL_NAME ||
+      (isFilePath && base.toLowerCase() === `${CONNECT_SKILL_NAME}.md`)
+    ) {
       throw new Errors.CLIError(
         `Refusing to write into "${CONNECT_SKILL_NAME}", which is reserved for the bundled connection skill.`,
         { exit: 2 },
@@ -210,11 +242,16 @@ export function resolveSkillTargets(options: {
     }
     const filePath = isFilePath ? resolvedOut : join(resolvedOut, "SKILL.md");
     const home = resolve(userHome(env));
-    const boundary = isSubpath(cwd, directory)
-      ? cwd
-      : isSubpath(home, directory)
-        ? home
-        : dirname(directory);
+    const matchedHomeRoot = SKILL_TARGETS.map((t) =>
+      targetRootDir(t, { project: false, cwd, env }),
+    ).find((rootDir) => isSubpath(rootDir, directory));
+    const boundary = matchedHomeRoot
+      ? matchedHomeRoot
+      : isSubpath(cwd, directory)
+        ? cwd
+        : isSubpath(home, directory)
+          ? home
+          : dirname(directory);
     return [
       {
         target: "custom",
@@ -238,7 +275,6 @@ export function resolveSkillTargets(options: {
     }
   }
 
-  const home = resolve(userHome(env));
   const deduped: ResolvedSkillTarget[] = [];
   const seenDirs = new Set<string>();
   for (const target of expanded) {
@@ -246,11 +282,11 @@ export function resolveSkillTargets(options: {
     const directory = join(rootDir, name);
     if (seenDirs.has(directory)) continue;
     seenDirs.add(directory);
-    const boundary = project
-      ? cwd
-      : isSubpath(home, directory)
-        ? home
-        : dirname(rootDir);
+    // Allow symlinked top-level agent config roots under $HOME (for example
+    // Stow, Chezmoi, or Nix managed ~/.claude or ~/.claude/skills) while still
+    // strictly rejecting symlinks below skillsDir. For --project installs, keep
+    // cwd as the boundary so untrusted repo symlinks cannot redirect writes.
+    const boundary = project ? cwd : rootDir;
     deduped.push({
       target,
       directory,
@@ -277,6 +313,48 @@ function assertNoSymlinkAncestors(targetDir: string, boundary?: string): void {
     boundary && isSubpath(resolve(boundary), resolvedDir)
       ? resolve(boundary)
       : dirname(resolvedDir);
+
+  // Follow allowed symlinks at or above the boundary (such as Stow/Chezmoi/Nix
+  // dotfiles roots), but reject dangling symlinks or links to non-directories.
+  try {
+    const startStat = statSync(start);
+    if (!startStat.isDirectory()) {
+      throw new Errors.CLIError(
+        `Expected directory at ${start}, found a non-directory entry.`,
+        { exit: 1 },
+      );
+    }
+  } catch (error) {
+    if (
+      error &&
+      typeof error === "object" &&
+      "code" in error &&
+      (error as { code?: string }).code === "ENOENT"
+    ) {
+      try {
+        if (lstatSync(start).isSymbolicLink()) {
+          throw new Errors.CLIError(
+            `Refusing to traverse dangling symbolic link: ${start}`,
+            { exit: 1 },
+          );
+        }
+      } catch (lstatError) {
+        if (
+          !(
+            lstatError &&
+            typeof lstatError === "object" &&
+            "code" in lstatError &&
+            (lstatError as { code?: string }).code === "ENOENT"
+          )
+        ) {
+          throw lstatError;
+        }
+      }
+    } else {
+      throw error;
+    }
+  }
+
   const rel = relative(start, resolvedDir);
   const segments = rel ? rel.split(sep).filter(Boolean) : [];
 
@@ -344,6 +422,21 @@ function hasConnectFrontmatter(content: string): boolean {
   const match = content.match(/^---\r?\n([\s\S]*?)\r?\n---/);
   if (!match) return false;
   return /^name:\s*["']?primitive-connect["']?\s*$/im.test(match[1] ?? "");
+}
+
+export function applySkillFrontmatterName(
+  markdown: string,
+  normalizedName: string,
+): string {
+  if (normalizedName === DEFAULT_LIVE_SKILL_NAME) return markdown;
+  const match = markdown.match(/^(---\r?\n)([\s\S]*?)(\r?\n---(?:\r?\n|$))/);
+  if (!match) return markdown;
+  const [, open, body, close] = match;
+  const updatedBody = (body ?? "").replace(
+    /^(name:\s*)(["']?)primitive\2(\s*)$/m,
+    `$1$2${normalizedName}$2$3`,
+  );
+  return `${open}${updatedBody}${close}${markdown.slice(match[0].length)}`;
 }
 
 export function isSkillFilePresent(target: ResolvedSkillTarget): boolean {
@@ -440,6 +533,67 @@ export function writeFileAtomically(
   }
 }
 
+function readMarkerMetadata(metaPath: string): {
+  exists: boolean;
+  meta: InstalledSkillMeta | null;
+} {
+  let metaStat: ReturnType<typeof lstatSync>;
+  try {
+    metaStat = lstatSync(metaPath);
+  } catch (error) {
+    if (
+      error &&
+      typeof error === "object" &&
+      "code" in error &&
+      (error as { code?: string }).code === "ENOENT"
+    ) {
+      return { exists: false, meta: null };
+    }
+    throw error;
+  }
+
+  if (
+    metaStat.isSymbolicLink() ||
+    !metaStat.isFile() ||
+    metaStat.size > MAX_META_BYTES
+  ) {
+    return { exists: true, meta: null };
+  }
+
+  try {
+    const raw = JSON.parse(readFileSync(metaPath, "utf8")) as Record<
+      string,
+      unknown
+    >;
+    if (
+      typeof raw.etag !== "string" ||
+      !SKILL_ETAG_RE.test(raw.etag) ||
+      typeof raw.sha256 !== "string" ||
+      typeof raw.name !== "string"
+    ) {
+      return { exists: true, meta: null };
+    }
+    return {
+      exists: true,
+      meta: {
+        name: raw.name,
+        version: typeof raw.version === "string" ? raw.version : "1",
+        etag: raw.etag,
+        sha256: raw.sha256,
+        api_base_url:
+          typeof raw.api_base_url === "string" ? raw.api_base_url : "",
+        org_id: typeof raw.org_id === "string" ? raw.org_id : "",
+        auth_method:
+          typeof raw.auth_method === "string" ? raw.auth_method : null,
+        installed_at:
+          typeof raw.installed_at === "string" ? raw.installed_at : "",
+      },
+    };
+  } catch {
+    return { exists: true, meta: null };
+  }
+}
+
 export function installSkillToTarget(
   target: ResolvedSkillTarget,
   payload: {
@@ -452,27 +606,48 @@ export function installSkillToTarget(
     markdown: string;
   },
   options: { force?: boolean } = {},
-): {
-  state: "installed" | "updated" | "unchanged";
-  previousEtag: string | null;
-} {
+): InstallSkillTargetResult {
   assertNoSymlinkAncestors(target.directory, target.boundary);
   assertRegularFileOrMissing(target.filePath);
   assertRegularFileOrMissing(target.metaPath);
 
   const hadFile = isSkillFilePresent(target);
+  const marker = readMarkerMetadata(target.metaPath);
+  let locallyModified = false;
+
   if (hadFile) {
-    const existingText = readFileSync(target.filePath, "utf8");
-    if (hasConnectFrontmatter(existingText)) {
-      throw new Errors.CLIError(
-        `Refusing to overwrite bundled "${CONNECT_SKILL_NAME}" skill at ${target.filePath}.`,
-        { exit: 2 },
-      );
+    const stat = lstatSync(target.filePath);
+    let existingText: string | null = null;
+    if (stat.size <= MAX_SKILL_BYTES) {
+      existingText = readFileSync(target.filePath, "utf8");
+      if (hasConnectFrontmatter(existingText)) {
+        throw new Errors.CLIError(
+          `Refusing to overwrite bundled "${CONNECT_SKILL_NAME}" skill at ${target.filePath}.`,
+          { exit: 2 },
+        );
+      }
+    }
+
+    if (!marker.exists) {
+      if (!options.force) {
+        throw new Errors.CLIError(
+          `Refusing to overwrite unmanaged skill file at ${target.filePath} (missing ${SKILL_META_FILENAME}). Pass --force to overwrite it, or pass --name to install under a different skill directory.`,
+          { exit: 2 },
+        );
+      }
+    } else if (marker.meta) {
+      const currentHash =
+        existingText !== null ? sha256Text(existingText) : null;
+      if (currentHash === null || currentHash !== marker.meta.sha256) {
+        locallyModified = true;
+      }
     }
   }
 
+  const normalizedName = validateSkillName(payload.name);
+  const markdown = applySkillFrontmatterName(payload.markdown, normalizedName);
   const existing = readInstalledSkillMeta(target);
-  const sha256 = sha256Text(payload.markdown);
+  const sha256 = sha256Text(markdown);
   if (
     !options.force &&
     existing &&
@@ -483,7 +658,7 @@ export function installSkillToTarget(
   }
 
   const meta: InstalledSkillMeta = {
-    name: validateSkillName(payload.name),
+    name: normalizedName,
     version: payload.version,
     etag: payload.etag,
     sha256,
@@ -493,15 +668,20 @@ export function installSkillToTarget(
     installed_at: new Date().toISOString(),
   };
 
-  writeFileAtomically(target.filePath, payload.markdown, target.boundary);
+  writeFileAtomically(target.filePath, markdown, target.boundary);
   writeFileAtomically(
     target.metaPath,
     `${JSON.stringify(meta, null, 2)}\n`,
     target.boundary,
   );
 
+  const warning = locallyModified
+    ? `Overwrote locally modified ${target.filePath} with the live Primitive skill from the server.`
+    : undefined;
+
   return {
     state: existing || hadFile ? "updated" : "installed",
-    previousEtag: existing?.etag ?? null,
+    previousEtag: existing?.etag ?? marker.meta?.etag ?? null,
+    ...(warning ? { warning } : {}),
   };
 }

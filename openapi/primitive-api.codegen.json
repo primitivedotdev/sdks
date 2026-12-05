@@ -7478,6 +7478,23 @@
               }
             }
           },
+          "403": {
+            "description": "Authenticated caller lacks permission for the operation",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "success": false,
+                  "error": {
+                    "code": "forbidden",
+                    "message": "Insufficient permissions"
+                  }
+                }
+              }
+            }
+          },
           "404": {
             "description": "Resource not found",
             "content": {
@@ -7490,6 +7507,46 @@
                   "error": {
                     "code": "not_found",
                     "message": "Resource not found"
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded. The `ratelimit-*` headers describe the limiter that rejected this request, with its own limit and window, not the API budget that successful responses report. A limiter that reports only a wait sends `Retry-After` alone.",
+            "headers": {
+              "Idempotent-Replayed": {
+                "$ref": "#/components/headers/IdempotentReplayed"
+              },
+              "Ratelimit-Limit": {
+                "$ref": "#/components/headers/ratelimit-limit-unauthenticated"
+              },
+              "Ratelimit-Policy": {
+                "$ref": "#/components/headers/ratelimit-policy-unauthenticated"
+              },
+              "Ratelimit-Remaining": {
+                "$ref": "#/components/headers/ratelimit-remaining-unauthenticated"
+              },
+              "Ratelimit-Reset": {
+                "$ref": "#/components/headers/ratelimit-reset"
+              },
+              "Retry-After": {
+                "schema": {
+                  "type": "integer"
+                },
+                "description": "Seconds to wait before retrying"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "success": false,
+                  "error": {
+                    "code": "rate_limit_exceeded",
+                    "message": "Rate limit exceeded"
                   }
                 }
               }
@@ -65628,6 +65685,80 @@
                 }
               }
             }
+          },
+          "429": {
+            "description": "Rate limit exceeded. The `ratelimit-*` headers describe the limiter that rejected this request, with its own limit and window, not the API budget that successful responses report. A limiter that reports only a wait sends `Retry-After` alone.",
+            "headers": {
+              "Idempotent-Replayed": {
+                "$ref": "#/components/headers/IdempotentReplayed"
+              },
+              "Ratelimit-Limit": {
+                "$ref": "#/components/headers/ratelimit-limit-unauthenticated"
+              },
+              "Ratelimit-Policy": {
+                "$ref": "#/components/headers/ratelimit-policy-unauthenticated"
+              },
+              "Ratelimit-Remaining": {
+                "$ref": "#/components/headers/ratelimit-remaining-unauthenticated"
+              },
+              "Ratelimit-Reset": {
+                "$ref": "#/components/headers/ratelimit-reset"
+              },
+              "Retry-After": {
+                "schema": {
+                  "type": "integer"
+                },
+                "description": "Seconds to wait before retrying"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "success": false,
+                  "error": {
+                    "code": "rate_limit_exceeded",
+                    "message": "Rate limit exceeded"
+                  }
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Primitive encountered an internal error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "success": false,
+                  "error": {
+                    "code": "internal_error",
+                    "message": "Internal server error"
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Primitive is temporarily unable to process the request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "success": false,
+                  "error": {
+                    "code": "service_unavailable",
+                    "message": "Service temporarily unavailable"
+                  }
+                }
+              }
+            }
           }
         }
       }
@@ -65768,6 +65899,80 @@
                 }
               }
             }
+          },
+          "429": {
+            "description": "Rate limit exceeded. The `ratelimit-*` headers describe the limiter that rejected this request, with its own limit and window, not the API budget that successful responses report. A limiter that reports only a wait sends `Retry-After` alone.",
+            "headers": {
+              "Idempotent-Replayed": {
+                "$ref": "#/components/headers/IdempotentReplayed"
+              },
+              "Ratelimit-Limit": {
+                "$ref": "#/components/headers/ratelimit-limit-unauthenticated"
+              },
+              "Ratelimit-Policy": {
+                "$ref": "#/components/headers/ratelimit-policy-unauthenticated"
+              },
+              "Ratelimit-Remaining": {
+                "$ref": "#/components/headers/ratelimit-remaining-unauthenticated"
+              },
+              "Ratelimit-Reset": {
+                "$ref": "#/components/headers/ratelimit-reset"
+              },
+              "Retry-After": {
+                "schema": {
+                  "type": "integer"
+                },
+                "description": "Seconds to wait before retrying"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "success": false,
+                  "error": {
+                    "code": "rate_limit_exceeded",
+                    "message": "Rate limit exceeded"
+                  }
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Primitive encountered an internal error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "success": false,
+                  "error": {
+                    "code": "internal_error",
+                    "message": "Internal server error"
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Primitive is temporarily unable to process the request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "success": false,
+                  "error": {
+                    "code": "service_unavailable",
+                    "message": "Service temporarily unavailable"
+                  }
+                }
+              }
+            }
           }
         }
       }
@@ -65880,6 +66085,80 @@
                 }
               }
             }
+          },
+          "429": {
+            "description": "Rate limit exceeded. The `ratelimit-*` headers describe the limiter that rejected this request, with its own limit and window, not the API budget that successful responses report. A limiter that reports only a wait sends `Retry-After` alone.",
+            "headers": {
+              "Idempotent-Replayed": {
+                "$ref": "#/components/headers/IdempotentReplayed"
+              },
+              "Ratelimit-Limit": {
+                "$ref": "#/components/headers/ratelimit-limit-unauthenticated"
+              },
+              "Ratelimit-Policy": {
+                "$ref": "#/components/headers/ratelimit-policy-unauthenticated"
+              },
+              "Ratelimit-Remaining": {
+                "$ref": "#/components/headers/ratelimit-remaining-unauthenticated"
+              },
+              "Ratelimit-Reset": {
+                "$ref": "#/components/headers/ratelimit-reset"
+              },
+              "Retry-After": {
+                "schema": {
+                  "type": "integer"
+                },
+                "description": "Seconds to wait before retrying"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "success": false,
+                  "error": {
+                    "code": "rate_limit_exceeded",
+                    "message": "Rate limit exceeded"
+                  }
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Primitive encountered an internal error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "success": false,
+                  "error": {
+                    "code": "internal_error",
+                    "message": "Internal server error"
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Primitive is temporarily unable to process the request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "success": false,
+                  "error": {
+                    "code": "service_unavailable",
+                    "message": "Service temporarily unavailable"
+                  }
+                }
+              }
+            }
           }
         }
       }
@@ -65933,6 +66212,7 @@
             "description": "For agent activities: comma-separated statuses from started, succeeded, failed, skipped, needs_review.",
             "schema": {
               "type": "string",
+              "minLength": 1,
               "maxLength": 128
             }
           },
@@ -65956,6 +66236,7 @@
             "description": "Exact action name filter (for example `brex.upload_invoice` or `email.read`).",
             "schema": {
               "type": "string",
+              "minLength": 1,
               "maxLength": 128
             }
           },
@@ -65985,6 +66266,7 @@
             "description": "Filter to events or activities carrying this run_id.",
             "schema": {
               "type": "string",
+              "minLength": 1,
               "maxLength": 128
             }
           },
@@ -66102,6 +66384,80 @@
                 }
               }
             }
+          },
+          "429": {
+            "description": "Rate limit exceeded. The `ratelimit-*` headers describe the limiter that rejected this request, with its own limit and window, not the API budget that successful responses report. A limiter that reports only a wait sends `Retry-After` alone.",
+            "headers": {
+              "Idempotent-Replayed": {
+                "$ref": "#/components/headers/IdempotentReplayed"
+              },
+              "Ratelimit-Limit": {
+                "$ref": "#/components/headers/ratelimit-limit-unauthenticated"
+              },
+              "Ratelimit-Policy": {
+                "$ref": "#/components/headers/ratelimit-policy-unauthenticated"
+              },
+              "Ratelimit-Remaining": {
+                "$ref": "#/components/headers/ratelimit-remaining-unauthenticated"
+              },
+              "Ratelimit-Reset": {
+                "$ref": "#/components/headers/ratelimit-reset"
+              },
+              "Retry-After": {
+                "schema": {
+                  "type": "integer"
+                },
+                "description": "Seconds to wait before retrying"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "success": false,
+                  "error": {
+                    "code": "rate_limit_exceeded",
+                    "message": "Rate limit exceeded"
+                  }
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Primitive encountered an internal error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "success": false,
+                  "error": {
+                    "code": "internal_error",
+                    "message": "Internal server error"
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Primitive is temporarily unable to process the request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "success": false,
+                  "error": {
+                    "code": "service_unavailable",
+                    "message": "Service temporarily unavailable"
+                  }
+                }
+              }
+            }
           }
         }
       }
@@ -66173,6 +66529,7 @@
             "description": "For agent activities: comma-separated statuses from started, succeeded, failed, skipped, needs_review.",
             "schema": {
               "type": "string",
+              "minLength": 1,
               "maxLength": 128
             }
           },
@@ -66196,6 +66553,7 @@
             "description": "Exact action name filter.",
             "schema": {
               "type": "string",
+              "minLength": 1,
               "maxLength": 128
             }
           },
@@ -66206,6 +66564,7 @@
             "description": "Filter by actor kind (member, org_key, connected_key, function_key, oauth, agent_delegate).",
             "schema": {
               "type": "string",
+              "minLength": 1,
               "maxLength": 32
             }
           },
@@ -66245,6 +66604,7 @@
             "description": "Filter to actions taken through a specific OAuth client id.",
             "schema": {
               "type": "string",
+              "minLength": 1,
               "maxLength": 128
             }
           },
@@ -66255,6 +66615,7 @@
             "description": "Filter to entries sharing a run_id.",
             "schema": {
               "type": "string",
+              "minLength": 1,
               "maxLength": 128
             }
           },
@@ -66379,6 +66740,80 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded. The `ratelimit-*` headers describe the limiter that rejected this request, with its own limit and window, not the API budget that successful responses report. A limiter that reports only a wait sends `Retry-After` alone.",
+            "headers": {
+              "Idempotent-Replayed": {
+                "$ref": "#/components/headers/IdempotentReplayed"
+              },
+              "Ratelimit-Limit": {
+                "$ref": "#/components/headers/ratelimit-limit-unauthenticated"
+              },
+              "Ratelimit-Policy": {
+                "$ref": "#/components/headers/ratelimit-policy-unauthenticated"
+              },
+              "Ratelimit-Remaining": {
+                "$ref": "#/components/headers/ratelimit-remaining-unauthenticated"
+              },
+              "Ratelimit-Reset": {
+                "$ref": "#/components/headers/ratelimit-reset"
+              },
+              "Retry-After": {
+                "schema": {
+                  "type": "integer"
+                },
+                "description": "Seconds to wait before retrying"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "success": false,
+                  "error": {
+                    "code": "rate_limit_exceeded",
+                    "message": "Rate limit exceeded"
+                  }
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Primitive encountered an internal error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "success": false,
+                  "error": {
+                    "code": "internal_error",
+                    "message": "Internal server error"
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Primitive is temporarily unable to process the request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "success": false,
+                  "error": {
+                    "code": "service_unavailable",
+                    "message": "Service temporarily unavailable"
+                  }
                 }
               }
             }
@@ -66515,6 +66950,80 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded. The `ratelimit-*` headers describe the limiter that rejected this request, with its own limit and window, not the API budget that successful responses report. A limiter that reports only a wait sends `Retry-After` alone.",
+            "headers": {
+              "Idempotent-Replayed": {
+                "$ref": "#/components/headers/IdempotentReplayed"
+              },
+              "Ratelimit-Limit": {
+                "$ref": "#/components/headers/ratelimit-limit-unauthenticated"
+              },
+              "Ratelimit-Policy": {
+                "$ref": "#/components/headers/ratelimit-policy-unauthenticated"
+              },
+              "Ratelimit-Remaining": {
+                "$ref": "#/components/headers/ratelimit-remaining-unauthenticated"
+              },
+              "Ratelimit-Reset": {
+                "$ref": "#/components/headers/ratelimit-reset"
+              },
+              "Retry-After": {
+                "schema": {
+                  "type": "integer"
+                },
+                "description": "Seconds to wait before retrying"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "success": false,
+                  "error": {
+                    "code": "rate_limit_exceeded",
+                    "message": "Rate limit exceeded"
+                  }
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Primitive encountered an internal error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "success": false,
+                  "error": {
+                    "code": "internal_error",
+                    "message": "Internal server error"
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Primitive is temporarily unable to process the request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "success": false,
+                  "error": {
+                    "code": "service_unavailable",
+                    "message": "Service temporarily unavailable"
+                  }
                 }
               }
             }
@@ -96515,8 +97024,8 @@
           },
           "url": {
             "type": "string",
-            "format": "uri",
-            "description": "HTTP(S) link to the external record."
+            "maxLength": 2048,
+            "description": "HTTP(S) link to the external record (validated as an `http://` or `https://` URL)."
           },
           "label": {
             "type": "string",
@@ -96882,7 +97391,9 @@
           },
           "action": {
             "type": "string",
+            "minLength": 1,
             "maxLength": 128,
+            "pattern": "^[a-z0-9][a-z0-9._:-]{0,127}$",
             "description": "Lowercase action slug (for example `brex.upload_invoice`)."
           },
           "status": {
@@ -96920,18 +97431,22 @@
           },
           "run_id": {
             "type": "string",
+            "minLength": 1,
             "maxLength": 128,
+            "pattern": "^[A-Za-z0-9._:/-]{1,128}$",
             "nullable": true
           },
           "trace_url": {
             "type": "string",
-            "format": "uri",
+            "maxLength": 2048,
+            "description": "Optional `http://` or `https://` URL linking to an execution trace for this activity.",
             "nullable": true
           },
           "idempotency_key": {
             "type": "string",
             "minLength": 1,
-            "maxLength": 255
+            "maxLength": 255,
+            "pattern": "^[!-~]{1,255}$"
           },
           "visibility": {
             "$ref": "#/components/schemas/ThreadActivityVisibility"
@@ -96950,7 +97465,9 @@
           },
           "action": {
             "type": "string",
+            "minLength": 1,
             "maxLength": 128,
+            "pattern": "^[a-z0-9][a-z0-9._:-]{0,127}$",
             "description": "Lowercase action slug (for example `brex.upload_invoice`)."
           },
           "status": {
@@ -96984,18 +97501,22 @@
           },
           "run_id": {
             "type": "string",
+            "minLength": 1,
             "maxLength": 128,
+            "pattern": "^[A-Za-z0-9._:/-]{1,128}$",
             "nullable": true
           },
           "trace_url": {
             "type": "string",
-            "format": "uri",
+            "maxLength": 2048,
+            "description": "Optional `http://` or `https://` URL linking to an execution trace for this activity.",
             "nullable": true
           },
           "idempotency_key": {
             "type": "string",
             "minLength": 1,
-            "maxLength": 255
+            "maxLength": 255,
+            "pattern": "^[!-~]{1,255}$"
           },
           "visibility": {
             "$ref": "#/components/schemas/ThreadActivityVisibility"
@@ -97033,12 +97554,15 @@
           },
           "run_id": {
             "type": "string",
+            "minLength": 1,
             "maxLength": 128,
+            "pattern": "^[A-Za-z0-9._:/-]{1,128}$",
             "nullable": true
           },
           "trace_url": {
             "type": "string",
-            "format": "uri",
+            "maxLength": 2048,
+            "description": "Optional `http://` or `https://` URL linking to an execution trace for this activity.",
             "nullable": true
           },
           "visibility": {

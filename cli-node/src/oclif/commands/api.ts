@@ -309,7 +309,7 @@ export default class ApiCommand extends Command {
 
     let response: Response;
     try {
-      response = await fetch(requestUrl.toString(), {
+      response = await authenticated.fetch(requestUrl.toString(), {
         method,
         headers,
         redirect: "manual",

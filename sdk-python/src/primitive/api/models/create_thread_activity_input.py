@@ -40,7 +40,8 @@ class CreateThreadActivityInput:
             external_ref (ActivityExternalRef | None | Unset):
             data (CreateThreadActivityInputData | Unset):
             run_id (None | str | Unset):
-            trace_url (None | str | Unset):
+            trace_url (None | str | Unset): Optional `http://` or `https://` URL linking to an execution trace for this
+                activity.
             idempotency_key (str | Unset):
             visibility (ThreadActivityVisibility | Unset): Visibility of a thread activity (`thread` is shared with scoped
                 readers; `actor_only` is private to the creating actor unless an auditor passes `include_private=true`).

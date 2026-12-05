@@ -5280,6 +5280,17 @@ paths:
               $ref: "#/components/headers/ratelimit-reset-unauthenticated"
             ratelimit-policy:
               $ref: "#/components/headers/ratelimit-policy-unauthenticated"
+        "403":
+          description: Authenticated caller lacks permission for the operation
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+              example:
+                success: false
+                error:
+                  code: forbidden
+                  message: Insufficient permissions
         "404":
           description: Resource not found
           content:
@@ -5291,6 +5302,30 @@ paths:
                 error:
                   code: not_found
                   message: Resource not found
+        "429":
+          description: Rate limit exceeded. The `ratelimit-*` headers describe the limiter that rejected this request, with its own limit and window, not the API budget that successful responses report. A limiter that reports only a wait sends `Retry-After` alone.
+          headers:
+            Retry-After:
+              schema:
+                type: integer
+              description: Seconds to wait before retrying
+            ratelimit-limit:
+              $ref: "#/components/headers/ratelimit-limit-429"
+            ratelimit-remaining:
+              $ref: "#/components/headers/ratelimit-remaining-429"
+            ratelimit-reset:
+              $ref: "#/components/headers/ratelimit-reset"
+            ratelimit-policy:
+              $ref: "#/components/headers/ratelimit-policy-429"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+              example:
+                success: false
+                error:
+                  code: rate_limit_exceeded
+                  message: Rate limit exceeded
       security:
         - BearerAuth: []
       x-primitive-permission:
@@ -43490,6 +43525,52 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
+        "429":
+          description: Rate limit exceeded. The `ratelimit-*` headers describe the limiter that rejected this request, with its own limit and window, not the API budget that successful responses report. A limiter that reports only a wait sends `Retry-After` alone.
+          headers:
+            Retry-After:
+              schema:
+                type: integer
+              description: Seconds to wait before retrying
+            ratelimit-limit:
+              $ref: "#/components/headers/ratelimit-limit-429"
+            ratelimit-remaining:
+              $ref: "#/components/headers/ratelimit-remaining-429"
+            ratelimit-reset:
+              $ref: "#/components/headers/ratelimit-reset"
+            ratelimit-policy:
+              $ref: "#/components/headers/ratelimit-policy-429"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+              example:
+                success: false
+                error:
+                  code: rate_limit_exceeded
+                  message: Rate limit exceeded
+        "500":
+          description: Primitive encountered an internal error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+              example:
+                success: false
+                error:
+                  code: internal_error
+                  message: Internal server error
+        "503":
+          description: Primitive is temporarily unable to process the request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+              example:
+                success: false
+                error:
+                  code: service_unavailable
+                  message: Service temporarily unavailable
   /emails/{id}/activities:
     parameters:
       - name: id
@@ -43577,6 +43658,52 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
+        "429":
+          description: Rate limit exceeded. The `ratelimit-*` headers describe the limiter that rejected this request, with its own limit and window, not the API budget that successful responses report. A limiter that reports only a wait sends `Retry-After` alone.
+          headers:
+            Retry-After:
+              schema:
+                type: integer
+              description: Seconds to wait before retrying
+            ratelimit-limit:
+              $ref: "#/components/headers/ratelimit-limit-429"
+            ratelimit-remaining:
+              $ref: "#/components/headers/ratelimit-remaining-429"
+            ratelimit-reset:
+              $ref: "#/components/headers/ratelimit-reset"
+            ratelimit-policy:
+              $ref: "#/components/headers/ratelimit-policy-429"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+              example:
+                success: false
+                error:
+                  code: rate_limit_exceeded
+                  message: Rate limit exceeded
+        "500":
+          description: Primitive encountered an internal error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+              example:
+                success: false
+                error:
+                  code: internal_error
+                  message: Internal server error
+        "503":
+          description: Primitive is temporarily unable to process the request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+              example:
+                success: false
+                error:
+                  code: service_unavailable
+                  message: Service temporarily unavailable
   /threads/{id}/activities/{activity_id}:
     parameters:
       - name: id
@@ -43649,6 +43776,52 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
+        "429":
+          description: Rate limit exceeded. The `ratelimit-*` headers describe the limiter that rejected this request, with its own limit and window, not the API budget that successful responses report. A limiter that reports only a wait sends `Retry-After` alone.
+          headers:
+            Retry-After:
+              schema:
+                type: integer
+              description: Seconds to wait before retrying
+            ratelimit-limit:
+              $ref: "#/components/headers/ratelimit-limit-429"
+            ratelimit-remaining:
+              $ref: "#/components/headers/ratelimit-remaining-429"
+            ratelimit-reset:
+              $ref: "#/components/headers/ratelimit-reset"
+            ratelimit-policy:
+              $ref: "#/components/headers/ratelimit-policy-429"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+              example:
+                success: false
+                error:
+                  code: rate_limit_exceeded
+                  message: Rate limit exceeded
+        "500":
+          description: Primitive encountered an internal error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+              example:
+                success: false
+                error:
+                  code: internal_error
+                  message: Internal server error
+        "503":
+          description: Primitive is temporarily unable to process the request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+              example:
+                success: false
+                error:
+                  code: service_unavailable
+                  message: Service temporarily unavailable
   /threads/{id}/timeline:
     parameters:
       - name: id
@@ -43693,6 +43866,7 @@ paths:
           description: "For agent activities: comma-separated statuses from started, succeeded, failed, skipped, needs_review."
           schema:
             type: string
+            minLength: 1
             maxLength: 128
         - name: attention
           in: query
@@ -43709,6 +43883,7 @@ paths:
           description: Exact action name filter (for example `brex.upload_invoice` or `email.read`).
           schema:
             type: string
+            minLength: 1
             maxLength: 128
         - name: actor_ownership
           in: query
@@ -43729,6 +43904,7 @@ paths:
           description: Filter to events or activities carrying this run_id.
           schema:
             type: string
+            minLength: 1
             maxLength: 128
         - name: include_private
           in: query
@@ -43802,6 +43978,52 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
+        "429":
+          description: Rate limit exceeded. The `ratelimit-*` headers describe the limiter that rejected this request, with its own limit and window, not the API budget that successful responses report. A limiter that reports only a wait sends `Retry-After` alone.
+          headers:
+            Retry-After:
+              schema:
+                type: integer
+              description: Seconds to wait before retrying
+            ratelimit-limit:
+              $ref: "#/components/headers/ratelimit-limit-429"
+            ratelimit-remaining:
+              $ref: "#/components/headers/ratelimit-remaining-429"
+            ratelimit-reset:
+              $ref: "#/components/headers/ratelimit-reset"
+            ratelimit-policy:
+              $ref: "#/components/headers/ratelimit-policy-429"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+              example:
+                success: false
+                error:
+                  code: rate_limit_exceeded
+                  message: Rate limit exceeded
+        "500":
+          description: Primitive encountered an internal error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+              example:
+                success: false
+                error:
+                  code: internal_error
+                  message: Internal server error
+        "503":
+          description: Primitive is temporarily unable to process the request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+              example:
+                success: false
+                error:
+                  code: service_unavailable
+                  message: Service temporarily unavailable
   /activity/mail:
     get:
       operationId: listOrgMailActivity
@@ -43856,6 +44078,7 @@ paths:
           description: "For agent activities: comma-separated statuses from started, succeeded, failed, skipped, needs_review."
           schema:
             type: string
+            minLength: 1
             maxLength: 128
         - name: attention
           in: query
@@ -43872,6 +44095,7 @@ paths:
           description: Exact action name filter.
           schema:
             type: string
+            minLength: 1
             maxLength: 128
         - name: actor_kind
           in: query
@@ -43879,6 +44103,7 @@ paths:
           description: Filter by actor kind (member, org_key, connected_key, function_key, oauth, agent_delegate).
           schema:
             type: string
+            minLength: 1
             maxLength: 32
         - name: actor_ownership
           in: query
@@ -43906,6 +44131,7 @@ paths:
           description: Filter to actions taken through a specific OAuth client id.
           schema:
             type: string
+            minLength: 1
             maxLength: 128
         - name: run_id
           in: query
@@ -43913,6 +44139,7 @@ paths:
           description: Filter to entries sharing a run_id.
           schema:
             type: string
+            minLength: 1
             maxLength: 128
         - name: include_private
           in: query
@@ -43994,6 +44221,52 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
+        "429":
+          description: Rate limit exceeded. The `ratelimit-*` headers describe the limiter that rejected this request, with its own limit and window, not the API budget that successful responses report. A limiter that reports only a wait sends `Retry-After` alone.
+          headers:
+            Retry-After:
+              schema:
+                type: integer
+              description: Seconds to wait before retrying
+            ratelimit-limit:
+              $ref: "#/components/headers/ratelimit-limit-429"
+            ratelimit-remaining:
+              $ref: "#/components/headers/ratelimit-remaining-429"
+            ratelimit-reset:
+              $ref: "#/components/headers/ratelimit-reset"
+            ratelimit-policy:
+              $ref: "#/components/headers/ratelimit-policy-429"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+              example:
+                success: false
+                error:
+                  code: rate_limit_exceeded
+                  message: Rate limit exceeded
+        "500":
+          description: Primitive encountered an internal error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+              example:
+                success: false
+                error:
+                  code: internal_error
+                  message: Internal server error
+        "503":
+          description: Primitive is temporarily unable to process the request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+              example:
+                success: false
+                error:
+                  code: service_unavailable
+                  message: Service temporarily unavailable
   /activity/mail/actors:
     get:
       operationId: listMailActivityActors
@@ -44085,6 +44358,52 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
+        "429":
+          description: Rate limit exceeded. The `ratelimit-*` headers describe the limiter that rejected this request, with its own limit and window, not the API budget that successful responses report. A limiter that reports only a wait sends `Retry-After` alone.
+          headers:
+            Retry-After:
+              schema:
+                type: integer
+              description: Seconds to wait before retrying
+            ratelimit-limit:
+              $ref: "#/components/headers/ratelimit-limit-429"
+            ratelimit-remaining:
+              $ref: "#/components/headers/ratelimit-remaining-429"
+            ratelimit-reset:
+              $ref: "#/components/headers/ratelimit-reset"
+            ratelimit-policy:
+              $ref: "#/components/headers/ratelimit-policy-429"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+              example:
+                success: false
+                error:
+                  code: rate_limit_exceeded
+                  message: Rate limit exceeded
+        "500":
+          description: Primitive encountered an internal error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+              example:
+                success: false
+                error:
+                  code: internal_error
+                  message: Internal server error
+        "503":
+          description: Primitive is temporarily unable to process the request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+              example:
+                success: false
+                error:
+                  code: service_unavailable
+                  message: Service temporarily unavailable
 components:
   securitySchemes:
     BearerAuth:
@@ -69161,9 +69480,8 @@ components:
           description: External record identifier.
         url:
           type: string
-          format: uri
           maxLength: 2048
-          description: HTTP(S) link to the external record.
+          description: HTTP(S) link to the external record (validated as an `http://` or `https://` URL).
         label:
           type: string
           minLength: 1
@@ -69460,7 +69778,9 @@ components:
           $ref: "#/components/schemas/ThreadActivityKind"
         action:
           type: string
+          minLength: 1
           maxLength: 128
+          pattern: "^[a-z0-9][a-z0-9._:-]{0,127}$"
           description: Lowercase action slug (for example `brex.upload_invoice`).
         status:
           $ref: "#/components/schemas/ThreadActivityStatus"
@@ -69490,17 +69810,20 @@ components:
           type:
             - string
             - "null"
+          minLength: 1
           maxLength: 128
+          pattern: "^[A-Za-z0-9._:/-]{1,128}$"
         trace_url:
           type:
             - string
             - "null"
-          format: uri
           maxLength: 2048
+          description: Optional `http://` or `https://` URL linking to an execution trace for this activity.
         idempotency_key:
           type: string
           minLength: 1
           maxLength: 255
+          pattern: "^[!-~]{1,255}$"
         visibility:
           $ref: "#/components/schemas/ThreadActivityVisibility"
     CreateEmailActivityInput:
@@ -69513,7 +69836,9 @@ components:
           $ref: "#/components/schemas/ThreadActivityKind"
         action:
           type: string
+          minLength: 1
           maxLength: 128
+          pattern: "^[a-z0-9][a-z0-9._:-]{0,127}$"
           description: Lowercase action slug (for example `brex.upload_invoice`).
         status:
           $ref: "#/components/schemas/ThreadActivityStatus"
@@ -69540,17 +69865,20 @@ components:
           type:
             - string
             - "null"
+          minLength: 1
           maxLength: 128
+          pattern: "^[A-Za-z0-9._:/-]{1,128}$"
         trace_url:
           type:
             - string
             - "null"
-          format: uri
           maxLength: 2048
+          description: Optional `http://` or `https://` URL linking to an execution trace for this activity.
         idempotency_key:
           type: string
           minLength: 1
           maxLength: 255
+          pattern: "^[!-~]{1,255}$"
         visibility:
           $ref: "#/components/schemas/ThreadActivityVisibility"
     UpdateThreadActivityInput:
@@ -69579,13 +69907,15 @@ components:
           type:
             - string
             - "null"
+          minLength: 1
           maxLength: 128
+          pattern: "^[A-Za-z0-9._:/-]{1,128}$"
         trace_url:
           type:
             - string
             - "null"
-          format: uri
           maxLength: 2048
+          description: Optional `http://` or `https://` URL linking to an execution trace for this activity.
         visibility:
           $ref: "#/components/schemas/ThreadActivityVisibility"
     CreateThreadActivityResult:

@@ -76,7 +76,7 @@ describe("activity tables print other members' text safely", () => {
 describe("activity created", () => {
   it("is registered beside the generated operation", () => {
     expect(COMMANDS["activity:created"]).toBeDefined();
-    expect(COMMANDS["activity:list"]).toBeDefined();
+    expect(COMMANDS["activity:objects"]).toBeDefined();
   });
 
   it("prints one row per object, with what each came through for a person", () => {

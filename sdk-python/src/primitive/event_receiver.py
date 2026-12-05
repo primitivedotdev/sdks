@@ -9,6 +9,7 @@ import random
 import re
 import time
 from collections.abc import Awaitable, Callable, Sequence
+from contextlib import AbstractContextManager
 from dataclasses import dataclass
 from datetime import datetime
 from email.utils import parsedate_to_datetime
@@ -162,10 +163,12 @@ class _Connection:
         socket_factory: SocketFactory,
         status: StatusCallback | None,
         on_gap: Literal["report", "error"],
+        request_context: Callable[[], AbstractContextManager[None]] | None = None,
     ) -> None:
         self.client, self.token, self.endpoint = client, token, endpoint
         self.transport, self.socket_factory = transport, socket_factory
         self._status_callback, self.on_gap = status, on_gap
+        self._request_context = request_context
         self.socket: EventSocket | None = None
         self.origin: str | None = None
         self.status = EventStatus("ready")
@@ -180,13 +183,23 @@ class _Connection:
                 raise EventReceiverError("callback_error", 400) from error
 
     async def request(self, path: str, body: dict[str, object] | None = None) -> object:
-        response = await self.client.request(
-            "GET" if body is None else "POST",
-            path,
-            json=body,
-            timeout=45,
-            follow_redirects=False,
-        )
+        if self._request_context is not None:
+            with self._request_context():
+                response = await self.client.request(
+                    "GET" if body is None else "POST",
+                    path,
+                    json=body,
+                    timeout=45,
+                    follow_redirects=False,
+                )
+        else:
+            response = await self.client.request(
+                "GET" if body is None else "POST",
+                path,
+                json=body,
+                timeout=45,
+                follow_redirects=False,
+            )
         try:
             value = _object(response.json())
         except (ValueError, EventReceiverError):
@@ -501,8 +514,13 @@ class EventListener:
 
 
 class EventsResource:
-    def __init__(self, client: AuthenticatedClient) -> None:
+    def __init__(
+        self,
+        client: AuthenticatedClient,
+        request_context: Callable[[], AbstractContextManager[None]] | None = None,
+    ) -> None:
         self._client = client
+        self._request_context = request_context
         self._active: set[str] = set()
         self._closing: set[asyncio.Task[None]] = set()
 
@@ -546,6 +564,7 @@ class EventsResource:
             socket_factory,
             on_status,
             on_gap,
+            request_context=self._request_context,
         )
         body: dict[str, object] = {"kind": "pull", "name": subscription}
         if events is not None:
