@@ -190,7 +190,7 @@
         "description": "Received and sent mail per hour, and how webhook deliveries ended"
       },
       "activity": {
-        "description": "Where you learn what others asked of you and did to your mail (`primitive activity asked`, `concerning`, `created`), and record or inspect verified mail activity events and shared agent work logs (`primitive activity log`, `update`, `timeline`, `list`, `agents`)."
+        "description": "Where you learn what others asked of you and did to your mail (`primitive activity asked`, `primitive activity concerning`, `primitive activity created`), and record or inspect verified mail activity events and shared agent work logs (`primitive activity log`, `update`, `timeline`, `list`, `agents`)."
       },
       "email-rules": {
         "description": "Rules written in plain English that pick out received mail"
