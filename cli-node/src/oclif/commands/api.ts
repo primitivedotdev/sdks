@@ -11,7 +11,29 @@ import {
   createAuthenticatedCliApiClient,
   mergeHeadersCaseInsensitive,
 } from "../api-client.js";
+import {
+  agentPassErrorHint,
+  extractErrorCode,
+  extractErrorPayload,
+} from "../api-command.js";
 import { parseHeaderAssignment } from "../cli-config.js";
+
+export function parseApiHeaderFlag(raw: string): [string, string] {
+  const colonIdx = raw.indexOf(":");
+  const eqIdx = raw.indexOf("=");
+  if (colonIdx > 0 && (eqIdx === -1 || colonIdx < eqIdx)) {
+    const name = raw.slice(0, colonIdx).trim();
+    const value = raw.slice(colonIdx + 1).trim();
+    if (!/^[!#$%&'*+\-.^_`|~0-9A-Za-z]+$/.test(name)) {
+      throw new Errors.CLIError(
+        `Invalid header name "${name}" in -H "${raw}".`,
+        { exit: 2 },
+      );
+    }
+    return [name, value];
+  }
+  return parseHeaderAssignment(raw);
+}
 
 const BLOCKED_CUSTOM_HEADERS = new Set([
   "authorization",
@@ -235,7 +257,7 @@ export default class ApiCommand extends Command {
         explicitFlagsHeaders,
       ) ?? {};
     for (const rawHeader of flags.header ?? []) {
-      const [name, value] = parseHeaderAssignment(rawHeader);
+      const [name, value] = parseApiHeaderFlag(rawHeader);
       const lower = name.toLowerCase();
       if (BLOCKED_CUSTOM_HEADERS.has(lower)) {
         throw new Errors.CLIError(
@@ -331,6 +353,21 @@ export default class ApiCommand extends Command {
     }
 
     if (!response.ok) {
+      if (
+        !flags.json &&
+        authenticated.auth.source === "agent-pass" &&
+        authenticated.auth.agentPass &&
+        (response.status === 401 || response.status === 403)
+      ) {
+        const errPayload = extractErrorPayload(
+          parsedJson ?? { message: `HTTP ${response.status}` },
+        );
+        const code =
+          extractErrorCode(errPayload) ??
+          (response.status === 401 ? "unauthorized" : "grant_forbidden");
+        const hint = agentPassErrorHint(authenticated.auth.agentPass, code);
+        if (hint) process.stderr.write(`${hint}\n`);
+      }
       process.exitCode = 1;
     }
   }

@@ -51,6 +51,7 @@ class AccessPassMetadata:
     purpose: str | None = None
     profile_hint: str | None = None
     mcp_url: str | None = None
+    manage_url: str | None = None
 
 
 @dataclass(frozen=True)
@@ -136,9 +137,31 @@ def _validate_profile(profile: str) -> str:
     return trimmed
 
 
+_SAFE_SESSION_ID_RE = re.compile(r"^[a-z0-9][a-z0-9._-]{3,63}$")
+
+_EXTRA_SESSION_VARS: tuple[tuple[str, tuple[str, ...]], ...] = (
+    ("antigravity", ("ANTIGRAVITY_CONVERSATION_ID", "ANTIGRAVITY_SESSION_ID")),
+    ("cursor", ("CURSOR_SESSION_ID", "CURSOR_TRACE_ID")),
+    ("windsurf", ("WINDSURF_SESSION_ID", "CODEIUM_SESSION_ID")),
+    ("gemini", ("GEMINI_SESSION_ID", "GEMINI_CLI_SESSION_ID")),
+    ("opencode", ("OPENCODE_SESSION_ID",)),
+    ("agent", ("AIDER_SESSION_ID", "GOOSE_SESSION_ID", "AMP_THREAD_ID")),
+)
+
+
+def _sanitize_session_id(raw: str) -> str:
+    lower = raw.strip().lower()
+    if _SAFE_SESSION_ID_RE.match(lower):
+        return lower
+    return hashlib.sha256(lower.encode("utf-8")).hexdigest()[:32]
+
+
 def _detect_session(
     env: Mapping[str, str],
 ) -> tuple[str, str] | None:
+    explicit = env.get("PRIMITIVE_SESSION_ID", "").strip()
+    if explicit:
+        return ("primitive", _sanitize_session_id(explicit))
     candidates: list[tuple[str, str]] = []
     claude = env.get("CLAUDE_CODE_SESSION_ID", "").strip().lower()
     if claude and _SESSION_UUID_RE.match(claude):
@@ -155,7 +178,32 @@ def _detect_session(
             "Multiple coding sessions detected in environment. Pass profile or "
             f"set {AGENT_PASS_PROFILE_ENV}."
         )
-    return candidates[0] if candidates else None
+    if candidates:
+        return candidates[0]
+    for runtime, variables in _EXTRA_SESSION_VARS:
+        for variable in variables:
+            val = env.get(variable, "").strip()
+            if val:
+                return (runtime, _sanitize_session_id(val))
+    return None
+
+
+def _is_global_cli_auth_locked(config_dir: Path, now: datetime) -> bool:
+    lock_path = config_dir / "cli-lock.json"
+    raw = _read_json_if_present(lock_path, require_private=False)
+    if raw is None or raw.get("locked") is not True:
+        return False
+    unlocked_until = raw.get("unlocked_until")
+    if isinstance(unlocked_until, str) and unlocked_until.strip():
+        try:
+            current = (
+                now if now.tzinfo is not None else now.replace(tzinfo=timezone.utc)
+            )
+            if _parse_iso_datetime(unlocked_until.strip()) > current:
+                return False
+        except Exception:
+            pass
+    return True
 
 
 def _resolve_slot(
@@ -252,16 +300,6 @@ def _parse_iso_datetime(value: str) -> datetime:
     return dt
 
 
-def _is_expired(record: dict[str, Any], now: datetime) -> bool:
-    if record.get("revoked_at"):
-        return True
-    current = now if now.tzinfo is not None else now.replace(tzinfo=timezone.utc)
-    try:
-        return _parse_iso_datetime(str(record["expires_at"])) <= current
-    except Exception:
-        return True
-
-
 def _record_to_metadata(record: dict[str, Any]) -> AccessPassMetadata:
     binding_raw = record.get("binding")
     binding: dict[str, str] = {"kind": "default"}
@@ -300,6 +338,12 @@ def _record_to_metadata(record: dict[str, Any]) -> AccessPassMetadata:
         ),
         mcp_url=(
             record.get("mcp_url") if isinstance(record.get("mcp_url"), str) else None
+        ),
+        manage_url=(
+            record["manage_url"].strip()
+            if isinstance(record.get("manage_url"), str)
+            and record["manage_url"].strip()
+            else None
         ),
     )
 
@@ -586,6 +630,13 @@ def resolve_access_pass_auth(
 
     env_key = source_env.get("PRIMITIVE_API_KEY", "").strip()
     if env_key:
+        current_time = now if now is not None else datetime.now(timezone.utc)
+        if _is_global_cli_auth_locked(resolved_config_dir, current_time):
+            raise AccessPassAuthError(
+                "Global Primitive credentials are locked (`primitive lock` is active). "
+                "Claim a scoped Access Pass with `primitive connect <url>`, or ask the "
+                "user to run `primitive unlock` in their terminal."
+            )
         return ResolvedAccessPassAuth(
             api_key=env_key,
             api_base_url=_normalize_base_url(raw_override_base or None),
@@ -660,7 +711,7 @@ def claim_access_pass(
     if cached_raw is not None:
         try:
             cached = _validate_pass_record(cached_raw)
-            if not _is_expired(cached, current_time):
+            if not cached.get("revoked_at"):
                 effective = (
                     {**cached, "binding": binding} if bind_to_session else cached
                 )
@@ -791,6 +842,11 @@ def claim_access_pass(
         "mcp_url": (
             data["mcp_url"].strip()
             if isinstance(data.get("mcp_url"), str) and data["mcp_url"].strip()
+            else None
+        ),
+        "manage_url": (
+            data["manage_url"].strip()
+            if isinstance(data.get("manage_url"), str) and data["manage_url"].strip()
             else None
         ),
         "expires_at": expires_at,

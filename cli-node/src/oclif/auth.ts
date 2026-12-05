@@ -21,6 +21,11 @@ import {
 } from "./agent-pass.js";
 import { deleteChatState } from "./chat-state.js";
 import {
+  CliAuthLockedError,
+  formatLockedAuthErrorMessage,
+  readCliLockState,
+} from "./cli-lock.js";
+import {
   AGENT_PROFILE_ENV,
   AgentConnectionSetupError,
   type ConnectedAgentIdentity,
@@ -694,6 +699,16 @@ export function resolveCliAuth(params: {
   }
 
   const env = params.env ?? process.env;
+  const ambientEnvApiKey = env.PRIMITIVE_API_KEY?.trim() || undefined;
+  const ambientEnvBaseUrl = env.PRIMITIVE_API_BASE_URL?.trim() || undefined;
+  // An explicit --api-key or --api-base-url flag distinct from ambient env
+  // conflicts with a bound Access Pass, whereas ambient PRIMITIVE_API_KEY /
+  // PRIMITIVE_API_BASE_URL silently yield to the active Access Pass (matching the SDKs).
+  const hasExplicitKeyOverride = Boolean(apiKey && apiKey !== ambientEnvApiKey);
+  const hasExplicitBaseOverride = Boolean(
+    params.apiBaseUrl !== undefined &&
+      params.apiBaseUrl.trim() !== ambientEnvBaseUrl,
+  );
   const passProfile = env[AGENT_PASS_PROFILE_ENV]?.trim() || undefined;
   if (passProfile !== undefined) {
     const activePass = loadActiveAgentPass({
@@ -702,12 +717,11 @@ export function resolveCliAuth(params: {
       env,
     });
     if (activePass) {
-      const validatedOverrideBase =
-        params.apiBaseUrl !== undefined
-          ? validateAccessBaseUrl(apiBaseUrl)
-          : undefined;
+      const validatedOverrideBase = hasExplicitBaseOverride
+        ? validateAccessBaseUrl(apiBaseUrl)
+        : undefined;
       if (
-        (apiKey && apiKey !== activePass.pass.api_key) ||
+        (hasExplicitKeyOverride && apiKey !== activePass.pass.api_key) ||
         (validatedOverrideBase !== undefined &&
           validatedOverrideBase !== activePass.pass.api_base_url)
       ) {
@@ -726,23 +740,23 @@ export function resolveCliAuth(params: {
   }
 
   // Bound Access Passes (session or default) take precedence over ambient
-  // PRIMITIVE_API_KEY and saved OAuth login, failing closed on expiry or conflict.
+  // PRIMITIVE_API_KEY and saved OAuth login, failing closed on revocation or
+  // explicit flag conflict.
   const activePass = loadActiveAgentPass({
     configDir: params.configDir,
     env,
   });
   if (activePass) {
-    const validatedOverrideBase =
-      params.apiBaseUrl !== undefined
-        ? validateAccessBaseUrl(apiBaseUrl)
-        : undefined;
+    const validatedOverrideBase = hasExplicitBaseOverride
+      ? validateAccessBaseUrl(apiBaseUrl)
+      : undefined;
     if (
-      (apiKey && apiKey !== activePass.pass.api_key) ||
+      (hasExplicitKeyOverride && apiKey !== activePass.pass.api_key) ||
       (validatedOverrideBase !== undefined &&
         validatedOverrideBase !== activePass.pass.api_base_url)
     ) {
       throw new AgentPassAuthError(
-        `An explicit API key or API origin conflicts with the active Access Pass (${activePass.pass.label}) bound to this session; run \`primitive disconnect\` or unset PRIMITIVE_API_KEY to use a different credential.`,
+        `An explicit API key or API origin conflicts with the active Access Pass (${activePass.pass.label}) bound to this session; run \`primitive disconnect\` or omit --api-key to use the pass.`,
       );
     }
     return {
@@ -752,6 +766,14 @@ export function resolveCliAuth(params: {
       agentPass: agentPassMetadata(activePass.pass),
       source: "agent-pass",
     };
+  }
+
+  // When global CLI auth is locked (`primitive lock`), block ambient
+  // PRIMITIVE_API_KEY, ad-hoc --api-key overrides, and saved OAuth login
+  // so agent sessions must use a scoped Access Pass or connected profile.
+  const lockState = readCliLockState(params.configDir);
+  if (lockState.status === "locked") {
+    throw new CliAuthLockedError(formatLockedAuthErrorMessage(lockState));
   }
 
   if (apiKey) {

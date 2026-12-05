@@ -33,6 +33,7 @@ const (
 var (
 	accessPassProfilePattern     = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]{0,62}$`)
 	accessPassSessionUUIDPattern = regexp.MustCompile(`^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$`)
+	accessPassSafeSessionPattern = regexp.MustCompile(`^[a-z0-9][a-z0-9._-]{3,63}$`)
 	accessPassTokenPattern       = regexp.MustCompile(`\b(pit_v1_[A-Za-z0-9_-]{16,256})\b`)
 	accessPassExactTokenPattern  = regexp.MustCompile(`^pit_v1_[A-Za-z0-9_-]{16,256}$`)
 )
@@ -55,6 +56,7 @@ type AccessPassMetadata struct {
 	Purpose      string            `json:"purpose,omitempty"`
 	ProfileHint  string            `json:"profile_hint,omitempty"`
 	MCPURL       string            `json:"mcp_url,omitempty"`
+	ManageURL    string            `json:"manage_url,omitempty"`
 	APIBaseURL   string            `json:"api_base_url"`
 	ExpiresAt    string            `json:"expires_at"`
 	SliceSummary string            `json:"slice_summary,omitempty"`
@@ -75,6 +77,7 @@ type storedAccessPassRecord struct {
 	Purpose      string            `json:"purpose,omitempty"`
 	ProfileHint  string            `json:"profile_hint,omitempty"`
 	MCPURL       string            `json:"mcp_url,omitempty"`
+	ManageURL    string            `json:"manage_url,omitempty"`
 	ExpiresAt    string            `json:"expires_at"`
 	SliceSummary string            `json:"slice_summary,omitempty"`
 	ClaimedAt    string            `json:"claimed_at"`
@@ -243,6 +246,46 @@ func ParseAccessPassTokenOrURL(input string, explicitBaseURL string) (string, st
 	return "", "", &AccessPassAuthError{Message: "Input does not contain a valid Primitive Access Pass URL or pit_v1_ token."}
 }
 
+func sanitizeSessionID(raw string) string {
+	lower := strings.ToLower(strings.TrimSpace(raw))
+	if accessPassSafeSessionPattern.MatchString(lower) {
+		return lower
+	}
+	sum := sha256.Sum256([]byte(lower))
+	return hex.EncodeToString(sum[:])[:32]
+}
+
+func isGlobalCLIAuthLocked(configDir string, now time.Time) bool {
+	lockPath := filepath.Join(configDir, "cli-lock.json")
+	info, err := os.Lstat(lockPath)
+	if err != nil {
+		return false
+	}
+	if info.Mode()&os.ModeSymlink != 0 || !info.Mode().IsRegular() {
+		return true
+	}
+	raw, err := os.ReadFile(lockPath)
+	if err != nil {
+		return true
+	}
+	var payload struct {
+		Locked        bool   `json:"locked"`
+		UnlockedUntil string `json:"unlocked_until"`
+	}
+	if err := json.Unmarshal(raw, &payload); err != nil {
+		return true
+	}
+	if !payload.Locked {
+		return false
+	}
+	if strings.TrimSpace(payload.UnlockedUntil) != "" {
+		if until, err := parsePassExpiry(strings.TrimSpace(payload.UnlockedUntil)); err == nil && until.After(now) {
+			return false
+		}
+	}
+	return true
+}
+
 func resolvePassSlot(configDir string, getenv func(string) string, explicitProfile string) (string, map[string]string, error) {
 	profile := strings.TrimSpace(explicitProfile)
 	if profile == "" {
@@ -253,6 +296,11 @@ func resolvePassSlot(configDir string, getenv func(string) string, explicitProfi
 			return "", nil, &AccessPassAuthError{Message: "Profile name contains unsupported characters."}
 		}
 		return filepath.Join(configDir, "agent-passes", "profiles", profile+".json"), map[string]string{"kind": "profile", "profile": profile}, nil
+	}
+
+	if explicit := strings.TrimSpace(getenv("PRIMITIVE_SESSION_ID")); explicit != "" {
+		session := sanitizeSessionID(explicit)
+		return filepath.Join(configDir, "agent-passes", "sessions", fmt.Sprintf("primitive-%s.json", session)), map[string]string{"kind": "session", "runtime": "primitive", "session": session}, nil
 	}
 
 	type candidate struct{ runtime, session string }
@@ -273,6 +321,25 @@ func resolvePassSlot(configDir string, getenv func(string) string, explicitProfi
 	if len(found) == 1 {
 		c := found[0]
 		return filepath.Join(configDir, "agent-passes", "sessions", fmt.Sprintf("%s-%s.json", c.runtime, c.session)), map[string]string{"kind": "session", "runtime": c.runtime, "session": c.session}, nil
+	}
+	extraVars := []struct {
+		runtime string
+		vars    []string
+	}{
+		{"antigravity", []string{"ANTIGRAVITY_CONVERSATION_ID", "ANTIGRAVITY_SESSION_ID"}},
+		{"cursor", []string{"CURSOR_SESSION_ID", "CURSOR_TRACE_ID"}},
+		{"windsurf", []string{"WINDSURF_SESSION_ID", "CODEIUM_SESSION_ID"}},
+		{"gemini", []string{"GEMINI_SESSION_ID", "GEMINI_CLI_SESSION_ID"}},
+		{"opencode", []string{"OPENCODE_SESSION_ID"}},
+		{"agent", []string{"AIDER_SESSION_ID", "GOOSE_SESSION_ID", "AMP_THREAD_ID"}},
+	}
+	for _, entry := range extraVars {
+		for _, v := range entry.vars {
+			if raw := strings.TrimSpace(getenv(v)); raw != "" {
+				session := sanitizeSessionID(raw)
+				return filepath.Join(configDir, "agent-passes", "sessions", fmt.Sprintf("%s-%s.json", entry.runtime, session)), map[string]string{"kind": "session", "runtime": entry.runtime, "session": session}, nil
+			}
+		}
 	}
 	return filepath.Join(configDir, "agent-passes", "default.json"), map[string]string{"kind": "default"}, nil
 }
@@ -330,17 +397,6 @@ func readPassRecord(path string) (*storedAccessPassRecord, bool, error) {
 	}
 	rec.APIBaseURL = validatedBase
 	return &rec, true, nil
-}
-
-func isPassExpired(rec *storedAccessPassRecord, now time.Time) bool {
-	if strings.TrimSpace(rec.RevokedAt) != "" {
-		return true
-	}
-	exp, err := parsePassExpiry(rec.ExpiresAt)
-	if err != nil {
-		return true
-	}
-	return !exp.After(now)
 }
 
 func ensurePrivateDir(dir string, stopAt string) error {
@@ -437,6 +493,7 @@ func passRecordToMetadata(rec *storedAccessPassRecord) AccessPassMetadata {
 		Purpose:      rec.Purpose,
 		ProfileHint:  rec.ProfileHint,
 		MCPURL:       rec.MCPURL,
+		ManageURL:    strings.TrimSpace(rec.ManageURL),
 		APIBaseURL:   normalizeAccessBaseURL(rec.APIBaseURL),
 		ExpiresAt:    rec.ExpiresAt,
 		SliceSummary: rec.SliceSummary,
@@ -633,6 +690,13 @@ func ResolveAccessPassAuth(opts ResolveAccessPassOptions) (*ResolvedAccessPassAu
 	}
 
 	if key := strings.TrimSpace(getenv("PRIMITIVE_API_KEY")); key != "" {
+		nowFn := opts.Now
+		if nowFn == nil {
+			nowFn = time.Now
+		}
+		if isGlobalCLIAuthLocked(configDir, nowFn()) {
+			return nil, &AccessPassAuthError{Message: "Global Primitive credentials are locked (`primitive lock` is active). Claim a scoped Access Pass with `primitive connect <url>`, or ask the user to run `primitive unlock` in their terminal."}
+		}
 		base := opts.APIBaseURL
 		if base == "" {
 			base = getenv("PRIMITIVE_API_BASE_URL")
@@ -695,7 +759,7 @@ func ClaimAccessPass(ctx context.Context, tokenOrURL string, opts ClaimAccessPas
 		}
 	}
 
-	if cached, exists, err := readPassRecord(cachePath); err == nil && exists && !isPassExpired(cached, nowFn()) {
+	if cached, exists, err := readPassRecord(cachePath); err == nil && exists && strings.TrimSpace(cached.RevokedAt) == "" {
 		effective := *cached
 		if !opts.SkipBind {
 			effective.Binding = binding
@@ -811,6 +875,7 @@ func ClaimAccessPass(ctx context.Context, tokenOrURL string, opts ClaimAccessPas
 	}
 	profileHint, _ := data["profile_hint"].(string)
 	mcpURL, _ := data["mcp_url"].(string)
+	manageURL, _ := data["manage_url"].(string)
 	sliceSummary := deriveSliceSummary(data, grantSummary)
 
 	rec := &storedAccessPassRecord{
@@ -825,6 +890,7 @@ func ClaimAccessPass(ctx context.Context, tokenOrURL string, opts ClaimAccessPas
 		Purpose:      strings.TrimSpace(purpose),
 		ProfileHint:  strings.TrimSpace(profileHint),
 		MCPURL:       strings.TrimSpace(mcpURL),
+		ManageURL:    strings.TrimSpace(manageURL),
 		ExpiresAt:    expiresAt,
 		SliceSummary: sliceSummary,
 		ClaimedAt:    nowTime.Format(time.RFC3339),

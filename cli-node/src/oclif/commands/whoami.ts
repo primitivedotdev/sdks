@@ -13,6 +13,7 @@ import {
 } from "@primitivedotdev/api-core";
 import { receiverStatusCommand } from "../agent-connect.js";
 import { cliInvocation } from "../agent-identity-suggestions.js";
+import { syncAgentPassMetadataFromGrant } from "../agent-pass.js";
 import { createAuthenticatedCliApiClient } from "../api-client.js";
 import {
   API_BASE_URL_FLAG_DESCRIPTION,
@@ -394,19 +395,26 @@ class WhoamiCommand extends Command {
         );
         return;
       }
-      if (auth.agentPass) {
-        const pass = auth.agentPass;
-        let grant: Record<string, unknown> | null = null;
-        const response = await fetch(
-          `${auth.apiBaseUrl.replace(/\/+$/, "")}/whoami/grant`,
-          {
-            method: "GET",
-            headers: {
-              authorization: `Bearer ${auth.apiKey ?? ""}`,
-              accept: "application/json",
+      if (auth.agentPass && flags.check === undefined) {
+        let response: Response;
+        try {
+          response = await fetch(
+            `${auth.apiBaseUrl.replace(/\/+$/, "")}/whoami/grant`,
+            {
+              method: "GET",
+              headers: {
+                authorization: `Bearer ${auth.apiKey ?? ""}`,
+                accept: "application/json",
+              },
             },
-          },
-        );
+          );
+        } catch (error) {
+          const detail = error instanceof Error ? error.message : String(error);
+          throw new Errors.CLIError(
+            `Could not reach /whoami/grant: ${detail}`,
+            { exit: 1 },
+          );
+        }
         const payload = (await response.json().catch(() => null)) as {
           data?: Record<string, unknown>;
           error?: unknown;
@@ -415,11 +423,16 @@ class WhoamiCommand extends Command {
           const errorPayload = extractErrorPayload(
             payload ?? { message: `HTTP ${response.status}` },
           );
-          writeErrorWithHints(errorPayload);
+          writeErrorWithHints(errorPayload, response, { auth });
           process.exitCode = 1;
           return;
         }
-        grant = payload?.data ?? null;
+        const grant = payload?.data ?? null;
+        const { pass, permissions: perms } = syncAgentPassMetadataFromGrant({
+          configDir: this.config.configDir,
+          pass: auth.agentPass,
+          grantData: grant,
+        });
         const revokeCommand =
           pass.binding.kind === "profile"
             ? `primitive disconnect --profile ${pass.binding.profile}`
@@ -439,15 +452,15 @@ class WhoamiCommand extends Command {
           );
           return;
         }
-        const perms = Array.isArray(grant?.permissions)
-          ? grant.permissions.filter((p): p is string => typeof p === "string")
-          : [];
         const lines = [
           `Authenticated with Access Pass "${pass.label}" (${pass.mode})`,
           `Expires at: ${pass.expires_at}`,
           `API origin: ${auth.apiBaseUrl}`,
         ];
         if (pass.slice_summary) lines.push(`Scope: ${pass.slice_summary}`);
+        if (pass.manage_url) {
+          lines.push(`Manage / extend / promote: ${pass.manage_url}`);
+        }
         if (perms.length > 0) lines.push(`Permissions: ${perms.join(", ")}`);
         lines.push(`Disconnect and revoke: ${revokeCommand}`);
         this.log(lines.join("\n"));

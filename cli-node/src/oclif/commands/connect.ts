@@ -5,7 +5,6 @@ import {
   agentPassMetadata,
   agentPassTokenSha256,
   claimAccessPassRemote,
-  isAgentPassExpired,
   loadCachedAgentPassByToken,
   parseAccessPassInput,
   readAgentPassFile,
@@ -13,6 +12,7 @@ import {
   type StoredAgentPass,
   saveAgentPass,
 } from "../agent-pass.js";
+import { hasStoredCliLogin } from "../auth.js";
 
 async function readStdinText(): Promise<string> {
   if (process.stdin.isTTY) return "";
@@ -61,7 +61,6 @@ export default class ConnectCommand extends Command {
     "api-base-url": Flags.string({
       description:
         "Override the API base URL when claiming a bare pit_v1_ token",
-      env: "PRIMITIVE_API_BASE_URL",
       hidden: true,
     }),
     json: Flags.boolean({
@@ -74,9 +73,13 @@ export default class ConnectCommand extends Command {
     const { args, flags } = await this.parse(ConnectCommand);
     try {
       const rawInput = args.pass ?? (await readStdinText());
+      const hasExplicitUrl = /https?:\/\//i.test(rawInput);
+      const effectiveBaseUrlOverride =
+        flags["api-base-url"] ??
+        (hasExplicitUrl ? undefined : process.env.PRIMITIVE_API_BASE_URL);
       const { token, apiBaseUrl } = parseAccessPassInput(
         rawInput,
-        flags["api-base-url"],
+        effectiveBaseUrlOverride,
       );
       const slot = resolveAgentPassSlot({
         configDir: this.config.configDir,
@@ -88,12 +91,12 @@ export default class ConnectCommand extends Command {
           : "primitive disconnect";
       const tokenHash = agentPassTokenSha256(token);
 
-      // Warn when overwriting an active, non-expired pass in this slot.
+      // Warn when overwriting an active, non-revoked pass in this slot.
       try {
         const existing = readAgentPassFile(slot.path);
         if (
           existing &&
-          !isAgentPassExpired(existing) &&
+          !existing.revoked_at &&
           existing.token_sha256 !== tokenHash
         ) {
           process.stderr.write(
@@ -102,6 +105,16 @@ export default class ConnectCommand extends Command {
         }
       } catch {
         // Malformed or unreadable existing slot will be replaced below.
+      }
+
+      if (
+        slot.binding.kind === "default" &&
+        (hasStoredCliLogin(this.config.configDir) ||
+          Boolean(process.env.PRIMITIVE_API_KEY?.trim()))
+      ) {
+        process.stderr.write(
+          "Note: No agent session ID was detected, so this Access Pass is active as the default local binding and overrides your global CLI auth until cleared. Use `--profile <name>` to isolate it, or `primitive disconnect --local-only` when done.\n",
+        );
       }
 
       const cached = loadCachedAgentPassByToken({
