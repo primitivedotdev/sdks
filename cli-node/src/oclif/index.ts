@@ -114,6 +114,7 @@ import {
 import ListenCommand from "./commands/listen.js";
 import ListenInitCommand from "./commands/listen-init.js";
 import ListenPendingCommand from "./commands/listen-pending.js";
+import LockCommand from "./commands/lock.js";
 import LogoutCommand from "./commands/logout.js";
 import MachineDoctorCommand from "./commands/machine-doctor.js";
 import {
@@ -208,6 +209,7 @@ import {
   ThreadsMutedCommand,
   ThreadsUnmuteCommand,
 } from "./commands/threads-mute.js";
+import UnlockCommand from "./commands/unlock.js";
 import VersionCommand from "./commands/version.js";
 import WaitCommand from "./commands/wait.js";
 import WakeAuthorizationsCreateCommand from "./commands/wake-authorizations-create.js";
@@ -886,9 +888,11 @@ const rawCommands: Record<string, typeof Command> = {
   "org:secrets:list": OrgSecretsListCommand,
   "org:secrets:set": OrgSecretsSetCommand,
   "org:secrets:remove": OrgSecretsRemoveCommand,
-  // Access Pass session handoff and generic authenticated API caller.
+  // Access Pass session handoff, global credential lock, and generic authenticated API caller.
   connect: ConnectCommand,
   disconnect: DisconnectCommand,
+  lock: LockCommand,
+  unlock: UnlockCommand,
   api: ApiCommand,
   // `payloads:push` / `payloads:pull` stream large (multi-GB) content-addressed,
   // end-to-end-encrypted objects up and down in bounded memory. Hand-rolled on

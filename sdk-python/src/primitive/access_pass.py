@@ -137,9 +137,31 @@ def _validate_profile(profile: str) -> str:
     return trimmed
 
 
+_SAFE_SESSION_ID_RE = re.compile(r"^[a-z0-9][a-z0-9._-]{3,63}$")
+
+_EXTRA_SESSION_VARS: tuple[tuple[str, tuple[str, ...]], ...] = (
+    ("antigravity", ("ANTIGRAVITY_CONVERSATION_ID", "ANTIGRAVITY_SESSION_ID")),
+    ("cursor", ("CURSOR_SESSION_ID", "CURSOR_TRACE_ID")),
+    ("windsurf", ("WINDSURF_SESSION_ID", "CODEIUM_SESSION_ID")),
+    ("gemini", ("GEMINI_SESSION_ID", "GEMINI_CLI_SESSION_ID")),
+    ("opencode", ("OPENCODE_SESSION_ID",)),
+    ("agent", ("AIDER_SESSION_ID", "GOOSE_SESSION_ID", "AMP_THREAD_ID")),
+)
+
+
+def _sanitize_session_id(raw: str) -> str:
+    lower = raw.strip().lower()
+    if _SAFE_SESSION_ID_RE.match(lower):
+        return lower
+    return hashlib.sha256(lower.encode("utf-8")).hexdigest()[:32]
+
+
 def _detect_session(
     env: Mapping[str, str],
 ) -> tuple[str, str] | None:
+    explicit = env.get("PRIMITIVE_SESSION_ID", "").strip()
+    if explicit:
+        return ("primitive", _sanitize_session_id(explicit))
     candidates: list[tuple[str, str]] = []
     claude = env.get("CLAUDE_CODE_SESSION_ID", "").strip().lower()
     if claude and _SESSION_UUID_RE.match(claude):
@@ -156,7 +178,32 @@ def _detect_session(
             "Multiple coding sessions detected in environment. Pass profile or "
             f"set {AGENT_PASS_PROFILE_ENV}."
         )
-    return candidates[0] if candidates else None
+    if candidates:
+        return candidates[0]
+    for runtime, variables in _EXTRA_SESSION_VARS:
+        for variable in variables:
+            val = env.get(variable, "").strip()
+            if val:
+                return (runtime, _sanitize_session_id(val))
+    return None
+
+
+def _is_global_cli_auth_locked(config_dir: Path, now: datetime) -> bool:
+    lock_path = config_dir / "cli-lock.json"
+    raw = _read_json_if_present(lock_path, require_private=False)
+    if raw is None or raw.get("locked") is not True:
+        return False
+    unlocked_until = raw.get("unlocked_until")
+    if isinstance(unlocked_until, str) and unlocked_until.strip():
+        try:
+            current = (
+                now if now.tzinfo is not None else now.replace(tzinfo=timezone.utc)
+            )
+            if _parse_iso_datetime(unlocked_until.strip()) > current:
+                return False
+        except Exception:
+            pass
+    return True
 
 
 def _resolve_slot(
@@ -583,6 +630,13 @@ def resolve_access_pass_auth(
 
     env_key = source_env.get("PRIMITIVE_API_KEY", "").strip()
     if env_key:
+        current_time = now if now is not None else datetime.now(timezone.utc)
+        if _is_global_cli_auth_locked(resolved_config_dir, current_time):
+            raise AccessPassAuthError(
+                "Global Primitive credentials are locked (`primitive lock` is active). "
+                "Claim a scoped Access Pass with `primitive connect <url>`, or ask the "
+                "user to run `primitive unlock` in their terminal."
+            )
         return ResolvedAccessPassAuth(
             api_key=env_key,
             api_base_url=_normalize_base_url(raw_override_base or None),

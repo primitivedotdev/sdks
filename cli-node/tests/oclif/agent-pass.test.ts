@@ -19,6 +19,13 @@ import {
 } from "../../src/oclif/agent-pass.js";
 import { agentPassErrorHint } from "../../src/oclif/api-command.js";
 import { resolveCliAuth, saveCliCredentials } from "../../src/oclif/auth.js";
+import {
+  CliAuthLockedError,
+  parseUnlockDurationSeconds,
+  readCliLockState,
+  removeCliLockState,
+  writeCliLockState,
+} from "../../src/oclif/cli-lock.js";
 import { parseApiHeaderFlag } from "../../src/oclif/commands/api.js";
 import {
   focusProfile,
@@ -276,12 +283,12 @@ describe("agent pass helpers and fail-closed auth resolution", () => {
     // Global focus must be bypassed when an Access Pass is active (without querying domains).
     const memberProfile = focusProfile(configDir, {});
     saveFocus(memberProfile, "org_1", () => ({
-      choice: { domains: [{ id: "dom_1", domain: "example.com" }] },
-      setAt: new Date().toISOString(),
+      choice: { domains: [{ id: "dom_1", name: "example.com" }] },
+      chosen_at: new Date().toISOString(),
     }));
     let domainsCalled = false;
     const activeFocus = await resolveFocus({
-      surface: "emails",
+      surface: "inbound",
       configDir,
       auth,
       client: {} as never,
@@ -291,8 +298,8 @@ describe("agent pass helpers and fail-closed auth resolution", () => {
         return {
           orgId: "org_1",
           domains: [
-            { id: "dom_1", domain: "example.com" },
-            { id: "dom_2", domain: "other.com" },
+            { id: "dom_1", name: "example.com" },
+            { id: "dom_2", name: "other.com" },
           ],
         };
       },
@@ -310,6 +317,104 @@ describe("agent pass helpers and fail-closed auth resolution", () => {
       "X-Primitive-Run-Id",
       "run_123",
     ]);
+  });
+
+  it("lets active Access Passes dominate ambient PRIMITIVE_API_KEY, isolates universal agent runtimes, and enforces primitive lock", () => {
+    saveCliCredentials(configDir, {
+      auth_method: "oauth",
+      access_token: "oauth_admin_token",
+      refresh_token: "oauth_refresh_token",
+      token_type: "Bearer",
+      expires_at: new Date(Date.now() + 3600_000).toISOString(),
+      oauth_grant_id: "grant_admin",
+      oauth_client_id: "client_1",
+      org_id: "org_1",
+      org_name: "Acme",
+      api_base_url: "https://api.primitive.dev/v1",
+      created_at: new Date().toISOString(),
+    });
+
+    // Universal runtime detection (e.g. Antigravity / Cursor / PRIMITIVE_SESSION_ID)
+    const agyEnv = {
+      ANTIGRAVITY_CONVERSATION_ID: "conv-abc-1234",
+      PRIMITIVE_API_KEY: "prim_ambient_admin_key",
+    };
+    const agySlot = resolveAgentPassSlot({ configDir, env: agyEnv });
+    expect(agySlot.binding).toEqual({
+      kind: "session",
+      runtime: "antigravity",
+      session: "conv-abc-1234",
+    });
+
+    const pass = makeStoredPass({ binding: agySlot.binding });
+    saveAgentPass({ configDir, pass, slotPath: agySlot.path });
+
+    // Ambient PRIMITIVE_API_KEY silently yields to the active Access Pass (matching SDKs).
+    const resolvedWithAmbient = resolveCliAuth({
+      configDir,
+      env: agyEnv,
+      apiKey: agyEnv.PRIMITIVE_API_KEY,
+    });
+    expect(resolvedWithAmbient.source).toBe("agent-pass");
+    expect(resolvedWithAmbient.apiKey).toBe(pass.api_key);
+
+    // Explicit distinct --api-key override still fails closed against the active pass.
+    expect(() =>
+      resolveCliAuth({
+        configDir,
+        env: agyEnv,
+        apiKey: "prim_explicit_flag_key",
+      }),
+    ).toThrow(AgentPassAuthError);
+
+    // `primitive lock` blocks global OAuth and PRIMITIVE_API_KEY in non-pass sessions,
+    // while keeping active Access Passes working seamlessly.
+    writeCliLockState(configDir, {
+      version: 1,
+      locked: true,
+      locked_at: new Date().toISOString(),
+      reason: "Protect admin login",
+    });
+    expect(readCliLockState(configDir).status).toBe("locked");
+
+    // Bound Access Pass STILL works while locked.
+    const lockedPassAuth = resolveCliAuth({ configDir, env: agyEnv });
+    expect(lockedPassAuth.source).toBe("agent-pass");
+    expect(lockedPassAuth.apiKey).toBe(pass.api_key);
+
+    // Unbound session cannot touch global OAuth or ambient PRIMITIVE_API_KEY while locked.
+    expect(() => resolveCliAuth({ configDir, env: {} })).toThrow(
+      CliAuthLockedError,
+    );
+    expect(() =>
+      resolveCliAuth({
+        configDir,
+        env: { PRIMITIVE_API_KEY: "prim_ambient_admin_key" },
+        apiKey: "prim_ambient_admin_key",
+      }),
+    ).toThrow(CliAuthLockedError);
+
+    // Temporary unlock (`--for 15m`) allows global login until expiry, then auto-relocks.
+    expect(parseUnlockDurationSeconds("15m")).toBe(900);
+    const nowMs = Date.now();
+    writeCliLockState(configDir, {
+      version: 1,
+      locked: true,
+      locked_at: new Date(nowMs).toISOString(),
+      unlocked_until: new Date(nowMs + 900_000).toISOString(),
+    });
+    expect(readCliLockState(configDir, () => nowMs + 1000).status).toBe(
+      "temporarily_unlocked",
+    );
+    expect(readCliLockState(configDir, () => nowMs + 901_000).status).toBe(
+      "locked",
+    );
+    const unlockedAuth = resolveCliAuth({ configDir, env: {} });
+    expect(unlockedAuth.source).toBe("stored");
+
+    // Permanent unlock removes the lock file.
+    expect(removeCliLockState(configDir)).toBe(true);
+    expect(readCliLockState(configDir).status).toBe("unlocked");
   });
 
   it("claims and revokes Access Passes via HTTP endpoints", async () => {

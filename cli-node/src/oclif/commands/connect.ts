@@ -12,6 +12,7 @@ import {
   type StoredAgentPass,
   saveAgentPass,
 } from "../agent-pass.js";
+import { hasStoredCliLogin } from "../auth.js";
 
 async function readStdinText(): Promise<string> {
   if (process.stdin.isTTY) return "";
@@ -104,6 +105,16 @@ export default class ConnectCommand extends Command {
         }
       } catch {
         // Malformed or unreadable existing slot will be replaced below.
+      }
+
+      if (
+        slot.binding.kind === "default" &&
+        (hasStoredCliLogin(this.config.configDir) ||
+          Boolean(process.env.PRIMITIVE_API_KEY?.trim()))
+      ) {
+        process.stderr.write(
+          "Note: No agent session ID was detected, so this Access Pass is active as the default local binding and overrides your global CLI auth until cleared. Use `--profile <name>` to isolate it, or `primitive disconnect --local-only` when done.\n",
+        );
       }
 
       const cached = loadCachedAgentPassByToken({

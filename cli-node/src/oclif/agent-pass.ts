@@ -239,6 +239,55 @@ export function agentPassClaimCachePath(
   return join(agentPassRootDir(configDir), "claims", `${tokenHash}.json`);
 }
 
+const SAFE_SESSION_ID_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._-]{3,63}$/;
+
+const EXTRA_AGENT_SESSION_VARS: ReadonlyArray<{
+  runtime: string;
+  variables: readonly string[];
+}> = [
+  { runtime: "primitive", variables: ["PRIMITIVE_SESSION_ID"] },
+  {
+    runtime: "antigravity",
+    variables: ["ANTIGRAVITY_CONVERSATION_ID", "ANTIGRAVITY_SESSION_ID"],
+  },
+  { runtime: "cursor", variables: ["CURSOR_SESSION_ID", "CURSOR_TRACE_ID"] },
+  {
+    runtime: "windsurf",
+    variables: ["WINDSURF_SESSION_ID", "CODEIUM_SESSION_ID"],
+  },
+  {
+    runtime: "gemini",
+    variables: ["GEMINI_SESSION_ID", "GEMINI_CLI_SESSION_ID"],
+  },
+  { runtime: "opencode", variables: ["OPENCODE_SESSION_ID"] },
+  {
+    runtime: "agent",
+    variables: ["AIDER_SESSION_ID", "GOOSE_SESSION_ID", "AMP_THREAD_ID"],
+  },
+];
+
+function sanitizeSessionTokenForFilename(raw: string): string {
+  const lower = raw.trim().toLowerCase();
+  if (SAFE_SESSION_ID_PATTERN.test(lower)) return lower;
+  return createHash("sha256").update(lower).digest("hex").slice(0, 32);
+}
+
+function detectExtraAgentSession(
+  env: Env,
+): { runtime: string; session: string } | null {
+  for (const entry of EXTRA_AGENT_SESSION_VARS) {
+    for (const variable of entry.variables) {
+      const value = env[variable]?.trim();
+      if (!value) continue;
+      return {
+        runtime: entry.runtime,
+        session: sanitizeSessionTokenForFilename(value),
+      };
+    }
+  }
+  return null;
+}
+
 export function resolveAgentPassSlot(params: {
   configDir: string;
   profile?: string;
@@ -259,6 +308,20 @@ export function resolveAgentPassSlot(params: {
     };
   }
 
+  // PRIMITIVE_SESSION_ID is an explicit universal override when multiple harnesses run.
+  const explicitPrimitiveSession = env.PRIMITIVE_SESSION_ID?.trim();
+  if (explicitPrimitiveSession) {
+    const session = sanitizeSessionTokenForFilename(explicitPrimitiveSession);
+    return {
+      path: join(
+        agentPassRootDir(params.configDir),
+        "sessions",
+        `primitive-${session}.json`,
+      ),
+      binding: { kind: "session", runtime: "primitive", session },
+    };
+  }
+
   const detected = detectRuntimeSession(env);
   if (detected.kind === "ambiguous") {
     throw new AgentPassAuthError(
@@ -276,6 +339,22 @@ export function resolveAgentPassSlot(params: {
         kind: "session",
         runtime: detected.runtime,
         session: detected.session,
+      },
+    };
+  }
+
+  const extra = detectExtraAgentSession(env);
+  if (extra) {
+    return {
+      path: join(
+        agentPassRootDir(params.configDir),
+        "sessions",
+        `${extra.runtime}-${extra.session}.json`,
+      ),
+      binding: {
+        kind: "session",
+        runtime: extra.runtime,
+        session: extra.session,
       },
     };
   }

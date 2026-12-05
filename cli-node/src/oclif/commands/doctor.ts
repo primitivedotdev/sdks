@@ -17,6 +17,7 @@ import {
 import { createAuthenticatedCliApiClient } from "../api-client.js";
 import { extractErrorPayload, isGrantRefusal } from "../api-command.js";
 import { detectPrimitiveKeyEnvMisname, resolveCliAuth } from "../auth.js";
+import { CliAuthLockedError, readCliLockState } from "../cli-lock.js";
 import {
   AGENT_PROFILE_ENV,
   agentProfilesDirectory,
@@ -526,6 +527,26 @@ class DoctorCommand extends Command {
     rows.push({ label: "Node version", outcome: checkNode() });
     rows.push({ label: "Proxy env", outcome: checkProxy() });
 
+    const lockState = readCliLockState(this.config.configDir);
+    if (lockState.status === "locked") {
+      rows.push({
+        label: "Global auth lock",
+        outcome: {
+          status: "ok",
+          message: `Locked since ${lockState.lockedAt} (only Access Passes and connected profiles allowed; unlock with \`primitive unlock --for 15m\`)`,
+        },
+      });
+    } else if (lockState.status === "temporarily_unlocked") {
+      rows.push({
+        label: "Global auth lock",
+        outcome: {
+          status: "warn",
+          message: `Temporarily unlocked until ${lockState.unlockedUntil} (auto-relocks)`,
+          hint: "Run `primitive lock` to re-lock earlier.",
+        },
+      });
+    }
+
     let resolvedAuth: ReturnType<typeof resolveCliAuth> | null = null;
     let authError: string | null = null;
     try {
@@ -535,7 +556,10 @@ class DoctorCommand extends Command {
         configDir: this.config.configDir,
       });
     } catch (error) {
-      if (error instanceof AgentPassAuthError) {
+      if (
+        error instanceof AgentPassAuthError ||
+        error instanceof CliAuthLockedError
+      ) {
         authError = error.message;
       } else {
         throw error;
