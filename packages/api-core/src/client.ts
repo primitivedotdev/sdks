@@ -29,6 +29,18 @@ export const PRIMITIVE_RUN_ID_HEADER = "X-Primitive-Run-Id";
 const MAX_ACTIVITY_REASON_LENGTH = 500;
 const ACTIVITY_RUN_ID_REGEX = /^[A-Za-z0-9._:/-]{1,128}$/;
 
+function trimAsciiSpaceTab(value: string): string {
+  let start = 0;
+  let end = value.length;
+  while (start < end && (value[start] === " " || value[start] === "\t")) {
+    start += 1;
+  }
+  while (end > start && (value[end - 1] === " " || value[end - 1] === "\t")) {
+    end -= 1;
+  }
+  return value.slice(start, end);
+}
+
 /** Validate and normalize an X-Primitive-Reason header value. */
 export function validateActivityReason(raw: string): string {
   if (/[\r\n\0]/.test(raw)) {
@@ -36,9 +48,7 @@ export function validateActivityReason(raw: string): string {
       "reason must not contain newline or null control characters",
     );
   }
-  const normalized = raw
-    .replace(/[ \t]+/g, " ")
-    .replace(/^[ \t]+|[ \t]+$/g, "");
+  const normalized = trimAsciiSpaceTab(raw.replace(/[ \t]+/g, " "));
   if (!normalized) {
     throw new TypeError("reason must not be empty");
   }
@@ -58,7 +68,7 @@ export function validateActivityReason(raw: string): string {
 
 /** Validate and normalize an X-Primitive-Run-Id header value. */
 export function validateActivityRunId(raw: string): string {
-  const trimmed = raw.replace(/^[ \t]+|[ \t]+$/g, "");
+  const trimmed = trimAsciiSpaceTab(raw);
   if (!trimmed || !ACTIVITY_RUN_ID_REGEX.test(trimmed)) {
     throw new TypeError(
       "runId must be 1 to 128 characters matching [A-Za-z0-9._:/-]",
