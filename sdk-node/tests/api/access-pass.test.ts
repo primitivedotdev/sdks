@@ -108,14 +108,15 @@ describe("Node SDK Access Pass helpers", () => {
     const client = createClientFromSession({ configDir, env });
     expect(client).toBeDefined();
 
-    // Expired pass fails closed even if ambient PRIMITIVE_API_KEY is present.
-    expect(() =>
-      resolveAccessPassAuth({
-        configDir,
-        env: { ...env, PRIMITIVE_API_KEY: "prim_ambient_ignored" },
-        now: () => Date.now() + 7200_000,
-      }),
-    ).toThrow(AccessPassAuthError);
+    // A pass past its initial local expires_at still binds to the pass (so server-side
+    // extensions work with zero reconnect) and never falls back to ambient PRIMITIVE_API_KEY.
+    const resolvedPastLocal = resolveAccessPassAuth({
+      configDir,
+      env: { ...env, PRIMITIVE_API_KEY: "prim_ambient_ignored" },
+      now: () => Date.now() + 7200_000,
+    });
+    expect(resolvedPastLocal.source).toBe("agent-pass");
+    expect(resolvedPastLocal.apiKey).toBe("pm_live_sdk_pass_123");
   });
 
   it("rejects insecure non-localhost URLs and preserves /api/v1 base paths", () => {

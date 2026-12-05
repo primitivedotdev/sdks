@@ -136,15 +136,18 @@ func TestClaimAndResolveAccessPass(t *testing.T) {
 		t.Fatalf("NewClientFromSession failed: %v", err)
 	}
 
-	// Expired pass must fail closed even when PRIMITIVE_API_KEY is set.
-	_, err = ResolveAccessPassAuth(ResolveAccessPassOptions{
+	// A pass past its initial local expires_at still resolves to the bound pass
+	// (so server-side extensions keep working) and never falls back to PRIMITIVE_API_KEY.
+	resolvedPastLocal, err := ResolveAccessPassAuth(ResolveAccessPassOptions{
 		ConfigDir: configDir,
 		Getenv:    getenvWithKey,
 		Now:       func() time.Time { return time.Now().Add(5 * time.Hour) },
 	})
-	var authErr *AccessPassAuthError
-	if !errors.As(err, &authErr) {
-		t.Fatalf("expected AccessPassAuthError on expired pass, got %v", err)
+	if err != nil {
+		t.Fatalf("expected bound pass to stay selected past initial local expiry, got %v", err)
+	}
+	if resolvedPastLocal.Source != "agent-pass" || resolvedPastLocal.APIKey != "pm_live_go_pass_123" {
+		t.Fatalf("unexpected resolved auth past local expiry: %+v", resolvedPastLocal)
 	}
 }
 

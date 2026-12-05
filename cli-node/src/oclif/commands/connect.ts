@@ -133,7 +133,11 @@ export default class ConnectCommand extends Command {
         this.log(`Bound to: ${formatBinding(rebound)}`);
         this.log(`Expires at: ${meta.expires_at}`);
         if (meta.slice_summary) this.log(`Scope: ${meta.slice_summary}`);
-        this.log(`Run \`${revokeCommand}\` when finished to revoke this pass.`);
+        if (meta.manage_url)
+          this.log(`Manage / extend / promote: ${meta.manage_url}`);
+        this.log(
+          `This pass expires automatically. Only run \`${revokeCommand}\` if explicitly asked to revoke access early.`,
+        );
         return;
       }
 
@@ -150,6 +154,7 @@ export default class ConnectCommand extends Command {
         ...(claimed.purpose ? { purpose: claimed.purpose } : {}),
         ...(claimed.profile_hint ? { profile_hint: claimed.profile_hint } : {}),
         ...(claimed.mcp_url ? { mcp_url: claimed.mcp_url } : {}),
+        ...(claimed.manage_url ? { manage_url: claimed.manage_url } : {}),
         expires_at: claimed.expires_at,
         slice_summary: claimed.slice_summary,
         claimed_at: new Date().toISOString(),
@@ -182,6 +187,8 @@ export default class ConnectCommand extends Command {
       this.log(`Bound to: ${formatBinding(stored)}`);
       this.log(`Expires at: ${meta.expires_at}`);
       if (meta.slice_summary) this.log(`Scope: ${meta.slice_summary}`);
+      if (meta.manage_url)
+        this.log(`Manage / extend / promote: ${meta.manage_url}`);
       if (typeof claimed.guide === "string" && claimed.guide.trim()) {
         this.log("");
         this.log(claimed.guide.trim());
@@ -194,7 +201,9 @@ export default class ConnectCommand extends Command {
         this.log(`Preview: ${JSON.stringify(claimed.preview)}`);
       }
       this.log("");
-      this.log(`When finished, revoke this pass with: ${revokeCommand}`);
+      this.log(
+        `This pass expires automatically. Do not auto-revoke after answering; only run \`${revokeCommand}\` if the user explicitly asks to end access.`,
+      );
     } catch (error) {
       const message =
         error instanceof AgentPassAuthError || error instanceof Error
