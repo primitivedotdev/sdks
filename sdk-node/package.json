@@ -1,6 +1,6 @@
 {
   "name": "@primitivedotdev/sdk",
-  "version": "3.0.0-preview.33",
+  "version": "3.0.0-preview.34",
   "publishConfig": {
     "tag": "preview"
   },
@@ -79,8 +79,8 @@
     "test:coverage": "vitest run --coverage",
     "test:watch": "vitest",
     "typecheck": "pnpm generate && tsc --noEmit -p tsconfig.typecheck.json",
-    "lint": "biome check --error-on-warnings src/index.ts src/client/index.ts src/access-pass.ts src/validation.ts src/types.ts src/webhook src/contract src/parser src/api/index.ts src/api/client-core.ts src/api/events.ts src/api/event-transport.ts src/api/conversation-sync.ts src/openapi/index.ts src/payloads src/interactions tests/",
-    "lint:fix": "biome check --write --error-on-warnings src/index.ts src/client/index.ts src/access-pass.ts src/validation.ts src/types.ts src/webhook src/contract src/parser src/api/index.ts src/api/events.ts src/api/event-transport.ts src/api/conversation-sync.ts src/openapi/index.ts src/payloads src/interactions tests/",
+    "lint": "biome check --error-on-warnings src/index.ts src/client/index.ts src/testing/index.ts src/access-pass.ts src/validation.ts src/types.ts src/webhook src/contract src/parser src/api/index.ts src/api/client-core.ts src/api/events.ts src/api/event-transport.ts src/api/conversation-sync.ts src/openapi/index.ts src/payloads src/interactions tests/",
+    "lint:fix": "biome check --write --error-on-warnings src/index.ts src/client/index.ts src/testing/index.ts src/access-pass.ts src/validation.ts src/types.ts src/webhook src/contract src/parser src/api/index.ts src/api/client-core.ts src/api/events.ts src/api/event-transport.ts src/api/conversation-sync.ts src/openapi/index.ts src/payloads src/interactions tests/",
     "prepublishOnly": "pnpm build"
   },
   "keywords": [

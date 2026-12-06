@@ -32,6 +32,21 @@ interface StepExpect {
   claim_status?: ThreadActivityStatus;
   linked_sent_email?: boolean;
   same_sent_email_as?: string;
+  idempotent_replay?: boolean;
+  baseline?: boolean;
+  count?: number;
+  has_more?: boolean;
+  has_next_cursor?: boolean;
+  has_cursor?: boolean;
+  first_kind?: string;
+  first_message_direction?: string;
+  first_message_from_verified?: boolean;
+  first_message_sender?: string;
+  first_from_verified?: boolean;
+  first_sender?: string;
+  body_text?: string;
+  body_source?: string;
+  no_legacy_text_field?: boolean;
 }
 
 interface ContractStep {
@@ -39,10 +54,15 @@ interface ContractStep {
   as?: string;
   ref?: string;
   claim_ref?: string;
+  email_ref?: string;
+  since_ref?: string;
+  cursor_ref?: string;
+  since?: string;
   key?: string;
   idempotency_key?: string;
   action?: string;
   status?: ThreadActivityStatus | "active" | "paused" | "retired";
+  reason?: string;
   summary?: string;
   if_absent?: boolean;
   claim_ttl_seconds?: number;
@@ -50,6 +70,16 @@ interface ContractStep {
   retain_seconds?: number;
   if_revision?: number;
   seconds?: number;
+  limit?: number;
+  expand?: "message";
+  source?: "all" | "agent" | "primitive";
+  from?: string;
+  sender?: string;
+  from_verified?: boolean;
+  to?: string;
+  subject?: string;
+  body_text?: string;
+  fail_after_accept?: boolean;
   expect?: StepExpect;
 }
 
@@ -73,11 +103,13 @@ describe("@primitivedotdev/sdk/testing shared contract parity", () => {
 
       const claimIds = new Map<string, string>();
       const sentIds = new Map<string, string>();
+      const emailIds = new Map<string, string>();
+      const cursors = new Map<string, string>();
 
       for (const rawStep of testCase.steps) {
         const step = rawStep as ContractStep;
         if (step.op === "set_agent_status") {
-          if (step.status === "paused") fake.pause("Paused");
+          if (step.status === "paused") fake.pause(step.reason ?? "Paused");
           else if (step.status === "retired") fake.retire();
           else fake.resume();
           continue;
@@ -86,8 +118,239 @@ describe("@primitivedotdev/sdk/testing shared contract parity", () => {
           fake.advanceTime((step.seconds ?? 0) * 1000);
           continue;
         }
+        if (step.op === "seed_email") {
+          const seeded = fake.seedEmail({
+            from: step.from ?? "alerts@example.com",
+            ...(step.sender !== undefined ? { sender: step.sender } : {}),
+            ...(step.from_verified !== undefined
+              ? { fromVerified: step.from_verified }
+              : {}),
+            to: step.to ?? "watcher@example.com",
+            subject: step.subject ?? "Subject",
+            bodyText: step.body_text ?? "",
+          });
+          if (step.as) emailIds.set(step.as, seeded.id);
+          continue;
+        }
+
         const expected = step.expect;
         if (!expected) continue;
+
+        const assertApiError = (err: unknown) => {
+          expect(expected.ok).toBe(false);
+          expect(err).toBeInstanceOf(PrimitiveApiError);
+          const apiErr = err as PrimitiveApiError;
+          expect(apiErr.status).toBe(expected.status);
+          expect(apiErr.code).toBe(expected.code);
+          if (expected.reason) {
+            expect(apiErr.details?.reason).toBe(expected.reason);
+          }
+          if (expected.has_claim_details) {
+            expect(claimConflict(apiErr)?.kind).toBe("agent");
+          }
+          if (expected.has_paused_details) {
+            expect(apiErr.details?.paused_at).toBeTruthy();
+            expect(apiErr.details?.paused_reason).toBeTruthy();
+          }
+        };
+
+        if (step.op === "agents_me") {
+          try {
+            await fake.agents.me();
+            expect(expected.ok).toBe(true);
+          } catch (err) {
+            assertApiError(err);
+          }
+          continue;
+        }
+
+        if (step.op === "changes_poll") {
+          const since = step.since_ref
+            ? cursors.get(step.since_ref)
+            : step.since;
+          try {
+            const page = await fake.changes.poll({
+              ...(since !== undefined ? { since } : {}),
+              ...(step.limit !== undefined ? { limit: step.limit } : {}),
+              ...(step.expand !== undefined ? { expand: step.expand } : {}),
+            });
+            expect(expected.ok).toBe(true);
+            if (step.as) cursors.set(step.as, page.next_cursor);
+            if (expected.baseline !== undefined) {
+              expect(page.baseline).toBe(expected.baseline);
+            }
+            if (expected.count !== undefined) {
+              expect(page.changes).toHaveLength(expected.count);
+            }
+            if (expected.has_more !== undefined) {
+              expect(page.has_more).toBe(expected.has_more);
+            }
+            if (expected.has_next_cursor !== undefined) {
+              expect(Boolean(page.next_cursor)).toBe(expected.has_next_cursor);
+            }
+            const first = page.changes[0];
+            if (expected.first_kind !== undefined) {
+              expect(first?.kind).toBe(expected.first_kind);
+            }
+            if (expected.first_message_direction !== undefined) {
+              expect(first?.message?.direction).toBe(
+                expected.first_message_direction,
+              );
+            }
+            if (
+              expected.first_message_from_verified !== undefined &&
+              first?.message &&
+              first.message.direction === "inbound"
+            ) {
+              expect(first.message.from_verified).toBe(
+                expected.first_message_from_verified,
+              );
+            }
+            if (
+              expected.first_message_sender !== undefined &&
+              first?.message &&
+              first.message.direction === "inbound"
+            ) {
+              expect(first.message.sender).toBe(expected.first_message_sender);
+            }
+          } catch (err) {
+            assertApiError(err);
+          }
+          continue;
+        }
+
+        if (step.op === "emails_list") {
+          const cursor = step.cursor_ref
+            ? cursors.get(step.cursor_ref)
+            : undefined;
+          try {
+            const res = await fake.emails.list({
+              ...(step.limit !== undefined ? { limit: step.limit } : {}),
+              ...(cursor !== undefined ? { cursor } : {}),
+            });
+            expect(expected.ok).toBe(true);
+            if (step.as && res.cursor) cursors.set(step.as, res.cursor);
+            if (expected.count !== undefined) {
+              expect(res.emails).toHaveLength(expected.count);
+            }
+            if (expected.has_more !== undefined) {
+              expect(res.hasMore).toBe(expected.has_more);
+            }
+            if (expected.has_cursor !== undefined) {
+              expect(res.cursor !== null).toBe(expected.has_cursor);
+            }
+            if (expected.first_from_verified !== undefined) {
+              expect(res.emails[0]?.from_verified).toBe(
+                expected.first_from_verified,
+              );
+            }
+            if (expected.first_sender !== undefined) {
+              expect(res.emails[0]?.sender).toBe(expected.first_sender);
+            }
+          } catch (err) {
+            assertApiError(err);
+          }
+          continue;
+        }
+
+        if (step.op === "emails_readable") {
+          const emailId = step.email_ref
+            ? emailIds.get(step.email_ref)
+            : undefined;
+          if (!emailId)
+            throw new Error(`Missing email id for ${step.email_ref}`);
+          try {
+            const readable = await fake.emails.readable(emailId);
+            expect(expected.ok).toBe(true);
+            if (expected.body_text !== undefined) {
+              expect(readable.body_text).toBe(expected.body_text);
+            }
+            if (expected.body_source !== undefined) {
+              expect(readable.body_source).toBe(expected.body_source);
+            }
+            if (expected.no_legacy_text_field) {
+              expect("text" in readable).toBe(false);
+            }
+          } catch (err) {
+            assertApiError(err);
+          }
+          continue;
+        }
+
+        if (step.op === "claims_list") {
+          const cursor = step.cursor_ref
+            ? cursors.get(step.cursor_ref)
+            : undefined;
+          try {
+            const res = await fake.agents.claims.list({
+              ...(step.limit !== undefined ? { limit: step.limit } : {}),
+              ...(cursor !== undefined ? { cursor } : {}),
+            });
+            expect(expected.ok).toBe(true);
+            if (step.as && res.next_cursor) {
+              cursors.set(step.as, res.next_cursor);
+            }
+            if (expected.count !== undefined) {
+              expect(res.claims).toHaveLength(expected.count);
+            }
+            if (expected.has_next_cursor !== undefined) {
+              expect(res.next_cursor !== null).toBe(expected.has_next_cursor);
+            }
+          } catch (err) {
+            assertApiError(err);
+          }
+          continue;
+        }
+
+        if (step.op === "activity_list") {
+          const cursor = step.cursor_ref
+            ? cursors.get(step.cursor_ref)
+            : undefined;
+          try {
+            const res = await fake.activity.list({
+              ...(step.source !== undefined ? { source: step.source } : {}),
+              ...(step.limit !== undefined ? { limit: step.limit } : {}),
+              ...(cursor !== undefined ? { cursor } : {}),
+            });
+            expect(expected.ok).toBe(true);
+            if (step.as && res.next_cursor) {
+              cursors.set(step.as, res.next_cursor);
+            }
+            if (expected.count !== undefined) {
+              expect(res.items).toHaveLength(expected.count);
+            }
+            if (expected.has_next_cursor !== undefined) {
+              expect(res.next_cursor !== null).toBe(expected.has_next_cursor);
+            }
+          } catch (err) {
+            assertApiError(err);
+          }
+          continue;
+        }
+
+        if (step.op === "log_activity") {
+          const emailId = step.email_ref
+            ? emailIds.get(step.email_ref)
+            : undefined;
+          if (!emailId)
+            throw new Error(`Missing email id for ${step.email_ref}`);
+          try {
+            const res = await fake.activity.logEmail(emailId, {
+              action: step.action ?? "monitor.triage",
+              status: (step.status as ThreadActivityStatus) ?? "succeeded",
+              summary: step.summary ?? "Summary",
+              ...(step.key !== undefined ? { idempotency_key: step.key } : {}),
+              ...(step.if_absent !== undefined
+                ? { if_absent: step.if_absent }
+                : {}),
+            });
+            expect(expected.ok).toBe(true);
+            expect(res.activity.id).toBeTruthy();
+          } catch (err) {
+            assertApiError(err);
+          }
+          continue;
+        }
 
         if (step.op === "claim") {
           try {
@@ -122,19 +385,7 @@ describe("@primitivedotdev/sdk/testing shared contract parity", () => {
               expect(res.claim.retain_until).toBeNull();
             }
           } catch (err) {
-            expect(expected.ok).toBe(false);
-            expect(err).toBeInstanceOf(PrimitiveApiError);
-            const apiErr = err as PrimitiveApiError;
-            expect(apiErr.status).toBe(expected.status);
-            expect(apiErr.code).toBe(expected.code);
-            if (expected.has_claim_details) {
-              const conflict = claimConflict(apiErr);
-              expect(conflict?.kind).toBe("agent");
-            }
-            if (expected.has_paused_details) {
-              expect(apiErr.details?.paused_at).toBeTruthy();
-              expect(apiErr.details?.paused_reason).toBeTruthy();
-            }
+            assertApiError(err);
           }
           continue;
         }
@@ -169,17 +420,7 @@ describe("@primitivedotdev/sdk/testing shared contract parity", () => {
               expect(deltaSec).toBe(expected.retain_delta_from_now_seconds);
             }
           } catch (err) {
-            expect(expected.ok).toBe(false);
-            expect(err).toBeInstanceOf(PrimitiveApiError);
-            const apiErr = err as PrimitiveApiError;
-            expect(apiErr.status).toBe(expected.status);
-            expect(apiErr.code).toBe(expected.code);
-            if (expected.reason) {
-              expect(apiErr.details?.reason).toBe(expected.reason);
-            }
-            if (expected.has_claim_details) {
-              expect(claimConflict(apiErr)?.kind).toBe("agent");
-            }
+            assertApiError(err);
           }
           continue;
         }
@@ -190,6 +431,15 @@ describe("@primitivedotdev/sdk/testing shared contract parity", () => {
             : undefined;
           if (!claimId) {
             throw new Error(`Missing claim id for ref ${step.claim_ref}`);
+          }
+          if (step.fail_after_accept) {
+            fake.failNextAfterCommit(
+              "send",
+              createPrimitiveApiError("Dropped HTTP response after accept", {
+                status: 504,
+                code: "gateway_timeout",
+              }),
+            );
           }
           try {
             const sent = await fake.send(
@@ -216,6 +466,10 @@ describe("@primitivedotdev/sdk/testing shared contract parity", () => {
               expect(sent.id).toBe(sentIds.get(expected.same_sent_email_as));
               expect(sent.idempotency?.replayed).toBe(true);
             }
+            if (expected.idempotent_replay) {
+              expect(sent.idempotentReplay).toBe(true);
+              expect(sent.idempotency?.replayed).toBe(true);
+            }
             if (expected.sent_count !== undefined) {
               expect(fake.sentEmails).toHaveLength(expected.sent_count);
             }
@@ -226,19 +480,17 @@ describe("@primitivedotdev/sdk/testing shared contract parity", () => {
               expect(claimAfter.sent_email_id).toBe(sent.id);
             }
           } catch (err) {
-            expect(expected.ok).toBe(false);
-            expect(err).toBeInstanceOf(PrimitiveApiError);
-            const apiErr = err as PrimitiveApiError;
-            expect(apiErr.status).toBe(expected.status);
-            expect(apiErr.code).toBe(expected.code);
-            if (expected.reason) {
-              expect(apiErr.details?.reason).toBe(expected.reason);
-            }
-            if (expected.has_claim_details) {
-              expect(claimConflict(apiErr)?.kind).toBe("agent");
-            }
+            assertApiError(err);
             if (expected.sent_count !== undefined) {
               expect(fake.sentEmails).toHaveLength(expected.sent_count);
+            }
+            if (expected.claim_revision !== undefined) {
+              const claimAfter = await fake.agents.claims.get(claimId);
+              expect(claimAfter.revision).toBe(expected.claim_revision);
+            }
+            if (expected.claim_status !== undefined) {
+              const claimAfter = await fake.agents.claims.get(claimId);
+              expect(claimAfter.status).toBe(expected.claim_status);
             }
           }
         }
@@ -277,7 +529,7 @@ describe("@primitivedotdev/sdk/testing controls, overloads, and EmailRowSummary"
     expect(fake.sentEmails).toHaveLength(1);
   });
 
-  it("supports fault injection on send and claim operations without mutating state", async () => {
+  it("supports pre-commit fault injection on send without mutating state", async () => {
     const fake = createFakePrimitiveClient();
     fake.failNext(
       "send",
@@ -307,15 +559,22 @@ describe("@primitivedotdev/sdk/testing controls, overloads, and EmailRowSummary"
     expect(fake.sentEmails).toHaveLength(1);
   });
 
-  it("filters activity by ref_system/ref_id, narrows source: 'agent' overload, and completes thread claims on reply", async () => {
+  it("filters activity by ref_system/ref_id, narrows source: 'agent' overload, and preserves fromVerified and envelope sender in toEmailRowSummary", async () => {
     const fake = createFakePrimitiveClient({
       now: () => Date.parse("2026-12-06T12:00:00.000Z"),
     });
+    const baseline = await fake.changes.poll();
+    expect(baseline.baseline).toBe(true);
+    expect(baseline.changes).toHaveLength(0);
+
     const seeded = fake.seedEmail({
-      from: "pager@monitoring.test",
+      from: "alerts@datadoghq.com",
+      sender: "bounces+123@datadoghq.com",
+      fromName: "Datadog Alerts",
+      fromVerified: true,
       to: "watcher@example.com",
       subject: "Monitor 7 triggered",
-      text: "High CPU",
+      bodyText: "High CPU",
     });
 
     const claimed = await fake.activity.logEmail(seeded.id, {
@@ -357,13 +616,18 @@ describe("@primitivedotdev/sdk/testing controls, overloads, and EmailRowSummary"
     ).rejects.toMatchObject({ status: 400, code: "validation_error" });
 
     const listed = await fake.emails.list();
-    const polled = await fake.changes.poll();
+    const polled = await fake.changes.poll({
+      since: baseline.next_cursor,
+      expand: "message",
+    });
     const firstEmail = listed.emails[0];
-    const firstChangeMessage = (
-      polled.changes[0] as { message?: ChangeMessage } | undefined
-    )?.message;
+    const firstChange = polled.changes[0];
+    const firstChangeMessage = firstChange?.message as
+      | ChangeMessage
+      | null
+      | undefined;
     if (!firstEmail || !firstChangeMessage) {
-      throw new Error("Expected seeded email and change message");
+      throw new Error("Expected seeded email and expanded change message");
     }
     const fromBackfill: EmailRowSummary = toEmailRowSummary(firstEmail);
     const fromChange: EmailRowSummary = toEmailRowSummary(firstChangeMessage);
@@ -371,6 +635,14 @@ describe("@primitivedotdev/sdk/testing controls, overloads, and EmailRowSummary"
     expect(fromBackfill.threadId).toBe(fromChange.threadId);
     expect(fromBackfill.direction).toBe("inbound");
     expect(fromChange.direction).toBe("inbound");
+    expect(fromBackfill.fromVerified).toBe(true);
+    expect(fromChange.fromVerified).toBe(true);
+    expect(fromBackfill.sender).toBe("bounces+123@datadoghq.com");
+    expect(fromChange.sender).toBe("bounces+123@datadoghq.com");
+    expect(fromBackfill.fromHeaderEmail).toBe("alerts@datadoghq.com");
+    expect(fromChange.fromHeaderEmail).toBe("alerts@datadoghq.com");
+    expect(fromBackfill.fromName).toBe("Datadog Alerts");
+    expect(fromBackfill.recipient).toBe("watcher@example.com");
   });
 
   it("refuses completeClaim combined with scheduledAt or repeat", async () => {

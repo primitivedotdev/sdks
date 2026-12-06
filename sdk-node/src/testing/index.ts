@@ -2,15 +2,26 @@
  * Official in-memory fake Primitive client for deterministic agent unit and
  * integration tests (`@primitivedotdev/sdk/testing`).
  *
- * Implements the same server state machine for:
- * - durable agent identity (`agents.me()`, pause/resume/retire, unbound 403),
- * - claimed agent address From enforcement (`display_name_mismatch` and bare-address auto-stamp),
- * - cross-thread agent claims (`agents.claims.*`: `if_absent`, lease TTL takeover,
- *   `reclaim_statuses`, `if_revision`, `retain_seconds` clock rules, expired reuse),
- * - thread activities (`activity.*`: atomic claims, `if_revision`, `ref_system`/`ref_id` filtering),
- * - atomic fenced `send()` / `reply()` with `completeClaim` and `Idempotency-Key` replay winning over the fence,
- * - inbound emails (`emails.list/get/readable/conversation`) and incremental feed (`changes.poll`),
- * - injectable clock (`now`, `advanceTime`, `setTime`) and per-operation fault injection (`failNext`).
+ * Implements the server state machine and wire schemas with zero lossy casts:
+ * - durable agent identity (`agents.me()`, pause/resume/retire blocking EVERY
+ *   read and write call just like API auth middleware, unbound 403),
+ * - claimed agent address From enforcement (`display_name_mismatch` and
+ *   bare-address auto-stamping),
+ * - cross-thread agent claims (`agents.claims.*`: `if_absent`, lease TTL
+ *   takeover, `reclaim_statuses`, `if_revision`, `retain_seconds` clock rules,
+ *   expired reuse, cursor pagination),
+ * - thread activities (`activity.*`: atomic claims, `if_revision`,
+ *   `ref_system`/`ref_id` filtering, cursor pagination),
+ * - atomic fenced `send()` / `reply()` with `completeClaim` and
+ *   `Idempotency-Key` replay winning over the revision fence,
+ * - inbound emails (`emails.list/get/readable/conversation`) returning exact
+ *   wire fields (`body_text`, `from_verified`, `from_header_email`, `sender`),
+ * - incremental feed (`changes.poll`) returning `baseline: true` when `since`
+ *   is omitted or `"start"`, `kind: "email.visible"` entries, and `expand: "message"`,
+ * - strict API-parity input validation (`idempotency_key` rejects spaces, etc.),
+ * - injectable clock (`now`, `advanceTime`, `setTime`), pre-execution faults
+ *   (`failNext`), and post-accept faults (`failNext(..., { afterCommit: true })`
+ *   / `failNextAfterCommit`).
  */
 
 import { randomUUID } from "node:crypto";
@@ -20,8 +31,10 @@ import type {
   AgentSelfAddress,
   AgentSelfSummary,
   Change,
+  ChangeMessage,
   ChangePage,
   Conversation,
+  ConversationMessage,
   CreateAgentClaimInput,
   CreateEmailActivityInput,
   CreateThreadActivityInput,
@@ -60,6 +73,15 @@ import {
 import type { ReceivedEmail } from "../webhook/received-email.js";
 
 const DEFAULT_RETAIN_SECONDS = 30 * 24 * 60 * 60;
+const MIN_RETAIN_SECONDS = 60;
+const MAX_RETAIN_SECONDS = 365 * 24 * 60 * 60;
+const MAX_CLAIM_TTL_SECONDS = 86_400;
+const IDEMPOTENCY_KEY_RE = /^[\x21-\x7e]{1,255}$/;
+const ACTION_SLUG_RE = /^[a-z0-9][a-z0-9._:-]{0,127}$/;
+const RUN_ID_RE = /^[A-Za-z0-9._:/-]{1,128}$/;
+const CHANGE_CURSOR_PREFIX = "fake-chg:";
+const PAGE_CURSOR_PREFIX = "fake-page:";
+
 const TERMINAL_STATUSES = new Set<ThreadActivityStatus>([
   "succeeded",
   "failed",
@@ -90,6 +112,17 @@ export type FakeOperationName =
   | "emails.conversation";
 
 export type FakeFault = Error | ((args: unknown) => Error);
+
+export interface FakeFaultOptions {
+  /**
+   * When true on `"send"` or `"reply"`, the server accepts the send, commits
+   * the `sent_emails` record, completes `completeClaim`, and records the
+   * `Idempotency-Key` replay entry BEFORE throwing the injected error. Models
+   * a dropped network response after server commit so retry logic can be
+   * tested deterministically.
+   */
+  afterCommit?: boolean;
+}
 
 export interface FakeAgentConfig {
   id?: string;
@@ -134,14 +167,29 @@ export interface SeedEmailInput {
   id?: string;
   threadId?: string;
   messageId?: string;
+  /** SMTP envelope sender (return-path). Also defaults `fromHeaderEmail` when omitted. */
   from: string;
+  /** Optional explicit envelope sender override (when testing From != envelope sender). */
+  sender?: string;
+  /** Optional parsed From-header address (defaults to `from.toLowerCase()`). */
+  fromHeaderEmail?: string | null;
+  /** Optional From-header display name. */
   fromName?: string | null;
+  /** DMARC-aligned From verification verdict (defaults to `true`). */
+  fromVerified?: boolean | null;
   to: string;
   subject?: string | null;
+  /** Plain-text body (alias: `bodyText`). */
   text?: string;
+  /** Plain-text body (alias for `text`). */
+  bodyText?: string;
+  /** Optional HTML body (alias: `bodyHtml`). */
   html?: string | null;
+  /** Optional HTML body (alias for `html`). */
+  bodyHtml?: string | null;
   receivedAt?: string;
-  /** Append a `message.received` entry to `changes.poll()` (default true). */
+  automated?: boolean;
+  /** Append an `email.visible` entry to `changes.poll()` (default true). */
   emitChange?: boolean;
 }
 
@@ -191,6 +239,137 @@ function apiError(
     code,
     ...(details ? { details } : {}),
   });
+}
+
+function assertValidIdempotencyKey(
+  value: string,
+  label = "idempotency_key",
+): void {
+  if (!IDEMPOTENCY_KEY_RE.test(value)) {
+    throw apiError(
+      400,
+      "validation_error",
+      `${label} must be 1 to 255 printable ASCII characters without spaces.`,
+    );
+  }
+}
+
+function assertValidActionSlug(value: string): void {
+  if (!ACTION_SLUG_RE.test(value)) {
+    throw apiError(
+      400,
+      "validation_error",
+      "action must be a lowercase slug (letters, digits, and . _ : -).",
+    );
+  }
+}
+
+function assertValidRunId(value: string): void {
+  if (!RUN_ID_RE.test(value)) {
+    throw apiError(
+      400,
+      "validation_error",
+      "run_id may contain only letters, digits, and . _ : / - characters.",
+    );
+  }
+}
+
+function assertValidSummary(value: string): string {
+  const trimmed = value.trim();
+  if (trimmed.length < 1 || trimmed.length > 1000) {
+    throw apiError(
+      400,
+      "validation_error",
+      "summary must be between 1 and 1000 non-whitespace characters.",
+    );
+  }
+  return trimmed;
+}
+
+function assertValidClaimTtl(value: number): void {
+  if (!Number.isInteger(value) || value < 1 || value > MAX_CLAIM_TTL_SECONDS) {
+    throw apiError(
+      400,
+      "validation_error",
+      `claim_ttl_seconds must be an integer between 1 and ${MAX_CLAIM_TTL_SECONDS}.`,
+    );
+  }
+}
+
+function assertValidRetainSeconds(value: number): void {
+  if (
+    !Number.isInteger(value) ||
+    value < MIN_RETAIN_SECONDS ||
+    value > MAX_RETAIN_SECONDS
+  ) {
+    throw apiError(
+      400,
+      "validation_error",
+      `retain_seconds must be an integer between ${MIN_RETAIN_SECONDS} and ${MAX_RETAIN_SECONDS}.`,
+    );
+  }
+}
+
+function assertValidIfRevision(value: number): void {
+  if (!Number.isInteger(value) || value < 1) {
+    throw apiError(
+      400,
+      "validation_error",
+      "if_revision must be a positive integer.",
+    );
+  }
+}
+
+function encodeChangeCursor(offset: number): string {
+  return `${CHANGE_CURSOR_PREFIX}${offset}`;
+}
+
+function decodeChangeCursor(raw: string): number | null {
+  if (!raw.startsWith(CHANGE_CURSOR_PREFIX)) return null;
+  const tail = raw.slice(CHANGE_CURSOR_PREFIX.length);
+  if (!/^\d+$/.test(tail)) return null;
+  const n = Number.parseInt(tail, 10);
+  return Number.isSafeInteger(n) && n >= 0 ? n : null;
+}
+
+function encodePageCursor(offset: number): string {
+  return `${PAGE_CURSOR_PREFIX}${offset}`;
+}
+
+function decodePageCursor(raw: string): number | null {
+  if (!raw.startsWith(PAGE_CURSOR_PREFIX)) return null;
+  const tail = raw.slice(PAGE_CURSOR_PREFIX.length);
+  if (!/^\d+$/.test(tail)) return null;
+  const n = Number.parseInt(tail, 10);
+  return Number.isSafeInteger(n) && n >= 0 ? n : null;
+}
+
+function paginateSlice<T>(
+  items: readonly T[],
+  limit: number,
+  cursor?: string,
+): { page: T[]; nextCursor: string | null; hasMore: boolean } {
+  let offset = 0;
+  if (cursor !== undefined) {
+    const parsed = decodePageCursor(cursor);
+    if (parsed === null) {
+      throw apiError(
+        400,
+        "validation_error",
+        "Invalid cursor. Pass next_cursor from the previous page unchanged.",
+      );
+    }
+    offset = parsed;
+  }
+  const safeLimit = Math.max(1, Math.min(200, Math.trunc(limit)));
+  const page = items.slice(offset, offset + safeLimit);
+  const nextOffset = offset + page.length;
+  const hasMore = nextOffset < items.length;
+  return {
+    page,
+    nextCursor: hasMore ? encodePageCursor(nextOffset) : null,
+    hasMore,
+  };
 }
 
 function computeNextRetainUntil(
@@ -377,7 +556,18 @@ export interface FakePrimitiveClient {
   releaseAddress(address: string): void;
 
   // Fault injection
-  failNext(operation: FakeOperationName, errorOrFn?: FakeFault): void;
+  failNext(
+    operation: FakeOperationName,
+    errorOrFn?: FakeFault,
+    options?: FakeFaultOptions,
+  ): void;
+  /**
+   * Convenience for `failNext(operation, errorOrFn, { afterCommit: true })`:
+   * lets the server accept and commit the send (plus `completeClaim` and
+   * `Idempotency-Key` replay state) and then throws as if the HTTP response
+   * was lost on the network.
+   */
+  failNextAfterCommit(operation: "send" | "reply", errorOrFn?: FakeFault): void;
   clearFaults(): void;
 
   // Inspection & seeding
@@ -424,7 +614,11 @@ export function createFakePrimitiveClient(
     summary: EmailSummary;
     text: string;
     html: string | null;
-    fromName: string | null;
+  };
+
+  type QueuedFault = {
+    fault: FakeFault;
+    afterCommit: boolean;
   };
 
   let boundAgent: InternalAgent | null = null;
@@ -435,7 +629,7 @@ export function createFakePrimitiveClient(
   const sendReplayCache = new Map<string, SendResult>();
   const inboundList: StoredInbound[] = [];
   const changesList: Change[] = [];
-  const faultQueues = new Map<FakeOperationName, FakeFault[]>();
+  const faultQueues = new Map<FakeOperationName, QueuedFault[]>();
 
   const buildInitialAgent = (
     cfg: FakeAgentConfig | null | undefined,
@@ -467,35 +661,32 @@ export function createFakePrimitiveClient(
 
   boundAgent = buildInitialAgent(options?.agent);
 
-  const consumeFault = (op: FakeOperationName, args: unknown): void => {
+  const consumeFault = (
+    op: FakeOperationName,
+    args: unknown,
+    afterCommit: boolean,
+  ): void => {
     const queue = faultQueues.get(op);
     if (!queue || queue.length === 0) return;
-    const next = queue.shift();
-    if (!next) return;
-    throw typeof next === "function" ? next(args) : next;
+    const head = queue[0];
+    if (!head || head.afterCommit !== afterCommit) return;
+    queue.shift();
+    throw typeof head.fault === "function" ? head.fault(args) : head.fault;
   };
 
-  const requireBoundAgent = (forWrite: boolean): InternalAgent => {
-    if (!boundAgent) {
-      throw apiError(
-        403,
-        "agent_binding_required",
-        "This credential is not bound to a durable agent identity. Bind the credential to an agent before using /v1/agents/me/claims.",
-      );
-    }
-    if (forWrite) {
-      assertAgentActive(boundAgent);
-    }
-    return boundAgent;
-  };
-
+  /**
+   * Matches API auth middleware: a paused or retired bound agent is rejected
+   * on EVERY API call (reads and writes alike).
+   */
   const assertAgentActive = (agent: InternalAgent | null): void => {
     if (!agent) return;
     if (agent.status === "paused") {
       throw apiError(
         403,
         "agent_paused",
-        "This agent identity is paused and cannot perform write actions.",
+        agent.paused_reason
+          ? `This agent is paused: ${agent.paused_reason}`
+          : "This agent is paused.",
         {
           agent_id: agent.id,
           paused_at: agent.paused_at,
@@ -507,10 +698,22 @@ export function createFakePrimitiveClient(
       throw apiError(
         403,
         "agent_retired",
-        "This agent identity has been retired and cannot perform write actions.",
+        "This agent identity has been retired.",
         { agent_id: agent.id },
       );
     }
+  };
+
+  const requireBoundAgent = (): InternalAgent => {
+    if (!boundAgent) {
+      throw apiError(
+        403,
+        "agent_binding_required",
+        "This credential is not bound to a durable agent identity. Bind the credential to an agent before using /v1/agents/me/claims.",
+      );
+    }
+    assertAgentActive(boundAgent);
+    return boundAgent;
   };
 
   const agentSummary = (agent: InternalAgent): AgentSelfSummary => ({
@@ -550,7 +753,23 @@ export function createFakePrimitiveClient(
     input: UpdateAgentClaimInput,
     dryRunOnly = false,
   ): AgentClaim => {
-    const agent = requireBoundAgent(true);
+    const agent = requireBoundAgent();
+    if (input.if_revision !== undefined) {
+      assertValidIfRevision(input.if_revision);
+    }
+    if (input.summary !== undefined) {
+      assertValidSummary(input.summary);
+    }
+    if (input.run_id) {
+      assertValidRunId(input.run_id);
+    }
+    if (typeof input.claim_ttl_seconds === "number") {
+      assertValidClaimTtl(input.claim_ttl_seconds);
+    }
+    if (typeof input.retain_seconds === "number") {
+      assertValidRetainSeconds(input.retain_seconds);
+    }
+
     const idx = claimsList.findIndex(
       (c) => c.id === claimId && c.agent_id === agent.id,
     );
@@ -589,7 +808,8 @@ export function createFakePrimitiveClient(
 
     const ts = nowMs();
     const iso = new Date(ts).toISOString();
-    const nextSummary = input.summary ?? existing.summary;
+    const nextSummary =
+      input.summary !== undefined ? input.summary.trim() : existing.summary;
     const recordHistory =
       nextStatus !== existing.status || nextSummary !== existing.summary;
     const history = recordHistory
@@ -664,6 +884,19 @@ export function createFakePrimitiveClient(
     dryRunOnly = false,
   ): ThreadActivity => {
     assertAgentActive(boundAgent);
+    if (input.if_revision !== undefined) {
+      assertValidIfRevision(input.if_revision);
+    }
+    if (input.summary !== undefined) {
+      assertValidSummary(input.summary);
+    }
+    if (input.run_id) {
+      assertValidRunId(input.run_id);
+    }
+    if (typeof input.claim_ttl_seconds === "number") {
+      assertValidClaimTtl(input.claim_ttl_seconds);
+    }
+
     const idx = activitiesList.findIndex(
       (a) => a.thread_id === threadId && a.id === activityId,
     );
@@ -702,7 +935,8 @@ export function createFakePrimitiveClient(
 
     const ts = nowMs();
     const iso = new Date(ts).toISOString();
-    const nextSummary = input.summary ?? existing.summary;
+    const nextSummary =
+      input.summary !== undefined ? input.summary.trim() : existing.summary;
     const recordHistory =
       nextStatus !== existing.status || nextSummary !== existing.summary;
     const history = recordHistory
@@ -790,6 +1024,7 @@ export function createFakePrimitiveClient(
   };
 
   const executeSend = (
+    op: "send" | "reply",
     params: {
       from: string;
       to: string[];
@@ -807,7 +1042,20 @@ export function createFakePrimitiveClient(
     },
     options?: RequestOptions,
   ): SendResult => {
-    // 1. Validate completeClaim incompatibility with scheduledAt/repeat.
+    // 1. Auth middleware runs before everything else.
+    assertAgentActive(boundAgent);
+
+    // 2. Request validation.
+    if (!params.bodyText && !params.bodyHtml) {
+      throw apiError(
+        400,
+        "validation_error",
+        "one of body_text or body_html is required",
+      );
+    }
+    if (options?.idempotencyKey !== undefined) {
+      assertValidIdempotencyKey(options.idempotencyKey, "Idempotency-Key");
+    }
     if (params.completeClaim) {
       if (params.scheduledAt !== undefined) {
         throw apiError(
@@ -825,7 +1073,7 @@ export function createFakePrimitiveClient(
       }
     }
 
-    // 2. Idempotent replay wins over the revision fence!
+    // 3. Idempotent replay wins over the revision fence!
     const idemKey = options?.idempotencyKey?.trim() || null;
     if (idemKey) {
       const cached = sendReplayCache.get(idemKey);
@@ -846,11 +1094,10 @@ export function createFakePrimitiveClient(
       }
     }
 
-    // 3. Enforce agent lifecycle and claimed-address display name rules.
-    assertAgentActive(boundAgent);
+    // 4. Claimed-address display name enforcement.
     const effectiveFrom = resolveClaimedFrom(params.from);
 
-    // 4. Pre-validate completeClaim atomically (throws before committing sent email).
+    // 5. Pre-validate completeClaim atomically (throws before committing sent email).
     const sentId = randomUUID();
     const threadId = params.threadId ?? randomUUID();
     if (params.completeClaim) {
@@ -905,7 +1152,7 @@ export function createFakePrimitiveClient(
       }
     }
 
-    // 5. Commit sent email and claim completion together.
+    // 6. Commit sent email and claim completion together.
     const iso = nowIso();
     const messageId = `<${sentId}@fake.primitive.test>`;
     const record: FakeSentEmailRecord = {
@@ -994,6 +1241,10 @@ export function createFakePrimitiveClient(
       sendReplayCache.set(idemKey, structuredClone(result));
     }
 
+    // 7. Post-commit fault injection: simulates a dropped response after the
+    // server has already committed the send and advanced the claim.
+    consumeFault(op, { params, options, result }, true);
+
     return result;
   };
 
@@ -1071,13 +1322,35 @@ export function createFakePrimitiveClient(
     options?: RequestOptions,
   ): CreateThreadActivityResult => {
     assertAgentActive(boundAgent);
+    const trimmedSummary = assertValidSummary(input.summary);
+    if (input.action !== undefined) {
+      assertValidActionSlug(input.action);
+    }
+    if (input.run_id) {
+      assertValidRunId(input.run_id);
+    }
+    if (typeof input.claim_ttl_seconds === "number") {
+      assertValidClaimTtl(input.claim_ttl_seconds);
+    }
+    const key = input.idempotency_key ?? options?.idempotencyKey ?? null;
+    if (key !== null) {
+      assertValidIdempotencyKey(key);
+    }
+
     const ts = nowMs();
     const iso = new Date(ts).toISOString();
-    const key = input.idempotency_key ?? options?.idempotencyKey ?? null;
     const kind = input.kind ?? (input.action ? "action" : "note");
     const action = input.action ?? (kind === "handoff" ? "handoff" : "note");
     const status: ThreadActivityStatus =
       input.status ?? (kind === "handoff" ? "needs_review" : "succeeded");
+
+    if (typeof input.claim_ttl_seconds === "number" && status !== "started") {
+      throw apiError(
+        400,
+        "validation_error",
+        "claim_ttl_seconds can only be set when status is started.",
+      );
+    }
 
     if (key) {
       const existingIdx = activitiesList.findIndex(
@@ -1116,7 +1389,7 @@ export function createFakePrimitiveClient(
         }
         const updated = updateThreadActivityInternal(threadId, existing.id, {
           status,
-          summary: input.summary,
+          summary: trimmedSummary,
           ...(input.detail !== undefined ? { detail: input.detail } : {}),
           ...(input.external_ref !== undefined
             ? { external_ref: input.external_ref }
@@ -1144,7 +1417,7 @@ export function createFakePrimitiveClient(
       kind,
       action,
       status,
-      summary: input.summary,
+      summary: trimmedSummary,
       detail: input.detail ?? null,
       external_ref: input.external_ref ?? null,
       data: input.data ? structuredClone(input.data) : {},
@@ -1169,11 +1442,24 @@ export function createFakePrimitiveClient(
     return { activity: structuredClone(created), updated: false };
   };
 
+  const expandChangeMessage = (change: Change): ChangeMessage | null => {
+    if (change.kind === "email.visible" || change.kind === "email.updated") {
+      if (!change.email_id) return null;
+      const found = inboundList.find((e) => e.summary.id === change.email_id);
+      if (!found) return null;
+      return {
+        ...structuredClone(found.summary),
+        direction: "inbound",
+      };
+    }
+    return null;
+  };
+
   const fake: FakePrimitiveClient = {
     agents: {
       async me(options?: RequestOptions): Promise<AgentSelfSummary> {
-        consumeFault("agents.me", { options });
-        const agent = requireBoundAgent(false);
+        consumeFault("agents.me", { options }, false);
+        const agent = requireBoundAgent();
         return agentSummary(agent);
       },
       claims: {
@@ -1181,8 +1467,21 @@ export function createFakePrimitiveClient(
           input: CreateAgentClaimInput,
           options?: RequestOptions,
         ): Promise<AgentClaimWriteResult> {
-          consumeFault("agents.claims.claim", { input, options });
-          const agent = requireBoundAgent(true);
+          consumeFault("agents.claims.claim", { input, options }, false);
+          const agent = requireBoundAgent();
+          assertValidIdempotencyKey(input.idempotency_key);
+          assertValidActionSlug(input.action);
+          const trimmedSummary = assertValidSummary(input.summary);
+          if (input.run_id) {
+            assertValidRunId(input.run_id);
+          }
+          if (typeof input.claim_ttl_seconds === "number") {
+            assertValidClaimTtl(input.claim_ttl_seconds);
+          }
+          if (typeof input.retain_seconds === "number") {
+            assertValidRetainSeconds(input.retain_seconds);
+          }
+
           const ts = nowMs();
           const iso = new Date(ts).toISOString();
           const status: ThreadActivityStatus = input.status ?? "started";
@@ -1234,7 +1533,7 @@ export function createFakePrimitiveClient(
               }
               const updated = updateAgentClaimInternal(existing.id, {
                 status,
-                summary: input.summary,
+                summary: trimmedSummary,
                 ...(input.detail !== undefined ? { detail: input.detail } : {}),
                 ...(input.data !== undefined ? { data: input.data } : {}),
                 ...(input.run_id !== undefined ? { run_id: input.run_id } : {}),
@@ -1272,7 +1571,7 @@ export function createFakePrimitiveClient(
             idempotency_key: input.idempotency_key,
             action: input.action,
             status,
-            summary: input.summary,
+            summary: trimmedSummary,
             detail: input.detail ?? null,
             data: input.data ? structuredClone(input.data) : {},
             run_id: input.run_id ?? options?.runId ?? null,
@@ -1302,8 +1601,8 @@ export function createFakePrimitiveClient(
           query?: AgentClaimsListQuery,
           options?: RequestOptions,
         ): Promise<ListAgentClaimsResult> {
-          consumeFault("agents.claims.list", { query, options });
-          const agent = requireBoundAgent(false);
+          consumeFault("agents.claims.list", { query, options }, false);
+          const agent = requireBoundAgent();
           const ts = nowMs();
           const statusSet = query?.status
             ? new Set(query.status.split(",").map((s) => s.trim()))
@@ -1322,13 +1621,18 @@ export function createFakePrimitiveClient(
                 ? c.idempotency_key.startsWith(query.key_prefix)
                 : true,
             )
-            .sort(
-              (a, b) => Date.parse(b.updated_at) - Date.parse(a.updated_at),
-            );
-          const limit = query?.limit ?? 50;
+            .sort((a, b) => {
+              const diff = Date.parse(b.updated_at) - Date.parse(a.updated_at);
+              return diff !== 0 ? diff : b.id.localeCompare(a.id);
+            });
+          const { page, nextCursor } = paginateSlice(
+            filtered,
+            query?.limit ?? 50,
+            query?.cursor,
+          );
           return {
-            claims: filtered.slice(0, limit).map((c) => structuredClone(c)),
-            next_cursor: null,
+            claims: page.map((c) => structuredClone(c)),
+            next_cursor: nextCursor,
           };
         },
 
@@ -1336,8 +1640,8 @@ export function createFakePrimitiveClient(
           claimId: string,
           options?: RequestOptions,
         ): Promise<AgentClaim> {
-          consumeFault("agents.claims.get", { claimId, options });
-          const agent = requireBoundAgent(false);
+          consumeFault("agents.claims.get", { claimId, options }, false);
+          const agent = requireBoundAgent();
           const found = claimsList.find(
             (c) => c.id === claimId && c.agent_id === agent.id,
           );
@@ -1352,7 +1656,11 @@ export function createFakePrimitiveClient(
           input: UpdateAgentClaimInput,
           options?: RequestOptions,
         ): Promise<AgentClaim> {
-          consumeFault("agents.claims.update", { claimId, input, options });
+          consumeFault(
+            "agents.claims.update",
+            { claimId, input, options },
+            false,
+          );
           return updateAgentClaimInternal(claimId, input);
         },
 
@@ -1360,7 +1668,11 @@ export function createFakePrimitiveClient(
           agentId: string,
           query?: AgentClaimsListQuery,
         ): Promise<ListAgentClaimsResult> {
+          assertAgentActive(boundAgent);
           const ts = nowMs();
+          const statusSet = query?.status
+            ? new Set(query.status.split(",").map((s) => s.trim()))
+            : null;
           const filtered = claimsList
             .filter((c) => c.agent_id === agentId)
             .filter((c) =>
@@ -1368,14 +1680,25 @@ export function createFakePrimitiveClient(
                 ? true
                 : !isExpiredRetainedClaim(c, ts),
             )
+            .filter((c) => (statusSet ? statusSet.has(c.status) : true))
+            .filter((c) => (query?.action ? c.action === query.action : true))
             .filter((c) =>
               query?.key_prefix
                 ? c.idempotency_key.startsWith(query.key_prefix)
                 : true,
-            );
+            )
+            .sort((a, b) => {
+              const diff = Date.parse(b.updated_at) - Date.parse(a.updated_at);
+              return diff !== 0 ? diff : b.id.localeCompare(a.id);
+            });
+          const { page, nextCursor } = paginateSlice(
+            filtered,
+            query?.limit ?? 50,
+            query?.cursor,
+          );
           return {
-            claims: filtered.map((c) => structuredClone(c)),
-            next_cursor: null,
+            claims: page.map((c) => structuredClone(c)),
+            next_cursor: nextCursor,
           };
         },
 
@@ -1383,6 +1706,7 @@ export function createFakePrimitiveClient(
           agentId: string,
           claimId: string,
         ): Promise<AgentClaim> {
+          assertAgentActive(boundAgent);
           const found = claimsList.find(
             (c) => c.agent_id === agentId && c.id === claimId,
           );
@@ -1400,7 +1724,7 @@ export function createFakePrimitiveClient(
         input: CreateThreadActivityInput,
         options?: RequestOptions,
       ): Promise<CreateThreadActivityResult> {
-        consumeFault("activity.logThread", { threadId, input, options });
+        consumeFault("activity.logThread", { threadId, input, options }, false);
         return logThreadActivity(threadId, input, options);
       },
 
@@ -1409,7 +1733,8 @@ export function createFakePrimitiveClient(
         input: CreateEmailActivityInput,
         options?: RequestOptions,
       ): Promise<CreateThreadActivityResult> {
-        consumeFault("activity.logEmail", { emailId, input, options });
+        consumeFault("activity.logEmail", { emailId, input, options }, false);
+        assertAgentActive(boundAgent);
         const inbound = inboundList.find((e) => e.summary.id === emailId);
         if (!inbound?.summary.thread_id) {
           throw apiError(404, "not_found", "Email not found.");
@@ -1427,12 +1752,11 @@ export function createFakePrimitiveClient(
         input: UpdateThreadActivityInput,
         options?: RequestOptions,
       ): Promise<UpdateThreadActivityResult> {
-        consumeFault("activity.update", {
-          threadId,
-          activityId,
-          input,
-          options,
-        });
+        consumeFault(
+          "activity.update",
+          { threadId, activityId, input, options },
+          false,
+        );
         return {
           activity: updateThreadActivityInternal(threadId, activityId, input),
         };
@@ -1443,7 +1767,8 @@ export function createFakePrimitiveClient(
         query?: ThreadTimelineQuery,
         options?: RequestOptions,
       ): Promise<ThreadTimelineResult> => {
-        consumeFault("activity.timeline", { threadId, query, options });
+        consumeFault("activity.timeline", { threadId, query, options }, false);
+        assertAgentActive(boundAgent);
         const q = query ?? {};
         const includeAgent = q.source !== "primitive";
         const includePrimitive =
@@ -1462,13 +1787,20 @@ export function createFakePrimitiveClient(
           : [];
         const merged = [...primitiveItems, ...agentItems].sort((a, b) => {
           const diff = Date.parse(a.occurred_at) - Date.parse(b.occurred_at);
-          return q.order === "asc" ? diff : -diff;
+          if (diff !== 0) return q.order === "asc" ? diff : -diff;
+          return q.order === "asc"
+            ? a.id.localeCompare(b.id)
+            : b.id.localeCompare(a.id);
         });
-        const limit = q.limit ?? 50;
+        const { page, nextCursor } = paginateSlice(
+          merged,
+          q.limit ?? 50,
+          q.cursor,
+        );
         return {
           thread_id: threadId,
-          items: merged.slice(0, limit).map((i) => structuredClone(i)),
-          next_cursor: null,
+          items: page.map((i) => structuredClone(i)),
+          next_cursor: nextCursor,
         };
       }) as FakePrimitiveClient["activity"]["timeline"],
 
@@ -1476,7 +1808,8 @@ export function createFakePrimitiveClient(
         query?: OrgMailActivityQuery,
         options?: RequestOptions,
       ): Promise<OrgMailActivityResult> => {
-        consumeFault("activity.list", { query, options });
+        consumeFault("activity.list", { query, options }, false);
+        assertAgentActive(boundAgent);
         const q = query ?? {};
         const includeAgent = q.source !== "primitive";
         const includePrimitive =
@@ -1497,13 +1830,18 @@ export function createFakePrimitiveClient(
               return true;
             })
           : [];
-        const merged = [...primitiveItems, ...agentItems].sort(
-          (a, b) => Date.parse(b.occurred_at) - Date.parse(a.occurred_at),
+        const merged = [...primitiveItems, ...agentItems].sort((a, b) => {
+          const diff = Date.parse(b.occurred_at) - Date.parse(a.occurred_at);
+          return diff !== 0 ? diff : b.id.localeCompare(a.id);
+        });
+        const { page, nextCursor } = paginateSlice(
+          merged,
+          q.limit ?? 50,
+          q.cursor,
         );
-        const limit = q.limit ?? 50;
         return {
-          items: merged.slice(0, limit).map((i) => structuredClone(i)),
-          next_cursor: null,
+          items: page.map((i) => structuredClone(i)),
+          next_cursor: nextCursor,
         };
       }) as FakePrimitiveClient["activity"]["list"],
     },
@@ -1513,22 +1851,48 @@ export function createFakePrimitiveClient(
         query?: ChangesPollQuery,
         options?: RequestOptions,
       ): Promise<ChangePage> {
-        consumeFault("changes.poll", { query, options });
-        if (query?.since === "start") {
+        consumeFault("changes.poll", { query, options }, false);
+        assertAgentActive(boundAgent);
+
+        // Matches GET /v1/changes: omitting `since` OR passing `since: "start"`
+        // returns an empty baseline page anchored at the current head cursor.
+        if (query?.since === undefined || query.since === "start") {
           return {
             changes: [],
-            next_cursor: String(changesList.length),
+            next_cursor: encodeChangeCursor(changesList.length),
             has_more: false,
             baseline: true,
           };
         }
-        const offset = query?.since ? Number.parseInt(query.since, 10) || 0 : 0;
-        const limit = query?.limit ?? 100;
+
+        const offset = decodeChangeCursor(query.since);
+        if (offset === null) {
+          throw apiError(
+            400,
+            "invalid_cursor",
+            "Invalid cursor. Pass next_cursor from the previous response unchanged, or since=start.",
+          );
+        }
+
+        const limit = Math.max(
+          1,
+          Math.min(200, Math.trunc(query.limit ?? 100)),
+        );
         const slice = changesList.slice(offset, offset + limit);
         const nextOffset = offset + slice.length;
+        const expandMessage = query.expand === "message";
+
         return {
-          changes: slice.map((c) => structuredClone(c)),
-          next_cursor: String(nextOffset),
+          changes: slice.map((c) => {
+            const copy: Change = structuredClone(c);
+            if (expandMessage) {
+              copy.message = copy.message ?? expandChangeMessage(copy);
+            } else {
+              delete copy.message;
+            }
+            return copy;
+          }),
+          next_cursor: encodeChangeCursor(nextOffset),
           has_more: nextOffset < changesList.length,
           baseline: false,
         };
@@ -1540,30 +1904,30 @@ export function createFakePrimitiveClient(
         query?: EmailsListQuery,
         options?: RequestOptions,
       ): Promise<EmailsListResult> {
-        consumeFault("emails.list", { query, options });
+        consumeFault("emails.list", { query, options }, false);
+        assertAgentActive(boundAgent);
         const sinceMs = query?.since ? Date.parse(query.since) : null;
-        const offset = query?.cursor
-          ? Number.parseInt(query.cursor, 10) || 0
-          : 0;
-        const limit = query?.limit ?? 50;
         const filtered = inboundList
           .map((e) => e.summary)
           .filter((e) =>
             sinceMs !== null ? Date.parse(e.received_at) >= sinceMs : true,
           );
-        const page = filtered.slice(offset, offset + limit);
-        const nextOffset = offset + page.length;
-        const hasMore = nextOffset < filtered.length;
-        const cursor = hasMore ? String(nextOffset) : null;
+        const limit = query?.limit ?? 50;
+        const { page, nextCursor, hasMore } = paginateSlice(
+          filtered,
+          limit,
+          query?.cursor,
+        );
         return {
           emails: page.map((e) => structuredClone(e)),
-          cursor,
+          cursor: nextCursor,
           hasMore,
           meta: {
+            total: filtered.length,
             limit,
-            cursor,
+            cursor: nextCursor,
             has_more: hasMore,
-          } as EmailsListResult["meta"],
+          },
         };
       },
 
@@ -1571,22 +1935,60 @@ export function createFakePrimitiveClient(
         emailId: string,
         options?: RequestOptions,
       ): Promise<EmailDetail> {
-        consumeFault("emails.get", { emailId, options });
+        consumeFault("emails.get", { emailId, options }, false);
+        assertAgentActive(boundAgent);
         const found = inboundList.find((e) => e.summary.id === emailId);
         if (!found) {
           throw apiError(404, "not_found", "Email not found.");
         }
-        return structuredClone({
-          ...found.summary,
-          from_email: found.summary.sender,
-          from_name: found.fromName,
-          text_body: found.text,
-          html_body: found.html,
-          parsed_data: {
-            text: found.text,
-            html: found.html,
+        const s = found.summary;
+        const detail: EmailDetail = {
+          id: s.id,
+          message_id: s.message_id ?? null,
+          domain_id: s.domain_id ?? null,
+          org_id: s.org_id ?? null,
+          sender: s.sender,
+          recipient: s.recipient,
+          subject: s.subject ?? null,
+          snippet: s.snippet ?? null,
+          body_text: found.text,
+          body_html: found.html,
+          status: s.status,
+          domain: s.domain,
+          spam_score: s.spam_score ?? null,
+          raw_size_bytes: s.raw_size_bytes ?? null,
+          raw_sha256: null,
+          created_at: s.created_at,
+          received_at: s.received_at,
+          rejection_reason: null,
+          webhook_status: s.webhook_status ?? "fired",
+          webhook_attempt_count: s.webhook_attempt_count,
+          thread_id: s.thread_id ?? null,
+          from_email: s.from_header_email ?? s.sender,
+          to_email: s.recipient,
+          sender_connected_agent_verified: false,
+          replies: [],
+          parsed: null,
+          auth: {
+            spf: (s.from_verified ?? true) ? "pass" : "none",
+            dmarc: (s.from_verified ?? true) ? "pass" : "none",
+            dmarcSpfAligned: s.from_verified ?? true,
+            dmarcDkimAligned: s.from_verified ?? true,
+            dkimSignatures: [],
           },
-        }) as unknown as EmailDetail;
+          attachments: [],
+          from_name: s.from_name ?? null,
+          from_verified: s.from_verified ?? true,
+          from_header_email: s.from_header_email ?? null,
+          reply_count: s.reply_count,
+          last_replied_at: s.last_replied_at,
+          awaiting: s.awaiting,
+          automated: s.automated,
+          automated_reasons: [...s.automated_reasons],
+          parse_status: s.parse_status ?? "complete",
+          imported: null,
+        };
+        return structuredClone(detail);
       },
 
       async readable(
@@ -1594,20 +1996,54 @@ export function createFakePrimitiveClient(
         query?: EmailReadableQuery,
         options?: RequestOptions,
       ): Promise<EmailReadable> {
-        consumeFault("emails.readable", { emailId, query, options });
+        consumeFault("emails.readable", { emailId, query, options }, false);
+        assertAgentActive(boundAgent);
         const found = inboundList.find((e) => e.summary.id === emailId);
         if (!found) {
           throw apiError(404, "not_found", "Email not found.");
         }
-        return {
-          id: found.summary.id,
-          thread_id: found.summary.thread_id,
-          subject: found.summary.subject,
-          from: found.summary.sender,
-          to: [found.summary.recipient],
-          text: found.text,
-          received_at: found.summary.received_at,
-        } as unknown as EmailReadable;
+        const s = found.summary;
+        const fullText = found.text;
+        const bodyOffset = Math.max(0, Math.trunc(query?.offset ?? 0));
+        const maxChars =
+          query?.max_chars !== undefined
+            ? Math.max(1, Math.trunc(query.max_chars))
+            : null;
+        const sliced =
+          maxChars !== null
+            ? fullText.slice(bodyOffset, bodyOffset + maxChars)
+            : fullText.slice(bodyOffset);
+        const nextOffset =
+          bodyOffset + sliced.length < fullText.length
+            ? bodyOffset + sliced.length
+            : null;
+        const fromAddress = s.from_header_email ?? s.sender;
+        const formattedFrom = s.from_name
+          ? `${s.from_name} <${fromAddress}>`
+          : fromAddress;
+
+        const readable: EmailReadable = {
+          imported: null,
+          id: s.id,
+          thread_id: s.thread_id ?? null,
+          received_at: s.received_at,
+          from: formattedFrom,
+          to: s.recipient,
+          subject: s.subject ?? null,
+          parse_status: s.parse_status ?? "complete",
+          preheader: null,
+          body_text: sliced,
+          body_source: fullText.length > 0 ? "text" : "none",
+          body_chars: fullText.length,
+          body_offset: bodyOffset,
+          body_next_offset: nextOffset,
+          body_incomplete: false,
+          quoted_chars_removed: 0,
+          image_count: 0,
+          link_count: 0,
+          attachments: [],
+        };
+        return readable;
       },
 
       async conversation(
@@ -1615,34 +2051,62 @@ export function createFakePrimitiveClient(
         query?: EmailConversationQuery,
         options?: RequestOptions,
       ): Promise<Conversation> {
-        consumeFault("emails.conversation", { emailId, query, options });
+        consumeFault("emails.conversation", { emailId, query, options }, false);
+        assertAgentActive(boundAgent);
         const found = inboundList.find((e) => e.summary.id === emailId);
         if (!found) {
           throw apiError(404, "not_found", "Email not found.");
         }
-        const threadId = found.summary.thread_id;
-        const threadEmails = inboundList
-          .filter((e) => e.summary.thread_id === threadId)
+        const threadId = found.summary.thread_id ?? null;
+        const threadInbound: ConversationMessage[] = inboundList
+          .filter((e) => (e.summary.thread_id ?? null) === threadId)
           .map((e) => ({
-            id: e.summary.id,
+            role: "user",
             direction: "inbound",
-            from: e.summary.sender,
-            to: [e.summary.recipient],
-            subject: e.summary.subject,
+            id: e.summary.id,
+            message_id: e.summary.message_id ?? null,
+            from: e.summary.from_header_email ?? e.summary.sender,
+            to: e.summary.recipient,
+            subject: e.summary.subject ?? null,
             text: e.text,
-            received_at: e.summary.received_at,
+            timestamp: e.summary.received_at,
           }));
+        const threadOutbound: ConversationMessage[] = threadId
+          ? sentEmailsList
+              .filter((s) => s.threadId === threadId)
+              .map((s) => ({
+                role: "assistant",
+                direction: "outbound",
+                id: s.id,
+                message_id: s.messageId,
+                from: s.from,
+                to: s.to.join(", "),
+                subject: s.subject,
+                text: s.bodyText ?? "",
+                timestamp: s.createdAt,
+              }))
+          : [];
+        const messages = [...threadInbound, ...threadOutbound].sort(
+          (a, b) =>
+            Date.parse(a.timestamp ?? "") - Date.parse(b.timestamp ?? ""),
+        );
+        const latestMessage = messages.at(-1);
         const threadActs =
           query?.include_activity === "true" && threadId
             ? activitiesList
                 .filter((a) => a.thread_id === threadId)
                 .map((a) => structuredClone(a))
             : undefined;
-        return {
+        const conversation: Conversation = {
           thread_id: threadId,
-          messages: threadEmails,
+          subject: found.summary.subject ?? null,
+          message_count: messages.length,
+          truncated: false,
+          messages,
+          latest_message_id: latestMessage?.id ?? null,
           ...(threadActs !== undefined ? { activities: threadActs } : {}),
-        } as unknown as Conversation;
+        };
+        return conversation;
       },
     },
 
@@ -1650,8 +2114,9 @@ export function createFakePrimitiveClient(
       input: SendInput,
       options?: RequestOptions,
     ): Promise<SendResult> {
-      consumeFault("send", { input, options });
+      consumeFault("send", { input, options }, false);
       return executeSend(
+        "send",
         {
           from: input.from,
           to: [input.to],
@@ -1674,7 +2139,8 @@ export function createFakePrimitiveClient(
       input: ReplyInput,
       options?: RequestOptions,
     ): Promise<SendResult> {
-      consumeFault("reply", { email, input, options });
+      consumeFault("reply", { email, input, options }, false);
+      assertAgentActive(boundAgent);
       const emailId = typeof email === "string" ? email : email.id;
       const inbound = inboundList.find((e) => e.summary.id === emailId);
       if (!inbound) {
@@ -1683,9 +2149,10 @@ export function createFakePrimitiveClient(
       const resolved = typeof input === "string" ? { text: input } : input;
       const subject = inbound.summary.subject ?? "";
       return executeSend(
+        "reply",
         {
           from: resolved.from ?? inbound.summary.recipient,
-          to: [inbound.summary.sender],
+          to: [inbound.summary.from_header_email ?? inbound.summary.sender],
           cc: [],
           bcc: [],
           subject: subject.toLowerCase().startsWith("re:")
@@ -1782,17 +2249,30 @@ export function createFakePrimitiveClient(
       );
     },
 
-    failNext(operation: FakeOperationName, errorOrFn?: FakeFault): void {
+    failNext(
+      operation: FakeOperationName,
+      errorOrFn?: FakeFault,
+      faultOptions?: FakeFaultOptions,
+    ): void {
       const queue = faultQueues.get(operation) ?? [];
-      queue.push(
-        errorOrFn ??
+      queue.push({
+        fault:
+          errorOrFn ??
           apiError(
             503,
             "service_unavailable",
             `Injected fault for ${operation}`,
           ),
-      );
+        afterCommit: faultOptions?.afterCommit === true,
+      });
       faultQueues.set(operation, queue);
+    },
+
+    failNextAfterCommit(
+      operation: "send" | "reply",
+      errorOrFn?: FakeFault,
+    ): void {
+      fake.failNext(operation, errorOrFn, { afterCommit: true });
     },
 
     clearFaults(): void {
@@ -1824,45 +2304,64 @@ export function createFakePrimitiveClient(
       const threadId = input.threadId ?? randomUUID();
       const receivedAt = input.receivedAt ?? nowIso();
       const domain = input.to.split("@")[1] ?? "example.com";
-      const summary = {
+      const envelopeSender = (input.sender ?? input.from).trim().toLowerCase();
+      const fromHeaderEmail =
+        input.fromHeaderEmail !== undefined
+          ? input.fromHeaderEmail
+          : input.from.trim().toLowerCase();
+      const bodyText = input.bodyText ?? input.text ?? "";
+      const bodyHtml =
+        input.bodyHtml !== undefined ? input.bodyHtml : (input.html ?? null);
+
+      const summary: EmailSummary = {
         id,
         message_id: input.messageId ?? `<${id}@inbound.test>`,
         domain_id: null,
         org_id: orgId,
         status: "completed",
-        sender: input.from,
-        recipient: input.to,
+        sender: envelopeSender,
+        recipient: input.to.trim().toLowerCase(),
         subject: input.subject ?? null,
+        snippet: bodyText ? bodyText.slice(0, 160) : null,
         domain,
         spam_score: 0,
         created_at: receivedAt,
         received_at: receivedAt,
-        raw_size_bytes: (input.text ?? "").length,
+        raw_size_bytes: bodyText.length,
         webhook_status: "fired",
         webhook_attempt_count: 1,
         thread_id: threadId,
-      } as EmailSummary;
+        reply_count: 0,
+        last_replied_at: null,
+        awaiting: "you",
+        automated: input.automated ?? false,
+        automated_reasons: [],
+        from_verified:
+          input.fromVerified !== undefined ? input.fromVerified : true,
+        from_header_email: fromHeaderEmail,
+        from_name: input.fromName ?? null,
+        parse_status: "complete",
+        imported: null,
+      };
 
       inboundList.push({
         summary,
-        text: input.text ?? "",
-        html: input.html ?? null,
-        fromName: input.fromName ?? null,
+        text: bodyText,
+        html: bodyHtml,
       });
 
       let change: Change | null = null;
       if (input.emitChange !== false) {
         change = {
-          cursor: String(changesList.length + 1),
-          type: "message.received",
-          occurred_at: receivedAt,
-          thread_id: threadId,
+          kind: "email.visible",
           email_id: id,
-          message: {
-            ...summary,
-            direction: "inbound",
-          },
-        } as unknown as Change;
+          sent_email_id: null,
+          thread_id: threadId,
+          status: null,
+          agent_address: null,
+          reason: null,
+          changed_at: receivedAt,
+        };
         changesList.push(change);
       }
 
