@@ -43,6 +43,7 @@ type ShortHelpFlag = {
   helpGroup?: HelpGroup;
   hidden?: boolean;
   multiple?: boolean;
+  options?: readonly string[];
   required?: boolean;
   summary?: string;
   type: "boolean" | "option";
@@ -140,6 +141,12 @@ function flagRule(flag: ShortHelpFlag): string {
   return "";
 }
 
+function flagOptionsSuffix(flag: ShortHelpFlag, renderedText: string): string {
+  if (!flag.options || flag.options.length === 0) return "";
+  if (flag.options.every((opt) => renderedText.includes(opt))) return "";
+  return ` [${flag.options.join("|")}]`;
+}
+
 /** One screen of help: what the command does, how to call it, and each flag in a line. */
 function formatShortHelp(
   command: ShortHelpCommand,
@@ -152,13 +159,16 @@ function formatShortHelp(
   const flags = Object.entries(command.flags ?? {})
     .filter(([, flag]) => !flag.hidden)
     .sort(([a], [b]) => a.localeCompare(b))
-    .map(([name, flag]) => ({
-      name: flagName(name, flag),
-      group: flag.helpGroup ?? "command",
-      text:
-        flagRule(flag) +
-        render(firstSentence(flag.summary ?? flag.description ?? "")),
-    }));
+    .map(([name, flag]) => {
+      const desc = render(
+        firstSentence(flag.summary ?? flag.description ?? ""),
+      );
+      return {
+        name: flagName(name, flag),
+        group: flag.helpGroup ?? "command",
+        text: flagRule(flag) + desc + flagOptionsSuffix(flag, desc),
+      };
+    });
   const nameWidth = Math.min(
     MAX_FLAG_NAME_WIDTH,
     Math.max(0, ...flags.map(({ name }) => name.length)),

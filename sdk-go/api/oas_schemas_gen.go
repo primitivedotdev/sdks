@@ -3760,6 +3760,194 @@ func (s *AgentQueuedWorkSummary) SetDrafts(val int) {
 	s.Drafts = val
 }
 
+// Ref: #/components/schemas/AgentSelfAddress
+type AgentSelfAddress struct {
+	ID                uuid.UUID `json:"id"`
+	Address           string    `json:"address"`
+	DisplayName       string    `json:"display_name"`
+	HistoryAccessFrom time.Time `json:"history_access_from"`
+}
+
+// GetID returns the value of ID.
+func (s *AgentSelfAddress) GetID() uuid.UUID {
+	return s.ID
+}
+
+// GetAddress returns the value of Address.
+func (s *AgentSelfAddress) GetAddress() string {
+	return s.Address
+}
+
+// GetDisplayName returns the value of DisplayName.
+func (s *AgentSelfAddress) GetDisplayName() string {
+	return s.DisplayName
+}
+
+// GetHistoryAccessFrom returns the value of HistoryAccessFrom.
+func (s *AgentSelfAddress) GetHistoryAccessFrom() time.Time {
+	return s.HistoryAccessFrom
+}
+
+// SetID sets the value of ID.
+func (s *AgentSelfAddress) SetID(val uuid.UUID) {
+	s.ID = val
+}
+
+// SetAddress sets the value of Address.
+func (s *AgentSelfAddress) SetAddress(val string) {
+	s.Address = val
+}
+
+// SetDisplayName sets the value of DisplayName.
+func (s *AgentSelfAddress) SetDisplayName(val string) {
+	s.DisplayName = val
+}
+
+// SetHistoryAccessFrom sets the value of HistoryAccessFrom.
+func (s *AgentSelfAddress) SetHistoryAccessFrom(val time.Time) {
+	s.HistoryAccessFrom = val
+}
+
+// Ref: #/components/schemas/AgentSelfResult
+type AgentSelfResult struct {
+	Agent AgentSelfSummary `json:"agent"`
+}
+
+// GetAgent returns the value of Agent.
+func (s *AgentSelfResult) GetAgent() AgentSelfSummary {
+	return s.Agent
+}
+
+// SetAgent sets the value of Agent.
+func (s *AgentSelfResult) SetAgent(val AgentSelfSummary) {
+	s.Agent = val
+}
+
+// Ref: #/components/schemas/AgentSelfSummary
+type AgentSelfSummary struct {
+	ID            uuid.UUID                  `json:"id"`
+	OrgID         uuid.UUID                  `json:"org_id"`
+	Slug          string                     `json:"slug"`
+	Name          string                     `json:"name"`
+	Description   NilString                  `json:"description"`
+	OwnershipKind AgentIdentityOwnershipKind `json:"ownership_kind"`
+	OperatorKind  AgentIdentityOperatorKind  `json:"operator_kind"`
+	Status        AgentIdentityStatus        `json:"status"`
+	PausedAt      NilDateTime                `json:"paused_at"`
+	PausedReason  NilString                  `json:"paused_reason"`
+	Addresses     []AgentSelfAddress         `json:"addresses"`
+}
+
+// GetID returns the value of ID.
+func (s *AgentSelfSummary) GetID() uuid.UUID {
+	return s.ID
+}
+
+// GetOrgID returns the value of OrgID.
+func (s *AgentSelfSummary) GetOrgID() uuid.UUID {
+	return s.OrgID
+}
+
+// GetSlug returns the value of Slug.
+func (s *AgentSelfSummary) GetSlug() string {
+	return s.Slug
+}
+
+// GetName returns the value of Name.
+func (s *AgentSelfSummary) GetName() string {
+	return s.Name
+}
+
+// GetDescription returns the value of Description.
+func (s *AgentSelfSummary) GetDescription() NilString {
+	return s.Description
+}
+
+// GetOwnershipKind returns the value of OwnershipKind.
+func (s *AgentSelfSummary) GetOwnershipKind() AgentIdentityOwnershipKind {
+	return s.OwnershipKind
+}
+
+// GetOperatorKind returns the value of OperatorKind.
+func (s *AgentSelfSummary) GetOperatorKind() AgentIdentityOperatorKind {
+	return s.OperatorKind
+}
+
+// GetStatus returns the value of Status.
+func (s *AgentSelfSummary) GetStatus() AgentIdentityStatus {
+	return s.Status
+}
+
+// GetPausedAt returns the value of PausedAt.
+func (s *AgentSelfSummary) GetPausedAt() NilDateTime {
+	return s.PausedAt
+}
+
+// GetPausedReason returns the value of PausedReason.
+func (s *AgentSelfSummary) GetPausedReason() NilString {
+	return s.PausedReason
+}
+
+// GetAddresses returns the value of Addresses.
+func (s *AgentSelfSummary) GetAddresses() []AgentSelfAddress {
+	return s.Addresses
+}
+
+// SetID sets the value of ID.
+func (s *AgentSelfSummary) SetID(val uuid.UUID) {
+	s.ID = val
+}
+
+// SetOrgID sets the value of OrgID.
+func (s *AgentSelfSummary) SetOrgID(val uuid.UUID) {
+	s.OrgID = val
+}
+
+// SetSlug sets the value of Slug.
+func (s *AgentSelfSummary) SetSlug(val string) {
+	s.Slug = val
+}
+
+// SetName sets the value of Name.
+func (s *AgentSelfSummary) SetName(val string) {
+	s.Name = val
+}
+
+// SetDescription sets the value of Description.
+func (s *AgentSelfSummary) SetDescription(val NilString) {
+	s.Description = val
+}
+
+// SetOwnershipKind sets the value of OwnershipKind.
+func (s *AgentSelfSummary) SetOwnershipKind(val AgentIdentityOwnershipKind) {
+	s.OwnershipKind = val
+}
+
+// SetOperatorKind sets the value of OperatorKind.
+func (s *AgentSelfSummary) SetOperatorKind(val AgentIdentityOperatorKind) {
+	s.OperatorKind = val
+}
+
+// SetStatus sets the value of Status.
+func (s *AgentSelfSummary) SetStatus(val AgentIdentityStatus) {
+	s.Status = val
+}
+
+// SetPausedAt sets the value of PausedAt.
+func (s *AgentSelfSummary) SetPausedAt(val NilDateTime) {
+	s.PausedAt = val
+}
+
+// SetPausedReason sets the value of PausedReason.
+func (s *AgentSelfSummary) SetPausedReason(val NilString) {
+	s.PausedReason = val
+}
+
+// SetAddresses sets the value of Addresses.
+func (s *AgentSelfSummary) SetAddresses(val []AgentSelfAddress) {
+	s.Addresses = val
+}
+
 // Ref: #/components/schemas/AgentSignupResendResult
 type AgentSignupResendResult struct {
 	Email string `json:"email"`
@@ -15029,16 +15217,20 @@ func (*CreateAgentForbidden) createAgentRes() {}
 
 // Ref: #/components/schemas/CreateAgentInput
 type CreateAgentInput struct {
-	Slug               OptString                     `json:"slug"`
-	Name               string                        `json:"name"`
-	Description        OptNilString                  `json:"description"`
-	OwnershipKind      OptAgentIdentityOwnershipKind `json:"ownership_kind"`
-	OwnerUserID        OptUUID                       `json:"owner_user_id"`
-	OwnerGroupID       OptNilUUID                    `json:"owner_group_id"`
-	OperatorKind       OptAgentIdentityOperatorKind  `json:"operator_kind"`
-	VendorName         OptNilString                  `json:"vendor_name"`
-	VendorContactEmail OptNilString                  `json:"vendor_contact_email"`
-	EnvelopeGrantID    OptNilUUID                    `json:"envelope_grant_id"`
+	Slug        OptString    `json:"slug"`
+	Name        string       `json:"name"`
+	Description OptNilString `json:"description"`
+	// Agent ownership kind (org, personal, or external). Defaults to org.
+	OwnershipKind OptAgentIdentityOwnershipKind `json:"ownership_kind"`
+	// Accountable human member user UUID.
+	OwnerUserID OptUUID `json:"owner_user_id"`
+	// Optional owning org group UUID.
+	OwnerGroupID OptNilUUID `json:"owner_group_id"`
+	// Agent operator kind (internal or external_oauth). Defaults to internal.
+	OperatorKind       OptAgentIdentityOperatorKind `json:"operator_kind"`
+	VendorName         OptNilString                 `json:"vendor_name"`
+	VendorContactEmail OptNilString                 `json:"vendor_contact_email"`
+	EnvelopeGrantID    OptNilUUID                   `json:"envelope_grant_id"`
 }
 
 // GetSlug returns the value of Slug.
@@ -15198,15 +15390,20 @@ type CreateEmailActivityInput struct {
 	Data        OptCreateEmailActivityInputData `json:"data"`
 	RunID       OptNilString                    `json:"run_id"`
 	// Optional `http://` or `https://` URL linking to an execution trace for this activity.
-	TraceURL       OptNilString `json:"trace_url"`
-	IdempotencyKey OptString    `json:"idempotency_key"`
-	// When true with idempotency_key, atomically claim work only if no active or completed activity
-	// exists for this actor and key (takes over expired started claims; otherwise returns 409 with error.
-	// details.activity).
+	TraceURL OptNilString `json:"trace_url"`
+	// Optional dedupe key. Scoped to (org, thread, agent_id, key) when the calling credential is bound
+	// to a durable agent identity (surviving key rotation and multi-replica deploys), and to (org,
+	// thread, actor_kind, actor_id, key) when unbound.
+	IdempotencyKey OptString `json:"idempotency_key"`
+	// When true with idempotency_key, atomically claim work only if no active or non-reclaimable
+	// activity exists for this key (takes over expired started claims and statuses listed in
+	// reclaim_statuses; otherwise returns 409 with error.details.activity).
 	IfAbsent OptBool `json:"if_absent"`
 	// Optional lease duration in seconds (1 to 86400) for status started claims.
-	ClaimTTLSeconds OptInt                      `json:"claim_ttl_seconds"`
-	Visibility      OptThreadActivityVisibility `json:"visibility"`
+	ClaimTTLSeconds OptInt `json:"claim_ttl_seconds"`
+	// Optional list of statuses (failed, needs_review) that may be atomically reclaimed under if_absent.
+	ReclaimStatuses []CreateEmailActivityInputReclaimStatusesItem `json:"reclaim_statuses"`
+	Visibility      OptThreadActivityVisibility                   `json:"visibility"`
 }
 
 // GetKind returns the value of Kind.
@@ -15272,6 +15469,11 @@ func (s *CreateEmailActivityInput) GetIfAbsent() OptBool {
 // GetClaimTTLSeconds returns the value of ClaimTTLSeconds.
 func (s *CreateEmailActivityInput) GetClaimTTLSeconds() OptInt {
 	return s.ClaimTTLSeconds
+}
+
+// GetReclaimStatuses returns the value of ReclaimStatuses.
+func (s *CreateEmailActivityInput) GetReclaimStatuses() []CreateEmailActivityInputReclaimStatusesItem {
+	return s.ReclaimStatuses
 }
 
 // GetVisibility returns the value of Visibility.
@@ -15344,6 +15546,11 @@ func (s *CreateEmailActivityInput) SetClaimTTLSeconds(val OptInt) {
 	s.ClaimTTLSeconds = val
 }
 
+// SetReclaimStatuses sets the value of ReclaimStatuses.
+func (s *CreateEmailActivityInput) SetReclaimStatuses(val []CreateEmailActivityInputReclaimStatusesItem) {
+	s.ReclaimStatuses = val
+}
+
 // SetVisibility sets the value of Visibility.
 func (s *CreateEmailActivityInput) SetVisibility(val OptThreadActivityVisibility) {
 	s.Visibility = val
@@ -15358,6 +15565,47 @@ func (s *CreateEmailActivityInputData) init() CreateEmailActivityInputData {
 		*s = m
 	}
 	return m
+}
+
+type CreateEmailActivityInputReclaimStatusesItem string
+
+const (
+	CreateEmailActivityInputReclaimStatusesItemFailed      CreateEmailActivityInputReclaimStatusesItem = "failed"
+	CreateEmailActivityInputReclaimStatusesItemNeedsReview CreateEmailActivityInputReclaimStatusesItem = "needs_review"
+)
+
+// AllValues returns all CreateEmailActivityInputReclaimStatusesItem values.
+func (CreateEmailActivityInputReclaimStatusesItem) AllValues() []CreateEmailActivityInputReclaimStatusesItem {
+	return []CreateEmailActivityInputReclaimStatusesItem{
+		CreateEmailActivityInputReclaimStatusesItemFailed,
+		CreateEmailActivityInputReclaimStatusesItemNeedsReview,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s CreateEmailActivityInputReclaimStatusesItem) MarshalText() ([]byte, error) {
+	switch s {
+	case CreateEmailActivityInputReclaimStatusesItemFailed:
+		return []byte(s), nil
+	case CreateEmailActivityInputReclaimStatusesItemNeedsReview:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *CreateEmailActivityInputReclaimStatusesItem) UnmarshalText(data []byte) error {
+	switch CreateEmailActivityInputReclaimStatusesItem(data) {
+	case CreateEmailActivityInputReclaimStatusesItemFailed:
+		*s = CreateEmailActivityInputReclaimStatusesItemFailed
+		return nil
+	case CreateEmailActivityInputReclaimStatusesItemNeedsReview:
+		*s = CreateEmailActivityInputReclaimStatusesItemNeedsReview
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
 }
 
 type CreateEmailActivityInternalServerError ErrorResponse
@@ -18711,15 +18959,20 @@ type CreateThreadActivityInput struct {
 	Data        OptCreateThreadActivityInputData `json:"data"`
 	RunID       OptNilString                     `json:"run_id"`
 	// Optional `http://` or `https://` URL linking to an execution trace for this activity.
-	TraceURL       OptNilString `json:"trace_url"`
-	IdempotencyKey OptString    `json:"idempotency_key"`
-	// When true with idempotency_key, atomically claim work only if no active or completed activity
-	// exists for this actor and key (takes over expired started claims; otherwise returns 409 with error.
-	// details.activity).
+	TraceURL OptNilString `json:"trace_url"`
+	// Optional dedupe key. Scoped to (org, thread, agent_id, key) when the calling credential is bound
+	// to a durable agent identity (surviving key rotation and multi-replica deploys), and to (org,
+	// thread, actor_kind, actor_id, key) when unbound.
+	IdempotencyKey OptString `json:"idempotency_key"`
+	// When true with idempotency_key, atomically claim work only if no active or non-reclaimable
+	// activity exists for this key (takes over expired started claims and statuses listed in
+	// reclaim_statuses; otherwise returns 409 with error.details.activity).
 	IfAbsent OptBool `json:"if_absent"`
 	// Optional lease duration in seconds (1 to 86400) for status started claims.
-	ClaimTTLSeconds OptInt                      `json:"claim_ttl_seconds"`
-	Visibility      OptThreadActivityVisibility `json:"visibility"`
+	ClaimTTLSeconds OptInt `json:"claim_ttl_seconds"`
+	// Optional list of statuses (failed, needs_review) that may be atomically reclaimed under if_absent.
+	ReclaimStatuses []CreateThreadActivityInputReclaimStatusesItem `json:"reclaim_statuses"`
+	Visibility      OptThreadActivityVisibility                    `json:"visibility"`
 }
 
 // GetKind returns the value of Kind.
@@ -18790,6 +19043,11 @@ func (s *CreateThreadActivityInput) GetIfAbsent() OptBool {
 // GetClaimTTLSeconds returns the value of ClaimTTLSeconds.
 func (s *CreateThreadActivityInput) GetClaimTTLSeconds() OptInt {
 	return s.ClaimTTLSeconds
+}
+
+// GetReclaimStatuses returns the value of ReclaimStatuses.
+func (s *CreateThreadActivityInput) GetReclaimStatuses() []CreateThreadActivityInputReclaimStatusesItem {
+	return s.ReclaimStatuses
 }
 
 // GetVisibility returns the value of Visibility.
@@ -18867,6 +19125,11 @@ func (s *CreateThreadActivityInput) SetClaimTTLSeconds(val OptInt) {
 	s.ClaimTTLSeconds = val
 }
 
+// SetReclaimStatuses sets the value of ReclaimStatuses.
+func (s *CreateThreadActivityInput) SetReclaimStatuses(val []CreateThreadActivityInputReclaimStatusesItem) {
+	s.ReclaimStatuses = val
+}
+
 // SetVisibility sets the value of Visibility.
 func (s *CreateThreadActivityInput) SetVisibility(val OptThreadActivityVisibility) {
 	s.Visibility = val
@@ -18881,6 +19144,47 @@ func (s *CreateThreadActivityInputData) init() CreateThreadActivityInputData {
 		*s = m
 	}
 	return m
+}
+
+type CreateThreadActivityInputReclaimStatusesItem string
+
+const (
+	CreateThreadActivityInputReclaimStatusesItemFailed      CreateThreadActivityInputReclaimStatusesItem = "failed"
+	CreateThreadActivityInputReclaimStatusesItemNeedsReview CreateThreadActivityInputReclaimStatusesItem = "needs_review"
+)
+
+// AllValues returns all CreateThreadActivityInputReclaimStatusesItem values.
+func (CreateThreadActivityInputReclaimStatusesItem) AllValues() []CreateThreadActivityInputReclaimStatusesItem {
+	return []CreateThreadActivityInputReclaimStatusesItem{
+		CreateThreadActivityInputReclaimStatusesItemFailed,
+		CreateThreadActivityInputReclaimStatusesItemNeedsReview,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s CreateThreadActivityInputReclaimStatusesItem) MarshalText() ([]byte, error) {
+	switch s {
+	case CreateThreadActivityInputReclaimStatusesItemFailed:
+		return []byte(s), nil
+	case CreateThreadActivityInputReclaimStatusesItemNeedsReview:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *CreateThreadActivityInputReclaimStatusesItem) UnmarshalText(data []byte) error {
+	switch CreateThreadActivityInputReclaimStatusesItem(data) {
+	case CreateThreadActivityInputReclaimStatusesItemFailed:
+		*s = CreateThreadActivityInputReclaimStatusesItemFailed
+		return nil
+	case CreateThreadActivityInputReclaimStatusesItemNeedsReview:
+		*s = CreateThreadActivityInputReclaimStatusesItemNeedsReview
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
 }
 
 type CreateThreadActivityInternalServerError ErrorResponse
@@ -51236,6 +51540,7 @@ const (
 	ErrorResponseErrorCodeGithubBindingPaused                      ErrorResponseErrorCode = "github_binding_paused"
 	ErrorResponseErrorCodeAccessReasonRequired                     ErrorResponseErrorCode = "access_reason_required"
 	ErrorResponseErrorCodeActivityHeaderInvalid                    ErrorResponseErrorCode = "activity_header_invalid"
+	ErrorResponseErrorCodeAgentBindingRequired                     ErrorResponseErrorCode = "agent_binding_required"
 	ErrorResponseErrorCodeAgentPaused                              ErrorResponseErrorCode = "agent_paused"
 	ErrorResponseErrorCodeAgentRetired                             ErrorResponseErrorCode = "agent_retired"
 	ErrorResponseErrorCodeDisplayNameMismatch                      ErrorResponseErrorCode = "display_name_mismatch"
@@ -51606,6 +51911,7 @@ func (ErrorResponseErrorCode) AllValues() []ErrorResponseErrorCode {
 		ErrorResponseErrorCodeGithubBindingPaused,
 		ErrorResponseErrorCodeAccessReasonRequired,
 		ErrorResponseErrorCodeActivityHeaderInvalid,
+		ErrorResponseErrorCodeAgentBindingRequired,
 		ErrorResponseErrorCodeAgentPaused,
 		ErrorResponseErrorCodeAgentRetired,
 		ErrorResponseErrorCodeDisplayNameMismatch,
@@ -52163,6 +52469,8 @@ func (s ErrorResponseErrorCode) MarshalText() ([]byte, error) {
 	case ErrorResponseErrorCodeAccessReasonRequired:
 		return []byte(s), nil
 	case ErrorResponseErrorCodeActivityHeaderInvalid:
+		return []byte(s), nil
+	case ErrorResponseErrorCodeAgentBindingRequired:
 		return []byte(s), nil
 	case ErrorResponseErrorCodeAgentPaused:
 		return []byte(s), nil
@@ -53088,6 +53396,9 @@ func (s *ErrorResponseErrorCode) UnmarshalText(data []byte) error {
 		return nil
 	case ErrorResponseErrorCodeActivityHeaderInvalid:
 		*s = ErrorResponseErrorCodeActivityHeaderInvalid
+		return nil
+	case ErrorResponseErrorCodeAgentBindingRequired:
+		*s = ErrorResponseErrorCodeAgentBindingRequired
 		return nil
 	case ErrorResponseErrorCodeAgentPaused:
 		*s = ErrorResponseErrorCodeAgentPaused
@@ -64040,6 +64351,50 @@ func (*GetMemoryTooManyRequests) getMemoryRes() {}
 type GetMemoryUnauthorized ErrorResponseHeaders
 
 func (*GetMemoryUnauthorized) getMemoryRes() {}
+
+type GetMyAgentForbidden ErrorResponse
+
+func (*GetMyAgentForbidden) getMyAgentRes() {}
+
+type GetMyAgentInternalServerError ErrorResponse
+
+func (*GetMyAgentInternalServerError) getMyAgentRes() {}
+
+// Merged schema.
+type GetMyAgentOK struct {
+	Success bool            `json:"success"`
+	Data    AgentSelfResult `json:"data"`
+}
+
+// GetSuccess returns the value of Success.
+func (s *GetMyAgentOK) GetSuccess() bool {
+	return s.Success
+}
+
+// GetData returns the value of Data.
+func (s *GetMyAgentOK) GetData() AgentSelfResult {
+	return s.Data
+}
+
+// SetSuccess sets the value of Success.
+func (s *GetMyAgentOK) SetSuccess(val bool) {
+	s.Success = val
+}
+
+// SetData sets the value of Data.
+func (s *GetMyAgentOK) SetData(val AgentSelfResult) {
+	s.Data = val
+}
+
+func (*GetMyAgentOK) getMyAgentRes() {}
+
+type GetMyAgentTooManyRequests ErrorResponse
+
+func (*GetMyAgentTooManyRequests) getMyAgentRes() {}
+
+type GetMyAgentUnauthorized ErrorResponse
+
+func (*GetMyAgentUnauthorized) getMyAgentRes() {}
 
 // Merged schema.
 type GetOrgFunctionFallbackOK struct {
@@ -90339,6 +90694,52 @@ func (o OptAgentIdentityStatus) Get() (v AgentIdentityStatus, ok bool) {
 
 // Or returns value if set, or given parameter if does not.
 func (o OptAgentIdentityStatus) Or(d AgentIdentityStatus) AgentIdentityStatus {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptAgentSelfSummary returns new OptAgentSelfSummary with value set to v.
+func NewOptAgentSelfSummary(v AgentSelfSummary) OptAgentSelfSummary {
+	return OptAgentSelfSummary{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptAgentSelfSummary is optional AgentSelfSummary.
+type OptAgentSelfSummary struct {
+	Value AgentSelfSummary
+	Set   bool
+}
+
+// IsSet returns true if OptAgentSelfSummary was set.
+func (o OptAgentSelfSummary) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptAgentSelfSummary) Reset() {
+	var v AgentSelfSummary
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptAgentSelfSummary) SetTo(v AgentSelfSummary) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptAgentSelfSummary) Get() (v AgentSelfSummary, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptAgentSelfSummary) Or(d AgentSelfSummary) AgentSelfSummary {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -155316,9 +155717,12 @@ type WhoamiOKData struct {
 	// Your role as the organization's members list labels it: a template or custom role as "<name>
 	// (template)" or "<name> (custom)", otherwise Owner, Admin, Member or Restricted. Null for the same
 	// credentials as email.
-	RoleName NilString               `json:"role_name"`
-	Grant    OptNilWhoamiOKDataGrant `json:"grant"`
-	Check    OptWhoamiOKDataCheck    `json:"check"`
+	RoleName NilString `json:"role_name"`
+	// Present when the calling credential is bound to a durable agent identity. Contains the agent ID,
+	// status, pause details, and active claimed addresses with canonical From display names.
+	Agent OptAgentSelfSummary     `json:"agent"`
+	Grant OptNilWhoamiOKDataGrant `json:"grant"`
+	Check OptWhoamiOKDataCheck    `json:"check"`
 }
 
 // GetMemberAddress returns the value of MemberAddress.
@@ -155369,6 +155773,11 @@ func (s *WhoamiOKData) GetEmail() NilString {
 // GetRoleName returns the value of RoleName.
 func (s *WhoamiOKData) GetRoleName() NilString {
 	return s.RoleName
+}
+
+// GetAgent returns the value of Agent.
+func (s *WhoamiOKData) GetAgent() OptAgentSelfSummary {
+	return s.Agent
 }
 
 // GetGrant returns the value of Grant.
@@ -155429,6 +155838,11 @@ func (s *WhoamiOKData) SetEmail(val NilString) {
 // SetRoleName sets the value of RoleName.
 func (s *WhoamiOKData) SetRoleName(val NilString) {
 	s.RoleName = val
+}
+
+// SetAgent sets the value of Agent.
+func (s *WhoamiOKData) SetAgent(val OptAgentSelfSummary) {
+	s.Agent = val
 }
 
 // SetGrant sets the value of Grant.

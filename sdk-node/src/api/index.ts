@@ -32,6 +32,7 @@ import {
   type AgentClaimLinkResult,
   type AgentClaimResult,
   type AgentClaimStartResult,
+  type AgentSelfSummary,
   type CallerIdentity,
   type CreateAgentAccountInput,
   type CreateAgentClaimLinkInput,
@@ -44,17 +45,33 @@ import {
   createPrimitiveApiError,
   type GateDenial,
   type Account as GeneratedAccount,
+  type AgentAddressResult as GeneratedAgentAddressResult,
+  type AgentCredentialBindKind as GeneratedAgentCredentialBindKind,
+  type AgentDetailResult as GeneratedAgentDetailResult,
+  type AgentSelfResult as GeneratedAgentSelfResult,
+  type BindAgentCredentialInput as GeneratedBindAgentCredentialInput,
+  type BindAgentCredentialResult as GeneratedBindAgentCredentialResult,
+  type ChangePage as GeneratedChangePage,
+  type ClaimAgentAddressInput as GeneratedClaimAgentAddressInput,
   type Conversation as GeneratedConversation,
+  type CreateAgentInput as GeneratedCreateAgentInput,
   type CreateEmailActivityInput as GeneratedCreateEmailActivityInput,
   type CreateThreadActivityInput as GeneratedCreateThreadActivityInput,
   type CreateThreadActivityResult as GeneratedCreateThreadActivityResult,
   type DeleteMemoryData as GeneratedDeleteMemoryData,
   type DeleteMemoryResult as GeneratedDeleteMemoryResult,
+  type EmailDetail as GeneratedEmailDetail,
+  type EmailReadable as GeneratedEmailReadable,
   type EmailStatus as GeneratedEmailStatus,
   type EmailSummary as GeneratedEmailSummary,
   type ErrorResponse as GeneratedErrorResponse,
+  type GetConversationData as GeneratedGetConversationData,
+  type GetEmailReadableData as GeneratedGetEmailReadableData,
   type GetMemoryData as GeneratedGetMemoryData,
   type GetThreadTimelineData as GeneratedGetThreadTimelineData,
+  type ListAgentsData as GeneratedListAgentsData,
+  type ListAgentsResult as GeneratedListAgentsResult,
+  type ListChangesData as GeneratedListChangesData,
   type ListMailActivityActorsData as GeneratedListMailActivityActorsData,
   type ListOrgMailActivityData as GeneratedListOrgMailActivityData,
   type MailActivityActorsResult as GeneratedMailActivityActorsResult,
@@ -62,11 +79,16 @@ import {
   type MemoryRecordWithValue as GeneratedMemoryRecordWithValue,
   type OrgMailActivityResult as GeneratedOrgMailActivityResult,
   type PaginationMeta as GeneratedPaginationMeta,
+  type PauseAgentInput as GeneratedPauseAgentInput,
+  type PauseAgentResult as GeneratedPauseAgentResult,
   type RepeatInput as GeneratedRepeatInput,
   type RepeatingSend as GeneratedRepeatingSend,
   type RepeatingSendStatus as GeneratedRepeatingSendStatus,
   type RepeatStopResult as GeneratedRepeatStopResult,
   type ReplyInput as GeneratedReplyInput,
+  type ResumeAgentInput as GeneratedResumeAgentInput,
+  type ResumeAgentResult as GeneratedResumeAgentResult,
+  type RetireAgentResult as GeneratedRetireAgentResult,
   type SearchMemoriesData as GeneratedSearchMemoriesData,
   type SemanticSearchInput as GeneratedSemanticSearchInput,
   type SemanticSearchMeta as GeneratedSemanticSearchMeta,
@@ -76,6 +98,8 @@ import {
   type SendMailResult as GeneratedSendMailResult,
   type SetMemoryInput as GeneratedSetMemoryInput,
   type ThreadTimelineResult as GeneratedThreadTimelineResult,
+  type UnbindAgentCredentialResult as GeneratedUnbindAgentCredentialResult,
+  type UpdateAgentInput as GeneratedUpdateAgentInput,
   type UpdateRepeatingSendRequest as GeneratedUpdateRepeatingSendRequest,
   type UpdateThreadActivityInput as GeneratedUpdateThreadActivityInput,
   type UpdateThreadActivityResult as GeneratedUpdateThreadActivityResult,
@@ -178,7 +202,7 @@ const MAX_THREAD_HEADER_BYTES = 8 * 1024;
 const MAX_FROM_HEADER_LENGTH = 998;
 const MAX_TO_HEADER_LENGTH = 320;
 
-function validateAddressHeader(field: "from" | "to", value: string): void {
+function validateAddressHeader(field: string, value: string): void {
   const trimmed = value.trim();
   const maxLength =
     field === "from" ? MAX_FROM_HEADER_LENGTH : MAX_TO_HEADER_LENGTH;
@@ -191,7 +215,7 @@ function validateAddressHeader(field: "from" | "to", value: string): void {
   }
 }
 
-function validateEmailAddress(field: "to", value: string): void {
+function validateEmailAddress(field: string, value: string): void {
   if (
     !EMAIL_REGEX.test(value) &&
     // Display-name form: `Name <addr>`. `[^<]+` (not `.+`) before the bracket
@@ -234,6 +258,10 @@ export interface SendPayloadReference {
 export interface SendInput {
   from: string;
   to: string;
+  /** Optional carbon-copy recipient(s). Each entry must be a single address. */
+  cc?: string | string[];
+  /** Optional blind-carbon-copy recipient(s). Each entry must be a single address. */
+  bcc?: string | string[];
   subject: string;
   bodyText?: string;
   bodyHtml?: string;
@@ -558,10 +586,33 @@ function validateThreadHeaderValue(field: string, value: string): void {
   }
 }
 
+function validateRecipientListField(
+  field: "cc" | "bcc",
+  value: string | string[] | undefined,
+): void {
+  if (value === undefined) return;
+  const entries = Array.isArray(value) ? value : [value];
+  if (entries.length === 0) {
+    throw new TypeError(`${field} must contain at least one recipient address`);
+  }
+  if (entries.length > 100) {
+    throw new TypeError(
+      `${field} must contain at most 100 recipient addresses`,
+    );
+  }
+  for (const [index, addr] of entries.entries()) {
+    const label = Array.isArray(value) ? `${field}[${index}]` : field;
+    validateAddressHeader(label, addr);
+    validateEmailAddress(label, addr);
+  }
+}
+
 function validateSendInput(input: SendInput): void {
   validateAddressHeader("from", input.from);
   validateAddressHeader("to", input.to);
   validateEmailAddress("to", input.to);
+  validateRecipientListField("cc", input.cc);
+  validateRecipientListField("bcc", input.bcc);
 
   if (input.subject.trim().length === 0) {
     throw new TypeError("subject must be a non-empty string");
@@ -886,6 +937,22 @@ function normalizeMemorySearchInput(
  * timeout errors untouched. `label` names the resource in the
  * empty-body error message.
  */
+/**
+ * Unwrap a generated operation `{ data, error, response }` result into its
+ * `data.data` payload, throwing `PrimitiveApiError` (or `GrantForbiddenError`
+ * on `403 grant_forbidden`) when the call failed.
+ */
+export function unwrapApiResult<T>(
+  result: {
+    data?: { data?: T } | undefined;
+    error?: GeneratedErrorResponse | unknown;
+    response?: Response;
+  },
+  label = "response",
+): T {
+  return unwrapData<T>(result, label);
+}
+
 function unwrapData<T>(
   result: {
     data?: { data?: T } | undefined;
@@ -1930,11 +1997,284 @@ export class ActivityResource {
   }
 }
 
+export type ChangesPollQuery = NonNullable<GeneratedListChangesData["query"]>;
+export type EmailReadableQuery = NonNullable<
+  GeneratedGetEmailReadableData["query"]
+>;
+export type EmailConversationQuery = NonNullable<
+  GeneratedGetConversationData["query"]
+>;
+export type AgentsListQuery = NonNullable<GeneratedListAgentsData["query"]>;
+
+/** Incremental mail and workspace change feed (`GET /v1/changes`). */
+export class ChangesResource {
+  constructor(private readonly client: PrimitiveApiClient["client"]) {}
+
+  async poll(
+    query?: ChangesPollQuery,
+    options?: RequestOptions,
+  ): Promise<GeneratedChangePage> {
+    const result = await generatedOperations.listChanges({
+      ...(query ? { query } : {}),
+      ...resolveRequestOptions(options),
+      client: this.client,
+      responseStyle: "fields",
+    });
+    return unwrapData<GeneratedChangePage>(result, "changes");
+  }
+}
+
+/** High-level inbound email reads (detail, readable projection, and conversation). */
+export class EmailsResource {
+  constructor(private readonly client: PrimitiveApiClient["client"]) {}
+
+  async get(
+    emailId: string,
+    options?: RequestOptions,
+  ): Promise<GeneratedEmailDetail> {
+    assertUuid(emailId, "emailId");
+    const result = await generatedOperations.getEmail({
+      path: { id: emailId },
+      ...resolveRequestOptions(options),
+      client: this.client,
+      responseStyle: "fields",
+    });
+    return unwrapData<GeneratedEmailDetail>(result, "email");
+  }
+
+  async readable(
+    emailId: string,
+    query?: EmailReadableQuery,
+    options?: RequestOptions,
+  ): Promise<GeneratedEmailReadable> {
+    assertUuid(emailId, "emailId");
+    const result = await generatedOperations.getEmailReadable({
+      path: { id: emailId },
+      ...(query ? { query } : {}),
+      ...resolveRequestOptions(options),
+      client: this.client,
+      responseStyle: "fields",
+    });
+    return unwrapData<GeneratedEmailReadable>(result, "readable email");
+  }
+
+  async conversation(
+    emailId: string,
+    query?: EmailConversationQuery,
+    options?: RequestOptions,
+  ): Promise<GeneratedConversation> {
+    assertUuid(emailId, "emailId");
+    const result = await generatedOperations.getConversation({
+      path: { id: emailId },
+      ...(query ? { query } : {}),
+      ...resolveRequestOptions(options),
+      client: this.client,
+      responseStyle: "fields",
+    });
+    return unwrapData<GeneratedConversation>(result, "conversation");
+  }
+}
+
+/** Durable per-organization agent identities (`GET /v1/agents/me`, lifecycle, credentials, addresses). */
+export class AgentsResource {
+  constructor(private readonly client: PrimitiveApiClient["client"]) {}
+
+  /** Return the calling credential's own bound agent identity and claimed addresses. */
+  async me(options?: RequestOptions): Promise<AgentSelfSummary> {
+    const result = await generatedOperations.getMyAgent({
+      ...resolveRequestOptions(options),
+      client: this.client,
+      responseStyle: "fields",
+    });
+    return unwrapData<GeneratedAgentSelfResult>(result, "agent identity").agent;
+  }
+
+  async list(
+    query?: AgentsListQuery,
+    options?: RequestOptions,
+  ): Promise<GeneratedListAgentsResult> {
+    const result = await generatedOperations.listAgents({
+      ...(query ? { query } : {}),
+      ...resolveRequestOptions(options),
+      client: this.client,
+      responseStyle: "fields",
+    });
+    return unwrapData<GeneratedListAgentsResult>(result, "agents");
+  }
+
+  async get(
+    agentId: string,
+    options?: RequestOptions,
+  ): Promise<GeneratedAgentDetailResult> {
+    assertUuid(agentId, "agentId");
+    const result = await generatedOperations.getAgent({
+      path: { id: agentId },
+      ...resolveRequestOptions(options),
+      client: this.client,
+      responseStyle: "fields",
+    });
+    return unwrapData<GeneratedAgentDetailResult>(result, "agent");
+  }
+
+  async create(
+    input: GeneratedCreateAgentInput,
+    options?: RequestOptions,
+  ): Promise<GeneratedAgentDetailResult> {
+    const result = await generatedOperations.createAgent({
+      body: input,
+      ...resolveRequestOptions(options),
+      client: this.client,
+      responseStyle: "fields",
+    });
+    return unwrapData<GeneratedAgentDetailResult>(result, "created agent");
+  }
+
+  async update(
+    agentId: string,
+    input: GeneratedUpdateAgentInput,
+    options?: RequestOptions,
+  ): Promise<GeneratedAgentDetailResult> {
+    assertUuid(agentId, "agentId");
+    const result = await generatedOperations.updateAgent({
+      path: { id: agentId },
+      body: input,
+      ...resolveRequestOptions(options),
+      client: this.client,
+      responseStyle: "fields",
+    });
+    return unwrapData<GeneratedAgentDetailResult>(result, "updated agent");
+  }
+
+  async pause(
+    agentId: string,
+    input: GeneratedPauseAgentInput = {},
+    options?: RequestOptions,
+  ): Promise<GeneratedPauseAgentResult> {
+    assertUuid(agentId, "agentId");
+    const result = await generatedOperations.pauseAgent({
+      path: { id: agentId },
+      body: input,
+      ...resolveRequestOptions(options),
+      client: this.client,
+      responseStyle: "fields",
+    });
+    return unwrapData<GeneratedPauseAgentResult>(result, "paused agent");
+  }
+
+  async resume(
+    agentId: string,
+    input: GeneratedResumeAgentInput = {},
+    options?: RequestOptions,
+  ): Promise<GeneratedResumeAgentResult> {
+    assertUuid(agentId, "agentId");
+    const result = await generatedOperations.resumeAgent({
+      path: { id: agentId },
+      body: input,
+      ...resolveRequestOptions(options),
+      client: this.client,
+      responseStyle: "fields",
+    });
+    return unwrapData<GeneratedResumeAgentResult>(result, "resumed agent");
+  }
+
+  async retire(
+    agentId: string,
+    options?: RequestOptions,
+  ): Promise<GeneratedRetireAgentResult> {
+    assertUuid(agentId, "agentId");
+    const result = await generatedOperations.retireAgent({
+      path: { id: agentId },
+      ...resolveRequestOptions(options),
+      client: this.client,
+      responseStyle: "fields",
+    });
+    return unwrapData<GeneratedRetireAgentResult>(result, "retired agent");
+  }
+
+  async bindCredential(
+    agentId: string,
+    input: GeneratedBindAgentCredentialInput,
+    options?: RequestOptions,
+  ): Promise<GeneratedBindAgentCredentialResult> {
+    assertUuid(agentId, "agentId");
+    const result = await generatedOperations.bindAgentCredential({
+      path: { id: agentId },
+      body: input,
+      ...resolveRequestOptions(options),
+      client: this.client,
+      responseStyle: "fields",
+    });
+    return unwrapData<GeneratedBindAgentCredentialResult>(
+      result,
+      "bound credential",
+    );
+  }
+
+  async unbindCredential(
+    agentId: string,
+    credentialId: string,
+    kind: GeneratedAgentCredentialBindKind = "api_key",
+    options?: RequestOptions,
+  ): Promise<GeneratedUnbindAgentCredentialResult> {
+    assertUuid(agentId, "agentId");
+    assertUuid(credentialId, "credentialId");
+    const result = await generatedOperations.unbindAgentCredential({
+      path: { id: agentId, credential_id: credentialId },
+      query: { kind },
+      ...resolveRequestOptions(options),
+      client: this.client,
+      responseStyle: "fields",
+    });
+    return unwrapData<GeneratedUnbindAgentCredentialResult>(
+      result,
+      "unbound credential",
+    );
+  }
+
+  async claimAddress(
+    agentId: string,
+    input: GeneratedClaimAgentAddressInput,
+    options?: RequestOptions,
+  ): Promise<GeneratedAgentAddressResult> {
+    assertUuid(agentId, "agentId");
+    const result = await generatedOperations.claimAgentAddress({
+      path: { id: agentId },
+      body: input,
+      ...resolveRequestOptions(options),
+      client: this.client,
+      responseStyle: "fields",
+    });
+    return unwrapData<GeneratedAgentAddressResult>(result, "claimed address");
+  }
+
+  async releaseAddress(
+    agentId: string,
+    addressId: string,
+    options?: RequestOptions,
+  ): Promise<GeneratedAgentAddressResult> {
+    assertUuid(agentId, "agentId");
+    assertUuid(addressId, "addressId");
+    const result = await generatedOperations.releaseAgentAddress({
+      path: { id: agentId, address_id: addressId },
+      ...resolveRequestOptions(options),
+      client: this.client,
+      responseStyle: "fields",
+    });
+    return unwrapData<GeneratedAgentAddressResult>(result, "released address");
+  }
+}
+
 export class PrimitiveClient extends PrimitiveApiClient {
   /** Receive durable events in this process, without a public URL. */
   readonly events = new EventsResource(this.client);
   /** Agent-account lifecycle operations (create, claim/upgrade). */
   readonly agent: AgentResource = new AgentResource(this.client);
+  /** Durable per-organization agent identities and claimed addresses. */
+  readonly agents: AgentsResource = new AgentsResource(this.client);
+  /** Incremental change feed (`GET /v1/changes`). */
+  readonly changes: ChangesResource = new ChangesResource(this.client);
+  /** Inbound email reads (detail, readable, and conversation). */
+  readonly emails: EmailsResource = new EmailsResource(this.client);
   /** Inbound mail: long-poll stream + waitForNext over the forward tail. */
   readonly inbox: InboxResource = new InboxResource(this.client);
   /** Account introspection (plan, limits, entitlements, managed inbox). */
@@ -2046,6 +2386,8 @@ export class PrimitiveClient extends PrimitiveApiClient {
     const body: GeneratedSendMailInput = {
       from: input.from,
       to: input.to,
+      ...(input.cc !== undefined ? { cc: input.cc } : {}),
+      ...(input.bcc !== undefined ? { bcc: input.bcc } : {}),
       subject: input.subject,
       ...(input.bodyText !== undefined ? { body_text: input.bodyText } : {}),
       ...(input.bodyHtml !== undefined ? { body_html: input.bodyHtml } : {}),

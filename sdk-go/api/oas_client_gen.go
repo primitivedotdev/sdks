@@ -1680,6 +1680,15 @@ type Invoker interface {
 	//
 	// GET /memories
 	GetMemory(ctx context.Context, params GetMemoryParams) (GetMemoryRes, error)
+	// GetMyAgent invokes getMyAgent operation.
+	//
+	// Returns the bound agent identity, lifecycle status, pause details, and active claimed addresses
+	// with canonical From display names for the calling credential. Works for any bound credential
+	// without requiring org-admin permissions; returns 403 agent_binding_required for unbound
+	// credentials.
+	//
+	// GET /agents/me
+	GetMyAgent(ctx context.Context) (GetMyAgentRes, error)
 	// GetOrgFunctionFallback invokes getOrgFunctionFallback operation.
 	//
 	// Where mail that no domain route claims is delivered: an HTTP endpoint or a function. Null data
@@ -23138,6 +23147,116 @@ func (c *Client) sendGetMemory(ctx context.Context, params GetMemoryParams) (res
 
 	stage = "DecodeResponse"
 	result, err := decodeGetMemoryResponse(resp)
+	if err != nil {
+		return res, errors.Wrap(err, "decode response")
+	}
+
+	return result, nil
+}
+
+// GetMyAgent invokes getMyAgent operation.
+//
+// Returns the bound agent identity, lifecycle status, pause details, and active claimed addresses
+// with canonical From display names for the calling credential. Works for any bound credential
+// without requiring org-admin permissions; returns 403 agent_binding_required for unbound
+// credentials.
+//
+// GET /agents/me
+func (c *Client) GetMyAgent(ctx context.Context) (GetMyAgentRes, error) {
+	res, err := c.sendGetMyAgent(ctx)
+	return res, err
+}
+
+func (c *Client) sendGetMyAgent(ctx context.Context) (res GetMyAgentRes, err error) {
+	otelAttrs := []attribute.KeyValue{
+		otelogen.OperationID("getMyAgent"),
+		semconv.HTTPRequestMethodKey.String("GET"),
+		semconv.URLTemplateKey.String("/agents/me"),
+	}
+	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
+
+	// Run stopwatch.
+	startTime := time.Now()
+	defer func() {
+		// Use floating point division here for higher precision (instead of Millisecond method).
+		elapsedDuration := time.Since(startTime)
+		c.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), metric.WithAttributes(otelAttrs...))
+	}()
+
+	// Increment request counter.
+	c.requests.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+
+	// Start a span for this request.
+	ctx, span := c.cfg.Tracer.Start(ctx, GetMyAgentOperation,
+		trace.WithAttributes(otelAttrs...),
+		clientSpanKind,
+	)
+	// Track stage for error reporting.
+	var stage string
+	defer func() {
+		if err != nil {
+			span.RecordError(err)
+			span.SetStatus(codes.Error, stage)
+			c.errors.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+		}
+		span.End()
+	}()
+
+	stage = "BuildURL"
+	u := uri.Clone(c.requestURL(ctx))
+	var pathParts [1]string
+	pathParts[0] = "/agents/me"
+	uri.AddPathParts(u, pathParts[:]...)
+
+	stage = "EncodeRequest"
+	r, err := ht.NewRequest(ctx, "GET", u)
+	if err != nil {
+		return res, errors.Wrap(err, "create request")
+	}
+
+	{
+		type bitset = [1]uint8
+		var satisfied bitset
+		{
+			stage = "Security:BearerAuth"
+			switch err := c.securityBearerAuth(ctx, GetMyAgentOperation, r); {
+			case err == nil: // if NO error
+				satisfied[0] |= 1 << 0
+			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
+				// Skip this security.
+			default:
+				return res, errors.Wrap(err, "security \"BearerAuth\"")
+			}
+		}
+
+		if ok := func() bool {
+		nextRequirement:
+			for _, requirement := range []bitset{
+				{0b00000001},
+			} {
+				for i, mask := range requirement {
+					if satisfied[i]&mask != mask {
+						continue nextRequirement
+					}
+				}
+				return true
+			}
+			return false
+		}(); !ok {
+			return res, ogenerrors.ErrSecurityRequirementIsNotSatisfied
+		}
+	}
+
+	stage = "SendRequest"
+	resp, err := c.cfg.Client.Do(r)
+	if err != nil {
+		return res, errors.Wrap(err, "do request")
+	}
+	body := resp.Body
+	defer body.Close()
+
+	stage = "DecodeResponse"
+	result, err := decodeGetMyAgentResponse(resp)
 	if err != nil {
 		return res, errors.Wrap(err, "decode response")
 	}

@@ -8,6 +8,7 @@ from attrs import field as _attrs_field
 
 from ..types import UNSET, Unset
 
+from ..models.create_thread_activity_input_reclaim_statuses_item import CreateThreadActivityInputReclaimStatusesItem
 from ..models.thread_activity_kind import ThreadActivityKind
 from ..models.thread_activity_status import ThreadActivityStatus
 from ..models.thread_activity_visibility import ThreadActivityVisibility
@@ -42,11 +43,15 @@ class CreateThreadActivityInput:
             run_id (None | str | Unset):
             trace_url (None | str | Unset): Optional `http://` or `https://` URL linking to an execution trace for this
                 activity.
-            idempotency_key (str | Unset):
-            if_absent (bool | Unset): When true with idempotency_key, atomically claim work only if no active or completed
-                activity exists for this actor and key (takes over expired started claims; otherwise returns 409 with
-                error.details.activity).
+            idempotency_key (str | Unset): Optional dedupe key. Scoped to (org, thread, agent_id, key) when the calling
+                credential is bound to a durable agent identity (surviving key rotation and multi-replica deploys), and to (org,
+                thread, actor_kind, actor_id, key) when unbound.
+            if_absent (bool | Unset): When true with idempotency_key, atomically claim work only if no active or non-
+                reclaimable activity exists for this key (takes over expired started claims and statuses listed in
+                reclaim_statuses; otherwise returns 409 with error.details.activity).
             claim_ttl_seconds (int | Unset): Optional lease duration in seconds (1 to 86400) for status started claims.
+            reclaim_statuses (list[CreateThreadActivityInputReclaimStatusesItem] | Unset): Optional list of statuses
+                (failed, needs_review) that may be atomically reclaimed under if_absent.
             visibility (ThreadActivityVisibility | Unset): Visibility of a thread activity (`thread` is shared with scoped
                 readers; `actor_only` is private to the creating actor unless an auditor passes `include_private=true`).
      """
@@ -65,6 +70,7 @@ class CreateThreadActivityInput:
     idempotency_key: str | Unset = UNSET
     if_absent: bool | Unset = UNSET
     claim_ttl_seconds: int | Unset = UNSET
+    reclaim_statuses: list[CreateThreadActivityInputReclaimStatusesItem] | Unset = UNSET
     visibility: ThreadActivityVisibility | Unset = UNSET
 
 
@@ -132,6 +138,15 @@ class CreateThreadActivityInput:
 
         claim_ttl_seconds = self.claim_ttl_seconds
 
+        reclaim_statuses: list[str] | Unset = UNSET
+        if not isinstance(self.reclaim_statuses, Unset):
+            reclaim_statuses = []
+            for reclaim_statuses_item_data in self.reclaim_statuses:
+                reclaim_statuses_item = reclaim_statuses_item_data.value
+                reclaim_statuses.append(reclaim_statuses_item)
+
+
+
         visibility: str | Unset = UNSET
         if not isinstance(self.visibility, Unset):
             visibility = self.visibility.value
@@ -169,6 +184,8 @@ class CreateThreadActivityInput:
             field_dict["if_absent"] = if_absent
         if claim_ttl_seconds is not UNSET:
             field_dict["claim_ttl_seconds"] = claim_ttl_seconds
+        if reclaim_statuses is not UNSET:
+            field_dict["reclaim_statuses"] = reclaim_statuses
         if visibility is not UNSET:
             field_dict["visibility"] = visibility
 
@@ -291,6 +308,18 @@ class CreateThreadActivityInput:
 
         claim_ttl_seconds = d.pop("claim_ttl_seconds", UNSET)
 
+        _reclaim_statuses = d.pop("reclaim_statuses", UNSET)
+        reclaim_statuses: list[CreateThreadActivityInputReclaimStatusesItem] | Unset = UNSET
+        if _reclaim_statuses is not UNSET:
+            reclaim_statuses = []
+            for reclaim_statuses_item_data in _reclaim_statuses:
+                reclaim_statuses_item = CreateThreadActivityInputReclaimStatusesItem(reclaim_statuses_item_data)
+
+
+
+                reclaim_statuses.append(reclaim_statuses_item)
+
+
         _visibility = d.pop("visibility", UNSET)
         visibility: ThreadActivityVisibility | Unset
         if isinstance(_visibility,  Unset):
@@ -316,6 +345,7 @@ class CreateThreadActivityInput:
             idempotency_key=idempotency_key,
             if_absent=if_absent,
             claim_ttl_seconds=claim_ttl_seconds,
+            reclaim_statuses=reclaim_statuses,
             visibility=visibility,
         )
 

@@ -30,8 +30,8 @@ class CreateAgentInput:
             slug (str | Unset):
             description (None | str | Unset):
             ownership_kind (AgentIdentityOwnershipKind | Unset):
-            owner_user_id (UUID | Unset):
-            owner_group_id (None | Unset | UUID):
+            owner_user_id (UUID | Unset): Accountable human member user UUID.
+            owner_group_id (None | Unset | UUID): Optional owning org group UUID.
             operator_kind (AgentIdentityOperatorKind | Unset):
             vendor_name (None | str | Unset):
             vendor_contact_email (None | str | Unset):

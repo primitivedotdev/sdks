@@ -90,6 +90,29 @@ function fixMemoryJsonValueType(file: string, content: string): string {
   return updated;
 }
 
+// Add first-class `reason` and `runId` request options onto the generated
+// fetch client `Config` so generated operation calls accept them directly
+// without hand-building `X-Primitive-Reason` / `X-Primitive-Run-Id` headers.
+function addActivityRequestOptions(file: string, content: string): string {
+  if (!file.endsWith("client/types.gen.ts")) return content;
+  if (content.includes("reason?: string | null;")) return content;
+  const target = "  throwOnError?: T['throwOnError'];\n}";
+  if (!content.includes(target)) {
+    throw new Error(
+      `Unable to inject reason/runId onto Config in ${file}. Update addActivityRequestOptions.`,
+    );
+  }
+  return content.replace(
+    target,
+    `  throwOnError?: T['throwOnError'];
+  /** Optional per-request reason sent as \`X-Primitive-Reason\`. Pass \`null\` to suppress a client default. */
+  reason?: string | null;
+  /** Optional per-request correlation ID sent as \`X-Primitive-Run-Id\`. Pass \`null\` to suppress a client default. */
+  runId?: string | null;
+}`,
+  );
+}
+
 for (const file of visit(generatedRoot)) {
   const content = readFileSync(file, "utf8");
   let updated = content
@@ -101,6 +124,7 @@ for (const file of visit(generatedRoot)) {
     });
   updated = guardOptionalBodyContentType(updated);
   updated = fixMemoryJsonValueType(file, updated);
+  updated = addActivityRequestOptions(file, updated);
 
   if (updated !== content) {
     writeFileSync(file, updated);

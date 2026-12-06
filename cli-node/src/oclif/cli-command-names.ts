@@ -86,6 +86,7 @@ export const COMMAND_RENAMES: Readonly<Record<string, string>> = {
   "agents:claim-agent-address": "agents:claim-address",
   "agents:create-agent": "agents:create",
   "agents:get-agent": "agents:get",
+  "agents:get-my-agent": "agents:me",
   "agents:list-agents": "agents:list",
   "agents:pause-agent": "agents:pause",
   "agents:release-agent-address": "agents:release-address",

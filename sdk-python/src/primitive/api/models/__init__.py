@@ -58,6 +58,9 @@ from .agent_identity_ownership_kind import AgentIdentityOwnershipKind
 from .agent_identity_status import AgentIdentityStatus
 from .agent_org_ref import AgentOrgRef
 from .agent_queued_work_summary import AgentQueuedWorkSummary
+from .agent_self_address import AgentSelfAddress
+from .agent_self_result import AgentSelfResult
+from .agent_self_summary import AgentSelfSummary
 from .agent_signup_resend_result import AgentSignupResendResult
 from .agent_signup_start_result import AgentSignupStartResult
 from .agent_signup_verify_result import AgentSignupVerifyResult
@@ -217,6 +220,7 @@ from .create_agent_input import CreateAgentInput
 from .create_agent_response_201 import CreateAgentResponse201
 from .create_email_activity_input import CreateEmailActivityInput
 from .create_email_activity_input_data import CreateEmailActivityInputData
+from .create_email_activity_input_reclaim_statuses_item import CreateEmailActivityInputReclaimStatusesItem
 from .create_email_activity_response_200 import CreateEmailActivityResponse200
 from .create_email_activity_response_201 import CreateEmailActivityResponse201
 from .create_email_rule_objection_request import CreateEmailRuleObjectionRequest
@@ -283,6 +287,7 @@ from .create_route_response_201_data_warnings_item import CreateRouteResponse201
 from .create_route_response_201_data_warnings_item_code import CreateRouteResponse201DataWarningsItemCode
 from .create_thread_activity_input import CreateThreadActivityInput
 from .create_thread_activity_input_data import CreateThreadActivityInputData
+from .create_thread_activity_input_reclaim_statuses_item import CreateThreadActivityInputReclaimStatusesItem
 from .create_thread_activity_response_200 import CreateThreadActivityResponse200
 from .create_thread_activity_response_201 import CreateThreadActivityResponse201
 from .create_thread_activity_result import CreateThreadActivityResult
@@ -928,6 +933,7 @@ from .get_key_response_200 import GetKeyResponse200
 from .get_key_suggestion_response_200 import GetKeySuggestionResponse200
 from .get_memory_response_200 import GetMemoryResponse200
 from .get_memory_scope_type import GetMemoryScopeType
+from .get_my_agent_response_200 import GetMyAgentResponse200
 from .get_org_function_fallback_response_200 import GetOrgFunctionFallbackResponse200
 from .get_org_function_fallback_result import GetOrgFunctionFallbackResult
 from .get_org_function_fallback_result_kind import GetOrgFunctionFallbackResultKind
@@ -2100,6 +2106,9 @@ __all__ = (
     "AgentIdentityStatus",
     "AgentOrgRef",
     "AgentQueuedWorkSummary",
+    "AgentSelfAddress",
+    "AgentSelfResult",
+    "AgentSelfSummary",
     "AgentSignupResendResult",
     "AgentSignupStartResult",
     "AgentSignupVerifyResult",
@@ -2260,6 +2269,7 @@ __all__ = (
     "CreatedEndpoint",
     "CreateEmailActivityInput",
     "CreateEmailActivityInputData",
+    "CreateEmailActivityInputReclaimStatusesItem",
     "CreateEmailActivityResponse200",
     "CreateEmailActivityResponse201",
     "CreateEmailRuleObjectionRequest",
@@ -2326,6 +2336,7 @@ __all__ = (
     "CreateRouteResponse201DataWarningsItemCode",
     "CreateThreadActivityInput",
     "CreateThreadActivityInputData",
+    "CreateThreadActivityInputReclaimStatusesItem",
     "CreateThreadActivityResponse200",
     "CreateThreadActivityResponse201",
     "CreateThreadActivityResult",
@@ -2970,6 +2981,7 @@ __all__ = (
     "GetKeySuggestionResponse200",
     "GetMemoryResponse200",
     "GetMemoryScopeType",
+    "GetMyAgentResponse200",
     "GetOrganizationResponse200",
     "GetOrgFunctionFallbackResponse200",
     "GetOrgFunctionFallbackResult",

@@ -998,6 +998,110 @@ export const operationManifest: PrimitiveOperationManifest[] = [
             "null"
           ]
         },
+        "agent": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "id",
+            "org_id",
+            "slug",
+            "name",
+            "description",
+            "ownership_kind",
+            "operator_kind",
+            "status",
+            "paused_at",
+            "paused_reason",
+            "addresses"
+          ],
+          "properties": {
+            "id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "org_id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "slug": {
+              "type": "string"
+            },
+            "name": {
+              "type": "string"
+            },
+            "description": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "ownership_kind": {
+              "type": "string",
+              "enum": [
+                "org",
+                "personal",
+                "external"
+              ]
+            },
+            "operator_kind": {
+              "type": "string",
+              "enum": [
+                "internal",
+                "external_oauth"
+              ]
+            },
+            "status": {
+              "type": "string",
+              "enum": [
+                "active",
+                "paused",
+                "retired"
+              ]
+            },
+            "paused_at": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "date-time"
+            },
+            "paused_reason": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "addresses": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "id",
+                  "address",
+                  "display_name",
+                  "history_access_from"
+                ],
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "address": {
+                    "type": "string"
+                  },
+                  "display_name": {
+                    "type": "string"
+                  },
+                  "history_access_from": {
+                    "type": "string",
+                    "format": "date-time"
+                  }
+                }
+              }
+            }
+          }
+        },
         "grant": {
           "type": [
             "object",
@@ -1213,17 +1317,30 @@ export const operationManifest: PrimitiveOperationManifest[] = [
           "type": "string",
           "minLength": 1,
           "maxLength": 255,
-          "pattern": "^[!-~]{1,255}$"
+          "pattern": "^[!-~]{1,255}$",
+          "description": "Optional dedupe key. Scoped to (org, thread, agent_id, key) when the calling credential is bound to a durable agent identity (surviving key rotation and multi-replica deploys), and to (org, thread, actor_kind, actor_id, key) when unbound."
         },
         "if_absent": {
           "type": "boolean",
-          "description": "When true with idempotency_key, atomically claim work only if no active or completed activity exists for this actor and key (takes over expired started claims; otherwise returns 409 with error.details.activity)."
+          "description": "When true with idempotency_key, atomically claim work only if no active or non-reclaimable activity exists for this key (takes over expired started claims and statuses listed in reclaim_statuses; otherwise returns 409 with error.details.activity)."
         },
         "claim_ttl_seconds": {
           "type": "integer",
           "minimum": 1,
           "maximum": 86400,
           "description": "Optional lease duration in seconds (1 to 86400) for status started claims."
+        },
+        "reclaim_statuses": {
+          "type": "array",
+          "maxItems": 2,
+          "description": "Optional list of statuses (failed, needs_review) that may be atomically reclaimed under if_absent.",
+          "items": {
+            "type": "string",
+            "enum": [
+              "failed",
+              "needs_review"
+            ]
+          }
         },
         "visibility": {
           "type": "string",
@@ -1767,17 +1884,30 @@ export const operationManifest: PrimitiveOperationManifest[] = [
           "type": "string",
           "minLength": 1,
           "maxLength": 255,
-          "pattern": "^[!-~]{1,255}$"
+          "pattern": "^[!-~]{1,255}$",
+          "description": "Optional dedupe key. Scoped to (org, thread, agent_id, key) when the calling credential is bound to a durable agent identity (surviving key rotation and multi-replica deploys), and to (org, thread, actor_kind, actor_id, key) when unbound."
         },
         "if_absent": {
           "type": "boolean",
-          "description": "When true with idempotency_key, atomically claim work only if no active or completed activity exists for this actor and key (takes over expired started claims; otherwise returns 409 with error.details.activity)."
+          "description": "When true with idempotency_key, atomically claim work only if no active or non-reclaimable activity exists for this key (takes over expired started claims and statuses listed in reclaim_statuses; otherwise returns 409 with error.details.activity)."
         },
         "claim_ttl_seconds": {
           "type": "integer",
           "minimum": 1,
           "maximum": 86400,
           "description": "Optional lease duration in seconds (1 to 86400) for status started claims."
+        },
+        "reclaim_statuses": {
+          "type": "array",
+          "maxItems": 2,
+          "description": "Optional list of statuses (failed, needs_review) that may be atomically reclaimed under if_absent.",
+          "items": {
+            "type": "string",
+            "enum": [
+              "failed",
+              "needs_review"
+            ]
+          }
         },
         "visibility": {
           "type": "string",
@@ -11410,14 +11540,16 @@ export const operationManifest: PrimitiveOperationManifest[] = [
         },
         "owner_user_id": {
           "type": "string",
-          "format": "uuid"
+          "format": "uuid",
+          "description": "Accountable human member user UUID."
         },
         "owner_group_id": {
           "type": [
             "string",
             "null"
           ],
-          "format": "uuid"
+          "format": "uuid",
+          "description": "Optional owning org group UUID."
         },
         "operator_kind": {
           "type": "string",
@@ -12277,6 +12409,139 @@ export const operationManifest: PrimitiveOperationManifest[] = [
     },
     "sdkName": "getAgent",
     "summary": "Get a durable agent identity with credentials and claimed addresses",
+    "tag": "Agents",
+    "tagCommand": "agents"
+  },
+  {
+    "binaryResponse": false,
+    "bodyRequired": false,
+    "command": "get-my-agent",
+    "description": "Returns the bound agent identity, lifecycle status, pause details, and active claimed addresses with canonical From display names for the calling credential. Works for any bound credential without requiring org-admin permissions; returns 403 agent_binding_required for unbound credentials.",
+    "hasJsonBody": false,
+    "method": "GET",
+    "operationId": "getMyAgent",
+    "path": "/agents/me",
+    "pathParams": [],
+    "queryParams": [],
+    "headerParams": [],
+    "permissions": null,
+    "access": null,
+    "requestSchema": null,
+    "responseSchema": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "agent"
+      ],
+      "properties": {
+        "agent": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "id",
+            "org_id",
+            "slug",
+            "name",
+            "description",
+            "ownership_kind",
+            "operator_kind",
+            "status",
+            "paused_at",
+            "paused_reason",
+            "addresses"
+          ],
+          "properties": {
+            "id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "org_id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "slug": {
+              "type": "string"
+            },
+            "name": {
+              "type": "string"
+            },
+            "description": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "ownership_kind": {
+              "type": "string",
+              "enum": [
+                "org",
+                "personal",
+                "external"
+              ]
+            },
+            "operator_kind": {
+              "type": "string",
+              "enum": [
+                "internal",
+                "external_oauth"
+              ]
+            },
+            "status": {
+              "type": "string",
+              "enum": [
+                "active",
+                "paused",
+                "retired"
+              ]
+            },
+            "paused_at": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "date-time"
+            },
+            "paused_reason": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "addresses": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "id",
+                  "address",
+                  "display_name",
+                  "history_access_from"
+                ],
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "address": {
+                    "type": "string"
+                  },
+                  "display_name": {
+                    "type": "string"
+                  },
+                  "history_access_from": {
+                    "type": "string",
+                    "format": "date-time"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "sdkName": "getMyAgent",
+    "summary": "Get the calling credential's own durable agent identity and claimed addresses",
     "tag": "Agents",
     "tagCommand": "agents"
   },

@@ -235,15 +235,21 @@ export class ActivityLogCommand extends Command {
     }),
     "idempotency-key": Flags.string({
       description:
-        "Optional key scoped per (thread, actor). Reusing it updates in place; omit to append a new row",
+        "Optional dedupe key (scoped per agent_id when bound, else per actor_id, on this thread). Reusing it updates in place; omit to append a new row",
     }),
     "if-absent": Flags.boolean({
       description:
-        "With --idempotency-key: atomically create only if no active/completed activity exists (takes over expired started claims; otherwise exits with 409 conflict)",
+        "With --idempotency-key: atomically create only if no active or non-reclaimable activity exists (takes over expired started claims and --reclaim-status entries; otherwise exits with 409 conflict)",
     }),
     "claim-ttl": Flags.integer({
       description:
         "Claim lease TTL in seconds (1 to 86400) for status=started entries; after expiry, another replica can take over via --if-absent",
+    }),
+    "reclaim-status": Flags.string({
+      description:
+        "With --if-absent: allow atomically reclaiming an existing activity in this status (repeatable: failed, needs_review)",
+      options: ["failed", "needs_review"],
+      multiple: true,
     }),
     visibility: Flags.string({
       description:
@@ -319,6 +325,11 @@ export class ActivityLogCommand extends Command {
         { exit: 2 },
       );
     }
+    if (flags["reclaim-status"]?.length && !flags["if-absent"]) {
+      throw new Errors.CLIError("--reclaim-status requires --if-absent.", {
+        exit: 2,
+      });
+    }
     if (
       flags["claim-ttl"] !== undefined &&
       (flags["claim-ttl"] < 1 || flags["claim-ttl"] > 86_400)
@@ -376,6 +387,9 @@ export class ActivityLogCommand extends Command {
       ...(flags["if-absent"] ? { if_absent: true } : {}),
       ...(flags["claim-ttl"] !== undefined
         ? { claim_ttl_seconds: flags["claim-ttl"] }
+        : {}),
+      ...(flags["reclaim-status"]?.length
+        ? { reclaim_statuses: [...new Set(flags["reclaim-status"])] }
         : {}),
       ...(flags.visibility ? { visibility: flags.visibility } : {}),
     };

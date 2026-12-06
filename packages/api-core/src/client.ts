@@ -79,10 +79,12 @@ export function validateActivityRunId(raw: string): string {
 
 function mergeDefaultActivityHeaders(
   existing: GeneratedConfig["headers"],
-  reason?: string,
-  runId?: string,
+  reason?: string | null,
+  runId?: string | null,
 ): GeneratedConfig["headers"] {
-  if (reason === undefined && runId === undefined) return existing;
+  if ((reason === undefined || reason === null) && (runId === undefined || runId === null)) {
+    return existing;
+  }
   const headers = new Headers();
   if (existing instanceof Headers) {
     existing.forEach((value, key) => {
@@ -101,10 +103,10 @@ function mergeDefaultActivityHeaders(
       }
     }
   }
-  if (reason !== undefined) {
+  if (reason !== undefined && reason !== null) {
     headers.set(PRIMITIVE_REASON_HEADER, validateActivityReason(reason));
   }
-  if (runId !== undefined) {
+  if (runId !== undefined && runId !== null) {
     headers.set(PRIMITIVE_RUN_ID_HEADER, validateActivityRunId(runId));
   }
   return Object.fromEntries(headers.entries());
@@ -117,9 +119,9 @@ export interface PrimitiveApiClientOptions
   /** @internal Override for the API host. Production default is correct; this exists for staging/local testing only. */
   apiBaseUrl?: string;
   /** Default X-Primitive-Reason header sent on every request from this client. */
-  reason?: string;
+  reason?: string | null;
   /** Default X-Primitive-Run-Id header sent on every request from this client. */
-  runId?: string;
+  runId?: string | null;
 }
 
 function createDefaultAuth(apiKey?: string): GeneratedConfig["auth"] {
@@ -186,7 +188,7 @@ export class PrimitiveApiError extends Error {
   constructor(
     message: string,
     options: {
-      payload: unknown;
+      payload?: unknown;
       status?: number;
       code?: string;
       gates?: GateDenial[];
@@ -202,7 +204,7 @@ export class PrimitiveApiError extends Error {
        * which a bare "fetch failed" message hides.
        */
       cause?: unknown;
-    },
+    } = {},
   ) {
     super(message, options.cause !== undefined ? { cause: options.cause } : undefined);
     this.name = "PrimitiveApiError";
@@ -242,6 +244,32 @@ export class PrimitiveApiClient {
         baseUrl: apiBaseUrl,
       }),
     );
+
+    // Allow generated operation calls (e.g. `sendEmail({ client: client.client,
+    // body, reason, runId })`) to pass per-request `reason` and `runId` directly.
+    this.client.interceptors.request.use((request, reqOptions) => {
+      const activityOpts = reqOptions as {
+        reason?: string | null;
+        runId?: string | null;
+      };
+      if (activityOpts.reason === null) {
+        request.headers.delete(PRIMITIVE_REASON_HEADER);
+      } else if (typeof activityOpts.reason === "string") {
+        request.headers.set(
+          PRIMITIVE_REASON_HEADER,
+          validateActivityReason(activityOpts.reason),
+        );
+      }
+      if (activityOpts.runId === null) {
+        request.headers.delete(PRIMITIVE_RUN_ID_HEADER);
+      } else if (typeof activityOpts.runId === "string") {
+        request.headers.set(
+          PRIMITIVE_RUN_ID_HEADER,
+          validateActivityRunId(activityOpts.runId),
+        );
+      }
+      return request;
+    });
   }
 
   getConfig() {
@@ -337,7 +365,7 @@ export class GrantForbiddenError extends PrimitiveApiError {
 
   constructor(
     message: string,
-    options: ConstructorParameters<typeof PrimitiveApiError>[1],
+    options: ConstructorParameters<typeof PrimitiveApiError>[1] = {},
   ) {
     super(message, { ...options, code: GRANT_FORBIDDEN_CODE });
     this.name = "GrantForbiddenError";
@@ -353,7 +381,7 @@ export class GrantForbiddenError extends PrimitiveApiError {
  */
 export function createPrimitiveApiError(
   message: string,
-  options: ConstructorParameters<typeof PrimitiveApiError>[1],
+  options: ConstructorParameters<typeof PrimitiveApiError>[1] = {},
 ): PrimitiveApiError {
   if (options.code === GRANT_FORBIDDEN_CODE) {
     return new GrantForbiddenError(message, options);
