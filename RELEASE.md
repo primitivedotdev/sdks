@@ -22,7 +22,7 @@ republished.
 
 1. Confirm the working tree is clean.
 2. Update the relevant SDK version metadata in a release PR.
-3. If the webhook contract or API contract changed, regenerate artifacts for each affected SDK.
+3. If the webhook contract or API contract changed, regenerate artifacts with `make regen`.
 4. Ensure the release PR passes the required `SDK Checks` workflow.
 5. Review the SDK README and changelog notes for any public API changes.
 6. Merge the release PR into `main`.

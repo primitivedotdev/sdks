@@ -164,7 +164,7 @@ process_events.main()
     expect(state()).toBe("1");
   });
 
-  it("uses the default API origin or an explicit custom origin and rejects invalid overrides", () => {
+  it("uses the default API origin or an explicit custom origin and rejects invalid overrides and keys", () => {
     const dir = scaffold();
     const program = `import sys,os
 sys.path.insert(0,sys.argv[1])
@@ -173,11 +173,32 @@ os.environ.pop('PRIMITIVE_API_BASE_URL',None)
 assert process_events.api_base_url()=='https://api.primitive.dev/v1'
 os.environ['PRIMITIVE_API_BASE_URL']='  https://custom.example.test/v1/  '
 assert process_events.api_base_url()=='https://custom.example.test/v1'
-for bad in ['   ', 'file:///etc/passwd', 'ftp://example.test/v1']:
+for bad in [
+    '   ',
+    'file:///etc/passwd',
+    'ftp://example.test/v1',
+    'https://:8080/v1',
+    'https://api.primitive.dev/v1?foo=bar',
+    'https://api.primitive.dev/v1#frag',
+]:
     os.environ['PRIMITIVE_API_BASE_URL']=bad
     try: process_events.api_base_url()
     except ValueError: pass
     else: raise AssertionError(f'expected ValueError for {bad!r}')
+
+os.environ.pop('PRIMITIVE_API_KEY',None)
+for bad_key in [None, '', '   ', 'prim_secret\\nX-Injected: 1', 'prim_secret\\r\\n']:
+    if bad_key is None:
+        os.environ.pop('PRIMITIVE_API_KEY',None)
+    else:
+        os.environ['PRIMITIVE_API_KEY']=bad_key
+    try: process_events.api_key()
+    except ValueError as err:
+        assert 'prim_secret' not in str(err)
+    else:
+        raise AssertionError(f'expected ValueError for key {bad_key!r}')
+os.environ['PRIMITIVE_API_KEY']='  prim_valid_key  '
+assert process_events.api_key()=='prim_valid_key'
 `;
     const result = spawnSync("python3", ["-c", program, dir], {
       encoding: "utf8",
@@ -186,7 +207,7 @@ for bad in ['   ', 'file:///etc/passwd', 'ftp://example.test/v1']:
     expect(result.status, result.stderr).toBe(0);
   });
 
-  it("loads conversation and sends opt-in reply via REST API, skips non-email events, and leaves failures pending", async () => {
+  it("loads conversation, sends opt-in reply, skips non-email events, rejects redirects and bad payloads", async () => {
     const dir = scaffold();
     const seen: Array<{
       method: string;
@@ -198,7 +219,7 @@ for bad in ['   ', 'file:///etc/passwd', 'ftp://example.test/v1']:
       userAgent: string | undefined;
       body: string;
     }> = [];
-    let failNext = false;
+    let nextMode: "ok" | "error_json" | "redirect" | "non_object" = "ok";
 
     const server = createServer((req, res) => {
       let body = "";
@@ -216,10 +237,26 @@ for bad in ['   ', 'file:///etc/passwd', 'ftp://example.test/v1']:
           userAgent: req.headers["user-agent"],
           body,
         });
-        if (failNext) {
-          failNext = false;
+        const mode = nextMode;
+        nextMode = "ok";
+        if (mode === "error_json") {
           res.writeHead(503, { "content-type": "application/json" });
-          res.end(JSON.stringify({ success: false, error: "unavailable" }));
+          res.end(
+            JSON.stringify({
+              success: false,
+              error: { code: "service_unavailable", message: "try again" },
+            }),
+          );
+          return;
+        }
+        if (mode === "redirect") {
+          res.writeHead(302, { location: "/v1/should-not-be-followed" });
+          res.end();
+          return;
+        }
+        if (mode === "non_object") {
+          res.writeHead(200, { "content-type": "application/json" });
+          res.end(JSON.stringify(["unexpected", "array"]));
           return;
         }
         res.writeHead(200, { "content-type": "application/json" });
@@ -283,7 +320,31 @@ for bad in ['   ', 'file:///etc/passwd', 'ftp://example.test/v1']:
           { encoding: "utf8" },
         ).stdout.trim();
 
-      // 1. Real email.received with opt-in reply hits conversation GET + reply POST
+      // 1. Default email.received (no --reply-text) makes 1 GET, 0 POST, marks processed
+      const readOnlyEmailId = randomUUID();
+      const readOnlyEventId = randomUUID();
+      expect(
+        accept(
+          dir,
+          JSON.stringify({
+            event: "email.received",
+            email: { id: readOnlyEmailId },
+          }),
+          readOnlyEventId,
+          "email.received",
+        ).status,
+      ).toBe(0);
+      const readOnly = await runProcessor([]);
+      expect(readOnly.status, readOnly.stderr).toBe(0);
+      expect(isProcessed(readOnlyEventId)).toBe("1");
+      expect(seen).toHaveLength(1);
+      expect(seen[0]).toMatchObject({
+        method: "GET",
+        url: `/v1/emails/${readOnlyEmailId}/conversation`,
+        auth: "Bearer prim_test_key",
+      });
+
+      // 2. Real email.received with opt-in reply hits conversation GET + reply POST
       const emailId = randomUUID();
       const eventId = randomUUID();
       expect(
@@ -301,15 +362,15 @@ for bad in ['   ', 'file:///etc/passwd', 'ftp://example.test/v1']:
       const ok = await runProcessor(["--reply-text", "Thanks"]);
       expect(ok.status, ok.stderr).toBe(0);
       expect(isProcessed(eventId)).toBe("1");
-      expect(seen).toHaveLength(2);
-      expect(seen[0]).toMatchObject({
+      expect(seen).toHaveLength(3);
+      expect(seen[1]).toMatchObject({
         method: "GET",
         url: `/v1/emails/${emailId}/conversation`,
         auth: "Bearer prim_test_key",
         accept: "application/json",
         userAgent: "primitive-listener-starter",
       });
-      expect(seen[1]).toMatchObject({
+      expect(seen[2]).toMatchObject({
         method: "POST",
         url: `/v1/emails/${emailId}/reply`,
         auth: "Bearer prim_test_key",
@@ -317,11 +378,11 @@ for bad in ['   ', 'file:///etc/passwd', 'ftp://example.test/v1']:
         idempotencyKey: `listener-reply-${eventId}`,
         userAgent: "primitive-listener-starter",
       });
-      expect(JSON.parse(seen[1]?.body ?? "{}")).toEqual({
+      expect(JSON.parse(seen[2]?.body ?? "{}")).toEqual({
         body_text: "Thanks",
       });
 
-      // 2. Non-email event makes zero HTTP calls and marks processed
+      // 3. Non-email event makes zero HTTP calls and marks processed
       const otherEventId = randomUUID();
       expect(
         accept(
@@ -334,9 +395,9 @@ for bad in ['   ', 'file:///etc/passwd', 'ftp://example.test/v1']:
       const nonEmail = await runProcessor([]);
       expect(nonEmail.status, nonEmail.stderr).toBe(0);
       expect(isProcessed(otherEventId)).toBe("1");
-      expect(seen).toHaveLength(2);
+      expect(seen).toHaveLength(3);
 
-      // 3. Non-2xx response exits nonzero and leaves row pending
+      // 4. Non-2xx JSON error surfaces code/message and leaves row pending
       const failEmailId = randomUUID();
       const failEventId = randomUUID();
       expect(
@@ -350,9 +411,31 @@ for bad in ['   ', 'file:///etc/passwd', 'ftp://example.test/v1']:
           "email.received",
         ).status,
       ).toBe(0);
-      failNext = true;
+      nextMode = "error_json";
       const failed = await runProcessor([]);
       expect(failed.status).not.toBe(0);
+      expect(failed.stderr).toContain("HTTP 503");
+      expect(failed.stderr).toContain("service_unavailable");
+      expect(failed.stderr).toContain("try again");
+      expect(isProcessed(failEventId)).toBe("0");
+
+      // 5. 3xx redirect is rejected without following and leaves row pending
+      const countBeforeRedirect = seen.length;
+      nextMode = "redirect";
+      const redirected = await runProcessor([]);
+      expect(redirected.status).not.toBe(0);
+      expect(redirected.stderr).toContain("HTTP 302");
+      expect(seen).toHaveLength(countBeforeRedirect + 1);
+      expect(seen.some((r) => r.url.includes("should-not-be-followed"))).toBe(
+        false,
+      );
+      expect(isProcessed(failEventId)).toBe("0");
+
+      // 6. Non-object 200 JSON payload exits nonzero and leaves row pending
+      nextMode = "non_object";
+      const badJson = await runProcessor([]);
+      expect(badJson.status).not.toBe(0);
+      expect(badJson.stderr).toContain("Expected JSON object");
       expect(isProcessed(failEventId)).toBe("0");
     } finally {
       await new Promise<void>((resolve) => server.close(() => resolve()));

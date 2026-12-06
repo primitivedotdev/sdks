@@ -72,11 +72,21 @@ import fcntl
 import json
 import os
 import time
+import urllib.error
+import urllib.parse
 import urllib.request
 from uuid import UUID
 from accept_event import INBOX, open_inbox
 
 DEFAULT_API_BASE_URL = "https://api.primitive.dev/v1"
+
+
+class _NoRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        raise urllib.error.HTTPError(req.full_url, code, msg, headers, fp)
+
+
+_OPENER = urllib.request.build_opener(_NoRedirect)
 
 
 def api_base_url():
@@ -87,15 +97,28 @@ def api_base_url():
     cleaned = origin.strip().rstrip("/")
     if not cleaned:
         raise ValueError("PRIMITIVE_API_BASE_URL must not be empty")
-    if not cleaned.startswith(("http://", "https://")):
-        raise ValueError("PRIMITIVE_API_BASE_URL must start with http:// or https://")
+    parsed = urllib.parse.urlsplit(cleaned)
+    if parsed.scheme not in ("http", "https") or not parsed.hostname:
+        raise ValueError("PRIMITIVE_API_BASE_URL must be an http:// or https:// URL with a host")
+    if parsed.query or parsed.fragment:
+        raise ValueError("PRIMITIVE_API_BASE_URL must not include a query string or fragment")
     return cleaned
+
+
+def api_key():
+    raw = os.environ.get("PRIMITIVE_API_KEY", "")
+    if "\\r" in raw or "\\n" in raw:
+        raise ValueError("PRIMITIVE_API_KEY must not contain newline characters")
+    key = raw.strip()
+    if not key:
+        raise ValueError("PRIMITIVE_API_KEY must be set")
+    return key
 
 
 def api_request(method, path, *, body=None, idempotency_key=None):
     url = api_base_url() + path
     headers = {
-        "Authorization": "Bearer " + os.environ["PRIMITIVE_API_KEY"],
+        "Authorization": "Bearer " + api_key(),
         "Accept": "application/json",
         "User-Agent": "primitive-listener-starter",
     }
@@ -106,8 +129,27 @@ def api_request(method, path, *, body=None, idempotency_key=None):
     if idempotency_key is not None:
         headers["Idempotency-Key"] = idempotency_key
     req = urllib.request.Request(url, data=data, headers=headers, method=method)
-    with urllib.request.urlopen(req, timeout=30) as resp:
-        return json.loads(resp.read().decode("utf-8"))
+    try:
+        with _OPENER.open(req, timeout=30) as resp:
+            parsed = json.loads(resp.read().decode("utf-8"))
+    except urllib.error.HTTPError as err:
+        with err:
+            detail = ""
+            try:
+                err_body = json.loads(err.read(4096).decode("utf-8", errors="replace"))
+                if isinstance(err_body, dict):
+                    err_obj = err_body.get("error")
+                    if isinstance(err_obj, dict):
+                        parts = [str(err_obj[k]) for k in ("code", "message") if err_obj.get(k)]
+                        detail = ": " + ": ".join(parts) if parts else ""
+                    elif isinstance(err_obj, str) and err_obj:
+                        detail = ": " + err_obj
+            except Exception:
+                pass
+            raise RuntimeError(f"Primitive API {method} {path} failed with HTTP {err.code}{detail}") from None
+    if not isinstance(parsed, dict):
+        raise ValueError(f"Expected JSON object from Primitive API {method} {path}")
+    return parsed
 
 
 def process_event(event_id, event_type, body, reply_text):
@@ -170,7 +212,7 @@ export function listenStarterFiles(): Record<string, string> {
 
 Python 3.11+ standard library only; the optional processor uses a Unix advisory lock (macOS/Linux).
 
-1. Configure the Primitive CLI with your API key using your usual login/config.
+1. Connect the Primitive CLI with a connected-agent credential (\`primitive agent connect\`, or set \`PRIMITIVE_API_KEY\` to a \`pconn_\` key).
 2. Start receiving (no Python dependencies needed):
 
     primitive listen --subscription my-agent --exec 'python3 accept_event.py'
