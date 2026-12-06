@@ -2135,6 +2135,20 @@
             "description": "With `true`, leave out emails whose `fyi` is true. Combines with every other filter and with both `cursor` and `since`."
           },
           {
+            "name": "spam",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "exclude",
+                "only",
+                "include"
+              ]
+            },
+            "description": "Filter by spam status. Defaults to `exclude` so spam mail is omitted from normal inbox reads. Use `only` to list spam mail, or `include` to return both spam and non-spam mail."
+          },
+          {
             "name": "include",
             "in": "query",
             "required": false,
@@ -20571,6 +20585,21 @@
             "type": "number",
             "nullable": true
           },
+          "spam_state": {
+            "type": "string",
+            "enum": [
+              "clean",
+              "spam",
+              null
+            ],
+            "description": "Effective spam classification state (`clean`, `spam`, or `null` when unflagged).",
+            "nullable": true
+          },
+          "spam_reason": {
+            "type": "string",
+            "description": "Machine-readable reason for the spam classification (for example a mailbox provider verdict or manual override), or `null`.",
+            "nullable": true
+          },
           "created_at": {
             "type": "string",
             "format": "date-time"
@@ -21033,6 +21062,21 @@
           },
           "spam_score": {
             "type": "number",
+            "nullable": true
+          },
+          "spam_state": {
+            "type": "string",
+            "enum": [
+              "clean",
+              "spam",
+              null
+            ],
+            "description": "Effective spam classification state (`clean`, `spam`, or `null` when unflagged).",
+            "nullable": true
+          },
+          "spam_reason": {
+            "type": "string",
+            "description": "Machine-readable reason for the spam classification (for example a mailbox provider verdict or manual override), or `null`.",
             "nullable": true
           },
           "raw_size_bytes": {

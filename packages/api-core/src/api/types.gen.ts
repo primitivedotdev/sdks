@@ -1856,6 +1856,14 @@ export type EmailSummary = {
     subject?: string | null;
     domain: string;
     spam_score?: number | null;
+    /**
+     * Effective spam classification state (`clean`, `spam`, or `null` when unflagged).
+     */
+    spam_state?: 'clean' | 'spam' | null;
+    /**
+     * Machine-readable reason for the spam classification (for example a mailbox provider verdict or manual override), or `null`.
+     */
+    spam_reason?: string | null;
     created_at: string;
     received_at: string;
     raw_size_bytes?: number | null;
@@ -2177,6 +2185,14 @@ export type EmailDetail = {
     status: EmailStatus;
     domain: string;
     spam_score?: number | null;
+    /**
+     * Effective spam classification state (`clean`, `spam`, or `null` when unflagged).
+     */
+    spam_state?: 'clean' | 'spam' | null;
+    /**
+     * Machine-readable reason for the spam classification (for example a mailbox provider verdict or manual override), or `null`.
+     */
+    spam_reason?: string | null;
     raw_size_bytes?: number | null;
     raw_sha256?: string | null;
     created_at: string;
@@ -7329,6 +7345,10 @@ export type ListEmailsData = {
          * With `true`, leave out emails whose `fyi` is true. Combines with every other filter and with both `cursor` and `since`.
          */
         exclude_fyi?: 'true' | 'false';
+        /**
+         * Filter by spam status. Defaults to `exclude` so spam mail is omitted from normal inbox reads. Use `only` to list spam mail, or `include` to return both spam and non-spam mail.
+         */
+        spam?: 'exclude' | 'only' | 'include';
         /**
          * Extra parts on every row, comma-separated: `body_text`, `body_html`, `headers`, `attachments`. Reads a page of messages in one request instead of one detail read per row. Parts are withheld where the detail read withholds them. Each body field is cut to 64 KiB per row and a response carries at most 2048 KiB of body text, in page order; a cut or omitted body is named in `truncated_fields`. Unknown values are a `validation_error`.
          */

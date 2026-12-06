@@ -15,6 +15,7 @@ from ...models.list_emails_awaiting import ListEmailsAwaiting
 from ...models.list_emails_exclude_fyi import ListEmailsExcludeFyi
 from ...models.list_emails_from_verified import ListEmailsFromVerified
 from ...models.list_emails_response_200 import ListEmailsResponse200
+from ...models.list_emails_spam import ListEmailsSpam
 from ...types import UNSET, Unset
 from typing import cast
 from uuid import UUID
@@ -38,6 +39,7 @@ def _get_kwargs(
     from_verified: ListEmailsFromVerified | Unset = UNSET,
     recipient: str | Unset = UNSET,
     exclude_fyi: ListEmailsExcludeFyi | Unset = UNSET,
+    spam: ListEmailsSpam | Unset = UNSET,
     include: str | Unset = UNSET,
 
 ) -> dict[str, Any]:
@@ -103,6 +105,12 @@ def _get_kwargs(
         json_exclude_fyi = exclude_fyi.value
 
     params["exclude_fyi"] = json_exclude_fyi
+
+    json_spam: str | Unset = UNSET
+    if not isinstance(spam, Unset):
+        json_spam = spam.value
+
+    params["spam"] = json_spam
 
     params["include"] = include
 
@@ -175,6 +183,7 @@ def sync_detailed(
     from_verified: ListEmailsFromVerified | Unset = UNSET,
     recipient: str | Unset = UNSET,
     exclude_fyi: ListEmailsExcludeFyi | Unset = UNSET,
+    spam: ListEmailsSpam | Unset = UNSET,
     include: str | Unset = UNSET,
 
 ) -> Response[ErrorResponse | ListEmailsResponse200]:
@@ -237,6 +246,7 @@ def sync_detailed(
         from_verified (ListEmailsFromVerified | Unset):
         recipient (str | Unset):
         exclude_fyi (ListEmailsExcludeFyi | Unset):
+        spam (ListEmailsSpam | Unset):
         include (str | Unset):  Example: body_text,headers.
 
     Raises:
@@ -263,6 +273,7 @@ automated=automated,
 from_verified=from_verified,
 recipient=recipient,
 exclude_fyi=exclude_fyi,
+spam=spam,
 include=include,
 
     )
@@ -290,6 +301,7 @@ def sync(
     from_verified: ListEmailsFromVerified | Unset = UNSET,
     recipient: str | Unset = UNSET,
     exclude_fyi: ListEmailsExcludeFyi | Unset = UNSET,
+    spam: ListEmailsSpam | Unset = UNSET,
     include: str | Unset = UNSET,
 
 ) -> ErrorResponse | ListEmailsResponse200 | None:
@@ -352,6 +364,7 @@ def sync(
         from_verified (ListEmailsFromVerified | Unset):
         recipient (str | Unset):
         exclude_fyi (ListEmailsExcludeFyi | Unset):
+        spam (ListEmailsSpam | Unset):
         include (str | Unset):  Example: body_text,headers.
 
     Raises:
@@ -379,6 +392,7 @@ automated=automated,
 from_verified=from_verified,
 recipient=recipient,
 exclude_fyi=exclude_fyi,
+spam=spam,
 include=include,
 
     ).parsed
@@ -400,6 +414,7 @@ async def asyncio_detailed(
     from_verified: ListEmailsFromVerified | Unset = UNSET,
     recipient: str | Unset = UNSET,
     exclude_fyi: ListEmailsExcludeFyi | Unset = UNSET,
+    spam: ListEmailsSpam | Unset = UNSET,
     include: str | Unset = UNSET,
 
 ) -> Response[ErrorResponse | ListEmailsResponse200]:
@@ -462,6 +477,7 @@ async def asyncio_detailed(
         from_verified (ListEmailsFromVerified | Unset):
         recipient (str | Unset):
         exclude_fyi (ListEmailsExcludeFyi | Unset):
+        spam (ListEmailsSpam | Unset):
         include (str | Unset):  Example: body_text,headers.
 
     Raises:
@@ -488,6 +504,7 @@ automated=automated,
 from_verified=from_verified,
 recipient=recipient,
 exclude_fyi=exclude_fyi,
+spam=spam,
 include=include,
 
     )
@@ -515,6 +532,7 @@ async def asyncio(
     from_verified: ListEmailsFromVerified | Unset = UNSET,
     recipient: str | Unset = UNSET,
     exclude_fyi: ListEmailsExcludeFyi | Unset = UNSET,
+    spam: ListEmailsSpam | Unset = UNSET,
     include: str | Unset = UNSET,
 
 ) -> ErrorResponse | ListEmailsResponse200 | None:
@@ -577,6 +595,7 @@ async def asyncio(
         from_verified (ListEmailsFromVerified | Unset):
         recipient (str | Unset):
         exclude_fyi (ListEmailsExcludeFyi | Unset):
+        spam (ListEmailsSpam | Unset):
         include (str | Unset):  Example: body_text,headers.
 
     Raises:
@@ -604,6 +623,7 @@ automated=automated,
 from_verified=from_verified,
 recipient=recipient,
 exclude_fyi=exclude_fyi,
+spam=spam,
 include=include,
 
     )).parsed

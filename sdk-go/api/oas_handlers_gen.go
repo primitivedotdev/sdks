@@ -19186,6 +19186,10 @@ func (s *Server) handleListEmailsRequest(args [0]string, argsEscaped bool, w htt
 					In:   "query",
 				}: params.ExcludeFyi,
 				{
+					Name: "spam",
+					In:   "query",
+				}: params.Spam,
+				{
 					Name: "include",
 					In:   "query",
 				}: params.Include,

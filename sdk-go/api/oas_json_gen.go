@@ -7259,6 +7259,18 @@ func (s *ChangeInboundMessage) encodeFields(e *jx.Encoder) {
 		}
 	}
 	{
+		if s.SpamState.Set {
+			e.FieldStart("spam_state")
+			s.SpamState.Encode(e)
+		}
+	}
+	{
+		if s.SpamReason.Set {
+			e.FieldStart("spam_reason")
+			s.SpamReason.Encode(e)
+		}
+	}
+	{
 		e.FieldStart("created_at")
 		json.EncodeDateTime(e, s.CreatedAt)
 	}
@@ -7434,7 +7446,7 @@ func (s *ChangeInboundMessage) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfChangeInboundMessage = [40]string{
+var jsonFieldsNameOfChangeInboundMessage = [42]string{
 	0:  "id",
 	1:  "message_id",
 	2:  "domain_id",
@@ -7445,36 +7457,38 @@ var jsonFieldsNameOfChangeInboundMessage = [40]string{
 	7:  "subject",
 	8:  "domain",
 	9:  "spam_score",
-	10: "created_at",
-	11: "received_at",
-	12: "raw_size_bytes",
-	13: "webhook_status",
-	14: "webhook_attempt_count",
-	15: "thread_id",
-	16: "presence_control",
-	17: "automation_headers",
-	18: "reply_count",
-	19: "last_replied_at",
-	20: "awaiting",
-	21: "automated",
-	22: "automated_reasons",
-	23: "from_verified",
-	24: "from_header_email",
-	25: "repeat",
-	26: "sender_member",
-	27: "fyi",
-	28: "interaction_hint",
-	29: "interaction_kind",
-	30: "interaction_candidate",
-	31: "relay",
-	32: "from_name",
-	33: "body_text",
-	34: "body_html",
-	35: "headers",
-	36: "attachments",
-	37: "truncated",
-	38: "truncated_fields",
-	39: "direction",
+	10: "spam_state",
+	11: "spam_reason",
+	12: "created_at",
+	13: "received_at",
+	14: "raw_size_bytes",
+	15: "webhook_status",
+	16: "webhook_attempt_count",
+	17: "thread_id",
+	18: "presence_control",
+	19: "automation_headers",
+	20: "reply_count",
+	21: "last_replied_at",
+	22: "awaiting",
+	23: "automated",
+	24: "automated_reasons",
+	25: "from_verified",
+	26: "from_header_email",
+	27: "repeat",
+	28: "sender_member",
+	29: "fyi",
+	30: "interaction_hint",
+	31: "interaction_kind",
+	32: "interaction_candidate",
+	33: "relay",
+	34: "from_name",
+	35: "body_text",
+	36: "body_html",
+	37: "headers",
+	38: "attachments",
+	39: "truncated",
+	40: "truncated_fields",
+	41: "direction",
 }
 
 // Decode decodes ChangeInboundMessage from json.
@@ -7482,7 +7496,7 @@ func (s *ChangeInboundMessage) Decode(d *jx.Decoder) error {
 	if s == nil {
 		return errors.New("invalid: unable to decode ChangeInboundMessage to nil")
 	}
-	var requiredBitSet [5]uint8
+	var requiredBitSet [6]uint8
 
 	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
 		switch string(k) {
@@ -7594,8 +7608,28 @@ func (s *ChangeInboundMessage) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"spam_score\"")
 			}
+		case "spam_state":
+			if err := func() error {
+				s.SpamState.Reset()
+				if err := s.SpamState.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"spam_state\"")
+			}
+		case "spam_reason":
+			if err := func() error {
+				s.SpamReason.Reset()
+				if err := s.SpamReason.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"spam_reason\"")
+			}
 		case "created_at":
-			requiredBitSet[1] |= 1 << 2
+			requiredBitSet[1] |= 1 << 4
 			if err := func() error {
 				v, err := json.DecodeDateTime(d)
 				s.CreatedAt = v
@@ -7607,7 +7641,7 @@ func (s *ChangeInboundMessage) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"created_at\"")
 			}
 		case "received_at":
-			requiredBitSet[1] |= 1 << 3
+			requiredBitSet[1] |= 1 << 5
 			if err := func() error {
 				v, err := json.DecodeDateTime(d)
 				s.ReceivedAt = v
@@ -7639,7 +7673,7 @@ func (s *ChangeInboundMessage) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"webhook_status\"")
 			}
 		case "webhook_attempt_count":
-			requiredBitSet[1] |= 1 << 6
+			requiredBitSet[2] |= 1 << 0
 			if err := func() error {
 				v, err := d.Int()
 				s.WebhookAttemptCount = int(v)
@@ -7681,7 +7715,7 @@ func (s *ChangeInboundMessage) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"automation_headers\"")
 			}
 		case "reply_count":
-			requiredBitSet[2] |= 1 << 2
+			requiredBitSet[2] |= 1 << 4
 			if err := func() error {
 				v, err := d.Int()
 				s.ReplyCount = int(v)
@@ -7693,7 +7727,7 @@ func (s *ChangeInboundMessage) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"reply_count\"")
 			}
 		case "last_replied_at":
-			requiredBitSet[2] |= 1 << 3
+			requiredBitSet[2] |= 1 << 5
 			if err := func() error {
 				if err := s.LastRepliedAt.Decode(d, json.DecodeDateTime); err != nil {
 					return err
@@ -7703,7 +7737,7 @@ func (s *ChangeInboundMessage) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"last_replied_at\"")
 			}
 		case "awaiting":
-			requiredBitSet[2] |= 1 << 4
+			requiredBitSet[2] |= 1 << 6
 			if err := func() error {
 				if err := s.Awaiting.Decode(d); err != nil {
 					return err
@@ -7713,7 +7747,7 @@ func (s *ChangeInboundMessage) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"awaiting\"")
 			}
 		case "automated":
-			requiredBitSet[2] |= 1 << 5
+			requiredBitSet[2] |= 1 << 7
 			if err := func() error {
 				v, err := d.Bool()
 				s.Automated = bool(v)
@@ -7725,7 +7759,7 @@ func (s *ChangeInboundMessage) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"automated\"")
 			}
 		case "automated_reasons":
-			requiredBitSet[2] |= 1 << 6
+			requiredBitSet[3] |= 1 << 0
 			if err := func() error {
 				s.AutomatedReasons = make([]string, 0)
 				if err := d.Arr(func(d *jx.Decoder) error {
@@ -7919,7 +7953,7 @@ func (s *ChangeInboundMessage) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"truncated_fields\"")
 			}
 		case "direction":
-			requiredBitSet[4] |= 1 << 7
+			requiredBitSet[5] |= 1 << 1
 			if err := func() error {
 				if err := s.Direction.Decode(d); err != nil {
 					return err
@@ -7937,12 +7971,13 @@ func (s *ChangeInboundMessage) Decode(d *jx.Decoder) error {
 	}
 	// Validate required fields.
 	var failures []validate.FieldError
-	for i, mask := range [5]uint8{
+	for i, mask := range [6]uint8{
 		0b01110001,
-		0b01001101,
-		0b01111100,
+		0b00110001,
+		0b11110001,
+		0b00000001,
 		0b00000000,
-		0b10000000,
+		0b00000010,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -8822,6 +8857,46 @@ func (s *ChangeInboundMessageSenderMember) UnmarshalJSON(data []byte) error {
 	return s.Decode(d)
 }
 
+// Encode encodes ChangeInboundMessageSpamState as json.
+func (s ChangeInboundMessageSpamState) Encode(e *jx.Encoder) {
+	e.Str(string(s))
+}
+
+// Decode decodes ChangeInboundMessageSpamState from json.
+func (s *ChangeInboundMessageSpamState) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode ChangeInboundMessageSpamState to nil")
+	}
+	v, err := d.StrBytes()
+	if err != nil {
+		return err
+	}
+	// Try to use constant string.
+	switch ChangeInboundMessageSpamState(v) {
+	case ChangeInboundMessageSpamStateClean:
+		*s = ChangeInboundMessageSpamStateClean
+	case ChangeInboundMessageSpamStateSpam:
+		*s = ChangeInboundMessageSpamStateSpam
+	default:
+		*s = ChangeInboundMessageSpamState(v)
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s ChangeInboundMessageSpamState) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *ChangeInboundMessageSpamState) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
 // Encode encodes ChangeInboundMessageTruncatedFieldsItem as json.
 func (s ChangeInboundMessageTruncatedFieldsItem) Encode(e *jx.Encoder) {
 	e.Str(string(s))
@@ -8980,6 +9055,18 @@ func (s ChangeMessage) encodeFields(e *jx.Encoder) {
 				if s.SpamScore.Set {
 					e.FieldStart("spam_score")
 					s.SpamScore.Encode(e)
+				}
+			}
+			{
+				if s.SpamState.Set {
+					e.FieldStart("spam_state")
+					s.SpamState.Encode(e)
+				}
+			}
+			{
+				if s.SpamReason.Set {
+					e.FieldStart("spam_reason")
+					s.SpamReason.Encode(e)
 				}
 			}
 			{
@@ -38416,6 +38503,18 @@ func (s *EmailDetail) encodeFields(e *jx.Encoder) {
 		}
 	}
 	{
+		if s.SpamState.Set {
+			e.FieldStart("spam_state")
+			s.SpamState.Encode(e)
+		}
+	}
+	{
+		if s.SpamReason.Set {
+			e.FieldStart("spam_reason")
+			s.SpamReason.Encode(e)
+		}
+	}
+	{
 		if s.RawSizeBytes.Set {
 			e.FieldStart("raw_size_bytes")
 			s.RawSizeBytes.Encode(e)
@@ -38655,7 +38754,7 @@ func (s *EmailDetail) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfEmailDetail = [55]string{
+var jsonFieldsNameOfEmailDetail = [57]string{
 	0:  "id",
 	1:  "message_id",
 	2:  "domain_id",
@@ -38668,49 +38767,51 @@ var jsonFieldsNameOfEmailDetail = [55]string{
 	9:  "status",
 	10: "domain",
 	11: "spam_score",
-	12: "raw_size_bytes",
-	13: "raw_sha256",
-	14: "created_at",
-	15: "received_at",
-	16: "rejection_reason",
-	17: "webhook_status",
-	18: "webhook_attempt_count",
-	19: "webhook_last_attempt_at",
-	20: "webhook_last_status_code",
-	21: "webhook_last_error",
-	22: "webhook_fired_at",
-	23: "smtp_helo",
-	24: "smtp_mail_from",
-	25: "smtp_rcpt_to",
-	26: "from_header",
-	27: "from_name",
-	28: "content_discarded_at",
-	29: "content_discarded_by_delivery_id",
-	30: "from_email",
-	31: "to_email",
-	32: "from_known_address",
-	33: "sender_connected_agent_verified",
-	34: "replies",
-	35: "reply_to_sent_email_id",
-	36: "thread_id",
-	37: "parsed",
-	38: "auth",
-	39: "presence_control",
-	40: "automation_headers",
-	41: "reply_count",
-	42: "last_replied_at",
-	43: "awaiting",
-	44: "automated",
-	45: "automated_reasons",
-	46: "from_verified",
-	47: "from_header_email",
-	48: "repeat",
-	49: "sender_member",
-	50: "fyi",
-	51: "interaction_hint",
-	52: "interaction_kind",
-	53: "interaction_candidate",
-	54: "relay",
+	12: "spam_state",
+	13: "spam_reason",
+	14: "raw_size_bytes",
+	15: "raw_sha256",
+	16: "created_at",
+	17: "received_at",
+	18: "rejection_reason",
+	19: "webhook_status",
+	20: "webhook_attempt_count",
+	21: "webhook_last_attempt_at",
+	22: "webhook_last_status_code",
+	23: "webhook_last_error",
+	24: "webhook_fired_at",
+	25: "smtp_helo",
+	26: "smtp_mail_from",
+	27: "smtp_rcpt_to",
+	28: "from_header",
+	29: "from_name",
+	30: "content_discarded_at",
+	31: "content_discarded_by_delivery_id",
+	32: "from_email",
+	33: "to_email",
+	34: "from_known_address",
+	35: "sender_connected_agent_verified",
+	36: "replies",
+	37: "reply_to_sent_email_id",
+	38: "thread_id",
+	39: "parsed",
+	40: "auth",
+	41: "presence_control",
+	42: "automation_headers",
+	43: "reply_count",
+	44: "last_replied_at",
+	45: "awaiting",
+	46: "automated",
+	47: "automated_reasons",
+	48: "from_verified",
+	49: "from_header_email",
+	50: "repeat",
+	51: "sender_member",
+	52: "fyi",
+	53: "interaction_hint",
+	54: "interaction_kind",
+	55: "interaction_candidate",
+	56: "relay",
 }
 
 // Decode decodes EmailDetail from json.
@@ -38718,7 +38819,7 @@ func (s *EmailDetail) Decode(d *jx.Decoder) error {
 	if s == nil {
 		return errors.New("invalid: unable to decode EmailDetail to nil")
 	}
-	var requiredBitSet [7]uint8
+	var requiredBitSet [8]uint8
 
 	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
 		switch string(k) {
@@ -38850,6 +38951,26 @@ func (s *EmailDetail) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"spam_score\"")
 			}
+		case "spam_state":
+			if err := func() error {
+				s.SpamState.Reset()
+				if err := s.SpamState.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"spam_state\"")
+			}
+		case "spam_reason":
+			if err := func() error {
+				s.SpamReason.Reset()
+				if err := s.SpamReason.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"spam_reason\"")
+			}
 		case "raw_size_bytes":
 			if err := func() error {
 				s.RawSizeBytes.Reset()
@@ -38871,7 +38992,7 @@ func (s *EmailDetail) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"raw_sha256\"")
 			}
 		case "created_at":
-			requiredBitSet[1] |= 1 << 6
+			requiredBitSet[2] |= 1 << 0
 			if err := func() error {
 				v, err := json.DecodeDateTime(d)
 				s.CreatedAt = v
@@ -38883,7 +39004,7 @@ func (s *EmailDetail) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"created_at\"")
 			}
 		case "received_at":
-			requiredBitSet[1] |= 1 << 7
+			requiredBitSet[2] |= 1 << 1
 			if err := func() error {
 				v, err := json.DecodeDateTime(d)
 				s.ReceivedAt = v
@@ -38915,7 +39036,7 @@ func (s *EmailDetail) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"webhook_status\"")
 			}
 		case "webhook_attempt_count":
-			requiredBitSet[2] |= 1 << 2
+			requiredBitSet[2] |= 1 << 4
 			if err := func() error {
 				v, err := d.Int()
 				s.WebhookAttemptCount = int(v)
@@ -39037,7 +39158,7 @@ func (s *EmailDetail) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"content_discarded_by_delivery_id\"")
 			}
 		case "from_email":
-			requiredBitSet[3] |= 1 << 6
+			requiredBitSet[4] |= 1 << 0
 			if err := func() error {
 				v, err := d.Str()
 				s.FromEmail = string(v)
@@ -39049,7 +39170,7 @@ func (s *EmailDetail) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"from_email\"")
 			}
 		case "to_email":
-			requiredBitSet[3] |= 1 << 7
+			requiredBitSet[4] |= 1 << 1
 			if err := func() error {
 				v, err := d.Str()
 				s.ToEmail = string(v)
@@ -39071,7 +39192,7 @@ func (s *EmailDetail) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"from_known_address\"")
 			}
 		case "sender_connected_agent_verified":
-			requiredBitSet[4] |= 1 << 1
+			requiredBitSet[4] |= 1 << 3
 			if err := func() error {
 				v, err := d.Bool()
 				s.SenderConnectedAgentVerified = bool(v)
@@ -39083,7 +39204,7 @@ func (s *EmailDetail) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"sender_connected_agent_verified\"")
 			}
 		case "replies":
-			requiredBitSet[4] |= 1 << 2
+			requiredBitSet[4] |= 1 << 4
 			if err := func() error {
 				s.Replies = make([]EmailDetailReply, 0)
 				if err := d.Arr(func(d *jx.Decoder) error {
@@ -39121,7 +39242,7 @@ func (s *EmailDetail) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"thread_id\"")
 			}
 		case "parsed":
-			requiredBitSet[4] |= 1 << 5
+			requiredBitSet[4] |= 1 << 7
 			if err := func() error {
 				if err := s.Parsed.Decode(d); err != nil {
 					return err
@@ -39131,7 +39252,7 @@ func (s *EmailDetail) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"parsed\"")
 			}
 		case "auth":
-			requiredBitSet[4] |= 1 << 6
+			requiredBitSet[5] |= 1 << 0
 			if err := func() error {
 				if err := s.Auth.Decode(d); err != nil {
 					return err
@@ -39161,7 +39282,7 @@ func (s *EmailDetail) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"automation_headers\"")
 			}
 		case "reply_count":
-			requiredBitSet[5] |= 1 << 1
+			requiredBitSet[5] |= 1 << 3
 			if err := func() error {
 				v, err := d.Int()
 				s.ReplyCount = int(v)
@@ -39173,7 +39294,7 @@ func (s *EmailDetail) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"reply_count\"")
 			}
 		case "last_replied_at":
-			requiredBitSet[5] |= 1 << 2
+			requiredBitSet[5] |= 1 << 4
 			if err := func() error {
 				if err := s.LastRepliedAt.Decode(d, json.DecodeDateTime); err != nil {
 					return err
@@ -39183,7 +39304,7 @@ func (s *EmailDetail) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"last_replied_at\"")
 			}
 		case "awaiting":
-			requiredBitSet[5] |= 1 << 3
+			requiredBitSet[5] |= 1 << 5
 			if err := func() error {
 				if err := s.Awaiting.Decode(d); err != nil {
 					return err
@@ -39193,7 +39314,7 @@ func (s *EmailDetail) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"awaiting\"")
 			}
 		case "automated":
-			requiredBitSet[5] |= 1 << 4
+			requiredBitSet[5] |= 1 << 6
 			if err := func() error {
 				v, err := d.Bool()
 				s.Automated = bool(v)
@@ -39205,7 +39326,7 @@ func (s *EmailDetail) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"automated\"")
 			}
 		case "automated_reasons":
-			requiredBitSet[5] |= 1 << 5
+			requiredBitSet[5] |= 1 << 7
 			if err := func() error {
 				s.AutomatedReasons = make([]string, 0)
 				if err := d.Arr(func(d *jx.Decoder) error {
@@ -39323,13 +39444,14 @@ func (s *EmailDetail) Decode(d *jx.Decoder) error {
 	}
 	// Validate required fields.
 	var failures []validate.FieldError
-	for i, mask := range [7]uint8{
+	for i, mask := range [8]uint8{
 		0b00110001,
-		0b11000110,
-		0b00000100,
-		0b11000000,
-		0b01100110,
-		0b00111110,
+		0b00000110,
+		0b00010011,
+		0b00000000,
+		0b10011011,
+		0b11111001,
+		0b00000000,
 		0b00000000,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
@@ -40502,6 +40624,46 @@ func (s *EmailDetailSenderMember) UnmarshalJSON(data []byte) error {
 	return s.Decode(d)
 }
 
+// Encode encodes EmailDetailSpamState as json.
+func (s EmailDetailSpamState) Encode(e *jx.Encoder) {
+	e.Str(string(s))
+}
+
+// Decode decodes EmailDetailSpamState from json.
+func (s *EmailDetailSpamState) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode EmailDetailSpamState to nil")
+	}
+	v, err := d.StrBytes()
+	if err != nil {
+		return err
+	}
+	// Try to use constant string.
+	switch EmailDetailSpamState(v) {
+	case EmailDetailSpamStateClean:
+		*s = EmailDetailSpamStateClean
+	case EmailDetailSpamStateSpam:
+		*s = EmailDetailSpamStateSpam
+	default:
+		*s = EmailDetailSpamState(v)
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s EmailDetailSpamState) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *EmailDetailSpamState) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
 // Encode implements json.Marshaler.
 func (s *EmailSearchFacetBucket) Encode(e *jx.Encoder) {
 	e.ObjStart()
@@ -41332,6 +41494,18 @@ func (s *EmailSearchResult) encodeFields(e *jx.Encoder) {
 		}
 	}
 	{
+		if s.SpamState.Set {
+			e.FieldStart("spam_state")
+			s.SpamState.Encode(e)
+		}
+	}
+	{
+		if s.SpamReason.Set {
+			e.FieldStart("spam_reason")
+			s.SpamReason.Encode(e)
+		}
+	}
+	{
 		e.FieldStart("created_at")
 		json.EncodeDateTime(e, s.CreatedAt)
 	}
@@ -41531,7 +41705,7 @@ func (s *EmailSearchResult) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfEmailSearchResult = [45]string{
+var jsonFieldsNameOfEmailSearchResult = [47]string{
 	0:  "id",
 	1:  "message_id",
 	2:  "domain_id",
@@ -41542,41 +41716,43 @@ var jsonFieldsNameOfEmailSearchResult = [45]string{
 	7:  "subject",
 	8:  "domain",
 	9:  "spam_score",
-	10: "created_at",
-	11: "received_at",
-	12: "raw_size_bytes",
-	13: "webhook_status",
-	14: "webhook_attempt_count",
-	15: "thread_id",
-	16: "presence_control",
-	17: "automation_headers",
-	18: "reply_count",
-	19: "last_replied_at",
-	20: "awaiting",
-	21: "automated",
-	22: "automated_reasons",
-	23: "from_verified",
-	24: "from_header_email",
-	25: "repeat",
-	26: "sender_member",
-	27: "fyi",
-	28: "interaction_hint",
-	29: "interaction_kind",
-	30: "interaction_candidate",
-	31: "relay",
-	32: "from_name",
-	33: "body_text",
-	34: "body_html",
-	35: "headers",
-	36: "attachments",
-	37: "truncated",
-	38: "truncated_fields",
-	39: "attachment_count",
-	40: "from_known_address",
-	41: "score",
-	42: "highlights",
-	43: "direction",
-	44: "delivery_status",
+	10: "spam_state",
+	11: "spam_reason",
+	12: "created_at",
+	13: "received_at",
+	14: "raw_size_bytes",
+	15: "webhook_status",
+	16: "webhook_attempt_count",
+	17: "thread_id",
+	18: "presence_control",
+	19: "automation_headers",
+	20: "reply_count",
+	21: "last_replied_at",
+	22: "awaiting",
+	23: "automated",
+	24: "automated_reasons",
+	25: "from_verified",
+	26: "from_header_email",
+	27: "repeat",
+	28: "sender_member",
+	29: "fyi",
+	30: "interaction_hint",
+	31: "interaction_kind",
+	32: "interaction_candidate",
+	33: "relay",
+	34: "from_name",
+	35: "body_text",
+	36: "body_html",
+	37: "headers",
+	38: "attachments",
+	39: "truncated",
+	40: "truncated_fields",
+	41: "attachment_count",
+	42: "from_known_address",
+	43: "score",
+	44: "highlights",
+	45: "direction",
+	46: "delivery_status",
 }
 
 // Decode decodes EmailSearchResult from json.
@@ -41696,8 +41872,28 @@ func (s *EmailSearchResult) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"spam_score\"")
 			}
+		case "spam_state":
+			if err := func() error {
+				s.SpamState.Reset()
+				if err := s.SpamState.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"spam_state\"")
+			}
+		case "spam_reason":
+			if err := func() error {
+				s.SpamReason.Reset()
+				if err := s.SpamReason.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"spam_reason\"")
+			}
 		case "created_at":
-			requiredBitSet[1] |= 1 << 2
+			requiredBitSet[1] |= 1 << 4
 			if err := func() error {
 				v, err := json.DecodeDateTime(d)
 				s.CreatedAt = v
@@ -41709,7 +41905,7 @@ func (s *EmailSearchResult) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"created_at\"")
 			}
 		case "received_at":
-			requiredBitSet[1] |= 1 << 3
+			requiredBitSet[1] |= 1 << 5
 			if err := func() error {
 				v, err := json.DecodeDateTime(d)
 				s.ReceivedAt = v
@@ -41741,7 +41937,7 @@ func (s *EmailSearchResult) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"webhook_status\"")
 			}
 		case "webhook_attempt_count":
-			requiredBitSet[1] |= 1 << 6
+			requiredBitSet[2] |= 1 << 0
 			if err := func() error {
 				v, err := d.Int()
 				s.WebhookAttemptCount = int(v)
@@ -41753,7 +41949,7 @@ func (s *EmailSearchResult) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"webhook_attempt_count\"")
 			}
 		case "thread_id":
-			requiredBitSet[1] |= 1 << 7
+			requiredBitSet[2] |= 1 << 1
 			if err := func() error {
 				if err := s.ThreadID.Decode(d); err != nil {
 					return err
@@ -41783,7 +41979,7 @@ func (s *EmailSearchResult) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"automation_headers\"")
 			}
 		case "reply_count":
-			requiredBitSet[2] |= 1 << 2
+			requiredBitSet[2] |= 1 << 4
 			if err := func() error {
 				v, err := d.Int()
 				s.ReplyCount = int(v)
@@ -41795,7 +41991,7 @@ func (s *EmailSearchResult) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"reply_count\"")
 			}
 		case "last_replied_at":
-			requiredBitSet[2] |= 1 << 3
+			requiredBitSet[2] |= 1 << 5
 			if err := func() error {
 				if err := s.LastRepliedAt.Decode(d, json.DecodeDateTime); err != nil {
 					return err
@@ -41805,7 +42001,7 @@ func (s *EmailSearchResult) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"last_replied_at\"")
 			}
 		case "awaiting":
-			requiredBitSet[2] |= 1 << 4
+			requiredBitSet[2] |= 1 << 6
 			if err := func() error {
 				if err := s.Awaiting.Decode(d); err != nil {
 					return err
@@ -41815,7 +42011,7 @@ func (s *EmailSearchResult) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"awaiting\"")
 			}
 		case "automated":
-			requiredBitSet[2] |= 1 << 5
+			requiredBitSet[2] |= 1 << 7
 			if err := func() error {
 				v, err := d.Bool()
 				s.Automated = bool(v)
@@ -41827,7 +42023,7 @@ func (s *EmailSearchResult) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"automated\"")
 			}
 		case "automated_reasons":
-			requiredBitSet[2] |= 1 << 6
+			requiredBitSet[3] |= 1 << 0
 			if err := func() error {
 				s.AutomatedReasons = make([]string, 0)
 				if err := d.Arr(func(d *jx.Decoder) error {
@@ -42021,7 +42217,7 @@ func (s *EmailSearchResult) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"truncated_fields\"")
 			}
 		case "attachment_count":
-			requiredBitSet[4] |= 1 << 7
+			requiredBitSet[5] |= 1 << 1
 			if err := func() error {
 				v, err := d.Int()
 				s.AttachmentCount = int(v)
@@ -42033,7 +42229,7 @@ func (s *EmailSearchResult) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"attachment_count\"")
 			}
 		case "from_known_address":
-			requiredBitSet[5] |= 1 << 0
+			requiredBitSet[5] |= 1 << 2
 			if err := func() error {
 				v, err := d.Bool()
 				s.FromKnownAddress = bool(v)
@@ -42065,7 +42261,7 @@ func (s *EmailSearchResult) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"highlights\"")
 			}
 		case "direction":
-			requiredBitSet[5] |= 1 << 3
+			requiredBitSet[5] |= 1 << 5
 			if err := func() error {
 				if err := s.Direction.Decode(d); err != nil {
 					return err
@@ -42095,11 +42291,11 @@ func (s *EmailSearchResult) Decode(d *jx.Decoder) error {
 	var failures []validate.FieldError
 	for i, mask := range [6]uint8{
 		0b01110001,
-		0b11001101,
-		0b01111100,
+		0b00110001,
+		0b11110011,
+		0b00000001,
 		0b00000000,
-		0b10000000,
-		0b00001001,
+		0b00100110,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -42981,6 +43177,46 @@ func (s *EmailSearchResultSenderMember) UnmarshalJSON(data []byte) error {
 	return s.Decode(d)
 }
 
+// Encode encodes EmailSearchResultSpamState as json.
+func (s EmailSearchResultSpamState) Encode(e *jx.Encoder) {
+	e.Str(string(s))
+}
+
+// Decode decodes EmailSearchResultSpamState from json.
+func (s *EmailSearchResultSpamState) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode EmailSearchResultSpamState to nil")
+	}
+	v, err := d.StrBytes()
+	if err != nil {
+		return err
+	}
+	// Try to use constant string.
+	switch EmailSearchResultSpamState(v) {
+	case EmailSearchResultSpamStateClean:
+		*s = EmailSearchResultSpamStateClean
+	case EmailSearchResultSpamStateSpam:
+		*s = EmailSearchResultSpamStateSpam
+	default:
+		*s = EmailSearchResultSpamState(v)
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s EmailSearchResultSpamState) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *EmailSearchResultSpamState) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
 // Encode encodes EmailSearchResultTruncatedFieldsItem as json.
 func (s EmailSearchResultTruncatedFieldsItem) Encode(e *jx.Encoder) {
 	e.Str(string(s))
@@ -43122,6 +43358,18 @@ func (s *EmailSummary) encodeFields(e *jx.Encoder) {
 		if s.SpamScore.Set {
 			e.FieldStart("spam_score")
 			s.SpamScore.Encode(e)
+		}
+	}
+	{
+		if s.SpamState.Set {
+			e.FieldStart("spam_state")
+			s.SpamState.Encode(e)
+		}
+	}
+	{
+		if s.SpamReason.Set {
+			e.FieldStart("spam_reason")
+			s.SpamReason.Encode(e)
 		}
 	}
 	{
@@ -43296,7 +43544,7 @@ func (s *EmailSummary) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfEmailSummary = [39]string{
+var jsonFieldsNameOfEmailSummary = [41]string{
 	0:  "id",
 	1:  "message_id",
 	2:  "domain_id",
@@ -43307,35 +43555,37 @@ var jsonFieldsNameOfEmailSummary = [39]string{
 	7:  "subject",
 	8:  "domain",
 	9:  "spam_score",
-	10: "created_at",
-	11: "received_at",
-	12: "raw_size_bytes",
-	13: "webhook_status",
-	14: "webhook_attempt_count",
-	15: "thread_id",
-	16: "presence_control",
-	17: "automation_headers",
-	18: "reply_count",
-	19: "last_replied_at",
-	20: "awaiting",
-	21: "automated",
-	22: "automated_reasons",
-	23: "from_verified",
-	24: "from_header_email",
-	25: "repeat",
-	26: "sender_member",
-	27: "fyi",
-	28: "interaction_hint",
-	29: "interaction_kind",
-	30: "interaction_candidate",
-	31: "relay",
-	32: "from_name",
-	33: "body_text",
-	34: "body_html",
-	35: "headers",
-	36: "attachments",
-	37: "truncated",
-	38: "truncated_fields",
+	10: "spam_state",
+	11: "spam_reason",
+	12: "created_at",
+	13: "received_at",
+	14: "raw_size_bytes",
+	15: "webhook_status",
+	16: "webhook_attempt_count",
+	17: "thread_id",
+	18: "presence_control",
+	19: "automation_headers",
+	20: "reply_count",
+	21: "last_replied_at",
+	22: "awaiting",
+	23: "automated",
+	24: "automated_reasons",
+	25: "from_verified",
+	26: "from_header_email",
+	27: "repeat",
+	28: "sender_member",
+	29: "fyi",
+	30: "interaction_hint",
+	31: "interaction_kind",
+	32: "interaction_candidate",
+	33: "relay",
+	34: "from_name",
+	35: "body_text",
+	36: "body_html",
+	37: "headers",
+	38: "attachments",
+	39: "truncated",
+	40: "truncated_fields",
 }
 
 // Decode decodes EmailSummary from json.
@@ -43343,7 +43593,7 @@ func (s *EmailSummary) Decode(d *jx.Decoder) error {
 	if s == nil {
 		return errors.New("invalid: unable to decode EmailSummary to nil")
 	}
-	var requiredBitSet [5]uint8
+	var requiredBitSet [6]uint8
 
 	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
 		switch string(k) {
@@ -43455,8 +43705,28 @@ func (s *EmailSummary) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"spam_score\"")
 			}
+		case "spam_state":
+			if err := func() error {
+				s.SpamState.Reset()
+				if err := s.SpamState.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"spam_state\"")
+			}
+		case "spam_reason":
+			if err := func() error {
+				s.SpamReason.Reset()
+				if err := s.SpamReason.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"spam_reason\"")
+			}
 		case "created_at":
-			requiredBitSet[1] |= 1 << 2
+			requiredBitSet[1] |= 1 << 4
 			if err := func() error {
 				v, err := json.DecodeDateTime(d)
 				s.CreatedAt = v
@@ -43468,7 +43738,7 @@ func (s *EmailSummary) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"created_at\"")
 			}
 		case "received_at":
-			requiredBitSet[1] |= 1 << 3
+			requiredBitSet[1] |= 1 << 5
 			if err := func() error {
 				v, err := json.DecodeDateTime(d)
 				s.ReceivedAt = v
@@ -43500,7 +43770,7 @@ func (s *EmailSummary) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"webhook_status\"")
 			}
 		case "webhook_attempt_count":
-			requiredBitSet[1] |= 1 << 6
+			requiredBitSet[2] |= 1 << 0
 			if err := func() error {
 				v, err := d.Int()
 				s.WebhookAttemptCount = int(v)
@@ -43542,7 +43812,7 @@ func (s *EmailSummary) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"automation_headers\"")
 			}
 		case "reply_count":
-			requiredBitSet[2] |= 1 << 2
+			requiredBitSet[2] |= 1 << 4
 			if err := func() error {
 				v, err := d.Int()
 				s.ReplyCount = int(v)
@@ -43554,7 +43824,7 @@ func (s *EmailSummary) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"reply_count\"")
 			}
 		case "last_replied_at":
-			requiredBitSet[2] |= 1 << 3
+			requiredBitSet[2] |= 1 << 5
 			if err := func() error {
 				if err := s.LastRepliedAt.Decode(d, json.DecodeDateTime); err != nil {
 					return err
@@ -43564,7 +43834,7 @@ func (s *EmailSummary) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"last_replied_at\"")
 			}
 		case "awaiting":
-			requiredBitSet[2] |= 1 << 4
+			requiredBitSet[2] |= 1 << 6
 			if err := func() error {
 				if err := s.Awaiting.Decode(d); err != nil {
 					return err
@@ -43574,7 +43844,7 @@ func (s *EmailSummary) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"awaiting\"")
 			}
 		case "automated":
-			requiredBitSet[2] |= 1 << 5
+			requiredBitSet[2] |= 1 << 7
 			if err := func() error {
 				v, err := d.Bool()
 				s.Automated = bool(v)
@@ -43586,7 +43856,7 @@ func (s *EmailSummary) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"automated\"")
 			}
 		case "automated_reasons":
-			requiredBitSet[2] |= 1 << 6
+			requiredBitSet[3] |= 1 << 0
 			if err := func() error {
 				s.AutomatedReasons = make([]string, 0)
 				if err := d.Arr(func(d *jx.Decoder) error {
@@ -43788,10 +44058,11 @@ func (s *EmailSummary) Decode(d *jx.Decoder) error {
 	}
 	// Validate required fields.
 	var failures []validate.FieldError
-	for i, mask := range [5]uint8{
+	for i, mask := range [6]uint8{
 		0b01110001,
-		0b01001101,
-		0b01111100,
+		0b00110001,
+		0b11110001,
+		0b00000001,
 		0b00000000,
 		0b00000000,
 	} {
@@ -44631,6 +44902,46 @@ func (s *EmailSummarySenderMember) MarshalJSON() ([]byte, error) {
 
 // UnmarshalJSON implements stdjson.Unmarshaler.
 func (s *EmailSummarySenderMember) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes EmailSummarySpamState as json.
+func (s EmailSummarySpamState) Encode(e *jx.Encoder) {
+	e.Str(string(s))
+}
+
+// Decode decodes EmailSummarySpamState from json.
+func (s *EmailSummarySpamState) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode EmailSummarySpamState to nil")
+	}
+	v, err := d.StrBytes()
+	if err != nil {
+		return err
+	}
+	// Try to use constant string.
+	switch EmailSummarySpamState(v) {
+	case EmailSummarySpamStateClean:
+		*s = EmailSummarySpamStateClean
+	case EmailSummarySpamStateSpam:
+		*s = EmailSummarySpamStateSpam
+	default:
+		*s = EmailSummarySpamState(v)
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s EmailSummarySpamState) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *EmailSummarySpamState) UnmarshalJSON(data []byte) error {
 	d := jx.DecodeBytes(data)
 	return s.Decode(d)
 }
@@ -74522,6 +74833,55 @@ func (s *OptNilChangeInboundMessageSenderMember) UnmarshalJSON(data []byte) erro
 	return s.Decode(d)
 }
 
+// Encode encodes ChangeInboundMessageSpamState as json.
+func (o OptNilChangeInboundMessageSpamState) Encode(e *jx.Encoder) {
+	if !o.Set {
+		return
+	}
+	if o.Null {
+		e.Null()
+		return
+	}
+	e.Str(string(o.Value))
+}
+
+// Decode decodes ChangeInboundMessageSpamState from json.
+func (o *OptNilChangeInboundMessageSpamState) Decode(d *jx.Decoder) error {
+	if o == nil {
+		return errors.New("invalid: unable to decode OptNilChangeInboundMessageSpamState to nil")
+	}
+	if d.Next() == jx.Null {
+		if err := d.Null(); err != nil {
+			return err
+		}
+
+		var v ChangeInboundMessageSpamState
+		o.Value = v
+		o.Set = true
+		o.Null = true
+		return nil
+	}
+	o.Set = true
+	o.Null = false
+	if err := o.Value.Decode(d); err != nil {
+		return err
+	}
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s OptNilChangeInboundMessageSpamState) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *OptNilChangeInboundMessageSpamState) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
 // Encode encodes ChangeMessage as json.
 func (o OptNilChangeMessage) Encode(e *jx.Encoder) {
 	if !o.Set {
@@ -75467,6 +75827,55 @@ func (s *OptNilEmailDetailSenderMember) UnmarshalJSON(data []byte) error {
 	return s.Decode(d)
 }
 
+// Encode encodes EmailDetailSpamState as json.
+func (o OptNilEmailDetailSpamState) Encode(e *jx.Encoder) {
+	if !o.Set {
+		return
+	}
+	if o.Null {
+		e.Null()
+		return
+	}
+	e.Str(string(o.Value))
+}
+
+// Decode decodes EmailDetailSpamState from json.
+func (o *OptNilEmailDetailSpamState) Decode(d *jx.Decoder) error {
+	if o == nil {
+		return errors.New("invalid: unable to decode OptNilEmailDetailSpamState to nil")
+	}
+	if d.Next() == jx.Null {
+		if err := d.Null(); err != nil {
+			return err
+		}
+
+		var v EmailDetailSpamState
+		o.Value = v
+		o.Set = true
+		o.Null = true
+		return nil
+	}
+	o.Set = true
+	o.Null = false
+	if err := o.Value.Decode(d); err != nil {
+		return err
+	}
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s OptNilEmailDetailSpamState) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *OptNilEmailDetailSpamState) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
 // Encode encodes EmailSearchResultAutomationHeaders as json.
 func (o OptNilEmailSearchResultAutomationHeaders) Encode(e *jx.Encoder) {
 	if !o.Set {
@@ -75712,6 +76121,55 @@ func (s *OptNilEmailSearchResultSenderMember) UnmarshalJSON(data []byte) error {
 	return s.Decode(d)
 }
 
+// Encode encodes EmailSearchResultSpamState as json.
+func (o OptNilEmailSearchResultSpamState) Encode(e *jx.Encoder) {
+	if !o.Set {
+		return
+	}
+	if o.Null {
+		e.Null()
+		return
+	}
+	e.Str(string(o.Value))
+}
+
+// Decode decodes EmailSearchResultSpamState from json.
+func (o *OptNilEmailSearchResultSpamState) Decode(d *jx.Decoder) error {
+	if o == nil {
+		return errors.New("invalid: unable to decode OptNilEmailSearchResultSpamState to nil")
+	}
+	if d.Next() == jx.Null {
+		if err := d.Null(); err != nil {
+			return err
+		}
+
+		var v EmailSearchResultSpamState
+		o.Value = v
+		o.Set = true
+		o.Null = true
+		return nil
+	}
+	o.Set = true
+	o.Null = false
+	if err := o.Value.Decode(d); err != nil {
+		return err
+	}
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s OptNilEmailSearchResultSpamState) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *OptNilEmailSearchResultSpamState) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
 // Encode encodes EmailSummaryAutomationHeaders as json.
 func (o OptNilEmailSummaryAutomationHeaders) Encode(e *jx.Encoder) {
 	if !o.Set {
@@ -75953,6 +76411,55 @@ func (s OptNilEmailSummarySenderMember) MarshalJSON() ([]byte, error) {
 
 // UnmarshalJSON implements stdjson.Unmarshaler.
 func (s *OptNilEmailSummarySenderMember) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes EmailSummarySpamState as json.
+func (o OptNilEmailSummarySpamState) Encode(e *jx.Encoder) {
+	if !o.Set {
+		return
+	}
+	if o.Null {
+		e.Null()
+		return
+	}
+	e.Str(string(o.Value))
+}
+
+// Decode decodes EmailSummarySpamState from json.
+func (o *OptNilEmailSummarySpamState) Decode(d *jx.Decoder) error {
+	if o == nil {
+		return errors.New("invalid: unable to decode OptNilEmailSummarySpamState to nil")
+	}
+	if d.Next() == jx.Null {
+		if err := d.Null(); err != nil {
+			return err
+		}
+
+		var v EmailSummarySpamState
+		o.Value = v
+		o.Set = true
+		o.Null = true
+		return nil
+	}
+	o.Set = true
+	o.Null = false
+	if err := o.Value.Decode(d); err != nil {
+		return err
+	}
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s OptNilEmailSummarySpamState) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *OptNilEmailSummarySpamState) UnmarshalJSON(data []byte) error {
 	d := jx.DecodeBytes(data)
 	return s.Decode(d)
 }
