@@ -44,8 +44,11 @@ class CreateAgentClaimInput:
                 reclaimed by another worker.
             reclaim_statuses (list[CreateAgentClaimInputReclaimStatusesItem] | Unset): With if_absent=true, allow atomically
                 reclaiming existing claims in failed or needs_review status.
-            retain_seconds (int | Unset): Retention window in seconds (60 to 31536000; defaults to 30 days on completion).
-                Finished claims past retain_until expire and keys become cleanly reusable.
+            retain_seconds (int | Unset): Retention window in seconds (60 to 31536000). Counts from the request that sets
+                it: passing retain_seconds on POST sets retain_until from creation (and PATCH preserves that deadline if
+                omitted); passing retain_seconds on PATCH resets retain_until from that update/completion. If omitted on both
+                POST and PATCH, completing a claim (succeeded, failed, skipped) defaults retain_until to 30 days from
+                completion. Finished claims past retain_until expire and keys become cleanly reusable.
      """
 
     idempotency_key: str

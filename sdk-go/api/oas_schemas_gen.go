@@ -15106,8 +15106,12 @@ type CreateAgentClaimInput struct {
 	ClaimTTLSeconds OptInt `json:"claim_ttl_seconds"`
 	// With if_absent=true, allow atomically reclaiming existing claims in failed or needs_review status.
 	ReclaimStatuses []CreateAgentClaimInputReclaimStatusesItem `json:"reclaim_statuses"`
-	// Retention window in seconds (60 to 31536000; defaults to 30 days on completion). Finished claims
-	// past retain_until expire and keys become cleanly reusable.
+	// Retention window in seconds (60 to 31536000). Counts from the request that sets it: passing
+	// retain_seconds on POST sets retain_until from creation (and PATCH preserves that deadline if
+	// omitted); passing retain_seconds on PATCH resets retain_until from that update/completion. If
+	// omitted on both POST and PATCH, completing a claim (succeeded, failed, skipped) defaults
+	// retain_until to 30 days from completion. Finished claims past retain_until expire and keys become
+	// cleanly reusable.
 	RetainSeconds OptInt `json:"retain_seconds"`
 }
 
@@ -150019,7 +150023,10 @@ type UpdateAgentClaimInput struct {
 	ActivityID      OptNilUUID                   `json:"activity_id"`
 	SentEmailID     OptNilUUID                   `json:"sent_email_id"`
 	ClaimTTLSeconds OptNilInt                    `json:"claim_ttl_seconds"`
-	RetainSeconds   OptInt                       `json:"retain_seconds"`
+	// Optional new retention window in seconds (60 to 31536000), counted from this PATCH request. If
+	// omitted, any future retain_until set at creation is preserved, or defaults to 30 days from
+	// completion when transitioning to succeeded, failed, or skipped.
+	RetainSeconds OptInt `json:"retain_seconds"`
 	// Optimistic compare-and-set revision; mismatch returns 409 carrying error.details.claim.
 	IfRevision OptInt `json:"if_revision"`
 }
