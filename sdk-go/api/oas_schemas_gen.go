@@ -13667,6 +13667,10 @@ type CreateEmailActivityBadRequest ErrorResponse
 
 func (*CreateEmailActivityBadRequest) createEmailActivityRes() {}
 
+type CreateEmailActivityConflict ErrorResponse
+
+func (*CreateEmailActivityConflict) createEmailActivityRes() {}
+
 // Merged schema.
 type CreateEmailActivityCreated struct {
 	Success bool                       `json:"success"`
@@ -13712,9 +13716,15 @@ type CreateEmailActivityInput struct {
 	Data        OptCreateEmailActivityInputData `json:"data"`
 	RunID       OptNilString                    `json:"run_id"`
 	// Optional `http://` or `https://` URL linking to an execution trace for this activity.
-	TraceURL       OptNilString                `json:"trace_url"`
-	IdempotencyKey OptString                   `json:"idempotency_key"`
-	Visibility     OptThreadActivityVisibility `json:"visibility"`
+	TraceURL       OptNilString `json:"trace_url"`
+	IdempotencyKey OptString    `json:"idempotency_key"`
+	// When true with idempotency_key, atomically claim work only if no active or completed activity
+	// exists for this actor and key (takes over expired started claims; otherwise returns 409 with error.
+	// details.activity).
+	IfAbsent OptBool `json:"if_absent"`
+	// Optional lease duration in seconds (1 to 86400) for status started claims.
+	ClaimTTLSeconds OptInt                      `json:"claim_ttl_seconds"`
+	Visibility      OptThreadActivityVisibility `json:"visibility"`
 }
 
 // GetKind returns the value of Kind.
@@ -13770,6 +13780,16 @@ func (s *CreateEmailActivityInput) GetTraceURL() OptNilString {
 // GetIdempotencyKey returns the value of IdempotencyKey.
 func (s *CreateEmailActivityInput) GetIdempotencyKey() OptString {
 	return s.IdempotencyKey
+}
+
+// GetIfAbsent returns the value of IfAbsent.
+func (s *CreateEmailActivityInput) GetIfAbsent() OptBool {
+	return s.IfAbsent
+}
+
+// GetClaimTTLSeconds returns the value of ClaimTTLSeconds.
+func (s *CreateEmailActivityInput) GetClaimTTLSeconds() OptInt {
+	return s.ClaimTTLSeconds
 }
 
 // GetVisibility returns the value of Visibility.
@@ -13830,6 +13850,16 @@ func (s *CreateEmailActivityInput) SetTraceURL(val OptNilString) {
 // SetIdempotencyKey sets the value of IdempotencyKey.
 func (s *CreateEmailActivityInput) SetIdempotencyKey(val OptString) {
 	s.IdempotencyKey = val
+}
+
+// SetIfAbsent sets the value of IfAbsent.
+func (s *CreateEmailActivityInput) SetIfAbsent(val OptBool) {
+	s.IfAbsent = val
+}
+
+// SetClaimTTLSeconds sets the value of ClaimTTLSeconds.
+func (s *CreateEmailActivityInput) SetClaimTTLSeconds(val OptInt) {
+	s.ClaimTTLSeconds = val
 }
 
 // SetVisibility sets the value of Visibility.
@@ -17149,6 +17179,10 @@ type CreateThreadActivityBadRequest ErrorResponse
 
 func (*CreateThreadActivityBadRequest) createThreadActivityRes() {}
 
+type CreateThreadActivityConflict ErrorResponse
+
+func (*CreateThreadActivityConflict) createThreadActivityRes() {}
+
 // Merged schema.
 type CreateThreadActivityCreated struct {
 	Success bool                       `json:"success"`
@@ -17195,9 +17229,15 @@ type CreateThreadActivityInput struct {
 	Data        OptCreateThreadActivityInputData `json:"data"`
 	RunID       OptNilString                     `json:"run_id"`
 	// Optional `http://` or `https://` URL linking to an execution trace for this activity.
-	TraceURL       OptNilString                `json:"trace_url"`
-	IdempotencyKey OptString                   `json:"idempotency_key"`
-	Visibility     OptThreadActivityVisibility `json:"visibility"`
+	TraceURL       OptNilString `json:"trace_url"`
+	IdempotencyKey OptString    `json:"idempotency_key"`
+	// When true with idempotency_key, atomically claim work only if no active or completed activity
+	// exists for this actor and key (takes over expired started claims; otherwise returns 409 with error.
+	// details.activity).
+	IfAbsent OptBool `json:"if_absent"`
+	// Optional lease duration in seconds (1 to 86400) for status started claims.
+	ClaimTTLSeconds OptInt                      `json:"claim_ttl_seconds"`
+	Visibility      OptThreadActivityVisibility `json:"visibility"`
 }
 
 // GetKind returns the value of Kind.
@@ -17258,6 +17298,16 @@ func (s *CreateThreadActivityInput) GetTraceURL() OptNilString {
 // GetIdempotencyKey returns the value of IdempotencyKey.
 func (s *CreateThreadActivityInput) GetIdempotencyKey() OptString {
 	return s.IdempotencyKey
+}
+
+// GetIfAbsent returns the value of IfAbsent.
+func (s *CreateThreadActivityInput) GetIfAbsent() OptBool {
+	return s.IfAbsent
+}
+
+// GetClaimTTLSeconds returns the value of ClaimTTLSeconds.
+func (s *CreateThreadActivityInput) GetClaimTTLSeconds() OptInt {
+	return s.ClaimTTLSeconds
 }
 
 // GetVisibility returns the value of Visibility.
@@ -17323,6 +17373,16 @@ func (s *CreateThreadActivityInput) SetTraceURL(val OptNilString) {
 // SetIdempotencyKey sets the value of IdempotencyKey.
 func (s *CreateThreadActivityInput) SetIdempotencyKey(val OptString) {
 	s.IdempotencyKey = val
+}
+
+// SetIfAbsent sets the value of IfAbsent.
+func (s *CreateThreadActivityInput) SetIfAbsent(val OptBool) {
+	s.IfAbsent = val
+}
+
+// SetClaimTTLSeconds sets the value of ClaimTTLSeconds.
+func (s *CreateThreadActivityInput) SetClaimTTLSeconds(val OptInt) {
+	s.ClaimTTLSeconds = val
 }
 
 // SetVisibility sets the value of Visibility.
@@ -143664,10 +143724,12 @@ type ThreadActivity struct {
 	StatusHistory  []ActivityStatusHistoryEntry `json:"status_history"`
 	StartedAt      time.Time                    `json:"started_at"`
 	CompletedAt    NilDateTime                  `json:"completed_at"`
-	UpdatedBy      NilThreadActivityUpdatedBy   `json:"updated_by"`
-	CreatedAt      time.Time                    `json:"created_at"`
-	UpdatedAt      time.Time                    `json:"updated_at"`
-	OccurredAt     time.Time                    `json:"occurred_at"`
+	// Optional expiry timestamp for an active started claim lease.
+	ClaimExpiresAt OptNilDateTime             `json:"claim_expires_at"`
+	UpdatedBy      NilThreadActivityUpdatedBy `json:"updated_by"`
+	CreatedAt      time.Time                  `json:"created_at"`
+	UpdatedAt      time.Time                  `json:"updated_at"`
+	OccurredAt     time.Time                  `json:"occurred_at"`
 }
 
 // GetID returns the value of ID.
@@ -143773,6 +143835,11 @@ func (s *ThreadActivity) GetStartedAt() time.Time {
 // GetCompletedAt returns the value of CompletedAt.
 func (s *ThreadActivity) GetCompletedAt() NilDateTime {
 	return s.CompletedAt
+}
+
+// GetClaimExpiresAt returns the value of ClaimExpiresAt.
+func (s *ThreadActivity) GetClaimExpiresAt() OptNilDateTime {
+	return s.ClaimExpiresAt
 }
 
 // GetUpdatedBy returns the value of UpdatedBy.
@@ -143898,6 +143965,11 @@ func (s *ThreadActivity) SetStartedAt(val time.Time) {
 // SetCompletedAt sets the value of CompletedAt.
 func (s *ThreadActivity) SetCompletedAt(val NilDateTime) {
 	s.CompletedAt = val
+}
+
+// SetClaimExpiresAt sets the value of ClaimExpiresAt.
+func (s *ThreadActivity) SetClaimExpiresAt(val OptNilDateTime) {
+	s.ClaimExpiresAt = val
 }
 
 // SetUpdatedBy sets the value of UpdatedBy.
@@ -149920,6 +149992,10 @@ type UpdateThreadActivityBadRequest ErrorResponse
 
 func (*UpdateThreadActivityBadRequest) updateThreadActivityRes() {}
 
+type UpdateThreadActivityConflict ErrorResponse
+
+func (*UpdateThreadActivityConflict) updateThreadActivityRes() {}
+
 type UpdateThreadActivityForbidden ErrorResponse
 
 func (*UpdateThreadActivityForbidden) updateThreadActivityRes() {}
@@ -149935,6 +150011,11 @@ type UpdateThreadActivityInput struct {
 	// Optional `http://` or `https://` URL linking to an execution trace for this activity.
 	TraceURL   OptNilString                `json:"trace_url"`
 	Visibility OptThreadActivityVisibility `json:"visibility"`
+	// Optional lease duration in seconds (1 to 86400) when status is started (null clears).
+	ClaimTTLSeconds OptNilInt `json:"claim_ttl_seconds"`
+	// Expected current revision for compare-and-set updates (returns 409 with error.details.activity on
+	// mismatch).
+	IfRevision OptInt `json:"if_revision"`
 }
 
 // GetStatus returns the value of Status.
@@ -149977,6 +150058,16 @@ func (s *UpdateThreadActivityInput) GetVisibility() OptThreadActivityVisibility 
 	return s.Visibility
 }
 
+// GetClaimTTLSeconds returns the value of ClaimTTLSeconds.
+func (s *UpdateThreadActivityInput) GetClaimTTLSeconds() OptNilInt {
+	return s.ClaimTTLSeconds
+}
+
+// GetIfRevision returns the value of IfRevision.
+func (s *UpdateThreadActivityInput) GetIfRevision() OptInt {
+	return s.IfRevision
+}
+
 // SetStatus sets the value of Status.
 func (s *UpdateThreadActivityInput) SetStatus(val OptThreadActivityStatus) {
 	s.Status = val
@@ -150015,6 +150106,16 @@ func (s *UpdateThreadActivityInput) SetTraceURL(val OptNilString) {
 // SetVisibility sets the value of Visibility.
 func (s *UpdateThreadActivityInput) SetVisibility(val OptThreadActivityVisibility) {
 	s.Visibility = val
+}
+
+// SetClaimTTLSeconds sets the value of ClaimTTLSeconds.
+func (s *UpdateThreadActivityInput) SetClaimTTLSeconds(val OptNilInt) {
+	s.ClaimTTLSeconds = val
+}
+
+// SetIfRevision sets the value of IfRevision.
+func (s *UpdateThreadActivityInput) SetIfRevision(val OptInt) {
+	s.IfRevision = val
 }
 
 type UpdateThreadActivityInputData map[string]jx.Raw

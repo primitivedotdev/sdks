@@ -61,6 +61,8 @@ class ThreadActivity:
             created_at (datetime.datetime):
             updated_at (datetime.datetime):
             occurred_at (datetime.datetime):
+            claim_expires_at (datetime.datetime | None | Unset): Optional expiry timestamp for an active started claim
+                lease.
      """
 
     id: UUID
@@ -88,6 +90,7 @@ class ThreadActivity:
     created_at: datetime.datetime
     updated_at: datetime.datetime
     occurred_at: datetime.datetime
+    claim_expires_at: datetime.datetime | None | Unset = UNSET
 
 
 
@@ -178,6 +181,14 @@ class ThreadActivity:
 
         occurred_at = self.occurred_at.isoformat()
 
+        claim_expires_at: None | str | Unset
+        if isinstance(self.claim_expires_at, Unset):
+            claim_expires_at = UNSET
+        elif isinstance(self.claim_expires_at, datetime.datetime):
+            claim_expires_at = self.claim_expires_at.isoformat()
+        else:
+            claim_expires_at = self.claim_expires_at
+
 
         field_dict: dict[str, Any] = {}
 
@@ -208,6 +219,8 @@ class ThreadActivity:
             "updated_at": updated_at,
             "occurred_at": occurred_at,
         })
+        if claim_expires_at is not UNSET:
+            field_dict["claim_expires_at"] = claim_expires_at
 
         return field_dict
 
@@ -419,6 +432,26 @@ class ThreadActivity:
 
 
 
+        def _parse_claim_expires_at(data: object) -> datetime.datetime | None | Unset:
+            if data is None:
+                return data
+            if isinstance(data, Unset):
+                return data
+            try:
+                if not isinstance(data, str):
+                    raise TypeError()
+                claim_expires_at_type_0 = datetime.datetime.fromisoformat(data)
+
+
+
+                return claim_expires_at_type_0
+            except (TypeError, ValueError, AttributeError, KeyError):
+                pass
+            return cast(datetime.datetime | None | Unset, data)
+
+        claim_expires_at = _parse_claim_expires_at(d.pop("claim_expires_at", UNSET))
+
+
         thread_activity = cls(
             id=id,
             source=source,
@@ -445,6 +478,7 @@ class ThreadActivity:
             created_at=created_at,
             updated_at=updated_at,
             occurred_at=occurred_at,
+            claim_expires_at=claim_expires_at,
         )
 
         return thread_activity

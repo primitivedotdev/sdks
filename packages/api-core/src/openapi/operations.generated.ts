@@ -1215,6 +1215,16 @@ export const operationManifest: PrimitiveOperationManifest[] = [
           "maxLength": 255,
           "pattern": "^[!-~]{1,255}$"
         },
+        "if_absent": {
+          "type": "boolean",
+          "description": "When true with idempotency_key, atomically claim work only if no active or completed activity exists for this actor and key (takes over expired started claims; otherwise returns 409 with error.details.activity)."
+        },
+        "claim_ttl_seconds": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 86400,
+          "description": "Optional lease duration in seconds (1 to 86400) for status started claims."
+        },
         "visibility": {
           "type": "string",
           "enum": [
@@ -1528,6 +1538,14 @@ export const operationManifest: PrimitiveOperationManifest[] = [
                 "null"
               ],
               "format": "date-time"
+            },
+            "claim_expires_at": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "date-time",
+              "description": "Optional expiry timestamp for an active started claim lease."
             },
             "updated_by": {
               "oneOf": [
@@ -1739,6 +1757,16 @@ export const operationManifest: PrimitiveOperationManifest[] = [
           "maxLength": 255,
           "pattern": "^[!-~]{1,255}$"
         },
+        "if_absent": {
+          "type": "boolean",
+          "description": "When true with idempotency_key, atomically claim work only if no active or completed activity exists for this actor and key (takes over expired started claims; otherwise returns 409 with error.details.activity)."
+        },
+        "claim_ttl_seconds": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 86400,
+          "description": "Optional lease duration in seconds (1 to 86400) for status started claims."
+        },
         "visibility": {
           "type": "string",
           "enum": [
@@ -2052,6 +2080,14 @@ export const operationManifest: PrimitiveOperationManifest[] = [
                 "null"
               ],
               "format": "date-time"
+            },
+            "claim_expires_at": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "date-time",
+              "description": "Optional expiry timestamp for an active started claim lease."
             },
             "updated_by": {
               "oneOf": [
@@ -2716,6 +2752,14 @@ export const operationManifest: PrimitiveOperationManifest[] = [
                       "null"
                     ],
                     "format": "date-time"
+                  },
+                  "claim_expires_at": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "date-time",
+                    "description": "Optional expiry timestamp for an active started claim lease."
                   },
                   "updated_by": {
                     "oneOf": [
@@ -3879,6 +3923,14 @@ export const operationManifest: PrimitiveOperationManifest[] = [
                     ],
                     "format": "date-time"
                   },
+                  "claim_expires_at": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "date-time",
+                    "description": "Optional expiry timestamp for an active started claim lease."
+                  },
                   "updated_by": {
                     "oneOf": [
                       {
@@ -4075,6 +4127,20 @@ export const operationManifest: PrimitiveOperationManifest[] = [
             "actor_only"
           ],
           "description": "Visibility of a thread activity (`thread` is shared with scoped readers; `actor_only` is private to the creating actor unless an auditor passes `include_private=true`)."
+        },
+        "claim_ttl_seconds": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 1,
+          "maximum": 86400,
+          "description": "Optional lease duration in seconds (1 to 86400) when status is started (null clears)."
+        },
+        "if_revision": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "Expected current revision for compare-and-set updates (returns 409 with error.details.activity on mismatch)."
         }
       }
     },
@@ -4380,6 +4446,14 @@ export const operationManifest: PrimitiveOperationManifest[] = [
                 "null"
               ],
               "format": "date-time"
+            },
+            "claim_expires_at": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "date-time",
+              "description": "Optional expiry timestamp for an active started claim lease."
             },
             "updated_by": {
               "oneOf": [
@@ -35620,6 +35694,14 @@ export const operationManifest: PrimitiveOperationManifest[] = [
                       "null"
                     ],
                     "format": "date-time"
+                  },
+                  "claim_expires_at": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "date-time",
+                    "description": "Optional expiry timestamp for an active started claim lease."
                   },
                   "updated_by": {
                     "oneOf": [

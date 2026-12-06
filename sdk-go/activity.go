@@ -311,6 +311,8 @@ func (r *ActivityResource) LogThread(
 		return nil, apiErrorFromErrorResponse(http.StatusForbidden, primitiveapi.ErrorResponse(*v))
 	case *primitiveapi.CreateThreadActivityNotFound:
 		return nil, apiErrorFromErrorResponse(http.StatusNotFound, primitiveapi.ErrorResponse(*v))
+	case *primitiveapi.CreateThreadActivityConflict:
+		return nil, apiErrorFromErrorResponse(http.StatusConflict, primitiveapi.ErrorResponse(*v))
 	case *primitiveapi.ErrorResponseHeaders:
 		return nil, headerError(http.StatusTooManyRequests, *v)
 	case *primitiveapi.CreateThreadActivityInternalServerError:
@@ -357,6 +359,8 @@ func (r *ActivityResource) LogEmail(
 		return nil, apiErrorFromErrorResponse(http.StatusForbidden, primitiveapi.ErrorResponse(*v))
 	case *primitiveapi.CreateEmailActivityNotFound:
 		return nil, apiErrorFromErrorResponse(http.StatusNotFound, primitiveapi.ErrorResponse(*v))
+	case *primitiveapi.CreateEmailActivityConflict:
+		return nil, apiErrorFromErrorResponse(http.StatusConflict, primitiveapi.ErrorResponse(*v))
 	case *primitiveapi.ErrorResponseHeaders:
 		return nil, headerError(http.StatusTooManyRequests, *v)
 	case *primitiveapi.CreateEmailActivityInternalServerError:
@@ -400,6 +404,8 @@ func (r *ActivityResource) Update(
 		return nil, apiErrorFromErrorResponse(http.StatusForbidden, primitiveapi.ErrorResponse(*v))
 	case *primitiveapi.UpdateThreadActivityNotFound:
 		return nil, apiErrorFromErrorResponse(http.StatusNotFound, primitiveapi.ErrorResponse(*v))
+	case *primitiveapi.UpdateThreadActivityConflict:
+		return nil, apiErrorFromErrorResponse(http.StatusConflict, primitiveapi.ErrorResponse(*v))
 	case *primitiveapi.ErrorResponseHeaders:
 		return nil, headerError(http.StatusTooManyRequests, *v)
 	case *primitiveapi.UpdateThreadActivityInternalServerError:

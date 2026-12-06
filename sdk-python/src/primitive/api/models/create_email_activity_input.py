@@ -42,6 +42,10 @@ class CreateEmailActivityInput:
             trace_url (None | str | Unset): Optional `http://` or `https://` URL linking to an execution trace for this
                 activity.
             idempotency_key (str | Unset):
+            if_absent (bool | Unset): When true with idempotency_key, atomically claim work only if no active or completed
+                activity exists for this actor and key (takes over expired started claims; otherwise returns 409 with
+                error.details.activity).
+            claim_ttl_seconds (int | Unset): Optional lease duration in seconds (1 to 86400) for status started claims.
             visibility (ThreadActivityVisibility | Unset): Visibility of a thread activity (`thread` is shared with scoped
                 readers; `actor_only` is private to the creating actor unless an auditor passes `include_private=true`).
      """
@@ -57,6 +61,8 @@ class CreateEmailActivityInput:
     run_id: None | str | Unset = UNSET
     trace_url: None | str | Unset = UNSET
     idempotency_key: str | Unset = UNSET
+    if_absent: bool | Unset = UNSET
+    claim_ttl_seconds: int | Unset = UNSET
     visibility: ThreadActivityVisibility | Unset = UNSET
 
 
@@ -116,6 +122,10 @@ class CreateEmailActivityInput:
 
         idempotency_key = self.idempotency_key
 
+        if_absent = self.if_absent
+
+        claim_ttl_seconds = self.claim_ttl_seconds
+
         visibility: str | Unset = UNSET
         if not isinstance(self.visibility, Unset):
             visibility = self.visibility.value
@@ -147,6 +157,10 @@ class CreateEmailActivityInput:
             field_dict["trace_url"] = trace_url
         if idempotency_key is not UNSET:
             field_dict["idempotency_key"] = idempotency_key
+        if if_absent is not UNSET:
+            field_dict["if_absent"] = if_absent
+        if claim_ttl_seconds is not UNSET:
+            field_dict["claim_ttl_seconds"] = claim_ttl_seconds
         if visibility is not UNSET:
             field_dict["visibility"] = visibility
 
@@ -255,6 +269,10 @@ class CreateEmailActivityInput:
 
         idempotency_key = d.pop("idempotency_key", UNSET)
 
+        if_absent = d.pop("if_absent", UNSET)
+
+        claim_ttl_seconds = d.pop("claim_ttl_seconds", UNSET)
+
         _visibility = d.pop("visibility", UNSET)
         visibility: ThreadActivityVisibility | Unset
         if isinstance(_visibility,  Unset):
@@ -277,6 +295,8 @@ class CreateEmailActivityInput:
             run_id=run_id,
             trace_url=trace_url,
             idempotency_key=idempotency_key,
+            if_absent=if_absent,
+            claim_ttl_seconds=claim_ttl_seconds,
             visibility=visibility,
         )
 

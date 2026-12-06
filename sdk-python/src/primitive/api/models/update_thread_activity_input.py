@@ -38,6 +38,10 @@ class UpdateThreadActivityInput:
                 activity.
             visibility (ThreadActivityVisibility | Unset): Visibility of a thread activity (`thread` is shared with scoped
                 readers; `actor_only` is private to the creating actor unless an auditor passes `include_private=true`).
+            claim_ttl_seconds (int | None | Unset): Optional lease duration in seconds (1 to 86400) when status is started
+                (null clears).
+            if_revision (int | Unset): Expected current revision for compare-and-set updates (returns 409 with
+                error.details.activity on mismatch).
      """
 
     status: ThreadActivityStatus | Unset = UNSET
@@ -48,6 +52,8 @@ class UpdateThreadActivityInput:
     run_id: None | str | Unset = UNSET
     trace_url: None | str | Unset = UNSET
     visibility: ThreadActivityVisibility | Unset = UNSET
+    claim_ttl_seconds: int | None | Unset = UNSET
+    if_revision: int | Unset = UNSET
 
 
 
@@ -98,6 +104,14 @@ class UpdateThreadActivityInput:
             visibility = self.visibility.value
 
 
+        claim_ttl_seconds: int | None | Unset
+        if isinstance(self.claim_ttl_seconds, Unset):
+            claim_ttl_seconds = UNSET
+        else:
+            claim_ttl_seconds = self.claim_ttl_seconds
+
+        if_revision = self.if_revision
+
 
         field_dict: dict[str, Any] = {}
 
@@ -119,6 +133,10 @@ class UpdateThreadActivityInput:
             field_dict["trace_url"] = trace_url
         if visibility is not UNSET:
             field_dict["visibility"] = visibility
+        if claim_ttl_seconds is not UNSET:
+            field_dict["claim_ttl_seconds"] = claim_ttl_seconds
+        if if_revision is not UNSET:
+            field_dict["if_revision"] = if_revision
 
         return field_dict
 
@@ -211,6 +229,18 @@ class UpdateThreadActivityInput:
 
 
 
+        def _parse_claim_ttl_seconds(data: object) -> int | None | Unset:
+            if data is None:
+                return data
+            if isinstance(data, Unset):
+                return data
+            return cast(int | None | Unset, data)
+
+        claim_ttl_seconds = _parse_claim_ttl_seconds(d.pop("claim_ttl_seconds", UNSET))
+
+
+        if_revision = d.pop("if_revision", UNSET)
+
         update_thread_activity_input = cls(
             status=status,
             summary=summary,
@@ -220,6 +250,8 @@ class UpdateThreadActivityInput:
             run_id=run_id,
             trace_url=trace_url,
             visibility=visibility,
+            claim_ttl_seconds=claim_ttl_seconds,
+            if_revision=if_revision,
         )
 
         return update_thread_activity_input

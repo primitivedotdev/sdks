@@ -1153,4 +1153,126 @@ describe("primitive activity commands and emails get --with-activity", () => {
       expect(COMMANDS[rawId], rawId).toBeUndefined();
     }
   });
+
+  it("supports --if-absent, --claim-ttl, --clear-claim-ttl, --if-revision, and surfaces 409 conflict details", async () => {
+    const missingKey = await runCli("activity:log", [
+      "--thread",
+      THREAD_ID,
+      "--summary",
+      "Claim without key",
+      "--if-absent",
+    ]);
+    expect(missingKey.exitCode).toBe(2);
+
+    const conflictingTtl = await runCli("activity:update", [
+      ACTIVITY_ID,
+      "--thread",
+      THREAD_ID,
+      "--claim-ttl",
+      "300",
+      "--clear-claim-ttl",
+    ]);
+    expect(conflictingTtl.exitCode).toBe(2);
+
+    responder = (call) => {
+      if (call.method === "POST") {
+        return jsonResponse(409, {
+          success: false,
+          error: {
+            code: "conflict",
+            message:
+              "An activity with this idempotency_key already exists on this thread.",
+            details: {
+              reason: "already_exists",
+              activity: {
+                id: ACTIVITY_ID,
+                status: "started",
+                revision: 2,
+                started_at: "2026-12-05T10:00:00.000Z",
+                claim_expires_at: "2026-12-05T10:05:00.000Z",
+              },
+            },
+          },
+        });
+      }
+      return jsonResponse(200, {
+        success: true,
+        data: {
+          activity: {
+            id: ACTIVITY_ID,
+            thread_id: THREAD_ID,
+            email_id: null,
+            actor: {
+              kind: "api_key",
+              id: "key_1",
+              label: "Worker",
+              delegated_from_user_id: null,
+            },
+            kind: "action",
+            action: "brex.upload_invoice",
+            status: "succeeded",
+            summary: "Done",
+            detail: null,
+            data: {},
+            external_ref: null,
+            trace_url: null,
+            run_id: null,
+            idempotency_key: "brex.upload_invoice:1",
+            visibility: "thread",
+            revision: 3,
+            status_history: [],
+            started_at: "2026-12-05T10:00:00.000Z",
+            completed_at: "2026-12-05T10:01:00.000Z",
+            claim_expires_at: null,
+            created_at: "2026-12-05T10:00:00.000Z",
+            updated_at: "2026-12-05T10:01:00.000Z",
+            occurred_at: "2026-12-05T10:00:00.000Z",
+          },
+        },
+      });
+    };
+
+    const claimConflict = await runCli("activity:log", [
+      "--thread",
+      THREAD_ID,
+      "--status",
+      "started",
+      "--summary",
+      "Claiming invoice",
+      "--idempotency-key",
+      "brex.upload_invoice:1",
+      "--if-absent",
+      "--claim-ttl",
+      "300",
+    ]);
+    expect(claimConflict.exitCode).toBe(1);
+    expect(claimConflict.stderr).toContain(`Existing activity ${ACTIVITY_ID}`);
+    expect(claimConflict.stderr).toContain("[started] rev 2");
+    expect(claimConflict.stderr).toContain(
+      "claim expires 2026-12-05T10:05:00.000Z",
+    );
+    expect(JSON.parse(fetchCalls[0]?.body ?? "{}")).toMatchObject({
+      idempotency_key: "brex.upload_invoice:1",
+      if_absent: true,
+      claim_ttl_seconds: 300,
+    });
+
+    const updated = await runCli("activity:update", [
+      ACTIVITY_ID,
+      "--thread",
+      THREAD_ID,
+      "--status",
+      "succeeded",
+      "--if-revision",
+      "2",
+      "--clear-claim-ttl",
+      "--json",
+    ]);
+    expect(updated.exitCode).toBe(0);
+    expect(JSON.parse(fetchCalls[1]?.body ?? "{}")).toMatchObject({
+      status: "succeeded",
+      if_revision: 2,
+      claim_ttl_seconds: null,
+    });
+  });
 });
