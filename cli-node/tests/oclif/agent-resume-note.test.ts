@@ -292,8 +292,12 @@ describe("AGENT_RESUME request deadlines", () => {
   /** Answers the read, then never answers the write until it is aborted. */
   function stalling(existing: boolean) {
     const methods: string[] = [];
+    // A Request follows its source signal through a weak reference. Holding
+    // each one keeps a garbage collection from dropping the abort.
+    const requests: Request[] = [];
     const fetch = vi.fn<typeof globalThis.fetch>(async (input, init) => {
       const request = new Request(input, init);
+      requests.push(request);
       methods.push(request.method);
       if (request.method === "GET")
         return existing
@@ -314,7 +318,7 @@ describe("AGENT_RESUME request deadlines", () => {
         });
       });
     });
-    return { fetch, methods };
+    return { fetch, methods, requests };
   }
 
   it("gives up on a stalled write", async () => {

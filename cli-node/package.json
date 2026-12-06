@@ -276,24 +276,24 @@
     "node": ">=22"
   },
   "dependencies": {
-    "@oclif/core": "^5.1.11",
+    "@oclif/core": "^5.1.12",
     "@oclif/plugin-autocomplete": "^4.0.6",
-    "@oclif/plugin-help": "^7.0.4",
-    "@oclif/plugin-warn-if-update-available": "^4.0.1",
-    "ws": "^8.22.0"
+    "@oclif/plugin-help": "^7.0.10",
+    "@oclif/plugin-warn-if-update-available": "^4.0.5",
+    "ws": "^8.23.1"
   },
   "devDependencies": {
-    "@biomejs/biome": "^2.6.4",
+    "@biomejs/biome": "^2.6.9",
     "@primitivedotdev/api-core": "workspace:*",
     "@primitivedotdev/sdk": "workspace:*",
-    "@types/node": "^26.6.6",
+    "@types/node": "^26.6.11",
     "@types/ws": "^8.18.2",
-    "@vitest/coverage-v8": "^5.0.5",
+    "@vitest/coverage-v8": "^5.1.2",
     "oclif": "^6.0.15",
-    "tsdown": "^0.23.4",
+    "tsdown": "^0.23.7",
     "tsx": "4.23.14",
     "typescript": "^5.7.2",
-    "vite": "^8.3.5",
-    "vitest": "^5.0.5"
+    "vite": "^8.4.0",
+    "vitest": "^5.1.2"
   }
 }

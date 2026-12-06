@@ -105,6 +105,14 @@ export async function runSharedMailTransport(
   const failed = new AbortController();
   const signal = AbortSignal.any([options.signal, failed.signal]);
   let connected = false;
+  let statusWork = Promise.resolve();
+  const enqueueStatus = (
+    value: Parameters<SharedMailTransportOptions["status"]>[0],
+  ): Promise<void> => {
+    statusWork = statusWork.then(() => options.status(value));
+    void statusWork.catch((error: unknown) => failed.abort(error));
+    return statusWork;
+  };
   async function retry<T>(
     operation: () => Promise<T>,
     deadline?: number,
@@ -126,7 +134,7 @@ export async function runSharedMailTransport(
         )
           throw error;
         connected = false;
-        await options.status({ ready: false });
+        await enqueueStatus({ ready: false });
         await delay(
           Math.max(
             error.retryAfterMs,
@@ -141,7 +149,6 @@ export async function runSharedMailTransport(
   const created = await retry(() =>
     ensureSharedMailSubscription({ ...options, signal }),
   );
-  let statusWork = Promise.resolve();
   const publishChecked = () => {
     const checked = options.checked;
     if (!checked) return;
@@ -156,13 +163,10 @@ export async function runSharedMailTransport(
     last_gap_reason: string | null;
   }) => {
     publishChecked();
-    statusWork = statusWork.then(() =>
-      options.status({
-        gapCount: value.gap_count,
-        lastGapReason: value.last_gap_reason,
-      }),
-    );
-    void statusWork.catch((error: unknown) => failed.abort(error));
+    void enqueueStatus({
+      gapCount: value.gap_count,
+      lastGapReason: value.last_gap_reason,
+    });
   };
   const stream = new EventConnection(
     options.apiClient.client,
@@ -256,5 +260,6 @@ export async function runSharedMailTransport(
     }
   } finally {
     stream.close();
+    await statusWork.catch(() => {});
   }
 }

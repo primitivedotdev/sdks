@@ -15,6 +15,9 @@ import { dirname, join } from "node:path";
 import { acquireListenLock, ListenStateError } from "./listen-state.js";
 import { SESSION_UUID } from "./notify-session-native.js";
 
+// State invariant: receipt transitions are validated explicitly via coherence
+// checks and persisted with fsynced atomic writes under the listen lock; unknown
+// or inconsistent states fail closed to prevent duplicate notifications.
 export type NotificationReceipt = {
   emailId: string;
   eventId: string;

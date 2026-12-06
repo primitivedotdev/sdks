@@ -47,6 +47,9 @@ import {
   writeMailJson,
 } from "./shared-mail-files.js";
 
+// State invariant: enrollment phases persist under the per-profile enrollment
+// lock and cross-check saved profile credentials fail-closed so a crash between
+// enrollment state, setup state, and profile files refuses rather than double-claiming.
 const RESPONSE_LIMIT = 32_768;
 const CONNECTION_LIST_LIMIT = 131_072;
 // Server-side challenge reconciliation may run on a minute cadence when the

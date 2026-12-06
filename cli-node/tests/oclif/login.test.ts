@@ -236,4 +236,41 @@ describe("pollCliLoginUntilApproved", () => {
     ).resolves.toEqual(login);
     expect(poll).toHaveBeenCalledTimes(2);
   });
+
+  it("retries transient network errors and 5xx/429 responses until approved", async () => {
+    const login = { access_token: "prim_oat_retry", org_id: "org" };
+    const delays: number[] = [];
+    const poll = vi
+      .fn()
+      .mockResolvedValueOnce({
+        error: new TypeError("fetch failed"),
+        response: undefined,
+      })
+      .mockRejectedValueOnce(new TypeError("socket hang up"))
+      .mockResolvedValueOnce({
+        error: { error: { code: "service_unavailable" } },
+        response: new Response(null, { status: 503 }),
+      })
+      .mockResolvedValueOnce({
+        error: { error: { code: "rate_limited" } },
+        response: new Response(null, {
+          status: 429,
+          headers: { "retry-after": "3" },
+        }),
+      })
+      .mockResolvedValueOnce({ data: { data: login } });
+
+    await expect(
+      pollCliLoginUntilApproved({
+        poll,
+        retryCommand: "login",
+        sleep: async (ms) => {
+          delays.push(ms);
+        },
+        start: START,
+      }),
+    ).resolves.toEqual(login);
+    expect(poll).toHaveBeenCalledTimes(5);
+    expect(delays).toEqual([1000, 1000, 2000, 4000, 3000]);
+  });
 });
