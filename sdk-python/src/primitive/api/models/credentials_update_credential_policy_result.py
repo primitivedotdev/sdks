@@ -9,6 +9,7 @@ from attrs import field as _attrs_field
 from ..types import UNSET, Unset
 
 from ..models.credentials_update_credential_policy_result_cli_access import CredentialsUpdateCredentialPolicyResultCliAccess
+from ..models.credentials_update_credential_policy_result_mail_activity_work_visibility import CredentialsUpdateCredentialPolicyResultMailActivityWorkVisibility
 from ..models.credentials_update_credential_policy_result_super_admin_key_creators import CredentialsUpdateCredentialPolicyResultSuperAdminKeyCreators
 from typing import cast
 
@@ -35,6 +36,8 @@ class CredentialsUpdateCredentialPolicyResult:
             oauth_consent_admin_only (bool):
             cli_writes_require_approval (bool | Unset):
             cli_access (CredentialsUpdateCredentialPolicyResultCliAccess | Unset):
+            mail_activity_work_visibility (CredentialsUpdateCredentialPolicyResultMailActivityWorkVisibility | Unset):
+                Controls who can view agent-logged work summaries on threads.
      """
 
     max_key_lifetime_days: int | None
@@ -47,6 +50,7 @@ class CredentialsUpdateCredentialPolicyResult:
     oauth_consent_admin_only: bool
     cli_writes_require_approval: bool | Unset = UNSET
     cli_access: CredentialsUpdateCredentialPolicyResultCliAccess | Unset = UNSET
+    mail_activity_work_visibility: CredentialsUpdateCredentialPolicyResultMailActivityWorkVisibility | Unset = UNSET
     additional_properties: dict[str, Any] = _attrs_field(init=False, factory=dict)
 
 
@@ -78,6 +82,11 @@ class CredentialsUpdateCredentialPolicyResult:
             cli_access = self.cli_access.value
 
 
+        mail_activity_work_visibility: str | Unset = UNSET
+        if not isinstance(self.mail_activity_work_visibility, Unset):
+            mail_activity_work_visibility = self.mail_activity_work_visibility.value
+
+
 
         field_dict: dict[str, Any] = {}
         field_dict.update(self.additional_properties)
@@ -95,6 +104,8 @@ class CredentialsUpdateCredentialPolicyResult:
             field_dict["cli_writes_require_approval"] = cli_writes_require_approval
         if cli_access is not UNSET:
             field_dict["cli_access"] = cli_access
+        if mail_activity_work_visibility is not UNSET:
+            field_dict["mail_activity_work_visibility"] = mail_activity_work_visibility
 
         return field_dict
 
@@ -140,6 +151,16 @@ class CredentialsUpdateCredentialPolicyResult:
 
 
 
+        _mail_activity_work_visibility = d.pop("mail_activity_work_visibility", UNSET)
+        mail_activity_work_visibility: CredentialsUpdateCredentialPolicyResultMailActivityWorkVisibility | Unset
+        if isinstance(_mail_activity_work_visibility,  Unset):
+            mail_activity_work_visibility = UNSET
+        else:
+            mail_activity_work_visibility = CredentialsUpdateCredentialPolicyResultMailActivityWorkVisibility(_mail_activity_work_visibility)
+
+
+
+
         credentials_update_credential_policy_result = cls(
             max_key_lifetime_days=max_key_lifetime_days,
             require_key_expiry=require_key_expiry,
@@ -151,6 +172,7 @@ class CredentialsUpdateCredentialPolicyResult:
             oauth_consent_admin_only=oauth_consent_admin_only,
             cli_writes_require_approval=cli_writes_require_approval,
             cli_access=cli_access,
+            mail_activity_work_visibility=mail_activity_work_visibility,
         )
 
 

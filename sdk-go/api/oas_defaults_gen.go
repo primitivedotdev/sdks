@@ -102,6 +102,14 @@ func (s *ReplyInputUnsubscribe) setDefaults() {
 }
 
 // setDefaults set default value of fields.
+func (s *ResumeAgentInput) setDefaults() {
+	{
+		val := bool(false)
+		s.ReleaseHeldSends.SetTo(val)
+	}
+}
+
+// setDefaults set default value of fields.
 func (s *SemanticSearchInput) setDefaults() {
 	{
 		val := SemanticSearchInputMode("hybrid")

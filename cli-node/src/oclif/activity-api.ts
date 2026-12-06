@@ -31,6 +31,7 @@ export type ActivityActor = {
   owner_user_id: string | null;
   owner_label: string | null;
   agent_connection_id: string | null;
+  agent_id?: string | null;
   oauth_client_id: string | null;
 };
 
@@ -79,6 +80,7 @@ export type ThreadActivityItem = {
   created_at: string;
   updated_at: string;
   occurred_at: string;
+  internals_redacted?: boolean;
 };
 
 export type MailActivityEventItem = {
@@ -95,6 +97,7 @@ export type MailActivityEventItem = {
   run_id: string | null;
   metadata: Record<string, unknown>;
   occurred_at: string;
+  internals_redacted?: boolean;
 };
 
 export type TimelineItem = ThreadActivityItem | MailActivityEventItem;

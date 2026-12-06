@@ -32,6 +32,7 @@ def _get_kwargs(
     action: str | Unset = UNSET,
     actor_ownership: ActivityActorOwnership | Unset = UNSET,
     actor_id: UUID | Unset = UNSET,
+    agent_id: UUID | Unset = UNSET,
     run_id: str | Unset = UNSET,
     include_private: GetThreadTimelineIncludePrivate | Unset = UNSET,
     order: GetThreadTimelineOrder | Unset = UNSET,
@@ -77,6 +78,11 @@ def _get_kwargs(
     if not isinstance(actor_id, Unset):
         json_actor_id = str(actor_id)
     params["actor_id"] = json_actor_id
+
+    json_agent_id: str | Unset = UNSET
+    if not isinstance(agent_id, Unset):
+        json_agent_id = str(agent_id)
+    params["agent_id"] = json_agent_id
 
     params["run_id"] = run_id
 
@@ -194,6 +200,7 @@ def sync_detailed(
     action: str | Unset = UNSET,
     actor_ownership: ActivityActorOwnership | Unset = UNSET,
     actor_id: UUID | Unset = UNSET,
+    agent_id: UUID | Unset = UNSET,
     run_id: str | Unset = UNSET,
     include_private: GetThreadTimelineIncludePrivate | Unset = UNSET,
     order: GetThreadTimelineOrder | Unset = UNSET,
@@ -222,6 +229,7 @@ def sync_detailed(
         actor_ownership (ActivityActorOwnership | Unset): Ownership classification for an actor
             that read, acted on, or annotated mail.
         actor_id (UUID | Unset):
+        agent_id (UUID | Unset):
         run_id (str | Unset):
         include_private (GetThreadTimelineIncludePrivate | Unset):
         order (GetThreadTimelineOrder | Unset):
@@ -246,6 +254,7 @@ attention=attention,
 action=action,
 actor_ownership=actor_ownership,
 actor_id=actor_id,
+agent_id=agent_id,
 run_id=run_id,
 include_private=include_private,
 order=order,
@@ -271,6 +280,7 @@ def sync(
     action: str | Unset = UNSET,
     actor_ownership: ActivityActorOwnership | Unset = UNSET,
     actor_id: UUID | Unset = UNSET,
+    agent_id: UUID | Unset = UNSET,
     run_id: str | Unset = UNSET,
     include_private: GetThreadTimelineIncludePrivate | Unset = UNSET,
     order: GetThreadTimelineOrder | Unset = UNSET,
@@ -299,6 +309,7 @@ def sync(
         actor_ownership (ActivityActorOwnership | Unset): Ownership classification for an actor
             that read, acted on, or annotated mail.
         actor_id (UUID | Unset):
+        agent_id (UUID | Unset):
         run_id (str | Unset):
         include_private (GetThreadTimelineIncludePrivate | Unset):
         order (GetThreadTimelineOrder | Unset):
@@ -324,6 +335,7 @@ attention=attention,
 action=action,
 actor_ownership=actor_ownership,
 actor_id=actor_id,
+agent_id=agent_id,
 run_id=run_id,
 include_private=include_private,
 order=order,
@@ -343,6 +355,7 @@ async def asyncio_detailed(
     action: str | Unset = UNSET,
     actor_ownership: ActivityActorOwnership | Unset = UNSET,
     actor_id: UUID | Unset = UNSET,
+    agent_id: UUID | Unset = UNSET,
     run_id: str | Unset = UNSET,
     include_private: GetThreadTimelineIncludePrivate | Unset = UNSET,
     order: GetThreadTimelineOrder | Unset = UNSET,
@@ -371,6 +384,7 @@ async def asyncio_detailed(
         actor_ownership (ActivityActorOwnership | Unset): Ownership classification for an actor
             that read, acted on, or annotated mail.
         actor_id (UUID | Unset):
+        agent_id (UUID | Unset):
         run_id (str | Unset):
         include_private (GetThreadTimelineIncludePrivate | Unset):
         order (GetThreadTimelineOrder | Unset):
@@ -395,6 +409,7 @@ attention=attention,
 action=action,
 actor_ownership=actor_ownership,
 actor_id=actor_id,
+agent_id=agent_id,
 run_id=run_id,
 include_private=include_private,
 order=order,
@@ -420,6 +435,7 @@ async def asyncio(
     action: str | Unset = UNSET,
     actor_ownership: ActivityActorOwnership | Unset = UNSET,
     actor_id: UUID | Unset = UNSET,
+    agent_id: UUID | Unset = UNSET,
     run_id: str | Unset = UNSET,
     include_private: GetThreadTimelineIncludePrivate | Unset = UNSET,
     order: GetThreadTimelineOrder | Unset = UNSET,
@@ -448,6 +464,7 @@ async def asyncio(
         actor_ownership (ActivityActorOwnership | Unset): Ownership classification for an actor
             that read, acted on, or annotated mail.
         actor_id (UUID | Unset):
+        agent_id (UUID | Unset):
         run_id (str | Unset):
         include_private (GetThreadTimelineIncludePrivate | Unset):
         order (GetThreadTimelineOrder | Unset):
@@ -473,6 +490,7 @@ attention=attention,
 action=action,
 actor_ownership=actor_ownership,
 actor_id=actor_id,
+agent_id=agent_id,
 run_id=run_id,
 include_private=include_private,
 order=order,

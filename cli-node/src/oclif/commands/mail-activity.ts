@@ -714,6 +714,9 @@ export class ActivityTimelineCommand extends Command {
     "actor-id": Flags.string({
       description: "Filter by specific actor UUID",
     }),
+    "agent-id": Flags.string({
+      description: "Filter by durable Agent identity UUID",
+    }),
     "run-id": Flags.string({
       description: "Filter by run_id",
     }),
@@ -747,6 +750,10 @@ export class ActivityTimelineCommand extends Command {
       flags["actor-id"] !== undefined
         ? assertUuid(flags["actor-id"], "--actor-id")
         : undefined;
+    const agentId =
+      flags["agent-id"] !== undefined
+        ? assertUuid(flags["agent-id"], "--agent-id")
+        : undefined;
 
     await runWithTiming(flags.time === true, async () => {
       const result = await callActivityApi<{
@@ -767,6 +774,7 @@ export class ActivityTimelineCommand extends Command {
           action: flags.action,
           actor_ownership: flags["actor-ownership"],
           actor_id: actorId,
+          agent_id: agentId,
           run_id: flags["run-id"],
           include_private: flags["include-private"] ? "true" : undefined,
           order: flags.order,
@@ -835,6 +843,9 @@ export class ActivityListCommand extends Command {
       options: [...ACTIVITY_OWNERSHIPS],
     }),
     "actor-id": Flags.string({ description: "Filter by actor UUID" }),
+    "agent-id": Flags.string({
+      description: "Filter by durable Agent identity UUID",
+    }),
     "owner-user-id": Flags.string({
       description: "Filter by human owner user UUID",
     }),
@@ -895,6 +906,10 @@ export class ActivityListCommand extends Command {
       actor_id:
         flags["actor-id"] !== undefined
           ? assertUuid(flags["actor-id"], "--actor-id")
+          : undefined,
+      agent_id:
+        flags["agent-id"] !== undefined
+          ? assertUuid(flags["agent-id"], "--agent-id")
           : undefined,
       owner_user_id:
         flags["owner-user-id"] !== undefined

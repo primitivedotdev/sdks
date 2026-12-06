@@ -849,6 +849,12 @@ const ERROR_CODE_HINTS = {
     'Hint: this organization requires an access reason on mail requests. Pass --reason "..." or set PRIMITIVE_REASON.',
   activity_header_invalid:
     "Hint: X-Primitive-Reason must be 1 to 500 printable ASCII characters without newlines; X-Primitive-Run-Id must be 1 to 128 characters matching [A-Za-z0-9._:/-].",
+  agent_paused:
+    "Hint: this agent identity is paused. Do not rotate or discard your credential; wait for the agent owner or an org admin to resume it (`primitive agents resume --id <agent-id>`).",
+  agent_retired:
+    "Hint: this agent identity has been permanently retired and its bound credentials can no longer be used.",
+  display_name_mismatch:
+    "Hint: this address is claimed by an agent identity with a canonical From display name. Omit the display name (send the bare address) or match the agent's canonical display name.",
 } as const satisfies Partial<Record<ApiErrorCode, string>>;
 
 // Network-layer hints keyed by Node's `cause.code` on a fetch failure.

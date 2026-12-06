@@ -225,6 +225,16 @@ func (UnimplementedHandler) AwaitReply(ctx context.Context, params AwaitReplyPar
 	return r, ht.ErrNotImplemented
 }
 
+// BindAgentCredential implements bindAgentCredential operation.
+//
+// Binds an existing API key or OAuth grant to an agent identity and backfills historical thread
+// activities onto the agent identity with deterministic collision folding.
+//
+// POST /agents/{id}/credentials
+func (UnimplementedHandler) BindAgentCredential(ctx context.Context, req *BindAgentCredentialInput, params BindAgentCredentialParams) (r BindAgentCredentialRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // CancelSentEmail implements cancelSentEmail operation.
 //
 // Cancels a STILL-SCHEDULED send (status `scheduled`), moving it
@@ -336,6 +346,16 @@ func (UnimplementedHandler) CheckVanityInboxName(ctx context.Context, params Che
 	return r, ht.ErrNotImplemented
 }
 
+// ClaimAgentAddress implements claimAgentAddress operation.
+//
+// Claims an address on a verified organization domain with an enforced canonical From display name.
+// Catch-all sending and receiving on unclaimed addresses remain unchanged.
+//
+// POST /agents/{id}/addresses
+func (UnimplementedHandler) ClaimAgentAddress(ctx context.Context, req *ClaimAgentAddressInput, params ClaimAgentAddressParams) (r ClaimAgentAddressRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // ClaimAgentConnection implements claimAgentConnection operation.
 //
 // Address-bound external runtime pairing. Any current human organization member may create and
@@ -412,6 +432,16 @@ func (UnimplementedHandler) CompileEmailRule(ctx context.Context, req *CompileEm
 //
 // POST /endpoints/{id}/complete
 func (UnimplementedHandler) CompleteWebhookEvent(ctx context.Context, req CompleteWebhookInput, params CompleteWebhookEventParams) (r CompleteWebhookEventRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// CreateAgent implements createAgent operation.
+//
+// Creates a durable per-organization agent identity decoupled from individual API keys or OAuth
+// grants.
+//
+// POST /agents
+func (UnimplementedHandler) CreateAgent(ctx context.Context, req *CreateAgentInput) (r CreateAgentRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 
@@ -1402,6 +1432,16 @@ func (UnimplementedHandler) GetAccount(ctx context.Context) (r GetAccountRes, _ 
 //
 // GET /address-notes/{address}/{name}
 func (UnimplementedHandler) GetAddressNote(ctx context.Context, params GetAddressNoteParams) (r GetAddressNoteRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// GetAgent implements getAgent operation.
+//
+// Returns full details for one agent identity, including active and retired claimed addresses and
+// bound credentials.
+//
+// GET /agents/{id}
+func (UnimplementedHandler) GetAgent(ctx context.Context, params GetAgentParams) (r GetAgentRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 
@@ -2610,6 +2650,16 @@ func (UnimplementedHandler) ListAgentNetworks(ctx context.Context) (r ListAgentN
 	return r, ht.ErrNotImplemented
 }
 
+// ListAgents implements listAgents operation.
+//
+// Lists durable per-organization agent identities along with their active claimed addresses,
+// credential counts, owner attribution, and lifecycle status.
+//
+// GET /agents
+func (UnimplementedHandler) ListAgents(ctx context.Context, params ListAgentsParams) (r ListAgentsRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // ListBreakGlass implements listBreakGlass operation.
 //
 // Every break-glass grant, active or ended. Person only: a dashboard session, or the person's own
@@ -3534,6 +3584,16 @@ func (UnimplementedHandler) MuteThread(ctx context.Context, params MuteThreadPar
 	return r, ht.ErrNotImplemented
 }
 
+// PauseAgent implements pauseAgent operation.
+//
+// Pauses the agent across all bound credentials (returning 403 agent_paused instead of 401), holds
+// scheduled sends, pauses repeating sends and wake schedules, and holds pending drafts.
+//
+// POST /agents/{id}/pause
+func (UnimplementedHandler) PauseAgent(ctx context.Context, req OptPauseAgentInput, params PauseAgentParams) (r PauseAgentRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // PollCliLogin implements pollCliLogin operation.
 //
 // Polls a CLI login session until the browser approval either succeeds,
@@ -3813,6 +3873,15 @@ func (UnimplementedHandler) RedeployFunction(ctx context.Context, params Redeplo
 	return r, ht.ErrNotImplemented
 }
 
+// ReleaseAgentAddress implements releaseAgentAddress operation.
+//
+// Releases an active claimed address from an agent identity and records it as retired.
+//
+// DELETE /agents/{id}/addresses/{address_id}
+func (UnimplementedHandler) ReleaseAgentAddress(ctx context.Context, params ReleaseAgentAddressParams) (r ReleaseAgentAddressRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // ReleaseSentEmail implements releaseSentEmail operation.
 //
 // Releases a held scheduled send (it carries `hold`) back to its schedule, as the releasing person's.
@@ -4018,6 +4087,26 @@ func (UnimplementedHandler) ResendAgentSignupVerification(ctx context.Context, r
 //
 // POST /cli/signup/resend
 func (UnimplementedHandler) ResendCliSignupVerification(ctx context.Context, req *ResendCliSignupVerificationInput, params ResendCliSignupVerificationParams) (r ResendCliSignupVerificationRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// ResumeAgent implements resumeAgent operation.
+//
+// Returns a paused agent to active status, restoring paused wake schedules and held drafts. Held
+// scheduled sends stay held unless release_held_sends is true.
+//
+// POST /agents/{id}/resume
+func (UnimplementedHandler) ResumeAgent(ctx context.Context, req OptResumeAgentInput, params ResumeAgentParams) (r ResumeAgentRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// RetireAgent implements retireAgent operation.
+//
+// Permanently retires the agent (bound credentials return 403 agent_retired), cancels queued sends,
+// repeating sends, wake schedules, and pending drafts, and retires claimed addresses.
+//
+// POST /agents/{id}/retire
+func (UnimplementedHandler) RetireAgent(ctx context.Context, params RetireAgentParams) (r RetireAgentRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 
@@ -4736,6 +4825,15 @@ func (UnimplementedHandler) TransferOwnedItems(ctx context.Context, req *Transfe
 	return r, ht.ErrNotImplemented
 }
 
+// UnbindAgentCredential implements unbindAgentCredential operation.
+//
+// Detaches an API key or OAuth grant from an agent identity while preserving historical ledger rows.
+//
+// DELETE /agents/{id}/credentials/{credential_id}
+func (UnimplementedHandler) UnbindAgentCredential(ctx context.Context, params UnbindAgentCredentialParams) (r UnbindAgentCredentialRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // UnmuteThread implements unmuteThread operation.
 //
 // Removes the mute for the address. Idempotent: unmuting a thread that is not muted succeeds.
@@ -4764,6 +4862,16 @@ func (UnimplementedHandler) UnsetFunctionRoute(ctx context.Context, params Unset
 //
 // PATCH /account
 func (UnimplementedHandler) UpdateAccount(ctx context.Context, req *UpdateAccountInput) (r UpdateAccountRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// UpdateAgent implements updateAgent operation.
+//
+// Updates an agent identity's name, description, accountable owner, owning group, vendor metadata,
+// or upper-bound envelope grant.
+//
+// PATCH /agents/{id}
+func (UnimplementedHandler) UpdateAgent(ctx context.Context, req *UpdateAgentInput, params UpdateAgentParams) (r UpdateAgentRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 
