@@ -164,6 +164,8 @@ class _Connection:
         self.transport, self.socket_factory = transport, socket_factory
         self._status_callback, self.on_gap = status, on_gap
         self.socket: EventSocket | None = None
+        self.authenticated = False
+        self._opening = False
         self.origin: str | None = None
         self.status = EventStatus("ready")
         self.gaps = -1
@@ -202,38 +204,59 @@ class _Connection:
         return value.get("data")
 
     async def open(self) -> None:
-        if self.transport == "poll" or self.socket:
+        if self.transport == "poll" or (self.authenticated and self.socket is not None):
             return
-        origin = str(self.client.base_url)
-        if self.origin is not None and self.origin != origin:
-            raise EventReceiverError("identity_changed", 403)
-        self.origin = origin
-        # The handshake checks this exact subscription's credential scope.
-        url = urlsplit(
-            str(self.client.base_url.join(f"endpoints/{self.endpoint}/stream"))
-        )
-        if url.scheme != "https" and not (
-            url.scheme == "http" and url.hostname in {"localhost", "127.0.0.1", "::1"}
-        ):
-            raise EventReceiverError("unsupported")
-        self.socket = await self.socket_factory(
-            urlunsplit(url._replace(scheme="wss" if url.scheme == "https" else "ws"))
-        )
+        if self._opening:
+            raise EventReceiverError("busy", 409)
+        self._opening = True
         try:
-            frame = await asyncio.wait_for(
-                self.exchange({"type": "authenticate", "token": self.token}), 15
+            self.authenticated = False
+            if self.socket is not None:
+                await self.close()
+            origin = str(self.client.base_url)
+            if self.origin is not None and self.origin != origin:
+                raise EventReceiverError("identity_changed", 403)
+            self.origin = origin
+            # The handshake checks this exact subscription's credential scope.
+            url = urlsplit(
+                str(self.client.base_url.join(f"endpoints/{self.endpoint}/stream"))
             )
-            if (
-                frame.get("type") != "ready"
-                or frame.get("protocol") != "primitive.events.v1"
+            if url.scheme != "https" and not (
+                url.scheme == "http"
+                and url.hostname in {"localhost", "127.0.0.1", "::1"}
             ):
                 raise EventReceiverError("unsupported")
-        except BaseException:
-            await self.close()
-            raise
+            socket = await self.socket_factory(
+                urlunsplit(
+                    url._replace(scheme="wss" if url.scheme == "https" else "ws")
+                )
+            )
+            self.socket = socket
+            try:
+                frame = await asyncio.wait_for(
+                    self.exchange({"type": "authenticate", "token": self.token}), 15
+                )
+                if self.socket is not socket:
+                    await socket.close()
+                    raise EventReceiverError("disconnected")
+                if (
+                    frame.get("type") != "ready"
+                    or frame.get("protocol") != "primitive.events.v1"
+                ):
+                    raise EventReceiverError("unsupported")
+                self.authenticated = True
+            except BaseException:
+                if self.socket is socket:
+                    await self.close()
+                else:
+                    await socket.close()
+                raise
+        finally:
+            self._opening = False
 
     async def close(self) -> None:
         socket, self.socket = self.socket, None
+        self.authenticated = False
         if socket:
             await socket.close()
 

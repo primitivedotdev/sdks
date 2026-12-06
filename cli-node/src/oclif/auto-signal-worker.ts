@@ -26,6 +26,8 @@ import { acquireListenLock } from "./listen-state.js";
 import { sendSignal } from "./signal-command.js";
 import { readThreadContext } from "./wake-context.js";
 
+// State invariant: auto-working lease renewals serialize behind acquireListenLock
+// and re-check persisted lease ownership and halt markers before each renewal send.
 type Env = Record<string, string | undefined>;
 type SignalContext = {
   apiClient: PrimitiveApiClient;

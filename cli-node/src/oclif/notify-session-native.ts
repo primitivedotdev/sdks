@@ -16,6 +16,9 @@ export {
   NativeSessionNotLoadedError,
 } from "./notify-session-errors.js";
 
+// State invariant: native session dispatch pairs write-ahead receipts in
+// notify-session-state.ts with strict session UUID and socket ownership checks,
+// failing closed on disconnect or unconfirmed submission.
 /** Codex explicitly refused this input before adding it to the turn queue. */
 export class NativeTurnNotSubmittedError extends NativeSessionError {
   constructor() {
