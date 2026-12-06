@@ -360,8 +360,6 @@ If you are writing your own check instead, three details matter:
 - Do not authorize based on `email.replyTarget` or `email.smtp.mail_from`; both are fully sender-controlled. `email.sender` is parsed leniently for display purposes and falls back to `smtp.mail_from`, so it is not a safe authorization anchor either.
 - An `unknown` verdict has two very different causes: a temporary DNS error (retry later) and a sender domain that publishes no DMARC record (permanent for that email). `isTrustedSender` separates them via `retryable`.
 
-The same helper is available in the Python SDK (`is_trusted_sender`) and the Go SDK (`IsTrustedSender`) with identical semantics.
-
 ## Interaction envelopes
 
 Use `parseInteractionEnvelope(string | Uint8Array)` from `@primitivedotdev/sdk/interactions` to read an

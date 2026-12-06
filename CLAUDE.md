@@ -6,43 +6,39 @@ Always create a feature branch and open a PR. No exceptions.
 
 ## Run full CI checks locally before every push
 
-Schema changes affect all 3 SDKs. After any change, run the full pipeline before pushing:
+After any change, run the full pipeline before pushing:
 
 ```bash
-# Regenerate all SDKs from JSON schema
-make node-generate python-generate go-generate
+# Regenerate SDK artifacts from JSON schema and OpenAPI spec
+make node-generate
 
 # Run all checks (lint, typecheck, tests, generated-file-sync)
 make node-check
-make python-check
-make go-check
+make cli-check
 
 # Run shared fixture compatibility tests
 make shared-check
 
 # Build all packages
 make node-build
-make go-build
-make python-build
+make cli-build
 ```
 
-At minimum, run `make node-check cli-check go-check shared-check` before every push. If you changed the JSON schema, you MUST also run `make python-check`.
+At minimum, run `make node-check cli-check shared-check` before every push.
 
-`cli-node/` is the `primitive` package; it has its own `pnpm-lock.yaml` and `make cli-*` targets. It depends on `@primitivedotdev/sdk` at the published npm version; local-dev cross-package changes that require a new SDK surface need a coordinated release.
+`cli-node/` is the `primitive` package; it shares the workspace `pnpm-lock.yaml` and uses `make cli-*` targets. It bundles `@primitivedotdev/sdk` and `@primitivedotdev/api-core` inline at build time.
 
 ## Schema is the source of truth
 
-`json-schema/email-received-event.schema.json` (inbound `email.*` events) and `json-schema/sent-email-event.schema.json` (outbound `sent_email.*` events) are the canonical webhook schemas. All SDK types, validators, and models are generated from them:
+`json-schema/email-received-event.schema.json` (inbound `email.*` events) and `json-schema/sent-email-event.schema.json` (outbound `sent_email.*` events) are the canonical webhook schemas. SDK types, validators, and schema exports are generated from them:
 
 - Node: `pnpm --dir sdk-node generate` (produces types, validator, schema module)
-- Python: `cd sdk-python && uv run python scripts/generate_models.py` (produces Pydantic models + schema copy)
-- Go: `cd sdk-go && python3 scripts/generate_schema_module.py` (produces embedded schema)
 
-If you edit the JSON schema, regenerate ALL SDKs and commit the generated files.
+If you edit the JSON schema, regenerate artifacts and commit the generated files.
 
-## Cross-SDK consistency
+## Contract fixtures
 
-All 3 SDKs must behave identically for the same input. Shared test fixtures in `test-fixtures/` enforce this. If you change behavior in one SDK, update all three.
+Shared test fixtures in `test-fixtures/` enforce webhook and interaction behavior contracts. Keep them in sync with `sdk-node/`.
 
 ## Warnings are errors
 
