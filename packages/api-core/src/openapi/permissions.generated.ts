@@ -226,6 +226,9 @@ export const OPERATION_PERMISSIONS: Readonly<Record<string, readonly Permission[
   "createKey": [
     "keys:manage"
   ],
+  "createMyAgentClaim": [
+    "mail.activity:write"
+  ],
   "createOrgSecret": [
     "secrets:manage"
   ],
@@ -373,6 +376,9 @@ export const OPERATION_PERMISSIONS: Readonly<Record<string, readonly Permission[
   "getAgent": [
     "org:read"
   ],
+  "getAgentClaim": [
+    "mail.activity:read"
+  ],
   "getAgentConnectionSettings": [
     "agent_connections:manage"
   ],
@@ -493,6 +499,9 @@ export const OPERATION_PERMISSIONS: Readonly<Record<string, readonly Permission[
   "getMemory": [
     "memories:read"
   ],
+  "getMyAgentClaim": [
+    "mail.activity:read"
+  ],
   "getOrgFunctionFallback": [
     "functions:read"
   ],
@@ -574,6 +583,9 @@ export const OPERATION_PERMISSIONS: Readonly<Record<string, readonly Permission[
   ],
   "listAddressNotesBatch": [
     "notes:read"
+  ],
+  "listAgentClaims": [
+    "mail.activity:read"
   ],
   "listAgentConnections": [
     "agent_connections:manage"
@@ -709,6 +721,9 @@ export const OPERATION_PERMISSIONS: Readonly<Record<string, readonly Permission[
   ],
   "listMutedThreads": [
     "threads:mute"
+  ],
+  "listMyAgentClaims": [
+    "mail.activity:read"
   ],
   "listOAuthGrants": [
     "oauth_grants:manage"
@@ -1057,6 +1072,9 @@ export const OPERATION_PERMISSIONS: Readonly<Record<string, readonly Permission[
   ],
   "updateMailTopicGenerations": [
     "mail_sync:manage"
+  ],
+  "updateMyAgentClaim": [
+    "mail.activity:write"
   ],
   "updateOrganization": [
     "org:manage"

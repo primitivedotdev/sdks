@@ -506,6 +506,20 @@ func encodeCreateKeyRequest(
 	return nil
 }
 
+func encodeCreateMyAgentClaimRequest(
+	req *CreateAgentClaimInput,
+	r *http.Request,
+) error {
+	const contentType = "application/json"
+	e := new(jx.Encoder)
+	{
+		req.Encode(e)
+	}
+	encoded := e.Bytes()
+	ht.SetBody(r, bytes.NewReader(encoded), contentType)
+	return nil
+}
+
 func encodeCreateOrgSecretRequest(
 	req *CreateOrgSecretInput,
 	r *http.Request,
@@ -1864,6 +1878,20 @@ func encodeUpdateMailTopicEditsRequest(
 
 func encodeUpdateMailTopicGenerationsRequest(
 	req *PutMailTopicGenerationsRequest,
+	r *http.Request,
+) error {
+	const contentType = "application/json"
+	e := new(jx.Encoder)
+	{
+		req.Encode(e)
+	}
+	encoded := e.Bytes()
+	ht.SetBody(r, bytes.NewReader(encoded), contentType)
+	return nil
+}
+
+func encodeUpdateMyAgentClaimRequest(
+	req *UpdateAgentClaimInput,
 	r *http.Request,
 ) error {
 	const contentType = "application/json"

@@ -11986,6 +11986,397 @@ export const operationManifest: PrimitiveOperationManifest[] = [
   },
   {
     "binaryResponse": false,
+    "bodyRequired": true,
+    "command": "create-my-agent-claim",
+    "description": "Atomically creates or updates a cross-thread claim keyed on (org_id, agent_id, idempotency_key). Mirrors thread claim semantics (if_absent, claim_ttl_seconds lease takeover, reclaim_statuses, 409 carrying error.details.claim), plus retain_seconds (default 30 days on completion) so finished claims expire and keys become cleanly reusable. Refuses unbound credentials with 403 agent_binding_required.",
+    "hasJsonBody": true,
+    "method": "POST",
+    "operationId": "createMyAgentClaim",
+    "path": "/agents/me/claims",
+    "pathParams": [],
+    "queryParams": [],
+    "headerParams": [],
+    "permissions": [
+      "mail.activity:write"
+    ],
+    "access": null,
+    "requestSchema": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "idempotency_key",
+        "action",
+        "summary"
+      ],
+      "properties": {
+        "idempotency_key": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 255,
+          "description": "Agent-scoped dedupe key (for example alert:monitor:7:2026-12-06T00 or digest:2026-12-06)."
+        },
+        "action": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "description": "Lowercase dot/colon/dash action verb (for example datadog.alert or digest.send)."
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "started",
+            "succeeded",
+            "failed",
+            "skipped",
+            "needs_review"
+          ],
+          "description": "Outcome status of an agent-reported thread activity."
+        },
+        "summary": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1000,
+          "description": "Human-readable one-line summary of the claimed work."
+        },
+        "detail": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 8000
+        },
+        "data": {
+          "type": "object",
+          "additionalProperties": true
+        },
+        "run_id": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 128
+        },
+        "trace_url": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 2048
+        },
+        "activity_id": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "uuid",
+          "description": "Optional thread_activities UUID produced by this claim for audit tracing."
+        },
+        "sent_email_id": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "uuid",
+          "description": "Optional sent_emails UUID produced by this claim for audit tracing."
+        },
+        "if_absent": {
+          "type": "boolean",
+          "description": "Atomically create only if no active or retained claim holds this idempotency_key (409 error.details.claim on conflict)."
+        },
+        "claim_ttl_seconds": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 86400,
+          "description": "Lease duration in seconds for status=started; expired leases can be atomically reclaimed by another worker."
+        },
+        "reclaim_statuses": {
+          "type": "array",
+          "maxItems": 2,
+          "description": "With if_absent=true, allow atomically reclaiming existing claims in failed or needs_review status.",
+          "items": {
+            "type": "string",
+            "enum": [
+              "failed",
+              "needs_review"
+            ]
+          }
+        },
+        "retain_seconds": {
+          "type": "integer",
+          "minimum": 60,
+          "maximum": 31536000,
+          "description": "Retention window in seconds (60 to 31536000; defaults to 30 days on completion). Finished claims past retain_until expire and keys become cleanly reusable."
+        }
+      }
+    },
+    "responseSchema": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "claim",
+        "updated"
+      ],
+      "properties": {
+        "claim": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "id",
+            "org_id",
+            "agent_id",
+            "idempotency_key",
+            "action",
+            "status",
+            "summary",
+            "detail",
+            "data",
+            "run_id",
+            "trace_url",
+            "activity_id",
+            "sent_email_id",
+            "revision",
+            "status_history",
+            "started_at",
+            "completed_at",
+            "claim_expires_at",
+            "retain_until",
+            "actor",
+            "updated_by",
+            "created_at",
+            "updated_at"
+          ],
+          "properties": {
+            "id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "org_id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "agent_id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "idempotency_key": {
+              "type": "string"
+            },
+            "action": {
+              "type": "string"
+            },
+            "status": {
+              "type": "string",
+              "enum": [
+                "started",
+                "succeeded",
+                "failed",
+                "skipped",
+                "needs_review"
+              ],
+              "description": "Outcome status of an agent-reported thread activity."
+            },
+            "summary": {
+              "type": "string"
+            },
+            "detail": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "data": {
+              "type": "object",
+              "additionalProperties": true
+            },
+            "run_id": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "trace_url": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "activity_id": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "uuid"
+            },
+            "sent_email_id": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "uuid"
+            },
+            "revision": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "status_history": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "status",
+                  "summary",
+                  "changed_at",
+                  "actor_kind",
+                  "actor_id",
+                  "actor_label"
+                ],
+                "properties": {
+                  "status": {
+                    "type": "string",
+                    "enum": [
+                      "started",
+                      "succeeded",
+                      "failed",
+                      "skipped",
+                      "needs_review"
+                    ],
+                    "description": "Outcome status of an agent-reported thread activity."
+                  },
+                  "summary": {
+                    "type": "string"
+                  },
+                  "changed_at": {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  "actor_kind": {
+                    "type": "string"
+                  },
+                  "actor_id": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "uuid"
+                  },
+                  "actor_label": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                }
+              }
+            },
+            "started_at": {
+              "type": "string",
+              "format": "date-time"
+            },
+            "completed_at": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "date-time"
+            },
+            "claim_expires_at": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "date-time"
+            },
+            "retain_until": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "date-time"
+            },
+            "actor": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "kind",
+                "id",
+                "label"
+              ],
+              "properties": {
+                "kind": {
+                  "type": "string"
+                },
+                "id": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "format": "uuid"
+                },
+                "label": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              }
+            },
+            "updated_by": {
+              "anyOf": [
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "kind",
+                    "id",
+                    "label"
+                  ],
+                  "properties": {
+                    "kind": {
+                      "type": "string"
+                    },
+                    "id": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "format": "uuid"
+                    },
+                    "label": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  }
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "created_at": {
+              "type": "string",
+              "format": "date-time"
+            },
+            "updated_at": {
+              "type": "string",
+              "format": "date-time"
+            }
+          }
+        },
+        "updated": {
+          "type": "boolean"
+        }
+      }
+    },
+    "sdkName": "createMyAgentClaim",
+    "summary": "Create, upsert, or atomically acquire a cross-thread agent claim",
+    "tag": "Agents",
+    "tagCommand": "agents"
+  },
+  {
+    "binaryResponse": false,
     "bodyRequired": false,
     "command": "get-agent",
     "description": "Returns full details for one agent identity, including active and retired claimed addresses and bound credentials.",
@@ -12415,6 +12806,300 @@ export const operationManifest: PrimitiveOperationManifest[] = [
   {
     "binaryResponse": false,
     "bodyRequired": false,
+    "command": "get-agent-claim",
+    "description": "Returns one cross-thread claim for an agent identity, including activity_id and sent_email_id audit links. Visible only to the agent itself, its owner or owning group members, and org admins.",
+    "hasJsonBody": false,
+    "method": "GET",
+    "operationId": "getAgentClaim",
+    "path": "/agents/{id}/claims/{claim_id}",
+    "pathParams": [
+      {
+        "description": "Agent identity UUID.",
+        "enum": null,
+        "name": "id",
+        "required": true,
+        "type": "string"
+      },
+      {
+        "description": "Agent claim UUID.",
+        "enum": null,
+        "name": "claim_id",
+        "required": true,
+        "type": "string"
+      }
+    ],
+    "queryParams": [],
+    "headerParams": [],
+    "permissions": [
+      "mail.activity:read"
+    ],
+    "access": null,
+    "requestSchema": null,
+    "responseSchema": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "claim"
+      ],
+      "properties": {
+        "claim": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "id",
+            "org_id",
+            "agent_id",
+            "idempotency_key",
+            "action",
+            "status",
+            "summary",
+            "detail",
+            "data",
+            "run_id",
+            "trace_url",
+            "activity_id",
+            "sent_email_id",
+            "revision",
+            "status_history",
+            "started_at",
+            "completed_at",
+            "claim_expires_at",
+            "retain_until",
+            "actor",
+            "updated_by",
+            "created_at",
+            "updated_at"
+          ],
+          "properties": {
+            "id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "org_id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "agent_id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "idempotency_key": {
+              "type": "string"
+            },
+            "action": {
+              "type": "string"
+            },
+            "status": {
+              "type": "string",
+              "enum": [
+                "started",
+                "succeeded",
+                "failed",
+                "skipped",
+                "needs_review"
+              ],
+              "description": "Outcome status of an agent-reported thread activity."
+            },
+            "summary": {
+              "type": "string"
+            },
+            "detail": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "data": {
+              "type": "object",
+              "additionalProperties": true
+            },
+            "run_id": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "trace_url": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "activity_id": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "uuid"
+            },
+            "sent_email_id": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "uuid"
+            },
+            "revision": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "status_history": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "status",
+                  "summary",
+                  "changed_at",
+                  "actor_kind",
+                  "actor_id",
+                  "actor_label"
+                ],
+                "properties": {
+                  "status": {
+                    "type": "string",
+                    "enum": [
+                      "started",
+                      "succeeded",
+                      "failed",
+                      "skipped",
+                      "needs_review"
+                    ],
+                    "description": "Outcome status of an agent-reported thread activity."
+                  },
+                  "summary": {
+                    "type": "string"
+                  },
+                  "changed_at": {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  "actor_kind": {
+                    "type": "string"
+                  },
+                  "actor_id": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "uuid"
+                  },
+                  "actor_label": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                }
+              }
+            },
+            "started_at": {
+              "type": "string",
+              "format": "date-time"
+            },
+            "completed_at": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "date-time"
+            },
+            "claim_expires_at": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "date-time"
+            },
+            "retain_until": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "date-time"
+            },
+            "actor": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "kind",
+                "id",
+                "label"
+              ],
+              "properties": {
+                "kind": {
+                  "type": "string"
+                },
+                "id": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "format": "uuid"
+                },
+                "label": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              }
+            },
+            "updated_by": {
+              "anyOf": [
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "kind",
+                    "id",
+                    "label"
+                  ],
+                  "properties": {
+                    "kind": {
+                      "type": "string"
+                    },
+                    "id": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "format": "uuid"
+                    },
+                    "label": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  }
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "created_at": {
+              "type": "string",
+              "format": "date-time"
+            },
+            "updated_at": {
+              "type": "string",
+              "format": "date-time"
+            }
+          }
+        }
+      }
+    },
+    "sdkName": "getAgentClaim",
+    "summary": "Get one cross-thread claim for an agent identity (audit view)",
+    "tag": "Agents",
+    "tagCommand": "agents"
+  },
+  {
+    "binaryResponse": false,
+    "bodyRequired": false,
     "command": "get-my-agent",
     "description": "Returns the bound agent identity, lifecycle status, pause details, and active claimed addresses with canonical From display names for the calling credential. Works for any bound credential without requiring org-admin permissions; returns 403 agent_binding_required for unbound credentials.",
     "hasJsonBody": false,
@@ -12542,6 +13227,640 @@ export const operationManifest: PrimitiveOperationManifest[] = [
     },
     "sdkName": "getMyAgent",
     "summary": "Get the calling credential's own durable agent identity and claimed addresses",
+    "tag": "Agents",
+    "tagCommand": "agents"
+  },
+  {
+    "binaryResponse": false,
+    "bodyRequired": false,
+    "command": "get-my-agent-claim",
+    "description": "Returns one cross-thread claim belonging to the calling bound agent. Returns 403 agent_binding_required for unbound credentials.",
+    "hasJsonBody": false,
+    "method": "GET",
+    "operationId": "getMyAgentClaim",
+    "path": "/agents/me/claims/{claim_id}",
+    "pathParams": [
+      {
+        "description": "Agent claim UUID.",
+        "enum": null,
+        "name": "claim_id",
+        "required": true,
+        "type": "string"
+      }
+    ],
+    "queryParams": [],
+    "headerParams": [],
+    "permissions": [
+      "mail.activity:read"
+    ],
+    "access": null,
+    "requestSchema": null,
+    "responseSchema": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "claim"
+      ],
+      "properties": {
+        "claim": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "id",
+            "org_id",
+            "agent_id",
+            "idempotency_key",
+            "action",
+            "status",
+            "summary",
+            "detail",
+            "data",
+            "run_id",
+            "trace_url",
+            "activity_id",
+            "sent_email_id",
+            "revision",
+            "status_history",
+            "started_at",
+            "completed_at",
+            "claim_expires_at",
+            "retain_until",
+            "actor",
+            "updated_by",
+            "created_at",
+            "updated_at"
+          ],
+          "properties": {
+            "id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "org_id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "agent_id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "idempotency_key": {
+              "type": "string"
+            },
+            "action": {
+              "type": "string"
+            },
+            "status": {
+              "type": "string",
+              "enum": [
+                "started",
+                "succeeded",
+                "failed",
+                "skipped",
+                "needs_review"
+              ],
+              "description": "Outcome status of an agent-reported thread activity."
+            },
+            "summary": {
+              "type": "string"
+            },
+            "detail": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "data": {
+              "type": "object",
+              "additionalProperties": true
+            },
+            "run_id": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "trace_url": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "activity_id": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "uuid"
+            },
+            "sent_email_id": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "uuid"
+            },
+            "revision": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "status_history": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "status",
+                  "summary",
+                  "changed_at",
+                  "actor_kind",
+                  "actor_id",
+                  "actor_label"
+                ],
+                "properties": {
+                  "status": {
+                    "type": "string",
+                    "enum": [
+                      "started",
+                      "succeeded",
+                      "failed",
+                      "skipped",
+                      "needs_review"
+                    ],
+                    "description": "Outcome status of an agent-reported thread activity."
+                  },
+                  "summary": {
+                    "type": "string"
+                  },
+                  "changed_at": {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  "actor_kind": {
+                    "type": "string"
+                  },
+                  "actor_id": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "uuid"
+                  },
+                  "actor_label": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                }
+              }
+            },
+            "started_at": {
+              "type": "string",
+              "format": "date-time"
+            },
+            "completed_at": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "date-time"
+            },
+            "claim_expires_at": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "date-time"
+            },
+            "retain_until": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "date-time"
+            },
+            "actor": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "kind",
+                "id",
+                "label"
+              ],
+              "properties": {
+                "kind": {
+                  "type": "string"
+                },
+                "id": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "format": "uuid"
+                },
+                "label": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              }
+            },
+            "updated_by": {
+              "anyOf": [
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "kind",
+                    "id",
+                    "label"
+                  ],
+                  "properties": {
+                    "kind": {
+                      "type": "string"
+                    },
+                    "id": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "format": "uuid"
+                    },
+                    "label": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  }
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "created_at": {
+              "type": "string",
+              "format": "date-time"
+            },
+            "updated_at": {
+              "type": "string",
+              "format": "date-time"
+            }
+          }
+        }
+      }
+    },
+    "sdkName": "getMyAgentClaim",
+    "summary": "Get one cross-thread claim owned by the calling bound agent",
+    "tag": "Agents",
+    "tagCommand": "agents"
+  },
+  {
+    "binaryResponse": false,
+    "bodyRequired": false,
+    "command": "list-agent-claims",
+    "description": "Lists cross-thread claims for one agent identity, including activity_id and sent_email_id audit links. Visible only to the agent itself, its owner or owning group members, and org admins.",
+    "hasJsonBody": false,
+    "method": "GET",
+    "operationId": "listAgentClaims",
+    "path": "/agents/{id}/claims",
+    "pathParams": [
+      {
+        "description": "Agent identity UUID.",
+        "enum": null,
+        "name": "id",
+        "required": true,
+        "type": "string"
+      }
+    ],
+    "queryParams": [
+      {
+        "description": "Optional comma-separated status filter (started, succeeded, failed, skipped, needs_review).",
+        "enum": null,
+        "name": "status",
+        "required": false,
+        "type": "string"
+      },
+      {
+        "description": "Optional exact action filter.",
+        "enum": null,
+        "name": "action",
+        "required": false,
+        "type": "string"
+      },
+      {
+        "description": "Optional prefix filter on idempotency_key.",
+        "enum": null,
+        "name": "key_prefix",
+        "required": false,
+        "type": "string"
+      },
+      {
+        "default": "false",
+        "description": "Set true to include finished claims whose retain_until window has elapsed.",
+        "enum": [
+          "true",
+          "false"
+        ],
+        "name": "include_expired",
+        "required": false,
+        "type": "string"
+      },
+      {
+        "default": 50,
+        "description": "Maximum claims to return (1 to 100; defaults to 50).",
+        "enum": null,
+        "maximum": 100,
+        "minimum": 1,
+        "name": "limit",
+        "required": false,
+        "type": "integer"
+      },
+      {
+        "description": "Opaque next_cursor token from the previous page.",
+        "enum": null,
+        "name": "cursor",
+        "required": false,
+        "type": "string"
+      }
+    ],
+    "headerParams": [],
+    "permissions": [
+      "mail.activity:read"
+    ],
+    "access": null,
+    "requestSchema": null,
+    "responseSchema": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "claims",
+        "next_cursor"
+      ],
+      "properties": {
+        "claims": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "id",
+              "org_id",
+              "agent_id",
+              "idempotency_key",
+              "action",
+              "status",
+              "summary",
+              "detail",
+              "data",
+              "run_id",
+              "trace_url",
+              "activity_id",
+              "sent_email_id",
+              "revision",
+              "status_history",
+              "started_at",
+              "completed_at",
+              "claim_expires_at",
+              "retain_until",
+              "actor",
+              "updated_by",
+              "created_at",
+              "updated_at"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "org_id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "agent_id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "idempotency_key": {
+                "type": "string"
+              },
+              "action": {
+                "type": "string"
+              },
+              "status": {
+                "type": "string",
+                "enum": [
+                  "started",
+                  "succeeded",
+                  "failed",
+                  "skipped",
+                  "needs_review"
+                ],
+                "description": "Outcome status of an agent-reported thread activity."
+              },
+              "summary": {
+                "type": "string"
+              },
+              "detail": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "data": {
+                "type": "object",
+                "additionalProperties": true
+              },
+              "run_id": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "trace_url": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "activity_id": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "format": "uuid"
+              },
+              "sent_email_id": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "format": "uuid"
+              },
+              "revision": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "status_history": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "status",
+                    "summary",
+                    "changed_at",
+                    "actor_kind",
+                    "actor_id",
+                    "actor_label"
+                  ],
+                  "properties": {
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "started",
+                        "succeeded",
+                        "failed",
+                        "skipped",
+                        "needs_review"
+                      ],
+                      "description": "Outcome status of an agent-reported thread activity."
+                    },
+                    "summary": {
+                      "type": "string"
+                    },
+                    "changed_at": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "actor_kind": {
+                      "type": "string"
+                    },
+                    "actor_id": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "format": "uuid"
+                    },
+                    "actor_label": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  }
+                }
+              },
+              "started_at": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "completed_at": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "format": "date-time"
+              },
+              "claim_expires_at": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "format": "date-time"
+              },
+              "retain_until": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "format": "date-time"
+              },
+              "actor": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "kind",
+                  "id",
+                  "label"
+                ],
+                "properties": {
+                  "kind": {
+                    "type": "string"
+                  },
+                  "id": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "uuid"
+                  },
+                  "label": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                }
+              },
+              "updated_by": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "kind",
+                      "id",
+                      "label"
+                    ],
+                    "properties": {
+                      "kind": {
+                        "type": "string"
+                      },
+                      "id": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "format": "uuid"
+                      },
+                      "label": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      }
+                    }
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "created_at": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "updated_at": {
+                "type": "string",
+                "format": "date-time"
+              }
+            }
+          }
+        },
+        "next_cursor": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      }
+    },
+    "sdkName": "listAgentClaims",
+    "summary": "List cross-thread claims for an agent identity (audit view)",
     "tag": "Agents",
     "tagCommand": "agents"
   },
@@ -12871,6 +14190,345 @@ export const operationManifest: PrimitiveOperationManifest[] = [
     },
     "sdkName": "listAgents",
     "summary": "List durable agent identities in the organization",
+    "tag": "Agents",
+    "tagCommand": "agents"
+  },
+  {
+    "binaryResponse": false,
+    "bodyRequired": false,
+    "command": "list-my-agent-claims",
+    "description": "Lists cross-thread atomic dedupe and lease claims scoped to the calling credential's bound agent identity. Returns 403 agent_binding_required for unbound credentials. Excludes expired finished claims unless include_expired is true.",
+    "hasJsonBody": false,
+    "method": "GET",
+    "operationId": "listMyAgentClaims",
+    "path": "/agents/me/claims",
+    "pathParams": [],
+    "queryParams": [
+      {
+        "description": "Optional comma-separated status filter (started, succeeded, failed, skipped, needs_review).",
+        "enum": null,
+        "name": "status",
+        "required": false,
+        "type": "string"
+      },
+      {
+        "description": "Optional exact action filter.",
+        "enum": null,
+        "name": "action",
+        "required": false,
+        "type": "string"
+      },
+      {
+        "description": "Optional prefix filter on idempotency_key (for example alert:monitor:7: or digest:).",
+        "enum": null,
+        "name": "key_prefix",
+        "required": false,
+        "type": "string"
+      },
+      {
+        "default": "false",
+        "description": "Set true to include finished claims whose retain_until window has elapsed.",
+        "enum": [
+          "true",
+          "false"
+        ],
+        "name": "include_expired",
+        "required": false,
+        "type": "string"
+      },
+      {
+        "default": 50,
+        "description": "Maximum claims to return (1 to 100; defaults to 50).",
+        "enum": null,
+        "maximum": 100,
+        "minimum": 1,
+        "name": "limit",
+        "required": false,
+        "type": "integer"
+      },
+      {
+        "description": "Opaque next_cursor token from the previous page.",
+        "enum": null,
+        "name": "cursor",
+        "required": false,
+        "type": "string"
+      }
+    ],
+    "headerParams": [],
+    "permissions": [
+      "mail.activity:read"
+    ],
+    "access": null,
+    "requestSchema": null,
+    "responseSchema": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "claims",
+        "next_cursor"
+      ],
+      "properties": {
+        "claims": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "id",
+              "org_id",
+              "agent_id",
+              "idempotency_key",
+              "action",
+              "status",
+              "summary",
+              "detail",
+              "data",
+              "run_id",
+              "trace_url",
+              "activity_id",
+              "sent_email_id",
+              "revision",
+              "status_history",
+              "started_at",
+              "completed_at",
+              "claim_expires_at",
+              "retain_until",
+              "actor",
+              "updated_by",
+              "created_at",
+              "updated_at"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "org_id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "agent_id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "idempotency_key": {
+                "type": "string"
+              },
+              "action": {
+                "type": "string"
+              },
+              "status": {
+                "type": "string",
+                "enum": [
+                  "started",
+                  "succeeded",
+                  "failed",
+                  "skipped",
+                  "needs_review"
+                ],
+                "description": "Outcome status of an agent-reported thread activity."
+              },
+              "summary": {
+                "type": "string"
+              },
+              "detail": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "data": {
+                "type": "object",
+                "additionalProperties": true
+              },
+              "run_id": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "trace_url": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "activity_id": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "format": "uuid"
+              },
+              "sent_email_id": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "format": "uuid"
+              },
+              "revision": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "status_history": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "status",
+                    "summary",
+                    "changed_at",
+                    "actor_kind",
+                    "actor_id",
+                    "actor_label"
+                  ],
+                  "properties": {
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "started",
+                        "succeeded",
+                        "failed",
+                        "skipped",
+                        "needs_review"
+                      ],
+                      "description": "Outcome status of an agent-reported thread activity."
+                    },
+                    "summary": {
+                      "type": "string"
+                    },
+                    "changed_at": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "actor_kind": {
+                      "type": "string"
+                    },
+                    "actor_id": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "format": "uuid"
+                    },
+                    "actor_label": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  }
+                }
+              },
+              "started_at": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "completed_at": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "format": "date-time"
+              },
+              "claim_expires_at": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "format": "date-time"
+              },
+              "retain_until": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "format": "date-time"
+              },
+              "actor": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "kind",
+                  "id",
+                  "label"
+                ],
+                "properties": {
+                  "kind": {
+                    "type": "string"
+                  },
+                  "id": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "uuid"
+                  },
+                  "label": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                }
+              },
+              "updated_by": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "kind",
+                      "id",
+                      "label"
+                    ],
+                    "properties": {
+                      "kind": {
+                        "type": "string"
+                      },
+                      "id": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "format": "uuid"
+                      },
+                      "label": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      }
+                    }
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "created_at": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "updated_at": {
+                "type": "string",
+                "format": "date-time"
+              }
+            }
+          }
+        },
+        "next_cursor": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      }
+    },
+    "sdkName": "listMyAgentClaims",
+    "summary": "List cross-thread claims owned by the calling bound agent",
     "tag": "Agents",
     "tagCommand": "agents"
   },
@@ -14937,6 +16595,371 @@ export const operationManifest: PrimitiveOperationManifest[] = [
     },
     "sdkName": "updateAgent",
     "summary": "Update a durable agent identity",
+    "tag": "Agents",
+    "tagCommand": "agents"
+  },
+  {
+    "binaryResponse": false,
+    "bodyRequired": true,
+    "command": "update-my-agent-claim",
+    "description": "Updates status, summary, detail, data, audit links (activity_id, sent_email_id), lease TTL, or retention on a claim owned by the calling bound agent. Pass if_revision for optimistic compare-and-set (mismatch returns 409 with error.details.claim).",
+    "hasJsonBody": true,
+    "method": "PATCH",
+    "operationId": "updateMyAgentClaim",
+    "path": "/agents/me/claims/{claim_id}",
+    "pathParams": [
+      {
+        "description": "Agent claim UUID.",
+        "enum": null,
+        "name": "claim_id",
+        "required": true,
+        "type": "string"
+      }
+    ],
+    "queryParams": [],
+    "headerParams": [],
+    "permissions": [
+      "mail.activity:write"
+    ],
+    "access": null,
+    "requestSchema": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "status": {
+          "type": "string",
+          "enum": [
+            "started",
+            "succeeded",
+            "failed",
+            "skipped",
+            "needs_review"
+          ],
+          "description": "Outcome status of an agent-reported thread activity."
+        },
+        "summary": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1000
+        },
+        "detail": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 8000
+        },
+        "data": {
+          "type": "object",
+          "additionalProperties": true
+        },
+        "run_id": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 128
+        },
+        "trace_url": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 2048
+        },
+        "activity_id": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "uuid"
+        },
+        "sent_email_id": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "uuid"
+        },
+        "claim_ttl_seconds": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 1,
+          "maximum": 86400
+        },
+        "retain_seconds": {
+          "type": "integer",
+          "minimum": 60,
+          "maximum": 31536000
+        },
+        "if_revision": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "Optimistic compare-and-set revision; mismatch returns 409 carrying error.details.claim."
+        }
+      }
+    },
+    "responseSchema": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "claim"
+      ],
+      "properties": {
+        "claim": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "id",
+            "org_id",
+            "agent_id",
+            "idempotency_key",
+            "action",
+            "status",
+            "summary",
+            "detail",
+            "data",
+            "run_id",
+            "trace_url",
+            "activity_id",
+            "sent_email_id",
+            "revision",
+            "status_history",
+            "started_at",
+            "completed_at",
+            "claim_expires_at",
+            "retain_until",
+            "actor",
+            "updated_by",
+            "created_at",
+            "updated_at"
+          ],
+          "properties": {
+            "id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "org_id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "agent_id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "idempotency_key": {
+              "type": "string"
+            },
+            "action": {
+              "type": "string"
+            },
+            "status": {
+              "type": "string",
+              "enum": [
+                "started",
+                "succeeded",
+                "failed",
+                "skipped",
+                "needs_review"
+              ],
+              "description": "Outcome status of an agent-reported thread activity."
+            },
+            "summary": {
+              "type": "string"
+            },
+            "detail": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "data": {
+              "type": "object",
+              "additionalProperties": true
+            },
+            "run_id": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "trace_url": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "activity_id": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "uuid"
+            },
+            "sent_email_id": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "uuid"
+            },
+            "revision": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "status_history": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "status",
+                  "summary",
+                  "changed_at",
+                  "actor_kind",
+                  "actor_id",
+                  "actor_label"
+                ],
+                "properties": {
+                  "status": {
+                    "type": "string",
+                    "enum": [
+                      "started",
+                      "succeeded",
+                      "failed",
+                      "skipped",
+                      "needs_review"
+                    ],
+                    "description": "Outcome status of an agent-reported thread activity."
+                  },
+                  "summary": {
+                    "type": "string"
+                  },
+                  "changed_at": {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  "actor_kind": {
+                    "type": "string"
+                  },
+                  "actor_id": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "uuid"
+                  },
+                  "actor_label": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                }
+              }
+            },
+            "started_at": {
+              "type": "string",
+              "format": "date-time"
+            },
+            "completed_at": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "date-time"
+            },
+            "claim_expires_at": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "date-time"
+            },
+            "retain_until": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "date-time"
+            },
+            "actor": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "kind",
+                "id",
+                "label"
+              ],
+              "properties": {
+                "kind": {
+                  "type": "string"
+                },
+                "id": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "format": "uuid"
+                },
+                "label": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              }
+            },
+            "updated_by": {
+              "anyOf": [
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "kind",
+                    "id",
+                    "label"
+                  ],
+                  "properties": {
+                    "kind": {
+                      "type": "string"
+                    },
+                    "id": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "format": "uuid"
+                    },
+                    "label": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  }
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "created_at": {
+              "type": "string",
+              "format": "date-time"
+            },
+            "updated_at": {
+              "type": "string",
+              "format": "date-time"
+            }
+          }
+        }
+      }
+    },
+    "sdkName": "updateMyAgentClaim",
+    "summary": "Update or complete a cross-thread claim owned by the calling bound agent",
     "tag": "Agents",
     "tagCommand": "agents"
   },

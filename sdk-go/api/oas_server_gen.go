@@ -586,6 +586,16 @@ type Handler interface {
 	//
 	// POST /keys
 	CreateKey(ctx context.Context, req *CredentialsCreateKeyInput, params CreateKeyParams) (CreateKeyRes, error)
+	// CreateMyAgentClaim implements createMyAgentClaim operation.
+	//
+	// Atomically creates or updates a cross-thread claim keyed on (org_id, agent_id, idempotency_key).
+	// Mirrors thread claim semantics (if_absent, claim_ttl_seconds lease takeover, reclaim_statuses, 409
+	// carrying error.details.claim), plus retain_seconds (default 30 days on completion) so finished
+	// claims expire and keys become cleanly reusable. Refuses unbound credentials with 403
+	// agent_binding_required.
+	//
+	// POST /agents/me/claims
+	CreateMyAgentClaim(ctx context.Context, req *CreateAgentClaimInput) (CreateMyAgentClaimRes, error)
 	// CreateOrgSecret implements createOrgSecret operation.
 	//
 	// Idempotent insert-or-update keyed on `(org_id, key)`. Returns
@@ -1142,6 +1152,13 @@ type Handler interface {
 	//
 	// GET /agents/{id}
 	GetAgent(ctx context.Context, params GetAgentParams) (GetAgentRes, error)
+	// GetAgentClaim implements getAgentClaim operation.
+	//
+	// Returns one cross-thread claim for an agent identity, including activity_id and sent_email_id
+	// audit links. Visible only to the agent itself, its owner or owning group members, and org admins.
+	//
+	// GET /agents/{id}/claims/{claim_id}
+	GetAgentClaim(ctx context.Context, params GetAgentClaimParams) (GetAgentClaimRes, error)
 	// GetAgentConnectionSettings implements getAgentConnectionSettings operation.
 	//
 	// Read the organization agent settings. idle_hide_after_days is how many days a connected agent may
@@ -1669,6 +1686,13 @@ type Handler interface {
 	//
 	// GET /agents/me
 	GetMyAgent(ctx context.Context) (GetMyAgentRes, error)
+	// GetMyAgentClaim implements getMyAgentClaim operation.
+	//
+	// Returns one cross-thread claim belonging to the calling bound agent. Returns 403
+	// agent_binding_required for unbound credentials.
+	//
+	// GET /agents/me/claims/{claim_id}
+	GetMyAgentClaim(ctx context.Context, params GetMyAgentClaimParams) (GetMyAgentClaimRes, error)
 	// GetOrgFunctionFallback implements getOrgFunctionFallback operation.
 	//
 	// Where mail that no domain route claims is delivered: an HTTP endpoint or a function. Null data
@@ -2058,6 +2082,13 @@ type Handler interface {
 	//
 	// GET /address-notes/batch
 	ListAddressNotesBatch(ctx context.Context, params ListAddressNotesBatchParams) (ListAddressNotesBatchRes, error)
+	// ListAgentClaims implements listAgentClaims operation.
+	//
+	// Lists cross-thread claims for one agent identity, including activity_id and sent_email_id audit
+	// links. Visible only to the agent itself, its owner or owning group members, and org admins.
+	//
+	// GET /agents/{id}/claims
+	ListAgentClaims(ctx context.Context, params ListAgentClaimsParams) (ListAgentClaimsRes, error)
 	// ListAgentConnections implements listAgentConnections operation.
 	//
 	// Address-bound external runtime pairing. Any current human organization member may create and
@@ -2590,6 +2621,14 @@ type Handler interface {
 	//
 	// GET /threads/muted
 	ListMutedThreads(ctx context.Context, params ListMutedThreadsParams) (ListMutedThreadsRes, error)
+	// ListMyAgentClaims implements listMyAgentClaims operation.
+	//
+	// Lists cross-thread atomic dedupe and lease claims scoped to the calling credential's bound agent
+	// identity. Returns 403 agent_binding_required for unbound credentials. Excludes expired finished
+	// claims unless include_expired is true.
+	//
+	// GET /agents/me/claims
+	ListMyAgentClaims(ctx context.Context, params ListMyAgentClaimsParams) (ListMyAgentClaimsRes, error)
 	// ListMyGrants implements listMyGrants operation.
 	//
 	// The apps the calling person connected to this organization (OAuth) and, where enabled, their CLI
@@ -4090,6 +4129,14 @@ type Handler interface {
 	//
 	// PUT /mail-topic-generations
 	UpdateMailTopicGenerations(ctx context.Context, req *PutMailTopicGenerationsRequest) (UpdateMailTopicGenerationsRes, error)
+	// UpdateMyAgentClaim implements updateMyAgentClaim operation.
+	//
+	// Updates status, summary, detail, data, audit links (activity_id, sent_email_id), lease TTL, or
+	// retention on a claim owned by the calling bound agent. Pass if_revision for optimistic
+	// compare-and-set (mismatch returns 409 with error.details.claim).
+	//
+	// PATCH /agents/me/claims/{claim_id}
+	UpdateMyAgentClaim(ctx context.Context, req *UpdateAgentClaimInput, params UpdateMyAgentClaimParams) (UpdateMyAgentClaimRes, error)
 	// UpdateOrganization implements updateOrganization operation.
 	//
 	// Change the organization's name.
