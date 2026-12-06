@@ -1,5 +1,5 @@
 {
-  "$comment": "Shared cross-SDK header-address parser cases. parseHeaderAddress / _parse_address / parseHeaderAddress (Go) must produce identical results across all three SDKs. Each case has the input header value and the expected normalized address (lowercased, trimmed) or null when the header is unparseable.",
+  "$comment": "Shared header-address parser conformance cases. parseHeaderAddress must produce these exact normalized addresses (lowercased, trimmed) or null when the header is unparseable.",
   "cases": [
     {
       "name": "bare address",

@@ -1,5 +1,5 @@
 {
-  "description": "Shared cases for the domain-anchored sender trust check (isTrustedSender / is_trusted_sender / IsTrustedSender). Each case overrides email.headers.from and email.auth on the base valid email.received event, runs the trust check with the given options, and asserts the full result. Cases use only From-header shapes that every SDK's address parser handles identically; parser-specific edge cases live in per-SDK tests.",
+  "description": "Shared conformance cases for the domain-anchored sender trust check (isTrustedSender). Each case overrides email.headers.from and email.auth on the base valid email.received event, runs the trust check with the given options, and asserts the full result.",
   "cases": [
     {
       "name": "legit-domain-match",
