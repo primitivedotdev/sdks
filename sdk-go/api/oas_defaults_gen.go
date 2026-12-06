@@ -122,6 +122,22 @@ func (s *SemanticSearchInput) setDefaults() {
 }
 
 // setDefaults set default value of fields.
+func (s *SendCompleteAgentClaim) setDefaults() {
+	{
+		val := SendCompleteAgentClaimStatus("succeeded")
+		s.Status.SetTo(val)
+	}
+}
+
+// setDefaults set default value of fields.
+func (s *SendCompleteThreadClaim) setDefaults() {
+	{
+		val := SendCompleteThreadClaimStatus("succeeded")
+		s.Status.SetTo(val)
+	}
+}
+
+// setDefaults set default value of fields.
 func (s *SendMailInputUnsubscribe) setDefaults() {
 	{
 		val := bool(true)

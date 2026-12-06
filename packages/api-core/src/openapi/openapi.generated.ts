@@ -67288,6 +67288,28 @@ export const openapiDocument: Record<string, unknown> = {
             }
           },
           {
+            "name": "ref_system",
+            "in": "query",
+            "required": false,
+            "description": "For agent activities: match external_ref.system (use external_ref as the grouping key you query by, and keep per-event fields in data). Excludes verified Primitive events.",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            }
+          },
+          {
+            "name": "ref_id",
+            "in": "query",
+            "required": false,
+            "description": "For agent activities: match external_ref.id. Requires ref_system.",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 255
+            }
+          },
+          {
             "name": "include_private",
             "in": "query",
             "required": false,
@@ -67641,6 +67663,28 @@ export const openapiDocument: Record<string, unknown> = {
               "type": "string",
               "minLength": 1,
               "maxLength": 128
+            }
+          },
+          {
+            "name": "ref_system",
+            "in": "query",
+            "required": false,
+            "description": "For agent activities: match external_ref.system (use external_ref as the grouping key you query by, and keep per-event fields in data). Combines with action, source=agent, since, until, and status; excludes verified Primitive events.",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            }
+          },
+          {
+            "name": "ref_id",
+            "in": "query",
+            "required": false,
+            "description": "For agent activities: match external_ref.id. Requires ref_system.",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 255
             }
           },
           {
@@ -75755,6 +75799,152 @@ export const openapiDocument: Record<string, unknown> = {
           "content_base64"
         ]
       },
+      "SendCompleteAgentClaim": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "kind",
+          "claim_id",
+          "if_revision"
+        ],
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "agent"
+            ]
+          },
+          "claim_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "UUID of the cross-thread agent claim to complete."
+          },
+          "if_revision": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "Expected current revision of the claim; stale revisions abort the send with 409 conflict."
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "succeeded",
+              "failed",
+              "skipped",
+              "needs_review"
+            ],
+            "default": "succeeded",
+            "description": "Outcome status recorded when the server accepts the outbound email. Defaults to succeeded."
+          },
+          "summary": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1000
+          },
+          "detail": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 8000
+          },
+          "data": {
+            "type": "object",
+            "additionalProperties": true
+          },
+          "activity_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid",
+            "description": "Optional thread activity UUID to audit-link on the completed agent claim."
+          },
+          "retain_seconds": {
+            "type": "integer",
+            "minimum": 60,
+            "maximum": 31536000,
+            "description": "Retention TTL in seconds counted from this completion."
+          }
+        }
+      },
+      "SendCompleteThreadClaim": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "kind",
+          "thread_id",
+          "activity_id",
+          "if_revision"
+        ],
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "thread"
+            ]
+          },
+          "thread_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "UUID of the thread owning the activity claim."
+          },
+          "activity_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "UUID of the thread activity claim to complete."
+          },
+          "if_revision": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "Expected current revision of the activity; stale revisions abort the send with 409 conflict."
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "succeeded",
+              "failed",
+              "skipped",
+              "needs_review"
+            ],
+            "default": "succeeded",
+            "description": "Outcome status recorded when the server accepts the outbound email. Defaults to succeeded."
+          },
+          "summary": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1000
+          },
+          "detail": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 8000
+          },
+          "data": {
+            "type": "object",
+            "additionalProperties": true
+          }
+        }
+      },
+      "SendCompleteClaim": {
+        "description": "Atomically fence this send on a claim revision and complete that claim in the same database transaction that accepts the outbound email. Idempotent replays return the original success without re-checking if_revision; stale revisions roll back the send with 409 conflict. Status succeeded means the server accepted the email (delivery status stays on sent_email_id). Allowed with wait true; cannot be combined with scheduled_at or repeat.",
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/SendCompleteAgentClaim"
+          },
+          {
+            "$ref": "#/components/schemas/SendCompleteThreadClaim"
+          }
+        ],
+        "discriminator": {
+          "propertyName": "kind",
+          "mapping": {
+            "agent": "#/components/schemas/SendCompleteAgentClaim",
+            "thread": "#/components/schemas/SendCompleteThreadClaim"
+          }
+        }
+      },
       "SendMailPayloadRef": {
         "type": "object",
         "additionalProperties": false,
@@ -76012,6 +76202,9 @@ export const openapiDocument: Record<string, unknown> = {
               "X-Campaign-Id": "spring-sale",
               "Auto-Submitted": "auto-generated"
             }
+          },
+          "complete_claim": {
+            "$ref": "#/components/schemas/SendCompleteClaim"
           }
         },
         "required": [
@@ -77658,6 +77851,9 @@ export const openapiDocument: Record<string, unknown> = {
               "X-Campaign-Id": "spring-sale",
               "Auto-Submitted": "auto-generated"
             }
+          },
+          "complete_claim": {
+            "$ref": "#/components/schemas/SendCompleteClaim"
           }
         }
       },
@@ -103367,6 +103563,7 @@ export const openapiDocument: Record<string, unknown> = {
       "ActivityExternalRef": {
         "type": "object",
         "additionalProperties": false,
+        "description": "External grouping reference attached to an activity. Put the entity you query history by in `external_ref` (`system` and optional `id`) and keep per-event details in `data`.",
         "required": [
           "system"
         ],
@@ -103375,13 +103572,13 @@ export const openapiDocument: Record<string, unknown> = {
             "type": "string",
             "minLength": 1,
             "maxLength": 64,
-            "description": "External system identifier (for example `brex`, `salesforce`, or `linear`)."
+            "description": "External system identifier (for example `brex`, `salesforce`, `linear`, or `datadog`)."
           },
           "id": {
             "type": "string",
             "minLength": 1,
             "maxLength": 255,
-            "description": "External record identifier."
+            "description": "External grouping identifier to query via `ref_id`."
           },
           "url": {
             "type": "string",

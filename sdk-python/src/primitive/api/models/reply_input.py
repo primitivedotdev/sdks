@@ -15,6 +15,8 @@ if TYPE_CHECKING:
   from ..models.repeat_input import RepeatInput
   from ..models.reply_input_headers import ReplyInputHeaders
   from ..models.reply_input_unsubscribe import ReplyInputUnsubscribe
+  from ..models.send_complete_agent_claim import SendCompleteAgentClaim
+  from ..models.send_complete_thread_claim import SendCompleteThreadClaim
   from ..models.send_mail_attachment import SendMailAttachment
 
 
@@ -116,6 +118,11 @@ class ReplyInput:
                 other name is a `validation_error`. Values: 1 to 200 printable ASCII characters. Custom headers are sent as
                 spelled, are not DKIM-signed, and can be searched with `header` on `GET /sent-emails`. Example: {'X-Campaign-
                 Id': 'spring-sale', 'Auto-Submitted': 'auto-generated'}.
+            complete_claim (SendCompleteAgentClaim | SendCompleteThreadClaim | Unset): Atomically fence this send on a claim
+                revision and complete that claim in the same database transaction that accepts the outbound email. Idempotent
+                replays return the original success without re-checking if_revision; stale revisions roll back the send with 409
+                conflict. Status succeeded means the server accepted the email (delivery status stays on sent_email_id). Allowed
+                with wait true; cannot be combined with scheduled_at or repeat.
      """
 
     body_text: str | Unset = UNSET
@@ -129,6 +136,7 @@ class ReplyInput:
     fyi: bool | Unset = UNSET
     unsubscribe: ReplyInputUnsubscribe | Unset = UNSET
     headers: ReplyInputHeaders | Unset = UNSET
+    complete_claim: SendCompleteAgentClaim | SendCompleteThreadClaim | Unset = UNSET
 
 
 
@@ -138,6 +146,8 @@ class ReplyInput:
         from ..models.repeat_input import RepeatInput # noqa: PLC0415
         from ..models.reply_input_headers import ReplyInputHeaders # noqa: PLC0415
         from ..models.reply_input_unsubscribe import ReplyInputUnsubscribe # noqa: PLC0415
+        from ..models.send_complete_agent_claim import SendCompleteAgentClaim # noqa: PLC0415
+        from ..models.send_complete_thread_claim import SendCompleteThreadClaim # noqa: PLC0415
         from ..models.send_mail_attachment import SendMailAttachment # noqa: PLC0415
         body_text = self.body_text
 
@@ -176,6 +186,15 @@ class ReplyInput:
         if not isinstance(self.headers, Unset):
             headers = self.headers.to_dict()
 
+        complete_claim: dict[str, Any] | Unset
+        if isinstance(self.complete_claim, Unset):
+            complete_claim = UNSET
+        elif isinstance(self.complete_claim, SendCompleteAgentClaim):
+            complete_claim = self.complete_claim.to_dict()
+        else:
+            complete_claim = self.complete_claim.to_dict()
+
+
 
         field_dict: dict[str, Any] = {}
 
@@ -203,6 +222,8 @@ class ReplyInput:
             field_dict["unsubscribe"] = unsubscribe
         if headers is not UNSET:
             field_dict["headers"] = headers
+        if complete_claim is not UNSET:
+            field_dict["complete_claim"] = complete_claim
 
         return field_dict
 
@@ -213,6 +234,8 @@ class ReplyInput:
         from ..models.repeat_input import RepeatInput # noqa: PLC0415
         from ..models.reply_input_headers import ReplyInputHeaders # noqa: PLC0415
         from ..models.reply_input_unsubscribe import ReplyInputUnsubscribe # noqa: PLC0415
+        from ..models.send_complete_agent_claim import SendCompleteAgentClaim # noqa: PLC0415
+        from ..models.send_complete_thread_claim import SendCompleteThreadClaim # noqa: PLC0415
         from ..models.send_mail_attachment import SendMailAttachment # noqa: PLC0415
         d = dict(src_dict)
         body_text = d.pop("body_text", UNSET)
@@ -279,6 +302,30 @@ class ReplyInput:
 
 
 
+        def _parse_complete_claim(data: object) -> SendCompleteAgentClaim | SendCompleteThreadClaim | Unset:
+            if isinstance(data, Unset):
+                return data
+            try:
+                if not isinstance(data, dict):
+                    raise TypeError()
+                componentsschemas_send_complete_claim_type_0 = SendCompleteAgentClaim.from_dict(data)
+
+
+
+                return componentsschemas_send_complete_claim_type_0
+            except (TypeError, ValueError, AttributeError, KeyError):
+                pass
+            if not isinstance(data, dict):
+                raise TypeError()
+            componentsschemas_send_complete_claim_type_1 = SendCompleteThreadClaim.from_dict(data)
+
+
+
+            return componentsschemas_send_complete_claim_type_1
+
+        complete_claim = _parse_complete_claim(d.pop("complete_claim", UNSET))
+
+
         reply_input = cls(
             body_text=body_text,
             body_html=body_html,
@@ -291,6 +338,7 @@ class ReplyInput:
             fyi=fyi,
             unsubscribe=unsubscribe,
             headers=headers,
+            complete_claim=complete_claim,
         )
 
         return reply_input

@@ -20,10 +20,12 @@ T = TypeVar("T", bound="ActivityExternalRef")
 
 @_attrs_define
 class ActivityExternalRef:
-    """ 
+    """ External grouping reference attached to an activity. Put the entity you query history by in `external_ref` (`system`
+    and optional `id`) and keep per-event details in `data`.
+
         Attributes:
-            system (str): External system identifier (for example `brex`, `salesforce`, or `linear`).
-            id (str | Unset): External record identifier.
+            system (str): External system identifier (for example `brex`, `salesforce`, `linear`, or `datadog`).
+            id (str | Unset): External grouping identifier to query via `ref_id`.
             url (str | Unset): HTTP(S) link to the external record (validated as an `http://` or `https://` URL).
             label (str | Unset): Human-readable display label for the external record.
      """

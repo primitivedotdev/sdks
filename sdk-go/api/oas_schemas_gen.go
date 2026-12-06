@@ -646,11 +646,13 @@ func (s *ActivityActorOwnership) UnmarshalText(data []byte) error {
 	}
 }
 
+// External grouping reference attached to an activity. Put the entity you query history by in
+// `external_ref` (`system` and optional `id`) and keep per-event details in `data`.
 // Ref: #/components/schemas/ActivityExternalRef
 type ActivityExternalRef struct {
-	// External system identifier (for example `brex`, `salesforce`, or `linear`).
+	// External system identifier (for example `brex`, `salesforce`, `linear`, or `datadog`).
 	System string `json:"system"`
-	// External record identifier.
+	// External grouping identifier to query via `ref_id`.
 	ID OptString `json:"id"`
 	// HTTP(S) link to the external record (validated as an `http://` or `https://` URL).
 	URL OptString `json:"url"`
@@ -112620,6 +112622,236 @@ func (o OptSemanticSearchInputMode) Or(d SemanticSearchInputMode) SemanticSearch
 	return d
 }
 
+// NewOptSendCompleteAgentClaimData returns new OptSendCompleteAgentClaimData with value set to v.
+func NewOptSendCompleteAgentClaimData(v SendCompleteAgentClaimData) OptSendCompleteAgentClaimData {
+	return OptSendCompleteAgentClaimData{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptSendCompleteAgentClaimData is optional SendCompleteAgentClaimData.
+type OptSendCompleteAgentClaimData struct {
+	Value SendCompleteAgentClaimData
+	Set   bool
+}
+
+// IsSet returns true if OptSendCompleteAgentClaimData was set.
+func (o OptSendCompleteAgentClaimData) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptSendCompleteAgentClaimData) Reset() {
+	var v SendCompleteAgentClaimData
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptSendCompleteAgentClaimData) SetTo(v SendCompleteAgentClaimData) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptSendCompleteAgentClaimData) Get() (v SendCompleteAgentClaimData, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptSendCompleteAgentClaimData) Or(d SendCompleteAgentClaimData) SendCompleteAgentClaimData {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptSendCompleteAgentClaimStatus returns new OptSendCompleteAgentClaimStatus with value set to v.
+func NewOptSendCompleteAgentClaimStatus(v SendCompleteAgentClaimStatus) OptSendCompleteAgentClaimStatus {
+	return OptSendCompleteAgentClaimStatus{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptSendCompleteAgentClaimStatus is optional SendCompleteAgentClaimStatus.
+type OptSendCompleteAgentClaimStatus struct {
+	Value SendCompleteAgentClaimStatus
+	Set   bool
+}
+
+// IsSet returns true if OptSendCompleteAgentClaimStatus was set.
+func (o OptSendCompleteAgentClaimStatus) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptSendCompleteAgentClaimStatus) Reset() {
+	var v SendCompleteAgentClaimStatus
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptSendCompleteAgentClaimStatus) SetTo(v SendCompleteAgentClaimStatus) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptSendCompleteAgentClaimStatus) Get() (v SendCompleteAgentClaimStatus, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptSendCompleteAgentClaimStatus) Or(d SendCompleteAgentClaimStatus) SendCompleteAgentClaimStatus {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptSendCompleteClaim returns new OptSendCompleteClaim with value set to v.
+func NewOptSendCompleteClaim(v SendCompleteClaim) OptSendCompleteClaim {
+	return OptSendCompleteClaim{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptSendCompleteClaim is optional SendCompleteClaim.
+type OptSendCompleteClaim struct {
+	Value SendCompleteClaim
+	Set   bool
+}
+
+// IsSet returns true if OptSendCompleteClaim was set.
+func (o OptSendCompleteClaim) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptSendCompleteClaim) Reset() {
+	var v SendCompleteClaim
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptSendCompleteClaim) SetTo(v SendCompleteClaim) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptSendCompleteClaim) Get() (v SendCompleteClaim, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptSendCompleteClaim) Or(d SendCompleteClaim) SendCompleteClaim {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptSendCompleteThreadClaimData returns new OptSendCompleteThreadClaimData with value set to v.
+func NewOptSendCompleteThreadClaimData(v SendCompleteThreadClaimData) OptSendCompleteThreadClaimData {
+	return OptSendCompleteThreadClaimData{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptSendCompleteThreadClaimData is optional SendCompleteThreadClaimData.
+type OptSendCompleteThreadClaimData struct {
+	Value SendCompleteThreadClaimData
+	Set   bool
+}
+
+// IsSet returns true if OptSendCompleteThreadClaimData was set.
+func (o OptSendCompleteThreadClaimData) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptSendCompleteThreadClaimData) Reset() {
+	var v SendCompleteThreadClaimData
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptSendCompleteThreadClaimData) SetTo(v SendCompleteThreadClaimData) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptSendCompleteThreadClaimData) Get() (v SendCompleteThreadClaimData, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptSendCompleteThreadClaimData) Or(d SendCompleteThreadClaimData) SendCompleteThreadClaimData {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptSendCompleteThreadClaimStatus returns new OptSendCompleteThreadClaimStatus with value set to v.
+func NewOptSendCompleteThreadClaimStatus(v SendCompleteThreadClaimStatus) OptSendCompleteThreadClaimStatus {
+	return OptSendCompleteThreadClaimStatus{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptSendCompleteThreadClaimStatus is optional SendCompleteThreadClaimStatus.
+type OptSendCompleteThreadClaimStatus struct {
+	Value SendCompleteThreadClaimStatus
+	Set   bool
+}
+
+// IsSet returns true if OptSendCompleteThreadClaimStatus was set.
+func (o OptSendCompleteThreadClaimStatus) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptSendCompleteThreadClaimStatus) Reset() {
+	var v SendCompleteThreadClaimStatus
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptSendCompleteThreadClaimStatus) SetTo(v SendCompleteThreadClaimStatus) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptSendCompleteThreadClaimStatus) Get() (v SendCompleteThreadClaimStatus, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptSendCompleteThreadClaimStatus) Or(d SendCompleteThreadClaimStatus) SendCompleteThreadClaimStatus {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewOptSendMailBatchOKDataResultsItemError returns new OptSendMailBatchOKDataResultsItemError with value set to v.
 func NewOptSendMailBatchOKDataResultsItemError(v SendMailBatchOKDataResultsItemError) OptSendMailBatchOKDataResultsItemError {
 	return OptSendMailBatchOKDataResultsItemError{
@@ -128381,7 +128613,8 @@ type ReplyInput struct {
 	// any other name is a `validation_error`. Values: 1 to 200 printable ASCII characters. Custom
 	// headers are sent as spelled, are not DKIM-signed, and can be searched with `header` on `GET
 	// /sent-emails`.
-	Headers OptReplyInputHeaders `json:"headers"`
+	Headers       OptReplyInputHeaders `json:"headers"`
+	CompleteClaim OptSendCompleteClaim `json:"complete_claim"`
 }
 
 // GetBodyText returns the value of BodyText.
@@ -128439,6 +128672,11 @@ func (s *ReplyInput) GetHeaders() OptReplyInputHeaders {
 	return s.Headers
 }
 
+// GetCompleteClaim returns the value of CompleteClaim.
+func (s *ReplyInput) GetCompleteClaim() OptSendCompleteClaim {
+	return s.CompleteClaim
+}
+
 // SetBodyText sets the value of BodyText.
 func (s *ReplyInput) SetBodyText(val OptString) {
 	s.BodyText = val
@@ -128492,6 +128730,11 @@ func (s *ReplyInput) SetUnsubscribe(val OptReplyInputUnsubscribe) {
 // SetHeaders sets the value of Headers.
 func (s *ReplyInput) SetHeaders(val OptReplyInputHeaders) {
 	s.Headers = val
+}
+
+// SetCompleteClaim sets the value of CompleteClaim.
+func (s *ReplyInput) SetCompleteClaim(val OptSendCompleteClaim) {
+	s.CompleteClaim = val
 }
 
 // Extra headers, as `{ "Name": "value" }`, at most 25. A name is one of `Auto-Submitted`,
@@ -131719,6 +131962,486 @@ type SemanticSearchUnauthorized ErrorResponseHeaders
 
 func (*SemanticSearchUnauthorized) semanticSearchRes() {}
 
+// Ref: #/components/schemas/SendCompleteAgentClaim
+type SendCompleteAgentClaim struct {
+	Kind SendCompleteAgentClaimKind `json:"kind"`
+	// UUID of the cross-thread agent claim to complete.
+	ClaimID uuid.UUID `json:"claim_id"`
+	// Expected current revision of the claim; stale revisions abort the send with 409 conflict.
+	IfRevision int `json:"if_revision"`
+	// Outcome status recorded when the server accepts the outbound email. Defaults to succeeded.
+	Status  OptSendCompleteAgentClaimStatus `json:"status"`
+	Summary OptString                       `json:"summary"`
+	Detail  OptNilString                    `json:"detail"`
+	Data    OptSendCompleteAgentClaimData   `json:"data"`
+	// Optional thread activity UUID to audit-link on the completed agent claim.
+	ActivityID OptNilUUID `json:"activity_id"`
+	// Retention TTL in seconds counted from this completion.
+	RetainSeconds OptInt `json:"retain_seconds"`
+}
+
+// GetKind returns the value of Kind.
+func (s *SendCompleteAgentClaim) GetKind() SendCompleteAgentClaimKind {
+	return s.Kind
+}
+
+// GetClaimID returns the value of ClaimID.
+func (s *SendCompleteAgentClaim) GetClaimID() uuid.UUID {
+	return s.ClaimID
+}
+
+// GetIfRevision returns the value of IfRevision.
+func (s *SendCompleteAgentClaim) GetIfRevision() int {
+	return s.IfRevision
+}
+
+// GetStatus returns the value of Status.
+func (s *SendCompleteAgentClaim) GetStatus() OptSendCompleteAgentClaimStatus {
+	return s.Status
+}
+
+// GetSummary returns the value of Summary.
+func (s *SendCompleteAgentClaim) GetSummary() OptString {
+	return s.Summary
+}
+
+// GetDetail returns the value of Detail.
+func (s *SendCompleteAgentClaim) GetDetail() OptNilString {
+	return s.Detail
+}
+
+// GetData returns the value of Data.
+func (s *SendCompleteAgentClaim) GetData() OptSendCompleteAgentClaimData {
+	return s.Data
+}
+
+// GetActivityID returns the value of ActivityID.
+func (s *SendCompleteAgentClaim) GetActivityID() OptNilUUID {
+	return s.ActivityID
+}
+
+// GetRetainSeconds returns the value of RetainSeconds.
+func (s *SendCompleteAgentClaim) GetRetainSeconds() OptInt {
+	return s.RetainSeconds
+}
+
+// SetKind sets the value of Kind.
+func (s *SendCompleteAgentClaim) SetKind(val SendCompleteAgentClaimKind) {
+	s.Kind = val
+}
+
+// SetClaimID sets the value of ClaimID.
+func (s *SendCompleteAgentClaim) SetClaimID(val uuid.UUID) {
+	s.ClaimID = val
+}
+
+// SetIfRevision sets the value of IfRevision.
+func (s *SendCompleteAgentClaim) SetIfRevision(val int) {
+	s.IfRevision = val
+}
+
+// SetStatus sets the value of Status.
+func (s *SendCompleteAgentClaim) SetStatus(val OptSendCompleteAgentClaimStatus) {
+	s.Status = val
+}
+
+// SetSummary sets the value of Summary.
+func (s *SendCompleteAgentClaim) SetSummary(val OptString) {
+	s.Summary = val
+}
+
+// SetDetail sets the value of Detail.
+func (s *SendCompleteAgentClaim) SetDetail(val OptNilString) {
+	s.Detail = val
+}
+
+// SetData sets the value of Data.
+func (s *SendCompleteAgentClaim) SetData(val OptSendCompleteAgentClaimData) {
+	s.Data = val
+}
+
+// SetActivityID sets the value of ActivityID.
+func (s *SendCompleteAgentClaim) SetActivityID(val OptNilUUID) {
+	s.ActivityID = val
+}
+
+// SetRetainSeconds sets the value of RetainSeconds.
+func (s *SendCompleteAgentClaim) SetRetainSeconds(val OptInt) {
+	s.RetainSeconds = val
+}
+
+type SendCompleteAgentClaimData map[string]jx.Raw
+
+func (s *SendCompleteAgentClaimData) init() SendCompleteAgentClaimData {
+	m := *s
+	if m == nil {
+		m = map[string]jx.Raw{}
+		*s = m
+	}
+	return m
+}
+
+type SendCompleteAgentClaimKind string
+
+const (
+	SendCompleteAgentClaimKindAgent SendCompleteAgentClaimKind = "agent"
+)
+
+// AllValues returns all SendCompleteAgentClaimKind values.
+func (SendCompleteAgentClaimKind) AllValues() []SendCompleteAgentClaimKind {
+	return []SendCompleteAgentClaimKind{
+		SendCompleteAgentClaimKindAgent,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s SendCompleteAgentClaimKind) MarshalText() ([]byte, error) {
+	switch s {
+	case SendCompleteAgentClaimKindAgent:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *SendCompleteAgentClaimKind) UnmarshalText(data []byte) error {
+	switch SendCompleteAgentClaimKind(data) {
+	case SendCompleteAgentClaimKindAgent:
+		*s = SendCompleteAgentClaimKindAgent
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// Outcome status recorded when the server accepts the outbound email. Defaults to succeeded.
+type SendCompleteAgentClaimStatus string
+
+const (
+	SendCompleteAgentClaimStatusSucceeded   SendCompleteAgentClaimStatus = "succeeded"
+	SendCompleteAgentClaimStatusFailed      SendCompleteAgentClaimStatus = "failed"
+	SendCompleteAgentClaimStatusSkipped     SendCompleteAgentClaimStatus = "skipped"
+	SendCompleteAgentClaimStatusNeedsReview SendCompleteAgentClaimStatus = "needs_review"
+)
+
+// AllValues returns all SendCompleteAgentClaimStatus values.
+func (SendCompleteAgentClaimStatus) AllValues() []SendCompleteAgentClaimStatus {
+	return []SendCompleteAgentClaimStatus{
+		SendCompleteAgentClaimStatusSucceeded,
+		SendCompleteAgentClaimStatusFailed,
+		SendCompleteAgentClaimStatusSkipped,
+		SendCompleteAgentClaimStatusNeedsReview,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s SendCompleteAgentClaimStatus) MarshalText() ([]byte, error) {
+	switch s {
+	case SendCompleteAgentClaimStatusSucceeded:
+		return []byte(s), nil
+	case SendCompleteAgentClaimStatusFailed:
+		return []byte(s), nil
+	case SendCompleteAgentClaimStatusSkipped:
+		return []byte(s), nil
+	case SendCompleteAgentClaimStatusNeedsReview:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *SendCompleteAgentClaimStatus) UnmarshalText(data []byte) error {
+	switch SendCompleteAgentClaimStatus(data) {
+	case SendCompleteAgentClaimStatusSucceeded:
+		*s = SendCompleteAgentClaimStatusSucceeded
+		return nil
+	case SendCompleteAgentClaimStatusFailed:
+		*s = SendCompleteAgentClaimStatusFailed
+		return nil
+	case SendCompleteAgentClaimStatusSkipped:
+		*s = SendCompleteAgentClaimStatusSkipped
+		return nil
+	case SendCompleteAgentClaimStatusNeedsReview:
+		*s = SendCompleteAgentClaimStatusNeedsReview
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// Atomically fence this send on a claim revision and complete that claim in the same database
+// transaction that accepts the outbound email. Idempotent replays return the original success
+// without re-checking if_revision; stale revisions roll back the send with 409 conflict. Status
+// succeeded means the server accepted the email (delivery status stays on sent_email_id). Allowed
+// with wait true; cannot be combined with scheduled_at or repeat.
+// Ref: #/components/schemas/SendCompleteClaim
+// SendCompleteClaim represents sum type.
+type SendCompleteClaim struct {
+	Type                    SendCompleteClaimType // switch on this field
+	SendCompleteAgentClaim  SendCompleteAgentClaim
+	SendCompleteThreadClaim SendCompleteThreadClaim
+}
+
+// SendCompleteClaimType is oneOf type of SendCompleteClaim.
+type SendCompleteClaimType string
+
+// Possible values for SendCompleteClaimType.
+const (
+	SendCompleteAgentClaimSendCompleteClaim  SendCompleteClaimType = "agent"
+	SendCompleteThreadClaimSendCompleteClaim SendCompleteClaimType = "thread"
+)
+
+// IsSendCompleteAgentClaim reports whether SendCompleteClaim is SendCompleteAgentClaim.
+func (s SendCompleteClaim) IsSendCompleteAgentClaim() bool {
+	return s.Type == SendCompleteAgentClaimSendCompleteClaim
+}
+
+// IsSendCompleteThreadClaim reports whether SendCompleteClaim is SendCompleteThreadClaim.
+func (s SendCompleteClaim) IsSendCompleteThreadClaim() bool {
+	return s.Type == SendCompleteThreadClaimSendCompleteClaim
+}
+
+// SetSendCompleteAgentClaim sets SendCompleteClaim to SendCompleteAgentClaim.
+func (s *SendCompleteClaim) SetSendCompleteAgentClaim(v SendCompleteAgentClaim) {
+	s.Type = SendCompleteAgentClaimSendCompleteClaim
+	s.SendCompleteAgentClaim = v
+}
+
+// GetSendCompleteAgentClaim returns SendCompleteAgentClaim and true boolean if SendCompleteClaim is SendCompleteAgentClaim.
+func (s SendCompleteClaim) GetSendCompleteAgentClaim() (v SendCompleteAgentClaim, ok bool) {
+	if !s.IsSendCompleteAgentClaim() {
+		return v, false
+	}
+	return s.SendCompleteAgentClaim, true
+}
+
+// NewSendCompleteAgentClaimSendCompleteClaim returns new SendCompleteClaim from SendCompleteAgentClaim.
+func NewSendCompleteAgentClaimSendCompleteClaim(v SendCompleteAgentClaim) SendCompleteClaim {
+	var s SendCompleteClaim
+	s.SetSendCompleteAgentClaim(v)
+	return s
+}
+
+// SetSendCompleteThreadClaim sets SendCompleteClaim to SendCompleteThreadClaim.
+func (s *SendCompleteClaim) SetSendCompleteThreadClaim(v SendCompleteThreadClaim) {
+	s.Type = SendCompleteThreadClaimSendCompleteClaim
+	s.SendCompleteThreadClaim = v
+}
+
+// GetSendCompleteThreadClaim returns SendCompleteThreadClaim and true boolean if SendCompleteClaim is SendCompleteThreadClaim.
+func (s SendCompleteClaim) GetSendCompleteThreadClaim() (v SendCompleteThreadClaim, ok bool) {
+	if !s.IsSendCompleteThreadClaim() {
+		return v, false
+	}
+	return s.SendCompleteThreadClaim, true
+}
+
+// NewSendCompleteThreadClaimSendCompleteClaim returns new SendCompleteClaim from SendCompleteThreadClaim.
+func NewSendCompleteThreadClaimSendCompleteClaim(v SendCompleteThreadClaim) SendCompleteClaim {
+	var s SendCompleteClaim
+	s.SetSendCompleteThreadClaim(v)
+	return s
+}
+
+// Ref: #/components/schemas/SendCompleteThreadClaim
+type SendCompleteThreadClaim struct {
+	Kind SendCompleteThreadClaimKind `json:"kind"`
+	// UUID of the thread owning the activity claim.
+	ThreadID uuid.UUID `json:"thread_id"`
+	// UUID of the thread activity claim to complete.
+	ActivityID uuid.UUID `json:"activity_id"`
+	// Expected current revision of the activity; stale revisions abort the send with 409 conflict.
+	IfRevision int `json:"if_revision"`
+	// Outcome status recorded when the server accepts the outbound email. Defaults to succeeded.
+	Status  OptSendCompleteThreadClaimStatus `json:"status"`
+	Summary OptString                        `json:"summary"`
+	Detail  OptNilString                     `json:"detail"`
+	Data    OptSendCompleteThreadClaimData   `json:"data"`
+}
+
+// GetKind returns the value of Kind.
+func (s *SendCompleteThreadClaim) GetKind() SendCompleteThreadClaimKind {
+	return s.Kind
+}
+
+// GetThreadID returns the value of ThreadID.
+func (s *SendCompleteThreadClaim) GetThreadID() uuid.UUID {
+	return s.ThreadID
+}
+
+// GetActivityID returns the value of ActivityID.
+func (s *SendCompleteThreadClaim) GetActivityID() uuid.UUID {
+	return s.ActivityID
+}
+
+// GetIfRevision returns the value of IfRevision.
+func (s *SendCompleteThreadClaim) GetIfRevision() int {
+	return s.IfRevision
+}
+
+// GetStatus returns the value of Status.
+func (s *SendCompleteThreadClaim) GetStatus() OptSendCompleteThreadClaimStatus {
+	return s.Status
+}
+
+// GetSummary returns the value of Summary.
+func (s *SendCompleteThreadClaim) GetSummary() OptString {
+	return s.Summary
+}
+
+// GetDetail returns the value of Detail.
+func (s *SendCompleteThreadClaim) GetDetail() OptNilString {
+	return s.Detail
+}
+
+// GetData returns the value of Data.
+func (s *SendCompleteThreadClaim) GetData() OptSendCompleteThreadClaimData {
+	return s.Data
+}
+
+// SetKind sets the value of Kind.
+func (s *SendCompleteThreadClaim) SetKind(val SendCompleteThreadClaimKind) {
+	s.Kind = val
+}
+
+// SetThreadID sets the value of ThreadID.
+func (s *SendCompleteThreadClaim) SetThreadID(val uuid.UUID) {
+	s.ThreadID = val
+}
+
+// SetActivityID sets the value of ActivityID.
+func (s *SendCompleteThreadClaim) SetActivityID(val uuid.UUID) {
+	s.ActivityID = val
+}
+
+// SetIfRevision sets the value of IfRevision.
+func (s *SendCompleteThreadClaim) SetIfRevision(val int) {
+	s.IfRevision = val
+}
+
+// SetStatus sets the value of Status.
+func (s *SendCompleteThreadClaim) SetStatus(val OptSendCompleteThreadClaimStatus) {
+	s.Status = val
+}
+
+// SetSummary sets the value of Summary.
+func (s *SendCompleteThreadClaim) SetSummary(val OptString) {
+	s.Summary = val
+}
+
+// SetDetail sets the value of Detail.
+func (s *SendCompleteThreadClaim) SetDetail(val OptNilString) {
+	s.Detail = val
+}
+
+// SetData sets the value of Data.
+func (s *SendCompleteThreadClaim) SetData(val OptSendCompleteThreadClaimData) {
+	s.Data = val
+}
+
+type SendCompleteThreadClaimData map[string]jx.Raw
+
+func (s *SendCompleteThreadClaimData) init() SendCompleteThreadClaimData {
+	m := *s
+	if m == nil {
+		m = map[string]jx.Raw{}
+		*s = m
+	}
+	return m
+}
+
+type SendCompleteThreadClaimKind string
+
+const (
+	SendCompleteThreadClaimKindThread SendCompleteThreadClaimKind = "thread"
+)
+
+// AllValues returns all SendCompleteThreadClaimKind values.
+func (SendCompleteThreadClaimKind) AllValues() []SendCompleteThreadClaimKind {
+	return []SendCompleteThreadClaimKind{
+		SendCompleteThreadClaimKindThread,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s SendCompleteThreadClaimKind) MarshalText() ([]byte, error) {
+	switch s {
+	case SendCompleteThreadClaimKindThread:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *SendCompleteThreadClaimKind) UnmarshalText(data []byte) error {
+	switch SendCompleteThreadClaimKind(data) {
+	case SendCompleteThreadClaimKindThread:
+		*s = SendCompleteThreadClaimKindThread
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// Outcome status recorded when the server accepts the outbound email. Defaults to succeeded.
+type SendCompleteThreadClaimStatus string
+
+const (
+	SendCompleteThreadClaimStatusSucceeded   SendCompleteThreadClaimStatus = "succeeded"
+	SendCompleteThreadClaimStatusFailed      SendCompleteThreadClaimStatus = "failed"
+	SendCompleteThreadClaimStatusSkipped     SendCompleteThreadClaimStatus = "skipped"
+	SendCompleteThreadClaimStatusNeedsReview SendCompleteThreadClaimStatus = "needs_review"
+)
+
+// AllValues returns all SendCompleteThreadClaimStatus values.
+func (SendCompleteThreadClaimStatus) AllValues() []SendCompleteThreadClaimStatus {
+	return []SendCompleteThreadClaimStatus{
+		SendCompleteThreadClaimStatusSucceeded,
+		SendCompleteThreadClaimStatusFailed,
+		SendCompleteThreadClaimStatusSkipped,
+		SendCompleteThreadClaimStatusNeedsReview,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s SendCompleteThreadClaimStatus) MarshalText() ([]byte, error) {
+	switch s {
+	case SendCompleteThreadClaimStatusSucceeded:
+		return []byte(s), nil
+	case SendCompleteThreadClaimStatusFailed:
+		return []byte(s), nil
+	case SendCompleteThreadClaimStatusSkipped:
+		return []byte(s), nil
+	case SendCompleteThreadClaimStatusNeedsReview:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *SendCompleteThreadClaimStatus) UnmarshalText(data []byte) error {
+	switch SendCompleteThreadClaimStatus(data) {
+	case SendCompleteThreadClaimStatusSucceeded:
+		*s = SendCompleteThreadClaimStatusSucceeded
+		return nil
+	case SendCompleteThreadClaimStatusFailed:
+		*s = SendCompleteThreadClaimStatusFailed
+		return nil
+	case SendCompleteThreadClaimStatusSkipped:
+		*s = SendCompleteThreadClaimStatusSkipped
+		return nil
+	case SendCompleteThreadClaimStatusNeedsReview:
+		*s = SendCompleteThreadClaimStatusNeedsReview
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
 type SendEmailBadGateway ErrorResponseHeaders
 
 func (*SendEmailBadGateway) sendEmailRes() {}
@@ -132783,7 +133506,8 @@ type SendMailInput struct {
 	// any other name is a `validation_error`. Values: 1 to 200 printable ASCII characters. Custom
 	// headers are sent as spelled, are not DKIM-signed, and can be searched with `header` on `GET
 	// /sent-emails`.
-	Headers OptSendMailInputHeaders `json:"headers"`
+	Headers       OptSendMailInputHeaders `json:"headers"`
+	CompleteClaim OptSendCompleteClaim    `json:"complete_claim"`
 }
 
 // GetRepeat returns the value of Repeat.
@@ -132891,6 +133615,11 @@ func (s *SendMailInput) GetHeaders() OptSendMailInputHeaders {
 	return s.Headers
 }
 
+// GetCompleteClaim returns the value of CompleteClaim.
+func (s *SendMailInput) GetCompleteClaim() OptSendCompleteClaim {
+	return s.CompleteClaim
+}
+
 // SetRepeat sets the value of Repeat.
 func (s *SendMailInput) SetRepeat(val OptRepeatInput) {
 	s.Repeat = val
@@ -132994,6 +133723,11 @@ func (s *SendMailInput) SetUnsubscribe(val OptSendMailInputUnsubscribe) {
 // SetHeaders sets the value of Headers.
 func (s *SendMailInput) SetHeaders(val OptSendMailInputHeaders) {
 	s.Headers = val
+}
+
+// SetCompleteClaim sets the value of CompleteClaim.
+func (s *SendMailInput) SetCompleteClaim(val OptSendCompleteClaim) {
+	s.CompleteClaim = val
 }
 
 // Blind-carbon-copy recipients. Either a single address or an array of addresses. Each entry must be

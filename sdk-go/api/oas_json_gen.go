@@ -210485,6 +210485,173 @@ func (s *OptSemanticSearchInputMode) UnmarshalJSON(data []byte) error {
 	return s.Decode(d)
 }
 
+// Encode encodes SendCompleteAgentClaimData as json.
+func (o OptSendCompleteAgentClaimData) Encode(e *jx.Encoder) {
+	if !o.Set {
+		return
+	}
+	o.Value.Encode(e)
+}
+
+// Decode decodes SendCompleteAgentClaimData from json.
+func (o *OptSendCompleteAgentClaimData) Decode(d *jx.Decoder) error {
+	if o == nil {
+		return errors.New("invalid: unable to decode OptSendCompleteAgentClaimData to nil")
+	}
+	o.Set = true
+	o.Value = make(SendCompleteAgentClaimData)
+	if err := o.Value.Decode(d); err != nil {
+		return err
+	}
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s OptSendCompleteAgentClaimData) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *OptSendCompleteAgentClaimData) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes SendCompleteAgentClaimStatus as json.
+func (o OptSendCompleteAgentClaimStatus) Encode(e *jx.Encoder) {
+	if !o.Set {
+		return
+	}
+	e.Str(string(o.Value))
+}
+
+// Decode decodes SendCompleteAgentClaimStatus from json.
+func (o *OptSendCompleteAgentClaimStatus) Decode(d *jx.Decoder) error {
+	if o == nil {
+		return errors.New("invalid: unable to decode OptSendCompleteAgentClaimStatus to nil")
+	}
+	o.Set = true
+	if err := o.Value.Decode(d); err != nil {
+		return err
+	}
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s OptSendCompleteAgentClaimStatus) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *OptSendCompleteAgentClaimStatus) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes SendCompleteClaim as json.
+func (o OptSendCompleteClaim) Encode(e *jx.Encoder) {
+	if !o.Set {
+		return
+	}
+	o.Value.Encode(e)
+}
+
+// Decode decodes SendCompleteClaim from json.
+func (o *OptSendCompleteClaim) Decode(d *jx.Decoder) error {
+	if o == nil {
+		return errors.New("invalid: unable to decode OptSendCompleteClaim to nil")
+	}
+	o.Set = true
+	if err := o.Value.Decode(d); err != nil {
+		return err
+	}
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s OptSendCompleteClaim) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *OptSendCompleteClaim) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes SendCompleteThreadClaimData as json.
+func (o OptSendCompleteThreadClaimData) Encode(e *jx.Encoder) {
+	if !o.Set {
+		return
+	}
+	o.Value.Encode(e)
+}
+
+// Decode decodes SendCompleteThreadClaimData from json.
+func (o *OptSendCompleteThreadClaimData) Decode(d *jx.Decoder) error {
+	if o == nil {
+		return errors.New("invalid: unable to decode OptSendCompleteThreadClaimData to nil")
+	}
+	o.Set = true
+	o.Value = make(SendCompleteThreadClaimData)
+	if err := o.Value.Decode(d); err != nil {
+		return err
+	}
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s OptSendCompleteThreadClaimData) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *OptSendCompleteThreadClaimData) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes SendCompleteThreadClaimStatus as json.
+func (o OptSendCompleteThreadClaimStatus) Encode(e *jx.Encoder) {
+	if !o.Set {
+		return
+	}
+	e.Str(string(o.Value))
+}
+
+// Decode decodes SendCompleteThreadClaimStatus from json.
+func (o *OptSendCompleteThreadClaimStatus) Decode(d *jx.Decoder) error {
+	if o == nil {
+		return errors.New("invalid: unable to decode OptSendCompleteThreadClaimStatus to nil")
+	}
+	o.Set = true
+	if err := o.Value.Decode(d); err != nil {
+		return err
+	}
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s OptSendCompleteThreadClaimStatus) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *OptSendCompleteThreadClaimStatus) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
 // Encode encodes SendMailBatchOKDataResultsItemError as json.
 func (o OptSendMailBatchOKDataResultsItemError) Encode(e *jx.Encoder) {
 	if !o.Set {
@@ -242676,9 +242843,15 @@ func (s *ReplyInput) encodeFields(e *jx.Encoder) {
 			s.Headers.Encode(e)
 		}
 	}
+	{
+		if s.CompleteClaim.Set {
+			e.FieldStart("complete_claim")
+			s.CompleteClaim.Encode(e)
+		}
+	}
 }
 
-var jsonFieldsNameOfReplyInput = [11]string{
+var jsonFieldsNameOfReplyInput = [12]string{
 	0:  "body_text",
 	1:  "body_html",
 	2:  "from",
@@ -242690,6 +242863,7 @@ var jsonFieldsNameOfReplyInput = [11]string{
 	8:  "fyi",
 	9:  "unsubscribe",
 	10: "headers",
+	11: "complete_claim",
 }
 
 // Decode decodes ReplyInput from json.
@@ -242816,6 +242990,16 @@ func (s *ReplyInput) Decode(d *jx.Decoder) error {
 				return nil
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"headers\"")
+			}
+		case "complete_claim":
+			if err := func() error {
+				s.CompleteClaim.Reset()
+				if err := s.CompleteClaim.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"complete_claim\"")
 			}
 		default:
 			return errors.Errorf("unexpected field %q", k)
@@ -251429,6 +251613,906 @@ func (s *SemanticSearchSnippet) UnmarshalJSON(data []byte) error {
 	return s.Decode(d)
 }
 
+// Encode implements json.Marshaler.
+func (s *SendCompleteAgentClaim) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields encodes fields.
+func (s *SendCompleteAgentClaim) encodeFields(e *jx.Encoder) {
+	{
+		e.FieldStart("kind")
+		s.Kind.Encode(e)
+	}
+	{
+		e.FieldStart("claim_id")
+		json.EncodeUUID(e, s.ClaimID)
+	}
+	{
+		e.FieldStart("if_revision")
+		e.Int(s.IfRevision)
+	}
+	{
+		if s.Status.Set {
+			e.FieldStart("status")
+			s.Status.Encode(e)
+		}
+	}
+	{
+		if s.Summary.Set {
+			e.FieldStart("summary")
+			s.Summary.Encode(e)
+		}
+	}
+	{
+		if s.Detail.Set {
+			e.FieldStart("detail")
+			s.Detail.Encode(e)
+		}
+	}
+	{
+		if s.Data.Set {
+			e.FieldStart("data")
+			s.Data.Encode(e)
+		}
+	}
+	{
+		if s.ActivityID.Set {
+			e.FieldStart("activity_id")
+			s.ActivityID.Encode(e)
+		}
+	}
+	{
+		if s.RetainSeconds.Set {
+			e.FieldStart("retain_seconds")
+			s.RetainSeconds.Encode(e)
+		}
+	}
+}
+
+var jsonFieldsNameOfSendCompleteAgentClaim = [9]string{
+	0: "kind",
+	1: "claim_id",
+	2: "if_revision",
+	3: "status",
+	4: "summary",
+	5: "detail",
+	6: "data",
+	7: "activity_id",
+	8: "retain_seconds",
+}
+
+// Decode decodes SendCompleteAgentClaim from json.
+func (s *SendCompleteAgentClaim) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode SendCompleteAgentClaim to nil")
+	}
+	var requiredBitSet [2]uint8
+	s.setDefaults()
+
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		switch string(k) {
+		case "kind":
+			requiredBitSet[0] |= 1 << 0
+			if err := func() error {
+				if err := s.Kind.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"kind\"")
+			}
+		case "claim_id":
+			requiredBitSet[0] |= 1 << 1
+			if err := func() error {
+				v, err := json.DecodeUUID(d)
+				s.ClaimID = v
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"claim_id\"")
+			}
+		case "if_revision":
+			requiredBitSet[0] |= 1 << 2
+			if err := func() error {
+				v, err := d.Int()
+				s.IfRevision = int(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"if_revision\"")
+			}
+		case "status":
+			if err := func() error {
+				s.Status.Reset()
+				if err := s.Status.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"status\"")
+			}
+		case "summary":
+			if err := func() error {
+				s.Summary.Reset()
+				if err := s.Summary.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"summary\"")
+			}
+		case "detail":
+			if err := func() error {
+				s.Detail.Reset()
+				if err := s.Detail.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"detail\"")
+			}
+		case "data":
+			if err := func() error {
+				s.Data.Reset()
+				if err := s.Data.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"data\"")
+			}
+		case "activity_id":
+			if err := func() error {
+				s.ActivityID.Reset()
+				if err := s.ActivityID.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"activity_id\"")
+			}
+		case "retain_seconds":
+			if err := func() error {
+				s.RetainSeconds.Reset()
+				if err := s.RetainSeconds.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"retain_seconds\"")
+			}
+		default:
+			return errors.Errorf("unexpected field %q", k)
+		}
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode SendCompleteAgentClaim")
+	}
+	// Validate required fields.
+	var failures []validate.FieldError
+	for i, mask := range [2]uint8{
+		0b00000111,
+		0b00000000,
+	} {
+		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
+			// Mask only required fields and check equality to mask using XOR.
+			//
+			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
+			// Bits of fields which would be set are actually bits of missed fields.
+			missed := bits.OnesCount8(result)
+			for bitN := 0; bitN < missed; bitN++ {
+				bitIdx := bits.TrailingZeros8(result)
+				fieldIdx := i*8 + bitIdx
+				var name string
+				if fieldIdx < len(jsonFieldsNameOfSendCompleteAgentClaim) {
+					name = jsonFieldsNameOfSendCompleteAgentClaim[fieldIdx]
+				} else {
+					name = strconv.Itoa(fieldIdx)
+				}
+				failures = append(failures, validate.FieldError{
+					Name:  name,
+					Error: validate.ErrFieldRequired,
+				})
+				// Reset bit.
+				result &^= 1 << bitIdx
+			}
+		}
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *SendCompleteAgentClaim) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *SendCompleteAgentClaim) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode implements json.Marshaler.
+func (s SendCompleteAgentClaimData) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields implements json.Marshaler.
+func (s SendCompleteAgentClaimData) encodeFields(e *jx.Encoder) {
+	for k, elem := range s {
+		e.FieldStart(k)
+
+		if len(elem) != 0 {
+			e.Raw(elem)
+		}
+	}
+}
+
+// Decode decodes SendCompleteAgentClaimData from json.
+func (s *SendCompleteAgentClaimData) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode SendCompleteAgentClaimData to nil")
+	}
+	m := s.init()
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		var elem jx.Raw
+		if err := func() error {
+			v, err := d.RawAppend(nil)
+			elem = jx.Raw(v)
+			if err != nil {
+				return err
+			}
+			return nil
+		}(); err != nil {
+			return errors.Wrapf(err, "decode field %q", k)
+		}
+		m[string(k)] = elem
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode SendCompleteAgentClaimData")
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s SendCompleteAgentClaimData) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *SendCompleteAgentClaimData) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes SendCompleteAgentClaimKind as json.
+func (s SendCompleteAgentClaimKind) Encode(e *jx.Encoder) {
+	e.Str(string(s))
+}
+
+// Decode decodes SendCompleteAgentClaimKind from json.
+func (s *SendCompleteAgentClaimKind) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode SendCompleteAgentClaimKind to nil")
+	}
+	v, err := d.StrBytes()
+	if err != nil {
+		return err
+	}
+	// Try to use constant string.
+	switch SendCompleteAgentClaimKind(v) {
+	case SendCompleteAgentClaimKindAgent:
+		*s = SendCompleteAgentClaimKindAgent
+	default:
+		*s = SendCompleteAgentClaimKind(v)
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s SendCompleteAgentClaimKind) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *SendCompleteAgentClaimKind) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes SendCompleteAgentClaimStatus as json.
+func (s SendCompleteAgentClaimStatus) Encode(e *jx.Encoder) {
+	e.Str(string(s))
+}
+
+// Decode decodes SendCompleteAgentClaimStatus from json.
+func (s *SendCompleteAgentClaimStatus) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode SendCompleteAgentClaimStatus to nil")
+	}
+	v, err := d.StrBytes()
+	if err != nil {
+		return err
+	}
+	// Try to use constant string.
+	switch SendCompleteAgentClaimStatus(v) {
+	case SendCompleteAgentClaimStatusSucceeded:
+		*s = SendCompleteAgentClaimStatusSucceeded
+	case SendCompleteAgentClaimStatusFailed:
+		*s = SendCompleteAgentClaimStatusFailed
+	case SendCompleteAgentClaimStatusSkipped:
+		*s = SendCompleteAgentClaimStatusSkipped
+	case SendCompleteAgentClaimStatusNeedsReview:
+		*s = SendCompleteAgentClaimStatusNeedsReview
+	default:
+		*s = SendCompleteAgentClaimStatus(v)
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s SendCompleteAgentClaimStatus) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *SendCompleteAgentClaimStatus) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes SendCompleteClaim as json.
+func (s SendCompleteClaim) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+func (s SendCompleteClaim) encodeFields(e *jx.Encoder) {
+	switch s.Type {
+	case SendCompleteAgentClaimSendCompleteClaim:
+		e.FieldStart("kind")
+		e.Str("agent")
+		{
+			s := s.SendCompleteAgentClaim
+			{
+				e.FieldStart("claim_id")
+				json.EncodeUUID(e, s.ClaimID)
+			}
+			{
+				e.FieldStart("if_revision")
+				e.Int(s.IfRevision)
+			}
+			{
+				if s.Status.Set {
+					e.FieldStart("status")
+					s.Status.Encode(e)
+				}
+			}
+			{
+				if s.Summary.Set {
+					e.FieldStart("summary")
+					s.Summary.Encode(e)
+				}
+			}
+			{
+				if s.Detail.Set {
+					e.FieldStart("detail")
+					s.Detail.Encode(e)
+				}
+			}
+			{
+				if s.Data.Set {
+					e.FieldStart("data")
+					s.Data.Encode(e)
+				}
+			}
+			{
+				if s.ActivityID.Set {
+					e.FieldStart("activity_id")
+					s.ActivityID.Encode(e)
+				}
+			}
+			{
+				if s.RetainSeconds.Set {
+					e.FieldStart("retain_seconds")
+					s.RetainSeconds.Encode(e)
+				}
+			}
+		}
+	case SendCompleteThreadClaimSendCompleteClaim:
+		e.FieldStart("kind")
+		e.Str("thread")
+		{
+			s := s.SendCompleteThreadClaim
+			{
+				e.FieldStart("thread_id")
+				json.EncodeUUID(e, s.ThreadID)
+			}
+			{
+				e.FieldStart("activity_id")
+				json.EncodeUUID(e, s.ActivityID)
+			}
+			{
+				e.FieldStart("if_revision")
+				e.Int(s.IfRevision)
+			}
+			{
+				if s.Status.Set {
+					e.FieldStart("status")
+					s.Status.Encode(e)
+				}
+			}
+			{
+				if s.Summary.Set {
+					e.FieldStart("summary")
+					s.Summary.Encode(e)
+				}
+			}
+			{
+				if s.Detail.Set {
+					e.FieldStart("detail")
+					s.Detail.Encode(e)
+				}
+			}
+			{
+				if s.Data.Set {
+					e.FieldStart("data")
+					s.Data.Encode(e)
+				}
+			}
+		}
+	}
+}
+
+// Decode decodes SendCompleteClaim from json.
+func (s *SendCompleteClaim) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode SendCompleteClaim to nil")
+	}
+	// Sum type discriminator.
+	if typ := d.Next(); typ != jx.Object {
+		return errors.Errorf("unexpected json type %q", typ)
+	}
+
+	var found bool
+	if err := d.Capture(func(d *jx.Decoder) error {
+		return d.ObjBytes(func(d *jx.Decoder, key []byte) error {
+			if found {
+				return d.Skip()
+			}
+			switch string(key) {
+			case "kind":
+				typ, err := d.Str()
+				if err != nil {
+					return err
+				}
+				switch typ {
+				case "agent":
+					s.Type = SendCompleteAgentClaimSendCompleteClaim
+					found = true
+				case "thread":
+					s.Type = SendCompleteThreadClaimSendCompleteClaim
+					found = true
+				default:
+					return errors.Errorf("unknown type %s", typ)
+				}
+				return nil
+			}
+			return d.Skip()
+		})
+	}); err != nil {
+		return errors.Wrap(err, "capture")
+	}
+	if !found {
+		return errors.New("unable to detect sum type variant")
+	}
+	switch s.Type {
+	case SendCompleteAgentClaimSendCompleteClaim:
+		if err := s.SendCompleteAgentClaim.Decode(d); err != nil {
+			return err
+		}
+	case SendCompleteThreadClaimSendCompleteClaim:
+		if err := s.SendCompleteThreadClaim.Decode(d); err != nil {
+			return err
+		}
+	default:
+		return errors.Errorf("inferred invalid type: %s", s.Type)
+	}
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s SendCompleteClaim) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *SendCompleteClaim) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode implements json.Marshaler.
+func (s *SendCompleteThreadClaim) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields encodes fields.
+func (s *SendCompleteThreadClaim) encodeFields(e *jx.Encoder) {
+	{
+		e.FieldStart("kind")
+		s.Kind.Encode(e)
+	}
+	{
+		e.FieldStart("thread_id")
+		json.EncodeUUID(e, s.ThreadID)
+	}
+	{
+		e.FieldStart("activity_id")
+		json.EncodeUUID(e, s.ActivityID)
+	}
+	{
+		e.FieldStart("if_revision")
+		e.Int(s.IfRevision)
+	}
+	{
+		if s.Status.Set {
+			e.FieldStart("status")
+			s.Status.Encode(e)
+		}
+	}
+	{
+		if s.Summary.Set {
+			e.FieldStart("summary")
+			s.Summary.Encode(e)
+		}
+	}
+	{
+		if s.Detail.Set {
+			e.FieldStart("detail")
+			s.Detail.Encode(e)
+		}
+	}
+	{
+		if s.Data.Set {
+			e.FieldStart("data")
+			s.Data.Encode(e)
+		}
+	}
+}
+
+var jsonFieldsNameOfSendCompleteThreadClaim = [8]string{
+	0: "kind",
+	1: "thread_id",
+	2: "activity_id",
+	3: "if_revision",
+	4: "status",
+	5: "summary",
+	6: "detail",
+	7: "data",
+}
+
+// Decode decodes SendCompleteThreadClaim from json.
+func (s *SendCompleteThreadClaim) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode SendCompleteThreadClaim to nil")
+	}
+	var requiredBitSet [1]uint8
+	s.setDefaults()
+
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		switch string(k) {
+		case "kind":
+			requiredBitSet[0] |= 1 << 0
+			if err := func() error {
+				if err := s.Kind.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"kind\"")
+			}
+		case "thread_id":
+			requiredBitSet[0] |= 1 << 1
+			if err := func() error {
+				v, err := json.DecodeUUID(d)
+				s.ThreadID = v
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"thread_id\"")
+			}
+		case "activity_id":
+			requiredBitSet[0] |= 1 << 2
+			if err := func() error {
+				v, err := json.DecodeUUID(d)
+				s.ActivityID = v
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"activity_id\"")
+			}
+		case "if_revision":
+			requiredBitSet[0] |= 1 << 3
+			if err := func() error {
+				v, err := d.Int()
+				s.IfRevision = int(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"if_revision\"")
+			}
+		case "status":
+			if err := func() error {
+				s.Status.Reset()
+				if err := s.Status.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"status\"")
+			}
+		case "summary":
+			if err := func() error {
+				s.Summary.Reset()
+				if err := s.Summary.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"summary\"")
+			}
+		case "detail":
+			if err := func() error {
+				s.Detail.Reset()
+				if err := s.Detail.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"detail\"")
+			}
+		case "data":
+			if err := func() error {
+				s.Data.Reset()
+				if err := s.Data.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"data\"")
+			}
+		default:
+			return errors.Errorf("unexpected field %q", k)
+		}
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode SendCompleteThreadClaim")
+	}
+	// Validate required fields.
+	var failures []validate.FieldError
+	for i, mask := range [1]uint8{
+		0b00001111,
+	} {
+		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
+			// Mask only required fields and check equality to mask using XOR.
+			//
+			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
+			// Bits of fields which would be set are actually bits of missed fields.
+			missed := bits.OnesCount8(result)
+			for bitN := 0; bitN < missed; bitN++ {
+				bitIdx := bits.TrailingZeros8(result)
+				fieldIdx := i*8 + bitIdx
+				var name string
+				if fieldIdx < len(jsonFieldsNameOfSendCompleteThreadClaim) {
+					name = jsonFieldsNameOfSendCompleteThreadClaim[fieldIdx]
+				} else {
+					name = strconv.Itoa(fieldIdx)
+				}
+				failures = append(failures, validate.FieldError{
+					Name:  name,
+					Error: validate.ErrFieldRequired,
+				})
+				// Reset bit.
+				result &^= 1 << bitIdx
+			}
+		}
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *SendCompleteThreadClaim) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *SendCompleteThreadClaim) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode implements json.Marshaler.
+func (s SendCompleteThreadClaimData) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields implements json.Marshaler.
+func (s SendCompleteThreadClaimData) encodeFields(e *jx.Encoder) {
+	for k, elem := range s {
+		e.FieldStart(k)
+
+		if len(elem) != 0 {
+			e.Raw(elem)
+		}
+	}
+}
+
+// Decode decodes SendCompleteThreadClaimData from json.
+func (s *SendCompleteThreadClaimData) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode SendCompleteThreadClaimData to nil")
+	}
+	m := s.init()
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		var elem jx.Raw
+		if err := func() error {
+			v, err := d.RawAppend(nil)
+			elem = jx.Raw(v)
+			if err != nil {
+				return err
+			}
+			return nil
+		}(); err != nil {
+			return errors.Wrapf(err, "decode field %q", k)
+		}
+		m[string(k)] = elem
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode SendCompleteThreadClaimData")
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s SendCompleteThreadClaimData) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *SendCompleteThreadClaimData) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes SendCompleteThreadClaimKind as json.
+func (s SendCompleteThreadClaimKind) Encode(e *jx.Encoder) {
+	e.Str(string(s))
+}
+
+// Decode decodes SendCompleteThreadClaimKind from json.
+func (s *SendCompleteThreadClaimKind) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode SendCompleteThreadClaimKind to nil")
+	}
+	v, err := d.StrBytes()
+	if err != nil {
+		return err
+	}
+	// Try to use constant string.
+	switch SendCompleteThreadClaimKind(v) {
+	case SendCompleteThreadClaimKindThread:
+		*s = SendCompleteThreadClaimKindThread
+	default:
+		*s = SendCompleteThreadClaimKind(v)
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s SendCompleteThreadClaimKind) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *SendCompleteThreadClaimKind) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes SendCompleteThreadClaimStatus as json.
+func (s SendCompleteThreadClaimStatus) Encode(e *jx.Encoder) {
+	e.Str(string(s))
+}
+
+// Decode decodes SendCompleteThreadClaimStatus from json.
+func (s *SendCompleteThreadClaimStatus) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode SendCompleteThreadClaimStatus to nil")
+	}
+	v, err := d.StrBytes()
+	if err != nil {
+		return err
+	}
+	// Try to use constant string.
+	switch SendCompleteThreadClaimStatus(v) {
+	case SendCompleteThreadClaimStatusSucceeded:
+		*s = SendCompleteThreadClaimStatusSucceeded
+	case SendCompleteThreadClaimStatusFailed:
+		*s = SendCompleteThreadClaimStatusFailed
+	case SendCompleteThreadClaimStatusSkipped:
+		*s = SendCompleteThreadClaimStatusSkipped
+	case SendCompleteThreadClaimStatusNeedsReview:
+		*s = SendCompleteThreadClaimStatusNeedsReview
+	default:
+		*s = SendCompleteThreadClaimStatus(v)
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s SendCompleteThreadClaimStatus) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *SendCompleteThreadClaimStatus) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
 // Encode encodes SendEmailBadRequest as json.
 func (s *SendEmailBadRequest) Encode(e *jx.Encoder) {
 	unwrapped := (*ErrorResponse)(s)
@@ -253781,9 +254865,15 @@ func (s *SendMailInput) encodeFields(e *jx.Encoder) {
 			s.Headers.Encode(e)
 		}
 	}
+	{
+		if s.CompleteClaim.Set {
+			e.FieldStart("complete_claim")
+			s.CompleteClaim.Encode(e)
+		}
+	}
 }
 
-var jsonFieldsNameOfSendMailInput = [21]string{
+var jsonFieldsNameOfSendMailInput = [22]string{
 	0:  "repeat",
 	1:  "from",
 	2:  "to",
@@ -253805,6 +254895,7 @@ var jsonFieldsNameOfSendMailInput = [21]string{
 	18: "tags",
 	19: "unsubscribe",
 	20: "headers",
+	21: "complete_claim",
 }
 
 // Decode decodes SendMailInput from json.
@@ -254061,6 +255152,16 @@ func (s *SendMailInput) Decode(d *jx.Decoder) error {
 				return nil
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"headers\"")
+			}
+		case "complete_claim":
+			if err := func() error {
+				s.CompleteClaim.Reset()
+				if err := s.CompleteClaim.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"complete_claim\"")
 			}
 		default:
 			return errors.Errorf("unexpected field %q", k)

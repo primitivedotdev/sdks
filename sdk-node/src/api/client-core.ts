@@ -54,6 +54,7 @@ import {
   type AgentSelfResult as GeneratedAgentSelfResult,
   type BindAgentCredentialInput as GeneratedBindAgentCredentialInput,
   type BindAgentCredentialResult as GeneratedBindAgentCredentialResult,
+  type ChangeMessage as GeneratedChangeMessage,
   type ChangePage as GeneratedChangePage,
   type ClaimAgentAddressInput as GeneratedClaimAgentAddressInput,
   type Conversation as GeneratedConversation,
@@ -83,6 +84,7 @@ import {
   type ListMyAgentClaimsData as GeneratedListMyAgentClaimsData,
   type ListOrgMailActivityData as GeneratedListOrgMailActivityData,
   type MailActivityActorsResult as GeneratedMailActivityActorsResult,
+  type MailActivityEvent as GeneratedMailActivityEvent,
   type MemoryRecord as GeneratedMemoryRecord,
   type MemoryRecordWithValue as GeneratedMemoryRecordWithValue,
   type OrgMailActivityResult as GeneratedOrgMailActivityResult,
@@ -101,6 +103,9 @@ import {
   type SemanticSearchInput as GeneratedSemanticSearchInput,
   type SemanticSearchMeta as GeneratedSemanticSearchMeta,
   type SemanticSearchResult as GeneratedSemanticSearchResult,
+  type SendCompleteAgentClaim as GeneratedSendCompleteAgentClaim,
+  type SendCompleteClaim as GeneratedSendCompleteClaim,
+  type SendCompleteThreadClaim as GeneratedSendCompleteThreadClaim,
   type SendMailAttachment as GeneratedSendMailAttachment,
   type SendMailInput as GeneratedSendMailInput,
   type SendMailResult as GeneratedSendMailResult,
@@ -266,6 +271,15 @@ export interface SendInput {
    * thread. See {@link RepeatOptions}. The result carries `repeatId`.
    */
   repeat?: RepeatOptions;
+  /**
+   * Atomically fence this send on a claim revision and complete that claim in
+   * the same database transaction that accepts the outbound email.
+   *
+   * Idempotent replays return the original success without re-checking
+   * `if_revision`; stale revisions roll back the send with `409 conflict`.
+   * Cannot be combined with `scheduledAt` or `repeat`.
+   */
+  completeClaim?: GeneratedSendCompleteClaim;
 }
 
 /**
@@ -387,6 +401,12 @@ export type ReplyInput =
       headers?: Record<string, string>;
       /** Repeat this reply in the same thread. See {@link RepeatOptions}. */
       repeat?: RepeatOptions;
+      /**
+       * Atomically fence this reply on a claim revision and complete that claim
+       * in the same database transaction that accepts the reply. Cannot be
+       * combined with `repeat`.
+       */
+      completeClaim?: GeneratedSendCompleteClaim;
     };
 
 export interface ForwardInput {
@@ -1251,6 +1271,9 @@ function buildReplyBody(input: ReplyInput): GeneratedReplyInput {
     ...(resolved.repeat !== undefined
       ? { repeat: buildRepeatInput(resolved.repeat) }
       : {}),
+    ...(resolved.completeClaim !== undefined
+      ? { complete_claim: resolved.completeClaim }
+      : {}),
   };
 }
 
@@ -2011,6 +2034,29 @@ export class ActivityResource {
 
   async timeline(
     threadId: string,
+    query: ThreadTimelineQuery & { source: "agent" },
+    options?: RequestOptions,
+  ): Promise<{
+    thread_id: string;
+    items: GeneratedThreadActivity[];
+    next_cursor: string | null;
+  }>;
+  async timeline(
+    threadId: string,
+    query: ThreadTimelineQuery & { source: "primitive" },
+    options?: RequestOptions,
+  ): Promise<{
+    thread_id: string;
+    items: GeneratedMailActivityEvent[];
+    next_cursor: string | null;
+  }>;
+  async timeline(
+    threadId: string,
+    query?: ThreadTimelineQuery,
+    options?: RequestOptions,
+  ): Promise<GeneratedThreadTimelineResult>;
+  async timeline(
+    threadId: string,
     query?: ThreadTimelineQuery,
     options?: RequestOptions,
   ): Promise<GeneratedThreadTimelineResult> {
@@ -2025,6 +2071,24 @@ export class ActivityResource {
     return unwrapData<GeneratedThreadTimelineResult>(result, "thread timeline");
   }
 
+  async list(
+    query: OrgMailActivityQuery & { source: "agent" },
+    options?: RequestOptions,
+  ): Promise<{
+    items: GeneratedThreadActivity[];
+    next_cursor: string | null;
+  }>;
+  async list(
+    query: OrgMailActivityQuery & { source: "primitive" },
+    options?: RequestOptions,
+  ): Promise<{
+    items: GeneratedMailActivityEvent[];
+    next_cursor: string | null;
+  }>;
+  async list(
+    query?: OrgMailActivityQuery,
+    options?: RequestOptions,
+  ): Promise<GeneratedOrgMailActivityResult>;
   async list(
     query?: OrgMailActivityQuery,
     options?: RequestOptions,
@@ -2091,6 +2155,70 @@ export class ChangesResource {
 }
 
 export type EmailsListQuery = NonNullable<GeneratedListEmailsData["query"]>;
+
+/**
+ * Unified message summary shared across `client.emails.list()` backfill rows
+ * (`EmailSummary`) and `client.changes.poll({ expand: "message" })` rows
+ * (`ChangeMessage`).
+ */
+export interface EmailRowSummary {
+  id: string;
+  direction: "inbound" | "outbound";
+  threadId: string | null;
+  messageId: string | null;
+  from: string;
+  to: string[];
+  subject: string | null;
+  status: string;
+  receivedAt: string;
+  createdAt: string;
+  raw: GeneratedEmailSummary | GeneratedChangeMessage;
+}
+
+/**
+ * Normalize either an `emails.list()` `EmailSummary` or a `changes.poll()`
+ * `ChangeMessage` into one shared `EmailRowSummary` shape without mutating the
+ * wire object.
+ */
+export function toEmailRowSummary(
+  row: GeneratedEmailSummary | GeneratedChangeMessage,
+): EmailRowSummary {
+  if ("direction" in row && row.direction === "outbound") {
+    return {
+      id: row.id,
+      direction: "outbound",
+      threadId: row.thread_id ?? null,
+      messageId: row.message_id ?? null,
+      from: row.from_address,
+      to: row.to_address ? [row.to_address] : [],
+      subject: row.subject ?? null,
+      status: row.status,
+      receivedAt: row.created_at,
+      createdAt: row.created_at,
+      raw: row,
+    };
+  }
+  const inbound = row as GeneratedEmailSummary;
+  return {
+    id: inbound.id,
+    direction: "inbound",
+    threadId: inbound.thread_id ?? null,
+    messageId: inbound.message_id ?? null,
+    from:
+      (inbound as GeneratedEmailSummary & { from_email?: string | null })
+        .from_email ?? inbound.sender,
+    to: [inbound.recipient],
+    subject: inbound.subject ?? null,
+    status: inbound.status,
+    receivedAt: inbound.received_at ?? inbound.created_at,
+    createdAt: inbound.created_at,
+    raw: row,
+  };
+}
+
+export type SendCompleteClaim = GeneratedSendCompleteClaim;
+export type SendCompleteAgentClaim = GeneratedSendCompleteAgentClaim;
+export type SendCompleteThreadClaim = GeneratedSendCompleteThreadClaim;
 
 export interface EmailsListResult {
   emails: GeneratedEmailSummary[];
@@ -2636,6 +2764,9 @@ export class PrimitiveClient extends PrimitiveApiClient {
         : {}),
       ...(input.repeat !== undefined
         ? { repeat: buildRepeatInput(input.repeat) }
+        : {}),
+      ...(input.completeClaim !== undefined
+        ? { complete_claim: input.completeClaim }
         : {}),
     };
 

@@ -1,0 +1,400 @@
+{
+  "version": 1,
+  "description": "Shared deterministic contract cases for cross-thread agent claims, retain_seconds clock rules, atomic complete_claim send fencing, external_ref filtering, and agent pause/retire/unbound enforcement. Executed against both the Primitive backend store and @primitivedotdev/sdk/testing.",
+  "cases": [
+    {
+      "id": "unbound_agent_claims_refused",
+      "description": "Unbound credentials receive 403 agent_binding_required on /v1/agents/me/claims.",
+      "initial_agent": { "bound": false, "status": "active" },
+      "steps": [
+        {
+          "op": "claim",
+          "key": "alert:monitor:7",
+          "action": "alert.send",
+          "status": "started",
+          "summary": "Evaluating monitor 7",
+          "if_absent": true,
+          "claim_ttl_seconds": 300,
+          "expect": {
+            "ok": false,
+            "status": 403,
+            "code": "agent_binding_required"
+          }
+        }
+      ]
+    },
+    {
+      "id": "paused_and_retired_agent_refused",
+      "description": "Paused agents receive 403 agent_paused carrying paused_at and paused_reason; retired agents receive 403 agent_retired.",
+      "initial_agent": {
+        "bound": true,
+        "status": "paused",
+        "paused_reason": "Loop guard tripped"
+      },
+      "steps": [
+        {
+          "op": "claim",
+          "key": "digest:2026-12-06",
+          "action": "digest.send",
+          "status": "started",
+          "summary": "Building digest",
+          "if_absent": true,
+          "expect": {
+            "ok": false,
+            "status": 403,
+            "code": "agent_paused",
+            "has_paused_details": true
+          }
+        },
+        {
+          "op": "set_agent_status",
+          "status": "retired"
+        },
+        {
+          "op": "claim",
+          "key": "digest:2026-12-06",
+          "action": "digest.send",
+          "status": "started",
+          "summary": "Building digest",
+          "if_absent": true,
+          "expect": { "ok": false, "status": 403, "code": "agent_retired" }
+        }
+      ]
+    },
+    {
+      "id": "if_absent_conflict_and_expired_lease_takeover",
+      "description": "Active started claim returns 409 carrying error.details.claim; after claim_ttl_seconds elapses another worker takes it over cleanly.",
+      "initial_agent": { "bound": true, "status": "active" },
+      "steps": [
+        {
+          "op": "claim",
+          "as": "c1",
+          "key": "digest:2026-12-06",
+          "action": "digest.send",
+          "status": "started",
+          "summary": "Worker A started digest",
+          "if_absent": true,
+          "claim_ttl_seconds": 60,
+          "expect": {
+            "ok": true,
+            "updated": false,
+            "revision": 1,
+            "status": "started"
+          }
+        },
+        {
+          "op": "claim",
+          "key": "digest:2026-12-06",
+          "action": "digest.send",
+          "status": "started",
+          "summary": "Worker B racing",
+          "if_absent": true,
+          "claim_ttl_seconds": 60,
+          "expect": {
+            "ok": false,
+            "status": 409,
+            "code": "conflict",
+            "has_claim_details": true
+          }
+        },
+        {
+          "op": "advance_time_seconds",
+          "seconds": 61
+        },
+        {
+          "op": "claim",
+          "as": "c1_takeover",
+          "key": "digest:2026-12-06",
+          "action": "digest.send",
+          "status": "started",
+          "summary": "Worker B took over expired lease",
+          "if_absent": true,
+          "claim_ttl_seconds": 60,
+          "expect": {
+            "ok": true,
+            "updated": true,
+            "revision": 2,
+            "status": "started"
+          }
+        }
+      ]
+    },
+    {
+      "id": "reclaim_statuses_failed_and_needs_review_not_succeeded",
+      "description": "reclaim_statuses reclaims failed and needs_review rows, while refusing succeeded rows with 409.",
+      "initial_agent": { "bound": true, "status": "active" },
+      "steps": [
+        {
+          "op": "claim",
+          "as": "c_fail",
+          "key": "alert:monitor:9",
+          "action": "alert.send",
+          "status": "started",
+          "summary": "Attempt 1",
+          "if_absent": true,
+          "claim_ttl_seconds": 300,
+          "expect": {
+            "ok": true,
+            "updated": false,
+            "revision": 1,
+            "status": "started"
+          }
+        },
+        {
+          "op": "update_claim",
+          "ref": "c_fail",
+          "if_revision": 1,
+          "status": "failed",
+          "summary": "Transient timeout",
+          "expect": { "ok": true, "revision": 2, "status": "failed" }
+        },
+        {
+          "op": "claim",
+          "key": "alert:monitor:9",
+          "action": "alert.send",
+          "status": "started",
+          "summary": "Without reclaim_statuses",
+          "if_absent": true,
+          "expect": {
+            "ok": false,
+            "status": 409,
+            "code": "conflict",
+            "has_claim_details": true
+          }
+        },
+        {
+          "op": "claim",
+          "as": "c_retry",
+          "key": "alert:monitor:9",
+          "action": "alert.send",
+          "status": "started",
+          "summary": "Retry after failure",
+          "if_absent": true,
+          "reclaim_statuses": ["failed", "needs_review"],
+          "expect": {
+            "ok": true,
+            "updated": true,
+            "revision": 3,
+            "status": "started"
+          }
+        },
+        {
+          "op": "update_claim",
+          "ref": "c_retry",
+          "if_revision": 3,
+          "status": "succeeded",
+          "summary": "Sent",
+          "expect": { "ok": true, "revision": 4, "status": "succeeded" }
+        },
+        {
+          "op": "claim",
+          "key": "alert:monitor:9",
+          "action": "alert.send",
+          "status": "started",
+          "summary": "Must not reclaim succeeded",
+          "if_absent": true,
+          "reclaim_statuses": ["failed", "needs_review"],
+          "expect": {
+            "ok": false,
+            "status": 409,
+            "code": "conflict",
+            "has_claim_details": true
+          }
+        }
+      ]
+    },
+    {
+      "id": "retain_seconds_clock_and_expired_reuse",
+      "description": "retain_seconds counts from the request that sets it (PATCH resets cooldown from completion; omitting defaults to 30d); once retain_until passes, reusing the key replaces the claim cleanly.",
+      "initial_agent": { "bound": true, "status": "active" },
+      "steps": [
+        {
+          "op": "claim",
+          "as": "c_cool",
+          "key": "alert:monitor:7",
+          "action": "alert.send",
+          "status": "started",
+          "summary": "Evaluating monitor 7",
+          "if_absent": true,
+          "claim_ttl_seconds": 300,
+          "expect": {
+            "ok": true,
+            "updated": false,
+            "revision": 1,
+            "status": "started",
+            "retain_until_null": true
+          }
+        },
+        {
+          "op": "advance_time_seconds",
+          "seconds": 120
+        },
+        {
+          "op": "update_claim",
+          "ref": "c_cool",
+          "if_revision": 1,
+          "status": "succeeded",
+          "summary": "Sent alert",
+          "retain_seconds": 600,
+          "expect": {
+            "ok": true,
+            "revision": 2,
+            "status": "succeeded",
+            "retain_delta_from_now_seconds": 600
+          }
+        },
+        {
+          "op": "advance_time_seconds",
+          "seconds": 500
+        },
+        {
+          "op": "claim",
+          "key": "alert:monitor:7",
+          "action": "alert.send",
+          "status": "started",
+          "summary": "Still in cooldown",
+          "if_absent": true,
+          "expect": {
+            "ok": false,
+            "status": 409,
+            "code": "conflict",
+            "has_claim_details": true
+          }
+        },
+        {
+          "op": "advance_time_seconds",
+          "seconds": 105
+        },
+        {
+          "op": "claim",
+          "as": "c_cool_next",
+          "key": "alert:monitor:7",
+          "action": "alert.send",
+          "status": "started",
+          "summary": "Cooldown elapsed, new alert",
+          "if_absent": true,
+          "claim_ttl_seconds": 300,
+          "expect": {
+            "ok": true,
+            "updated": false,
+            "revision": 1,
+            "status": "started"
+          }
+        }
+      ]
+    },
+    {
+      "id": "if_revision_mismatch_returns_409",
+      "description": "Updating a claim with a stale if_revision returns 409 conflict with reason revision_mismatch and current claim.",
+      "initial_agent": { "bound": true, "status": "active" },
+      "steps": [
+        {
+          "op": "claim",
+          "as": "c_rev",
+          "key": "digest:2026-12-07",
+          "action": "digest.send",
+          "status": "started",
+          "summary": "Start",
+          "if_absent": true,
+          "expect": {
+            "ok": true,
+            "updated": false,
+            "revision": 1,
+            "status": "started"
+          }
+        },
+        {
+          "op": "update_claim",
+          "ref": "c_rev",
+          "if_revision": 1,
+          "status": "succeeded",
+          "summary": "Done",
+          "expect": { "ok": true, "revision": 2, "status": "succeeded" }
+        },
+        {
+          "op": "update_claim",
+          "ref": "c_rev",
+          "if_revision": 1,
+          "status": "failed",
+          "summary": "Stale worker",
+          "expect": {
+            "ok": false,
+            "status": 409,
+            "code": "conflict",
+            "reason": "revision_mismatch",
+            "has_claim_details": true
+          }
+        }
+      ]
+    },
+    {
+      "id": "fenced_send_complete_claim_and_idempotent_replay",
+      "description": "Sending with complete_claim advances the claim and links sent_email_id; retrying with the same Idempotency-Key replays the original success without tripping the revision fence; a new send with stale revision aborts with 409 and sends zero emails.",
+      "initial_agent": { "bound": true, "status": "active" },
+      "steps": [
+        {
+          "op": "claim",
+          "as": "c_send",
+          "key": "alert:monitor:42",
+          "action": "alert.send",
+          "status": "started",
+          "summary": "Preparing alert",
+          "if_absent": true,
+          "claim_ttl_seconds": 300,
+          "expect": {
+            "ok": true,
+            "updated": false,
+            "revision": 1,
+            "status": "started"
+          }
+        },
+        {
+          "op": "send_with_complete_claim",
+          "as": "s1",
+          "idempotency_key": "idem-send-42-a",
+          "claim_ref": "c_send",
+          "if_revision": 1,
+          "summary": "Alert sent",
+          "retain_seconds": 3600,
+          "expect": {
+            "ok": true,
+            "sent_count": 1,
+            "claim_revision": 2,
+            "claim_status": "succeeded",
+            "linked_sent_email": true
+          }
+        },
+        {
+          "op": "send_with_complete_claim",
+          "idempotency_key": "idem-send-42-a",
+          "claim_ref": "c_send",
+          "if_revision": 1,
+          "summary": "Alert sent",
+          "retain_seconds": 3600,
+          "expect": {
+            "ok": true,
+            "same_sent_email_as": "s1",
+            "sent_count": 1,
+            "claim_revision": 2,
+            "claim_status": "succeeded"
+          }
+        },
+        {
+          "op": "send_with_complete_claim",
+          "idempotency_key": "idem-send-42-b",
+          "claim_ref": "c_send",
+          "if_revision": 1,
+          "summary": "Zombie worker stale send",
+          "expect": {
+            "ok": false,
+            "status": 409,
+            "code": "conflict",
+            "reason": "revision_mismatch",
+            "has_claim_details": true,
+            "sent_count": 1
+          }
+        }
+      ]
+    }
+  ]
+}

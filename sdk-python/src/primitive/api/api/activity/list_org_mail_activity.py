@@ -40,6 +40,8 @@ def _get_kwargs(
     owner_user_id: UUID | Unset = UNSET,
     oauth_client_id: str | Unset = UNSET,
     run_id: str | Unset = UNSET,
+    ref_system: str | Unset = UNSET,
+    ref_id: str | Unset = UNSET,
     include_private: ListOrgMailActivityIncludePrivate | Unset = UNSET,
     since: datetime.datetime | Unset = UNSET,
     until: datetime.datetime | Unset = UNSET,
@@ -117,6 +119,10 @@ def _get_kwargs(
     params["oauth_client_id"] = oauth_client_id
 
     params["run_id"] = run_id
+
+    params["ref_system"] = ref_system
+
+    params["ref_id"] = ref_id
 
     json_include_private: str | Unset = UNSET
     if not isinstance(include_private, Unset):
@@ -242,6 +248,8 @@ def sync_detailed(
     owner_user_id: UUID | Unset = UNSET,
     oauth_client_id: str | Unset = UNSET,
     run_id: str | Unset = UNSET,
+    ref_system: str | Unset = UNSET,
+    ref_id: str | Unset = UNSET,
     include_private: ListOrgMailActivityIncludePrivate | Unset = UNSET,
     since: datetime.datetime | Unset = UNSET,
     until: datetime.datetime | Unset = UNSET,
@@ -275,6 +283,8 @@ def sync_detailed(
         owner_user_id (UUID | Unset):
         oauth_client_id (str | Unset):
         run_id (str | Unset):
+        ref_system (str | Unset):
+        ref_id (str | Unset):
         include_private (ListOrgMailActivityIncludePrivate | Unset):
         since (datetime.datetime | Unset):
         until (datetime.datetime | Unset):
@@ -307,6 +317,8 @@ agent_id=agent_id,
 owner_user_id=owner_user_id,
 oauth_client_id=oauth_client_id,
 run_id=run_id,
+ref_system=ref_system,
+ref_id=ref_id,
 include_private=include_private,
 since=since,
 until=until,
@@ -340,6 +352,8 @@ def sync(
     owner_user_id: UUID | Unset = UNSET,
     oauth_client_id: str | Unset = UNSET,
     run_id: str | Unset = UNSET,
+    ref_system: str | Unset = UNSET,
+    ref_id: str | Unset = UNSET,
     include_private: ListOrgMailActivityIncludePrivate | Unset = UNSET,
     since: datetime.datetime | Unset = UNSET,
     until: datetime.datetime | Unset = UNSET,
@@ -373,6 +387,8 @@ def sync(
         owner_user_id (UUID | Unset):
         oauth_client_id (str | Unset):
         run_id (str | Unset):
+        ref_system (str | Unset):
+        ref_id (str | Unset):
         include_private (ListOrgMailActivityIncludePrivate | Unset):
         since (datetime.datetime | Unset):
         until (datetime.datetime | Unset):
@@ -406,6 +422,8 @@ agent_id=agent_id,
 owner_user_id=owner_user_id,
 oauth_client_id=oauth_client_id,
 run_id=run_id,
+ref_system=ref_system,
+ref_id=ref_id,
 include_private=include_private,
 since=since,
 until=until,
@@ -433,6 +451,8 @@ async def asyncio_detailed(
     owner_user_id: UUID | Unset = UNSET,
     oauth_client_id: str | Unset = UNSET,
     run_id: str | Unset = UNSET,
+    ref_system: str | Unset = UNSET,
+    ref_id: str | Unset = UNSET,
     include_private: ListOrgMailActivityIncludePrivate | Unset = UNSET,
     since: datetime.datetime | Unset = UNSET,
     until: datetime.datetime | Unset = UNSET,
@@ -466,6 +486,8 @@ async def asyncio_detailed(
         owner_user_id (UUID | Unset):
         oauth_client_id (str | Unset):
         run_id (str | Unset):
+        ref_system (str | Unset):
+        ref_id (str | Unset):
         include_private (ListOrgMailActivityIncludePrivate | Unset):
         since (datetime.datetime | Unset):
         until (datetime.datetime | Unset):
@@ -498,6 +520,8 @@ agent_id=agent_id,
 owner_user_id=owner_user_id,
 oauth_client_id=oauth_client_id,
 run_id=run_id,
+ref_system=ref_system,
+ref_id=ref_id,
 include_private=include_private,
 since=since,
 until=until,
@@ -531,6 +555,8 @@ async def asyncio(
     owner_user_id: UUID | Unset = UNSET,
     oauth_client_id: str | Unset = UNSET,
     run_id: str | Unset = UNSET,
+    ref_system: str | Unset = UNSET,
+    ref_id: str | Unset = UNSET,
     include_private: ListOrgMailActivityIncludePrivate | Unset = UNSET,
     since: datetime.datetime | Unset = UNSET,
     until: datetime.datetime | Unset = UNSET,
@@ -564,6 +590,8 @@ async def asyncio(
         owner_user_id (UUID | Unset):
         oauth_client_id (str | Unset):
         run_id (str | Unset):
+        ref_system (str | Unset):
+        ref_id (str | Unset):
         include_private (ListOrgMailActivityIncludePrivate | Unset):
         since (datetime.datetime | Unset):
         until (datetime.datetime | Unset):
@@ -597,6 +625,8 @@ agent_id=agent_id,
 owner_user_id=owner_user_id,
 oauth_client_id=oauth_client_id,
 run_id=run_id,
+ref_system=ref_system,
+ref_id=ref_id,
 include_private=include_private,
 since=since,
 until=until,

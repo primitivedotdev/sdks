@@ -31311,6 +31311,14 @@ func (s *Server) handleGetThreadTimelineRequest(args [1]string, argsEscaped bool
 					In:   "query",
 				}: params.RunID,
 				{
+					Name: "ref_system",
+					In:   "query",
+				}: params.RefSystem,
+				{
+					Name: "ref_id",
+					In:   "query",
+				}: params.RefID,
+				{
 					Name: "include_private",
 					In:   "query",
 				}: params.IncludePrivate,
@@ -44249,6 +44257,14 @@ func (s *Server) handleListOrgMailActivityRequest(args [0]string, argsEscaped bo
 					Name: "run_id",
 					In:   "query",
 				}: params.RunID,
+				{
+					Name: "ref_system",
+					In:   "query",
+				}: params.RefSystem,
+				{
+					Name: "ref_id",
+					In:   "query",
+				}: params.RefID,
 				{
 					Name: "include_private",
 					In:   "query",

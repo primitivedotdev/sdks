@@ -734,6 +734,14 @@ export class ActivityTimelineCommand extends Command {
     "run-id": Flags.string({
       description: "Filter by run_id",
     }),
+    "ref-system": Flags.string({
+      description:
+        "Filter agent activities by external_ref.system (excludes verified Primitive events)",
+    }),
+    "ref-id": Flags.string({
+      description:
+        "Filter agent activities by external_ref.id (requires --ref-system)",
+    }),
     "include-private": Flags.boolean({
       description:
         "Include other actors' actor_only rows (requires activity:read)",
@@ -768,6 +776,12 @@ export class ActivityTimelineCommand extends Command {
       flags["agent-id"] !== undefined
         ? assertUuid(flags["agent-id"], "--agent-id")
         : undefined;
+    if (flags["ref-id"] !== undefined && !flags["ref-system"]) {
+      throw new Errors.CLIError(
+        "--ref-system is required when filtering by --ref-id.",
+        { exit: 2 },
+      );
+    }
 
     await runWithTiming(flags.time === true, async () => {
       const result = await callActivityApi<{
@@ -790,6 +804,8 @@ export class ActivityTimelineCommand extends Command {
           actor_id: actorId,
           agent_id: agentId,
           run_id: flags["run-id"],
+          ref_system: flags["ref-system"],
+          ref_id: flags["ref-id"],
           include_private: flags["include-private"] ? "true" : undefined,
           order: flags.order,
           limit: flags.limit,
@@ -867,6 +883,14 @@ export class ActivityListCommand extends Command {
       description: "Filter by OAuth client ID",
     }),
     "run-id": Flags.string({ description: "Filter by run_id" }),
+    "ref-system": Flags.string({
+      description:
+        "Filter agent activities by external_ref.system (excludes verified Primitive events)",
+    }),
+    "ref-id": Flags.string({
+      description:
+        "Filter agent activities by external_ref.id (requires --ref-system)",
+    }),
     "include-private": Flags.boolean({
       description:
         "Include other actors' actor_only rows (requires activity:read)",
@@ -894,6 +918,12 @@ export class ActivityListCommand extends Command {
       throw new Errors.CLIError("Cannot combine --format csv with --json.", {
         exit: 2,
       });
+    }
+    if (flags["ref-id"] !== undefined && !flags["ref-system"]) {
+      throw new Errors.CLIError(
+        "--ref-system is required when filtering by --ref-id.",
+        { exit: 2 },
+      );
     }
     const status =
       flags.status !== undefined ? validateStatusCsv(flags.status) : undefined;
@@ -931,6 +961,8 @@ export class ActivityListCommand extends Command {
           : undefined,
       oauth_client_id: flags["oauth-client-id"],
       run_id: flags["run-id"],
+      ref_system: flags["ref-system"],
+      ref_id: flags["ref-id"],
       include_private: flags["include-private"] ? "true" : undefined,
       since: flags.since,
       until: flags.until,

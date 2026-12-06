@@ -1,6 +1,6 @@
 {
   "name": "@primitivedotdev/sdk",
-  "version": "3.0.0-preview.32",
+  "version": "3.0.0-preview.33",
   "publishConfig": {
     "tag": "preview"
   },
@@ -58,6 +58,11 @@
       "types": "./dist/interactions/index.d.ts",
       "import": "./dist/interactions/index.js",
       "default": "./dist/interactions/index.js"
+    },
+    "./testing": {
+      "types": "./dist/testing/index.d.ts",
+      "import": "./dist/testing/index.js",
+      "default": "./dist/testing/index.js"
     }
   },
   "sideEffects": false,
