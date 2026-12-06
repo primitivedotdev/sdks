@@ -140,6 +140,7 @@ const (
 	GetKeyBuilderOperation                        OperationName = "GetKeyBuilder"
 	GetKeySuggestionOperation                     OperationName = "GetKeySuggestion"
 	GetMemoryOperation                            OperationName = "GetMemory"
+	GetMyAgentOperation                           OperationName = "GetMyAgent"
 	GetOrgFunctionFallbackOperation               OperationName = "GetOrgFunctionFallback"
 	GetOrgFunctionInvocationSeriesOperation       OperationName = "GetOrgFunctionInvocationSeries"
 	GetOrgFunctionUsageOperation                  OperationName = "GetOrgFunctionUsage"

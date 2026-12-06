@@ -176,6 +176,7 @@ var operationRolesBearerAuth = map[string][]string{
 	GetKeyBuilderOperation:                        []string{},
 	GetKeySuggestionOperation:                     []string{},
 	GetMemoryOperation:                            []string{},
+	GetMyAgentOperation:                           []string{},
 	GetOrgFunctionFallbackOperation:               []string{},
 	GetOrgFunctionInvocationSeriesOperation:       []string{},
 	GetOrgFunctionUsageOperation:                  []string{},

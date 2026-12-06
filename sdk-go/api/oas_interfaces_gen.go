@@ -533,6 +533,10 @@ type GetMemoryRes interface {
 	getMemoryRes()
 }
 
+type GetMyAgentRes interface {
+	getMyAgentRes()
+}
+
 type GetOrgFunctionFallbackRes interface {
 	getOrgFunctionFallbackRes()
 }

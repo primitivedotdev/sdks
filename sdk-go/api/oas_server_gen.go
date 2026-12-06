@@ -1660,6 +1660,15 @@ type Handler interface {
 	//
 	// GET /memories
 	GetMemory(ctx context.Context, params GetMemoryParams) (GetMemoryRes, error)
+	// GetMyAgent implements getMyAgent operation.
+	//
+	// Returns the bound agent identity, lifecycle status, pause details, and active claimed addresses
+	// with canonical From display names for the calling credential. Works for any bound credential
+	// without requiring org-admin permissions; returns 403 agent_binding_required for unbound
+	// credentials.
+	//
+	// GET /agents/me
+	GetMyAgent(ctx context.Context) (GetMyAgentRes, error)
 	// GetOrgFunctionFallback implements getOrgFunctionFallback operation.
 	//
 	// Where mail that no domain route claims is delivered: an HTTP endpoint or a function. Null data

@@ -849,12 +849,14 @@ const ERROR_CODE_HINTS = {
     'Hint: this organization requires an access reason on mail requests. Pass --reason "..." or set PRIMITIVE_REASON.',
   activity_header_invalid:
     "Hint: X-Primitive-Reason must be 1 to 500 printable ASCII characters without newlines; X-Primitive-Run-Id must be 1 to 128 characters matching [A-Za-z0-9._:/-].",
+  agent_binding_required:
+    "Hint: this credential is not bound to a durable agent identity. Bind an API key or OAuth grant first with `primitive agents bind-credential <agent-id> --kind api_key --credential-id <id>`.",
   agent_paused:
-    "Hint: this agent identity is paused. Do not rotate or discard your credential; wait for the agent owner or an org admin to resume it (`primitive agents resume --id <agent-id>`).",
+    "Hint: this agent identity is paused. Hold your /v1/changes cursor and do not rotate or discard your credential; wait for the agent owner or an org admin to resume it (`primitive agents resume <agent-id>`).",
   agent_retired:
     "Hint: this agent identity has been permanently retired and its bound credentials can no longer be used.",
   display_name_mismatch:
-    "Hint: this address is claimed by an agent identity with a canonical From display name. Omit the display name (send the bare address) or match the agent's canonical display name.",
+    "Hint: this address is claimed by an agent identity with a canonical From display name. Call `primitive agents me` for the exact display_name, or send with the bare email address so Primitive stamps it automatically.",
 } as const satisfies Partial<Record<ApiErrorCode, string>>;
 
 // Network-layer hints keyed by Node's `cause.code` on a fetch failure.
@@ -1314,7 +1316,13 @@ function buildFlags(operation: PrimitiveOperationManifest): {
     flags[parameterFlagName(operation.sdkName, parameter.name)] =
       flagForParameter(
         parameter === positional
-          ? { ...parameter, required: false }
+          ? {
+              ...parameter,
+              required: false,
+              description: parameter.description
+                ? `${parameter.description.trim().replace(/[.!?]+$/, "")} (or pass as positional ${parameter.name.toUpperCase()}).`
+                : `Required unless passed as positional ${parameter.name.toUpperCase()}.`,
+            }
           : pageMaximum !== undefined && parameter.name === "limit"
             ? { ...parameter, maximum: PAGED_LIMIT_MAX }
             : parameter,

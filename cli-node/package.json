@@ -1,6 +1,6 @@
 {
   "name": "primitive",
-  "version": "3.0.0-preview.29",
+  "version": "3.0.0-preview.30",
   "publishConfig": {
     "tag": "preview"
   },

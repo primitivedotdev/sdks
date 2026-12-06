@@ -12,6 +12,7 @@ from typing import cast
 from uuid import UUID
 
 if TYPE_CHECKING:
+  from ..models.agent_self_summary import AgentSelfSummary
   from ..models.whoami_response_200_data_check import WhoamiResponse200DataCheck
   from ..models.whoami_response_200_data_grant_type_0 import WhoamiResponse200DataGrantType0
   from ..models.whoami_response_200_data_member_address_type_0 import WhoamiResponse200DataMemberAddressType0
@@ -42,6 +43,7 @@ class WhoamiResponse200Data:
             role_name (None | str): Your role as the organization's members list labels it: a template or custom role as
                 "<name> (template)" or "<name> (custom)", otherwise Owner, Admin, Member or Restricted. Null for the same
                 credentials as email.
+            agent (AgentSelfSummary | Unset):
             grant (None | Unset | WhoamiResponse200DataGrantType0):
             check (WhoamiResponse200DataCheck | Unset):
      """
@@ -56,6 +58,7 @@ class WhoamiResponse200Data:
     key_id: None | str
     email: None | str
     role_name: None | str
+    agent: AgentSelfSummary | Unset = UNSET
     grant: None | Unset | WhoamiResponse200DataGrantType0 = UNSET
     check: WhoamiResponse200DataCheck | Unset = UNSET
     additional_properties: dict[str, Any] = _attrs_field(init=False, factory=dict)
@@ -65,6 +68,7 @@ class WhoamiResponse200Data:
 
 
     def to_dict(self) -> dict[str, Any]:
+        from ..models.agent_self_summary import AgentSelfSummary # noqa: PLC0415
         from ..models.whoami_response_200_data_check import WhoamiResponse200DataCheck # noqa: PLC0415
         from ..models.whoami_response_200_data_grant_type_0 import WhoamiResponse200DataGrantType0 # noqa: PLC0415
         from ..models.whoami_response_200_data_member_address_type_0 import WhoamiResponse200DataMemberAddressType0 # noqa: PLC0415
@@ -97,6 +101,10 @@ class WhoamiResponse200Data:
         role_name: None | str
         role_name = self.role_name
 
+        agent: dict[str, Any] | Unset = UNSET
+        if not isinstance(self.agent, Unset):
+            agent = self.agent.to_dict()
+
         grant: dict[str, Any] | None | Unset
         if isinstance(self.grant, Unset):
             grant = UNSET
@@ -124,6 +132,8 @@ class WhoamiResponse200Data:
             "email": email,
             "role_name": role_name,
         })
+        if agent is not UNSET:
+            field_dict["agent"] = agent
         if grant is not UNSET:
             field_dict["grant"] = grant
         if check is not UNSET:
@@ -135,6 +145,7 @@ class WhoamiResponse200Data:
 
     @classmethod
     def from_dict(cls: type[T], src_dict: Mapping[str, Any]) -> T:
+        from ..models.agent_self_summary import AgentSelfSummary # noqa: PLC0415
         from ..models.whoami_response_200_data_check import WhoamiResponse200DataCheck # noqa: PLC0415
         from ..models.whoami_response_200_data_grant_type_0 import WhoamiResponse200DataGrantType0 # noqa: PLC0415
         from ..models.whoami_response_200_data_member_address_type_0 import WhoamiResponse200DataMemberAddressType0 # noqa: PLC0415
@@ -208,6 +219,16 @@ class WhoamiResponse200Data:
         role_name = _parse_role_name(d.pop("role_name"))
 
 
+        _agent = d.pop("agent", UNSET)
+        agent: AgentSelfSummary | Unset
+        if isinstance(_agent,  Unset):
+            agent = UNSET
+        else:
+            agent = AgentSelfSummary.from_dict(_agent)
+
+
+
+
         def _parse_grant(data: object) -> None | Unset | WhoamiResponse200DataGrantType0:
             if data is None:
                 return data
@@ -249,6 +270,7 @@ class WhoamiResponse200Data:
             key_id=key_id,
             email=email,
             role_name=role_name,
+            agent=agent,
             grant=grant,
             check=check,
         )

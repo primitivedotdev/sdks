@@ -51,6 +51,10 @@ export interface Config<T extends ClientOptions = ClientOptions>
    * @default false
    */
   throwOnError?: T['throwOnError'];
+  /** Optional per-request reason sent as `X-Primitive-Reason`. Pass `null` to suppress a client default. */
+  reason?: string | null;
+  /** Optional per-request correlation ID sent as `X-Primitive-Run-Id`. Pass `null` to suppress a client default. */
+  runId?: string | null;
 }
 
 export interface RequestOptions<

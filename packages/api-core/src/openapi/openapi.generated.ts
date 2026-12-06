@@ -26056,6 +26056,10 @@ export const openapiDocument: Record<string, unknown> = {
                             "null"
                           ]
                         },
+                        "agent": {
+                          "description": "Present when the calling credential is bound to a durable agent identity. Contains the agent ID, status, pause details, and active claimed addresses with canonical From display names.",
+                          "$ref": "#/components/schemas/AgentSelfSummary"
+                        },
                         "grant": {
                           "type": [
                             "object",
@@ -68045,6 +68049,83 @@ export const openapiDocument: Record<string, unknown> = {
         }
       }
     },
+    "/agents/me": {
+      "get": {
+        "operationId": "getMyAgent",
+        "summary": "Get the calling credential's own durable agent identity and claimed addresses",
+        "description": "Returns the bound agent identity, lifecycle status, pause details, and active claimed addresses with canonical From display names for the calling credential. Works for any bound credential without requiring org-admin permissions; returns 403 agent_binding_required for unbound credentials.",
+        "tags": [
+          "Agents"
+        ],
+        "responses": {
+          "200": {
+            "description": "Bound agent identity summary",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/SuccessEnvelope"
+                    },
+                    {
+                      "type": "object",
+                      "required": [
+                        "data"
+                      ],
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/AgentSelfResult"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden (feature_not_enabled, agent_binding_required, agent_paused, or agent_retired)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal server error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/agents": {
       "get": {
         "operationId": "listAgents",
@@ -69744,6 +69825,7 @@ export const openapiDocument: Record<string, unknown> = {
                   "github_binding_paused",
                   "access_reason_required",
                   "activity_header_invalid",
+                  "agent_binding_required",
                   "agent_paused",
                   "agent_retired",
                   "display_name_mismatch",
@@ -102988,17 +103070,30 @@ export const openapiDocument: Record<string, unknown> = {
             "type": "string",
             "minLength": 1,
             "maxLength": 255,
-            "pattern": "^[!-~]{1,255}$"
+            "pattern": "^[!-~]{1,255}$",
+            "description": "Optional dedupe key. Scoped to (org, thread, agent_id, key) when the calling credential is bound to a durable agent identity (surviving key rotation and multi-replica deploys), and to (org, thread, actor_kind, actor_id, key) when unbound."
           },
           "if_absent": {
             "type": "boolean",
-            "description": "When true with idempotency_key, atomically claim work only if no active or completed activity exists for this actor and key (takes over expired started claims; otherwise returns 409 with error.details.activity)."
+            "description": "When true with idempotency_key, atomically claim work only if no active or non-reclaimable activity exists for this key (takes over expired started claims and statuses listed in reclaim_statuses; otherwise returns 409 with error.details.activity)."
           },
           "claim_ttl_seconds": {
             "type": "integer",
             "minimum": 1,
             "maximum": 86400,
             "description": "Optional lease duration in seconds (1 to 86400) for status started claims."
+          },
+          "reclaim_statuses": {
+            "type": "array",
+            "maxItems": 2,
+            "description": "Optional list of statuses (failed, needs_review) that may be atomically reclaimed under if_absent.",
+            "items": {
+              "type": "string",
+              "enum": [
+                "failed",
+                "needs_review"
+              ]
+            }
           },
           "visibility": {
             "$ref": "#/components/schemas/ThreadActivityVisibility"
@@ -103076,17 +103171,30 @@ export const openapiDocument: Record<string, unknown> = {
             "type": "string",
             "minLength": 1,
             "maxLength": 255,
-            "pattern": "^[!-~]{1,255}$"
+            "pattern": "^[!-~]{1,255}$",
+            "description": "Optional dedupe key. Scoped to (org, thread, agent_id, key) when the calling credential is bound to a durable agent identity (surviving key rotation and multi-replica deploys), and to (org, thread, actor_kind, actor_id, key) when unbound."
           },
           "if_absent": {
             "type": "boolean",
-            "description": "When true with idempotency_key, atomically claim work only if no active or completed activity exists for this actor and key (takes over expired started claims; otherwise returns 409 with error.details.activity)."
+            "description": "When true with idempotency_key, atomically claim work only if no active or non-reclaimable activity exists for this key (takes over expired started claims and statuses listed in reclaim_statuses; otherwise returns 409 with error.details.activity)."
           },
           "claim_ttl_seconds": {
             "type": "integer",
             "minimum": 1,
             "maximum": 86400,
             "description": "Optional lease duration in seconds (1 to 86400) for status started claims."
+          },
+          "reclaim_statuses": {
+            "type": "array",
+            "maxItems": 2,
+            "description": "Optional list of statuses (failed, needs_review) that may be atomically reclaimed under if_absent.",
+            "items": {
+              "type": "string",
+              "enum": [
+                "failed",
+                "needs_review"
+              ]
+            }
           },
           "visibility": {
             "$ref": "#/components/schemas/ThreadActivityVisibility"
@@ -103856,6 +103964,111 @@ export const openapiDocument: Record<string, unknown> = {
           }
         }
       },
+      "AgentSelfAddress": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "address",
+          "display_name",
+          "history_access_from"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "address": {
+            "type": "string"
+          },
+          "display_name": {
+            "type": "string"
+          },
+          "history_access_from": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "AgentSelfSummary": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "org_id",
+          "slug",
+          "name",
+          "description",
+          "ownership_kind",
+          "operator_kind",
+          "status",
+          "paused_at",
+          "paused_reason",
+          "addresses"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "org_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "slug": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "description": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "ownership_kind": {
+            "$ref": "#/components/schemas/AgentIdentityOwnershipKind"
+          },
+          "operator_kind": {
+            "$ref": "#/components/schemas/AgentIdentityOperatorKind"
+          },
+          "status": {
+            "$ref": "#/components/schemas/AgentIdentityStatus"
+          },
+          "paused_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "paused_reason": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "addresses": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AgentSelfAddress"
+            }
+          }
+        }
+      },
+      "AgentSelfResult": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "agent"
+        ],
+        "properties": {
+          "agent": {
+            "$ref": "#/components/schemas/AgentSelfSummary"
+          }
+        }
+      },
       "CreateAgentInput": {
         "type": "object",
         "additionalProperties": false,
@@ -103881,20 +104094,24 @@ export const openapiDocument: Record<string, unknown> = {
             "maxLength": 500
           },
           "ownership_kind": {
+            "description": "Agent ownership kind (org, personal, or external). Defaults to org.",
             "$ref": "#/components/schemas/AgentIdentityOwnershipKind"
           },
           "owner_user_id": {
             "type": "string",
-            "format": "uuid"
+            "format": "uuid",
+            "description": "Accountable human member user UUID."
           },
           "owner_group_id": {
             "type": [
               "string",
               "null"
             ],
-            "format": "uuid"
+            "format": "uuid",
+            "description": "Optional owning org group UUID."
           },
           "operator_kind": {
+            "description": "Agent operator kind (internal or external_oauth). Defaults to internal.",
             "$ref": "#/components/schemas/AgentIdentityOperatorKind"
           },
           "vendor_name": {

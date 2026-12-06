@@ -9,6 +9,7 @@ class ErrorResponseErrorCode(StrEnum):
     ADDRESS_NOT_CONTROLLED = "address_not_controlled"
     ADDRESS_TAKEN = "address_taken"
     AGENT_ACCOUNT_MANAGED_DOMAIN_ONLY = "agent_account_managed_domain_only"
+    AGENT_BINDING_REQUIRED = "agent_binding_required"
     AGENT_CHANGED = "agent_changed"
     AGENT_CONNECTION_SCOPE_FORBIDDEN = "agent_connection_scope_forbidden"
     AGENT_LIMIT = "agent_limit"

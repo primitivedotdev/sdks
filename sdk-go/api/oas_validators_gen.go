@@ -2436,6 +2436,85 @@ func (s *AgentQueuedWorkSummary) Validate() error {
 	return nil
 }
 
+func (s *AgentSelfResult) Validate() error {
+	if s == nil {
+		return validate.ErrNilPointer
+	}
+
+	var failures []validate.FieldError
+	if err := func() error {
+		if err := s.Agent.Validate(); err != nil {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "agent",
+			Error: err,
+		})
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+	return nil
+}
+
+func (s *AgentSelfSummary) Validate() error {
+	if s == nil {
+		return validate.ErrNilPointer
+	}
+
+	var failures []validate.FieldError
+	if err := func() error {
+		if err := s.OwnershipKind.Validate(); err != nil {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "ownership_kind",
+			Error: err,
+		})
+	}
+	if err := func() error {
+		if err := s.OperatorKind.Validate(); err != nil {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "operator_kind",
+			Error: err,
+		})
+	}
+	if err := func() error {
+		if err := s.Status.Validate(); err != nil {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "status",
+			Error: err,
+		})
+	}
+	if err := func() error {
+		if s.Addresses == nil {
+			return errors.New("nil is invalid value")
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "addresses",
+			Error: err,
+		})
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+	return nil
+}
+
 func (s *AgentSignupResendResult) Validate() error {
 	if s == nil {
 		return validate.ErrNilPointer
@@ -10683,6 +10762,42 @@ func (s *CreateEmailActivityInput) Validate() error {
 		})
 	}
 	if err := func() error {
+		if s.ReclaimStatuses == nil {
+			return nil // optional
+		}
+		if err := (validate.Array{
+			MinLength:    0,
+			MinLengthSet: false,
+			MaxLength:    2,
+			MaxLengthSet: true,
+		}).ValidateLength(len(s.ReclaimStatuses)); err != nil {
+			return errors.Wrap(err, "array")
+		}
+		var failures []validate.FieldError
+		for i, elem := range s.ReclaimStatuses {
+			if err := func() error {
+				if err := elem.Validate(); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				failures = append(failures, validate.FieldError{
+					Name:  fmt.Sprintf("[%d]", i),
+					Error: err,
+				})
+			}
+		}
+		if len(failures) > 0 {
+			return &validate.Error{Fields: failures}
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "reclaim_statuses",
+			Error: err,
+		})
+	}
+	if err := func() error {
 		if value, ok := s.Visibility.Get(); ok {
 			if err := func() error {
 				if err := value.Validate(); err != nil {
@@ -10704,6 +10819,18 @@ func (s *CreateEmailActivityInput) Validate() error {
 		return &validate.Error{Fields: failures}
 	}
 	return nil
+}
+
+func (s CreateEmailActivityInputReclaimStatusesItem) Validate() error {
+	switch s {
+	case "failed":
+		return nil
+	case "needs_review":
+		return nil
+	default:
+		// Added to the API after this client was generated.
+		return nil
+	}
 }
 
 func (s *CreateEmailActivityInternalServerError) Validate() error {
@@ -13945,6 +14072,42 @@ func (s *CreateThreadActivityInput) Validate() error {
 		})
 	}
 	if err := func() error {
+		if s.ReclaimStatuses == nil {
+			return nil // optional
+		}
+		if err := (validate.Array{
+			MinLength:    0,
+			MinLengthSet: false,
+			MaxLength:    2,
+			MaxLengthSet: true,
+		}).ValidateLength(len(s.ReclaimStatuses)); err != nil {
+			return errors.Wrap(err, "array")
+		}
+		var failures []validate.FieldError
+		for i, elem := range s.ReclaimStatuses {
+			if err := func() error {
+				if err := elem.Validate(); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				failures = append(failures, validate.FieldError{
+					Name:  fmt.Sprintf("[%d]", i),
+					Error: err,
+				})
+			}
+		}
+		if len(failures) > 0 {
+			return &validate.Error{Fields: failures}
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "reclaim_statuses",
+			Error: err,
+		})
+	}
+	if err := func() error {
 		if value, ok := s.Visibility.Get(); ok {
 			if err := func() error {
 				if err := value.Validate(); err != nil {
@@ -13966,6 +14129,18 @@ func (s *CreateThreadActivityInput) Validate() error {
 		return &validate.Error{Fields: failures}
 	}
 	return nil
+}
+
+func (s CreateThreadActivityInputReclaimStatusesItem) Validate() error {
+	switch s {
+	case "failed":
+		return nil
+	case "needs_review":
+		return nil
+	default:
+		// Added to the API after this client was generated.
+		return nil
+	}
 }
 
 func (s *CreateThreadActivityInternalServerError) Validate() error {
@@ -32259,6 +32434,8 @@ func (s ErrorResponseErrorCode) Validate() error {
 		return nil
 	case "activity_header_invalid":
 		return nil
+	case "agent_binding_required":
+		return nil
 	case "agent_paused":
 		return nil
 	case "agent_retired":
@@ -39223,6 +39400,61 @@ func (s *GetMemoryTooManyRequests) Validate() error {
 
 func (s *GetMemoryUnauthorized) Validate() error {
 	alias := (*ErrorResponseHeaders)(s)
+	if err := alias.Validate(); err != nil {
+		return err
+	}
+	return nil
+}
+
+func (s *GetMyAgentForbidden) Validate() error {
+	alias := (*ErrorResponse)(s)
+	if err := alias.Validate(); err != nil {
+		return err
+	}
+	return nil
+}
+
+func (s *GetMyAgentInternalServerError) Validate() error {
+	alias := (*ErrorResponse)(s)
+	if err := alias.Validate(); err != nil {
+		return err
+	}
+	return nil
+}
+
+func (s *GetMyAgentOK) Validate() error {
+	if s == nil {
+		return validate.ErrNilPointer
+	}
+
+	var failures []validate.FieldError
+	if err := func() error {
+		if err := s.Data.Validate(); err != nil {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "data",
+			Error: err,
+		})
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+	return nil
+}
+
+func (s *GetMyAgentTooManyRequests) Validate() error {
+	alias := (*ErrorResponse)(s)
+	if err := alias.Validate(); err != nil {
+		return err
+	}
+	return nil
+}
+
+func (s *GetMyAgentUnauthorized) Validate() error {
+	alias := (*ErrorResponse)(s)
 	if err := alias.Validate(); err != nil {
 		return err
 	}
@@ -87314,6 +87546,24 @@ func (s *WhoamiOKData) Validate() error {
 			Error: err,
 		})
 	}
+	if err := func() error {
+		if value, ok := s.Agent.Get(); ok {
+			if err := func() error {
+				if err := value.Validate(); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "agent",
+			Error: err,
+		})
+	}
 	if len(failures) > 0 {
 		return &validate.Error{Fields: failures}
 	}
@@ -88451,6 +88701,17 @@ func (s CreateAgentConnectionReqOwnershipKind) validateKnown() error {
 	}
 }
 
+func (s CreateEmailActivityInputReclaimStatusesItem) validateKnown() error {
+	switch s {
+	case "failed":
+		return nil
+	case "needs_review":
+		return nil
+	default:
+		return errors.Errorf("invalid value: %v", s)
+	}
+}
+
 func (s CreateEmailRuleRequestEvaluationScope) validateKnown() error {
 	switch s {
 	case "author":
@@ -88613,6 +88874,17 @@ func (s CreateRouteInputMatchType) validateKnown() error {
 	case "wildcard":
 		return nil
 	case "regex":
+		return nil
+	default:
+		return errors.Errorf("invalid value: %v", s)
+	}
+}
+
+func (s CreateThreadActivityInputReclaimStatusesItem) validateKnown() error {
+	switch s {
+	case "failed":
+		return nil
+	case "needs_review":
 		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
@@ -91288,6 +91560,8 @@ func (s ErrorResponseErrorCode) validateKnown() error {
 	case "access_reason_required":
 		return nil
 	case "activity_header_invalid":
+		return nil
+	case "agent_binding_required":
 		return nil
 	case "agent_paused":
 		return nil
