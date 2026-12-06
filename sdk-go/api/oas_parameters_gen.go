@@ -15365,6 +15365,11 @@ type GetThreadTimelineParams struct {
 	AgentID OptUUID `json:",omitempty,omitzero"`
 	// Filter to events or activities carrying this run_id.
 	RunID OptString `json:",omitempty,omitzero"`
+	// For agent activities: match external_ref.system (use external_ref as the grouping key you query by,
+	//  and keep per-event fields in data). Excludes verified Primitive events.
+	RefSystem OptString `json:",omitempty,omitzero"`
+	// For agent activities: match external_ref.id. Requires ref_system.
+	RefID OptString `json:",omitempty,omitzero"`
 	// When `"true"`, includes `actor_only` activities written by other actors if the caller holds
 	// `activity:read`.
 	IncludePrivate OptGetThreadTimelineIncludePrivate `json:",omitempty,omitzero"`
@@ -15458,6 +15463,24 @@ func unpackGetThreadTimelineParams(packed middleware.Parameters) (params GetThre
 		}
 		if v, ok := packed[key]; ok {
 			params.RunID = v.(OptString)
+		}
+	}
+	{
+		key := middleware.ParameterKey{
+			Name: "ref_system",
+			In:   "query",
+		}
+		if v, ok := packed[key]; ok {
+			params.RefSystem = v.(OptString)
+		}
+	}
+	{
+		key := middleware.ParameterKey{
+			Name: "ref_id",
+			In:   "query",
+		}
+		if v, ok := packed[key]; ok {
+			params.RefID = v.(OptString)
 		}
 	}
 	{
@@ -16014,6 +16037,142 @@ func decodeGetThreadTimelineParams(args [1]string, argsEscaped bool, r *http.Req
 	}(); err != nil {
 		return params, &ogenerrors.DecodeParamError{
 			Name: "run_id",
+			In:   "query",
+			Err:  err,
+		}
+	}
+	// Decode query: ref_system.
+	if err := func() error {
+		cfg := uri.QueryParameterDecodingConfig{
+			Name:    "ref_system",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.HasParam(cfg); err == nil {
+			if err := q.DecodeParam(cfg, func(d uri.Decoder) error {
+				var paramsDotRefSystemVal string
+				if err := func() error {
+					val, err := d.DecodeValue()
+					if err != nil {
+						return err
+					}
+
+					c, err := conv.ToString(val)
+					if err != nil {
+						return err
+					}
+
+					paramsDotRefSystemVal = c
+					return nil
+				}(); err != nil {
+					return err
+				}
+				params.RefSystem.SetTo(paramsDotRefSystemVal)
+				return nil
+			}); err != nil {
+				return err
+			}
+			if err := func() error {
+				if value, ok := params.RefSystem.Get(); ok {
+					if err := func() error {
+						if err := (validate.String{
+							MinLength:     1,
+							MinLengthSet:  true,
+							MaxLength:     64,
+							MaxLengthSet:  true,
+							Email:         false,
+							Hostname:      false,
+							Regex:         nil,
+							MinNumeric:    0,
+							MinNumericSet: false,
+							MaxNumeric:    0,
+							MaxNumericSet: false,
+						}).Validate(string(value)); err != nil {
+							return errors.Wrap(err, "string")
+						}
+						return nil
+					}(); err != nil {
+						return err
+					}
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "ref_system",
+			In:   "query",
+			Err:  err,
+		}
+	}
+	// Decode query: ref_id.
+	if err := func() error {
+		cfg := uri.QueryParameterDecodingConfig{
+			Name:    "ref_id",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.HasParam(cfg); err == nil {
+			if err := q.DecodeParam(cfg, func(d uri.Decoder) error {
+				var paramsDotRefIDVal string
+				if err := func() error {
+					val, err := d.DecodeValue()
+					if err != nil {
+						return err
+					}
+
+					c, err := conv.ToString(val)
+					if err != nil {
+						return err
+					}
+
+					paramsDotRefIDVal = c
+					return nil
+				}(); err != nil {
+					return err
+				}
+				params.RefID.SetTo(paramsDotRefIDVal)
+				return nil
+			}); err != nil {
+				return err
+			}
+			if err := func() error {
+				if value, ok := params.RefID.Get(); ok {
+					if err := func() error {
+						if err := (validate.String{
+							MinLength:     1,
+							MinLengthSet:  true,
+							MaxLength:     255,
+							MaxLengthSet:  true,
+							Email:         false,
+							Hostname:      false,
+							Regex:         nil,
+							MinNumeric:    0,
+							MinNumericSet: false,
+							MaxNumeric:    0,
+							MaxNumericSet: false,
+						}).Validate(string(value)); err != nil {
+							return errors.Wrap(err, "string")
+						}
+						return nil
+					}(); err != nil {
+						return err
+					}
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "ref_id",
 			In:   "query",
 			Err:  err,
 		}
@@ -31755,6 +31914,12 @@ type ListOrgMailActivityParams struct {
 	OAuthClientID OptString `json:",omitempty,omitzero"`
 	// Filter to entries sharing a run_id.
 	RunID OptString `json:",omitempty,omitzero"`
+	// For agent activities: match external_ref.system (use external_ref as the grouping key you query by,
+	//  and keep per-event fields in data). Combines with action, source=agent, since, until, and status;
+	// excludes verified Primitive events.
+	RefSystem OptString `json:",omitempty,omitzero"`
+	// For agent activities: match external_ref.id. Requires ref_system.
+	RefID OptString `json:",omitempty,omitzero"`
 	// When `"true"`, includes `actor_only` activities from other actors if the caller holds
 	// `activity:read`.
 	IncludePrivate OptListOrgMailActivityIncludePrivate `json:",omitempty,omitzero"`
@@ -31904,6 +32069,24 @@ func unpackListOrgMailActivityParams(packed middleware.Parameters) (params ListO
 		}
 		if v, ok := packed[key]; ok {
 			params.RunID = v.(OptString)
+		}
+	}
+	{
+		key := middleware.ParameterKey{
+			Name: "ref_system",
+			In:   "query",
+		}
+		if v, ok := packed[key]; ok {
+			params.RefSystem = v.(OptString)
+		}
+	}
+	{
+		key := middleware.ParameterKey{
+			Name: "ref_id",
+			In:   "query",
+		}
+		if v, ok := packed[key]; ok {
+			params.RefID = v.(OptString)
 		}
 	}
 	{
@@ -32771,6 +32954,142 @@ func decodeListOrgMailActivityParams(args [0]string, argsEscaped bool, r *http.R
 	}(); err != nil {
 		return params, &ogenerrors.DecodeParamError{
 			Name: "run_id",
+			In:   "query",
+			Err:  err,
+		}
+	}
+	// Decode query: ref_system.
+	if err := func() error {
+		cfg := uri.QueryParameterDecodingConfig{
+			Name:    "ref_system",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.HasParam(cfg); err == nil {
+			if err := q.DecodeParam(cfg, func(d uri.Decoder) error {
+				var paramsDotRefSystemVal string
+				if err := func() error {
+					val, err := d.DecodeValue()
+					if err != nil {
+						return err
+					}
+
+					c, err := conv.ToString(val)
+					if err != nil {
+						return err
+					}
+
+					paramsDotRefSystemVal = c
+					return nil
+				}(); err != nil {
+					return err
+				}
+				params.RefSystem.SetTo(paramsDotRefSystemVal)
+				return nil
+			}); err != nil {
+				return err
+			}
+			if err := func() error {
+				if value, ok := params.RefSystem.Get(); ok {
+					if err := func() error {
+						if err := (validate.String{
+							MinLength:     1,
+							MinLengthSet:  true,
+							MaxLength:     64,
+							MaxLengthSet:  true,
+							Email:         false,
+							Hostname:      false,
+							Regex:         nil,
+							MinNumeric:    0,
+							MinNumericSet: false,
+							MaxNumeric:    0,
+							MaxNumericSet: false,
+						}).Validate(string(value)); err != nil {
+							return errors.Wrap(err, "string")
+						}
+						return nil
+					}(); err != nil {
+						return err
+					}
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "ref_system",
+			In:   "query",
+			Err:  err,
+		}
+	}
+	// Decode query: ref_id.
+	if err := func() error {
+		cfg := uri.QueryParameterDecodingConfig{
+			Name:    "ref_id",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.HasParam(cfg); err == nil {
+			if err := q.DecodeParam(cfg, func(d uri.Decoder) error {
+				var paramsDotRefIDVal string
+				if err := func() error {
+					val, err := d.DecodeValue()
+					if err != nil {
+						return err
+					}
+
+					c, err := conv.ToString(val)
+					if err != nil {
+						return err
+					}
+
+					paramsDotRefIDVal = c
+					return nil
+				}(); err != nil {
+					return err
+				}
+				params.RefID.SetTo(paramsDotRefIDVal)
+				return nil
+			}); err != nil {
+				return err
+			}
+			if err := func() error {
+				if value, ok := params.RefID.Get(); ok {
+					if err := func() error {
+						if err := (validate.String{
+							MinLength:     1,
+							MinLengthSet:  true,
+							MaxLength:     255,
+							MaxLengthSet:  true,
+							Email:         false,
+							Hostname:      false,
+							Regex:         nil,
+							MinNumeric:    0,
+							MinNumericSet: false,
+							MaxNumeric:    0,
+							MaxNumericSet: false,
+						}).Validate(string(value)); err != nil {
+							return errors.Wrap(err, "string")
+						}
+						return nil
+					}(); err != nil {
+						return err
+					}
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "ref_id",
 			In:   "query",
 			Err:  err,
 		}

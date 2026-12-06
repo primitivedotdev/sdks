@@ -1642,6 +1642,14 @@ from .semantic_search_result import SemanticSearchResult
 from .semantic_search_result_source_type import SemanticSearchResultSourceType
 from .semantic_search_score_breakdown import SemanticSearchScoreBreakdown
 from .semantic_search_snippet import SemanticSearchSnippet
+from .send_complete_agent_claim import SendCompleteAgentClaim
+from .send_complete_agent_claim_data import SendCompleteAgentClaimData
+from .send_complete_agent_claim_kind import SendCompleteAgentClaimKind
+from .send_complete_agent_claim_status import SendCompleteAgentClaimStatus
+from .send_complete_thread_claim import SendCompleteThreadClaim
+from .send_complete_thread_claim_data import SendCompleteThreadClaimData
+from .send_complete_thread_claim_kind import SendCompleteThreadClaimKind
+from .send_complete_thread_claim_status import SendCompleteThreadClaimStatus
 from .send_email_response_200 import SendEmailResponse200
 from .send_interaction_step_request import SendInteractionStepRequest
 from .send_interaction_step_response_200 import SendInteractionStepResponse200
@@ -3710,6 +3718,14 @@ __all__ = (
     "SemanticSearchResultSourceType",
     "SemanticSearchScoreBreakdown",
     "SemanticSearchSnippet",
+    "SendCompleteAgentClaim",
+    "SendCompleteAgentClaimData",
+    "SendCompleteAgentClaimKind",
+    "SendCompleteAgentClaimStatus",
+    "SendCompleteThreadClaim",
+    "SendCompleteThreadClaimData",
+    "SendCompleteThreadClaimKind",
+    "SendCompleteThreadClaimStatus",
     "SendEmailResponse200",
     "SendInteractionStepRequest",
     "SendInteractionStepResponse200",

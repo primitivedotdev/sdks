@@ -2612,6 +2612,69 @@ export type SendMailAttachment = {
     content_id?: string;
 };
 
+export type SendCompleteAgentClaim = {
+    kind: 'agent';
+    /**
+     * UUID of the cross-thread agent claim to complete.
+     */
+    claim_id: string;
+    /**
+     * Expected current revision of the claim; stale revisions abort the send with 409 conflict.
+     */
+    if_revision: number;
+    /**
+     * Outcome status recorded when the server accepts the outbound email. Defaults to succeeded.
+     */
+    status?: 'succeeded' | 'failed' | 'skipped' | 'needs_review';
+    summary?: string;
+    detail?: string | null;
+    data?: {
+        [key: string]: unknown;
+    };
+    /**
+     * Optional thread activity UUID to audit-link on the completed agent claim.
+     */
+    activity_id?: string | null;
+    /**
+     * Retention TTL in seconds counted from this completion.
+     */
+    retain_seconds?: number;
+};
+
+export type SendCompleteThreadClaim = {
+    kind: 'thread';
+    /**
+     * UUID of the thread owning the activity claim.
+     */
+    thread_id: string;
+    /**
+     * UUID of the thread activity claim to complete.
+     */
+    activity_id: string;
+    /**
+     * Expected current revision of the activity; stale revisions abort the send with 409 conflict.
+     */
+    if_revision: number;
+    /**
+     * Outcome status recorded when the server accepts the outbound email. Defaults to succeeded.
+     */
+    status?: 'succeeded' | 'failed' | 'skipped' | 'needs_review';
+    summary?: string;
+    detail?: string | null;
+    data?: {
+        [key: string]: unknown;
+    };
+};
+
+/**
+ * Atomically fence this send on a claim revision and complete that claim in the same database transaction that accepts the outbound email. Idempotent replays return the original success without re-checking if_revision; stale revisions roll back the send with 409 conflict. Status succeeded means the server accepted the email (delivery status stays on sent_email_id). Allowed with wait true; cannot be combined with scheduled_at or repeat.
+ */
+export type SendCompleteClaim = ({
+    kind: 'agent';
+} & SendCompleteAgentClaim) | ({
+    kind: 'thread';
+} & SendCompleteThreadClaim);
+
 /**
  * A reference to an already-uploaded Primitive Payloads object, delivered as an attachment without inlining the bytes - the way to send an attachment larger than the inline cap. Upload the object via /v1/payloads (with a client-held CEK the server never sees), then reference it here.
  */
@@ -2752,6 +2815,7 @@ export type SendMailInput = {
     headers?: {
         [key: string]: string;
     };
+    complete_claim?: SendCompleteClaim;
 };
 
 /**
@@ -3709,6 +3773,7 @@ export type ReplyInput = {
     headers?: {
         [key: string]: string;
     };
+    complete_claim?: SendCompleteClaim;
 };
 
 /**
@@ -11760,13 +11825,16 @@ export type MailActivityAction = 'email.read' | 'email.readable_read' | 'email.c
  */
 export type TimelineSource = 'all' | 'primitive' | 'agent';
 
+/**
+ * External grouping reference attached to an activity. Put the entity you query history by in `external_ref` (`system` and optional `id`) and keep per-event details in `data`.
+ */
 export type ActivityExternalRef = {
     /**
-     * External system identifier (for example `brex`, `salesforce`, or `linear`).
+     * External system identifier (for example `brex`, `salesforce`, `linear`, or `datadog`).
      */
     system: string;
     /**
-     * External record identifier.
+     * External grouping identifier to query via `ref_id`.
      */
     id?: string;
     /**
@@ -31037,6 +31105,14 @@ export type GetThreadTimelineData = {
          */
         run_id?: string;
         /**
+         * For agent activities: match external_ref.system (use external_ref as the grouping key you query by, and keep per-event fields in data). Excludes verified Primitive events.
+         */
+        ref_system?: string;
+        /**
+         * For agent activities: match external_ref.id. Requires ref_system.
+         */
+        ref_id?: string;
+        /**
          * When `"true"`, includes `actor_only` activities written by other actors if the caller holds `activity:read`.
          */
         include_private?: 'true' | 'false';
@@ -31164,6 +31240,14 @@ export type ListOrgMailActivityData = {
          * Filter to entries sharing a run_id.
          */
         run_id?: string;
+        /**
+         * For agent activities: match external_ref.system (use external_ref as the grouping key you query by, and keep per-event fields in data). Combines with action, source=agent, since, until, and status; excludes verified Primitive events.
+         */
+        ref_system?: string;
+        /**
+         * For agent activities: match external_ref.id. Requires ref_system.
+         */
+        ref_id?: string;
         /**
          * When `"true"`, includes `actor_only` activities from other actors if the caller holds `activity:read`.
          */

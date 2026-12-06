@@ -34,6 +34,8 @@ def _get_kwargs(
     actor_id: UUID | Unset = UNSET,
     agent_id: UUID | Unset = UNSET,
     run_id: str | Unset = UNSET,
+    ref_system: str | Unset = UNSET,
+    ref_id: str | Unset = UNSET,
     include_private: GetThreadTimelineIncludePrivate | Unset = UNSET,
     order: GetThreadTimelineOrder | Unset = UNSET,
     limit: int | Unset = 50,
@@ -85,6 +87,10 @@ def _get_kwargs(
     params["agent_id"] = json_agent_id
 
     params["run_id"] = run_id
+
+    params["ref_system"] = ref_system
+
+    params["ref_id"] = ref_id
 
     json_include_private: str | Unset = UNSET
     if not isinstance(include_private, Unset):
@@ -202,6 +208,8 @@ def sync_detailed(
     actor_id: UUID | Unset = UNSET,
     agent_id: UUID | Unset = UNSET,
     run_id: str | Unset = UNSET,
+    ref_system: str | Unset = UNSET,
+    ref_id: str | Unset = UNSET,
     include_private: GetThreadTimelineIncludePrivate | Unset = UNSET,
     order: GetThreadTimelineOrder | Unset = UNSET,
     limit: int | Unset = 50,
@@ -231,6 +239,8 @@ def sync_detailed(
         actor_id (UUID | Unset):
         agent_id (UUID | Unset):
         run_id (str | Unset):
+        ref_system (str | Unset):
+        ref_id (str | Unset):
         include_private (GetThreadTimelineIncludePrivate | Unset):
         order (GetThreadTimelineOrder | Unset):
         limit (int | Unset):  Default: 50.
@@ -256,6 +266,8 @@ actor_ownership=actor_ownership,
 actor_id=actor_id,
 agent_id=agent_id,
 run_id=run_id,
+ref_system=ref_system,
+ref_id=ref_id,
 include_private=include_private,
 order=order,
 limit=limit,
@@ -282,6 +294,8 @@ def sync(
     actor_id: UUID | Unset = UNSET,
     agent_id: UUID | Unset = UNSET,
     run_id: str | Unset = UNSET,
+    ref_system: str | Unset = UNSET,
+    ref_id: str | Unset = UNSET,
     include_private: GetThreadTimelineIncludePrivate | Unset = UNSET,
     order: GetThreadTimelineOrder | Unset = UNSET,
     limit: int | Unset = 50,
@@ -311,6 +325,8 @@ def sync(
         actor_id (UUID | Unset):
         agent_id (UUID | Unset):
         run_id (str | Unset):
+        ref_system (str | Unset):
+        ref_id (str | Unset):
         include_private (GetThreadTimelineIncludePrivate | Unset):
         order (GetThreadTimelineOrder | Unset):
         limit (int | Unset):  Default: 50.
@@ -337,6 +353,8 @@ actor_ownership=actor_ownership,
 actor_id=actor_id,
 agent_id=agent_id,
 run_id=run_id,
+ref_system=ref_system,
+ref_id=ref_id,
 include_private=include_private,
 order=order,
 limit=limit,
@@ -357,6 +375,8 @@ async def asyncio_detailed(
     actor_id: UUID | Unset = UNSET,
     agent_id: UUID | Unset = UNSET,
     run_id: str | Unset = UNSET,
+    ref_system: str | Unset = UNSET,
+    ref_id: str | Unset = UNSET,
     include_private: GetThreadTimelineIncludePrivate | Unset = UNSET,
     order: GetThreadTimelineOrder | Unset = UNSET,
     limit: int | Unset = 50,
@@ -386,6 +406,8 @@ async def asyncio_detailed(
         actor_id (UUID | Unset):
         agent_id (UUID | Unset):
         run_id (str | Unset):
+        ref_system (str | Unset):
+        ref_id (str | Unset):
         include_private (GetThreadTimelineIncludePrivate | Unset):
         order (GetThreadTimelineOrder | Unset):
         limit (int | Unset):  Default: 50.
@@ -411,6 +433,8 @@ actor_ownership=actor_ownership,
 actor_id=actor_id,
 agent_id=agent_id,
 run_id=run_id,
+ref_system=ref_system,
+ref_id=ref_id,
 include_private=include_private,
 order=order,
 limit=limit,
@@ -437,6 +461,8 @@ async def asyncio(
     actor_id: UUID | Unset = UNSET,
     agent_id: UUID | Unset = UNSET,
     run_id: str | Unset = UNSET,
+    ref_system: str | Unset = UNSET,
+    ref_id: str | Unset = UNSET,
     include_private: GetThreadTimelineIncludePrivate | Unset = UNSET,
     order: GetThreadTimelineOrder | Unset = UNSET,
     limit: int | Unset = 50,
@@ -466,6 +492,8 @@ async def asyncio(
         actor_id (UUID | Unset):
         agent_id (UUID | Unset):
         run_id (str | Unset):
+        ref_system (str | Unset):
+        ref_id (str | Unset):
         include_private (GetThreadTimelineIncludePrivate | Unset):
         order (GetThreadTimelineOrder | Unset):
         limit (int | Unset):  Default: 50.
@@ -492,6 +520,8 @@ actor_ownership=actor_ownership,
 actor_id=actor_id,
 agent_id=agent_id,
 run_id=run_id,
+ref_system=ref_system,
+ref_id=ref_id,
 include_private=include_private,
 order=order,
 limit=limit,
