@@ -172,7 +172,6 @@ export async function runSharedNotificationListen(
       return false;
     }
   };
-  const controls = new Set<string>();
   const presence = openPresenceControls({
     configDir: options.configDir,
     apiClient: auth.apiClient,
@@ -272,16 +271,27 @@ export async function runSharedNotificationListen(
       }
       if (unknown) throw unknown;
     }
-    async function processMail(row: SharedMailEmail): Promise<boolean> {
-      if (presence.knownControl(row.emailId)) controls.add(row.emailId);
-      if (row.route?.kind === "wait") return true;
+    type MailProcessDisposition =
+      | { kind: "settled"; control?: boolean }
+      | { kind: "defer"; retryAt: number }
+      | { kind: "retry" }
+      | { kind: "notified" };
+    async function processMail(
+      row: SharedMailEmail,
+    ): Promise<MailProcessDisposition> {
+      const knownControl = presence.knownControl(row.emailId);
+      const settledOutcome = (
+        control = knownControl,
+      ): MailProcessDisposition =>
+        control ? { kind: "settled", control: true } : { kind: "settled" };
+      if (row.route?.kind === "wait") return settledOutcome();
       if (row.route?.kind === "notification") {
-        if (row.route.state === "skipped") return true;
-        if (row.route.sessionKey !== sessionKey) return true;
+        if (row.route.state === "skipped") return settledOutcome();
+        if (row.route.sessionKey !== sessionKey) return settledOutcome();
         const existingReceipt = native.receipt(row.emailId, row.eventId);
         if (existingReceipt && existingReceipt.state !== "not_submitted") {
           await reconcile(row);
-          return true;
+          return settledOutcome();
         }
         if (row.route.state !== "selected")
           throw new NotificationOutcomeUnknownError(
@@ -289,7 +299,7 @@ export async function runSharedNotificationListen(
           );
       }
       if (!contactPolicy && row.details?.authorization === "trusted") {
-        if (!approvedSenders.has(row.details.peer)) return true;
+        if (!approvedSenders.has(row.details.peer)) return settledOutcome();
       }
       const observedAt = performance.now();
       const result = await getEmail({
@@ -300,7 +310,7 @@ export async function runSharedNotificationListen(
       });
       const detail = result.data?.data;
       if (result.error || !detail) {
-        if (result.response?.status === 404) return true;
+        if (result.response?.status === 404) return settledOutcome();
         if ([401, 403].includes(result.response?.status ?? 0))
           throw new ListenStateError(
             "Shared notification authorization was revoked.",
@@ -319,39 +329,42 @@ export async function runSharedNotificationListen(
         );
       const control = await presence.handle(detail, row.eventId, observedAt);
       if (control !== "ordinary") {
-        controls.add(row.emailId);
-        if (control === "pending")
-          deferredUntil.set(
-            row.emailId,
-            presence.nextRetry(row.emailId) ?? performance.now() + 5000,
-          );
-        return control === "quiet";
+        if (control === "pending") {
+          return {
+            kind: "defer",
+            retryAt:
+              presence.nextRetry(row.emailId) ?? performance.now() + 5000,
+          };
+        }
+        return control === "quiet"
+          ? { kind: "settled", control: true }
+          : { kind: "retry" };
       }
-      controls.delete(row.emailId);
-      if (detail.status === "rejected") return true;
+      if (detail.status === "rejected") return { kind: "settled" };
       if (
         !["accepted", "completed"].includes(detail.status) ||
         detail.parsed?.status !== "complete"
       )
-        return false;
+        return { kind: "retry" };
       const requested = detail.reply_to_sent_email_id
         ? await store.findWaitByParent(detail.reply_to_sent_email_id)
         : null;
       if (requested?.sessionKey && requested.sessionKey !== sessionKey)
-        return true;
+        return { kind: "settled" };
       const followed = detail.thread_id
         ? readConversationFollow(
             { configDir: options.configDir, scope, recipient },
             detail.thread_id,
           )
         : null;
-      if (followed && followed.sessionKey !== sessionKey) return true;
+      if (followed && followed.sessionKey !== sessionKey)
+        return { kind: "settled" };
       const sender = detail.from_email.trim().toLowerCase();
       // Directory membership is never evidence that this email came from the
       // claimed sender. Verify the carrier before asking for network admission.
       const senderTrust = scopedChatSenderTrust(detail, sender);
-      if (senderTrust.retryable) return false;
-      if (!senderTrust.trusted) return true;
+      if (senderTrust.retryable) return { kind: "retry" };
+      if (!senderTrust.trusted) return { kind: "settled" };
       // Manual-only contact waits have no coding session to notify, even if
       // this sender is otherwise approved for unsolicited mail.
       if (
@@ -362,7 +375,7 @@ export async function runSharedNotificationListen(
         Date.parse(detail.received_at) >= Date.parse(requested.createdAt)
       ) {
         const trust = scopedChatSenderTrust(detail, sender);
-        if (trust.retryable) return false;
+        if (trust.retryable) return { kind: "retry" };
         if (
           trust.trusted &&
           isContactAcceptance(
@@ -375,7 +388,7 @@ export async function runSharedNotificationListen(
             requested.contactRequest,
           )
         )
-          return true;
+          return { kind: "settled" };
       }
       let status = null;
       if (
@@ -386,7 +399,7 @@ export async function runSharedNotificationListen(
         requested.sentEmailId === detail.reply_to_sent_email_id
       ) {
         const statusTrust = scopedChatSenderTrust(detail, sender);
-        if (statusTrust.retryable) return false;
+        if (statusTrust.retryable) return { kind: "retry" };
         if (statusTrust.trusted) {
           const content = await readConversationStatusContent(
             detail,
@@ -399,7 +412,7 @@ export async function runSharedNotificationListen(
               requested,
               signal,
             );
-            if (!sentMessageId) return false;
+            if (!sentMessageId) return { kind: "retry" };
             status = boundConversationStatus(
               detail,
               content,
@@ -438,7 +451,7 @@ export async function runSharedNotificationListen(
           signal,
           detail.id,
         );
-      if (status && admission?.kind === "request") return true;
+      if (status && admission?.kind === "request") return { kind: "settled" };
       if (
         contactPolicy &&
         admission?.kind !== "allowed" &&
@@ -457,7 +470,7 @@ export async function runSharedNotificationListen(
           Date.parse(detail.received_at) >= Date.parse(requested.createdAt)
         ) {
           const trust = scopedChatSenderTrust(detail, requested.peer);
-          if (trust.retryable) return false;
+          if (trust.retryable) return { kind: "retry" };
           if (trust.trusted) {
             const response = requested.contactRequest
               ? isContactAcceptance(
@@ -489,7 +502,7 @@ export async function runSharedNotificationListen(
         isPlainChatReply(detail)
       ) {
         const trust = scopedChatSenderTrust(detail, followed.peer);
-        if (trust.retryable) return false;
+        if (trust.retryable) return { kind: "retry" };
         if (trust.trusted)
           admission = await contactPolicy.admitResponse(
             followed.peer,
@@ -500,7 +513,7 @@ export async function runSharedNotificationListen(
       }
       if (admissionRetry && admission?.kind !== "response")
         throw admissionRetry;
-      if (contactPolicy && !admission) return true;
+      if (contactPolicy && !admission) return { kind: "settled" };
       const choices = (
         admission ? [admission.sender] : [...approvedSenders]
       ).map((peer) => ({
@@ -508,7 +521,11 @@ export async function runSharedNotificationListen(
         trust: scopedChatSenderTrust(detail, peer),
       }));
       const trusted = choices.find((choice) => choice.trust.trusted);
-      if (!trusted) return !choices.some((choice) => choice.trust.retryable);
+      if (!trusted) {
+        return choices.some((choice) => choice.trust.retryable)
+          ? { kind: "retry" }
+          : { kind: "settled" };
+      }
       let requestExpiry: number | undefined;
       if (admission?.kind === "request") {
         // Opting in never backfills the retained local journal or queued old mail.
@@ -517,30 +534,30 @@ export async function runSharedNotificationListen(
           Date.parse(row.firstSeenAt) < startedAt ||
           Date.parse(detail.received_at) < startedAt
         )
-          return true;
+          return { kind: "settled" };
         const interaction = await readContactInteraction(
           detail,
           notificationPartReader(async () => auth.apiClient.client),
           signal,
         );
-        if (interaction?.step !== "request") return true;
+        if (interaction?.step !== "request") return { kind: "settled" };
         requestExpiry = Date.parse(interaction.expires_at);
       }
       await hydrateNotification(store, detail, trusted.peer);
       const claim = await store.claimForNotification(row.emailId, sessionKey);
-      if (claim.status === "held") return false;
-      if (claim.status === "already_observed") return true;
+      if (claim.status === "held") return { kind: "retry" };
+      if (claim.status === "already_observed") return { kind: "settled" };
       // An explicitly muted thread never notifies this session, whether the
       // mute is local or the server reports it for this address. Record the
       // skip so the event completes and is not redelivered.
       if (muted(detail.thread_id) || serverMuted(detail)) {
         await store.skipNotification(row.emailId, sessionKey);
-        return true;
+        return { kind: "settled" };
       }
       // Group mail that mentions only other agents notifies only them.
       if (mentionsOnlyOthers(detail, recipient)) {
         await store.skipNotification(row.emailId, sessionKey);
-        return true;
+        return { kind: "settled" };
       }
       // An acknowledgement of this session's send never notifies it.
       if (
@@ -557,7 +574,7 @@ export async function runSharedNotificationListen(
           )))
       ) {
         await store.skipNotification(row.emailId, sessionKey);
-        return true;
+        return { kind: "settled" };
       }
       if (
         requested &&
@@ -589,7 +606,7 @@ export async function runSharedNotificationListen(
         );
       }
       let dispatchFailure: unknown;
-      let completed = true;
+      let disposition: MailProcessDisposition = { kind: "settled" };
       try {
         const outcome =
           contactPolicy && admission
@@ -658,13 +675,17 @@ export async function runSharedNotificationListen(
           await store.releaseNotification(row.emailId, sessionKey);
           // Local journal changes must not create a hot retry loop. Retry only
           // this known ID, with fresh policy, after a bounded cooldown.
-          deferredUntil.set(row.emailId, performance.now() + 30_000);
-          completed = false;
+          disposition = { kind: "defer", retryAt: performance.now() + 30_000 };
         }
         // Suppression is a terminal non-dispatch decision, not an unknown send.
         // Persist it separately from native receipts so restarts cannot reclaim it.
-        if (outcome.disposition === "skipped")
+        if (outcome.disposition === "skipped") {
           await store.skipNotification(row.emailId, sessionKey);
+          disposition = { kind: "settled" };
+        }
+        if (outcome.disposition === "notified") {
+          disposition = { kind: "notified" };
+        }
         // Verified owner and same-organization mail delivered to the session
         // is acknowledged automatically, once, in the background.
         if (
@@ -713,7 +734,7 @@ export async function runSharedNotificationListen(
         }
       }
       if (dispatchFailure !== undefined) throw dispatchFailure;
-      return completed;
+      return disposition;
     }
     await receiver.ready();
     options.onReady?.();
@@ -740,21 +761,34 @@ export async function runSharedNotificationListen(
                 (row.route.state === "accepted" ||
                   row.route.state === "skipped")) ||
               native.receipt(row.emailId, row.eventId)?.state === "accepted";
-            if (await processMail(row)) {
-              if (!historical) {
-                // A previously selected request may expire or lose admission
-                // before reaching native preflight on the next run.
-                const current = await store.readEmail(row.emailId);
-                if (
-                  current?.route?.kind === "notification" &&
-                  current.route.sessionKey === sessionKey &&
-                  current.route.state === "selected" &&
-                  !native.receipt(row.emailId, row.eventId)
-                )
-                  await store.skipNotification(row.emailId, sessionKey);
+            const disposition = await processMail(row);
+            switch (disposition.kind) {
+              case "defer":
+                deferredUntil.set(row.emailId, disposition.retryAt);
+                break;
+              case "retry":
+                break;
+              case "settled":
+              case "notified": {
+                if (!historical) {
+                  // A previously selected request may expire or lose admission
+                  // before reaching native preflight on the next run.
+                  const current = await store.readEmail(row.emailId);
+                  if (
+                    current?.route?.kind === "notification" &&
+                    current.route.sessionKey === sessionKey &&
+                    current.route.state === "selected" &&
+                    !native.receipt(row.emailId, row.eventId)
+                  )
+                    await store.skipNotification(row.emailId, sessionKey);
+                }
+                settled.add(row.emailId);
+                const isControl =
+                  disposition.kind === "settled" &&
+                  disposition.control === true;
+                if (!historical && !isControl) processed++;
+                break;
               }
-              settled.add(row.emailId);
-              if (!historical && !controls.has(row.emailId)) processed++;
             }
           } catch (error) {
             if (!(error instanceof NotificationRetryError)) throw error;

@@ -103,12 +103,31 @@ export async function pollCliLoginUntilApproved(params: {
     MAX_CLI_LOGIN_POLL_INTERVAL_SECONDS,
   );
   let nextPollDelay = 1;
+  let transientFailures = 0;
 
   while (Date.now() < deadline) {
-    await wait(nextPollDelay * 1000);
+    const remainingMs = deadline - Date.now();
+    if (remainingMs <= 0) break;
+    await wait(Math.min(nextPollDelay * 1000, remainingMs));
     nextPollDelay = interval;
 
-    const polled = await params.poll(start.device_code);
+    let polled: CliLoginPollResponse;
+    try {
+      polled = await params.poll(start.device_code);
+    } catch (error) {
+      if (
+        error instanceof Errors.CLIError ||
+        (error instanceof Error && error.name === "AbortError")
+      ) {
+        throw error;
+      }
+      transientFailures += 1;
+      nextPollDelay = Math.min(
+        interval * 2 ** Math.min(transientFailures - 1, 3),
+        MAX_CLI_LOGIN_POLL_INTERVAL_SECONDS,
+      );
+      continue;
+    }
 
     if (polled.data) {
       const login = unwrapData<CliLoginPollResult>(polled.data);
@@ -121,10 +140,12 @@ export async function pollCliLoginUntilApproved(params: {
     const payload = extractErrorPayload(polled.error);
     const code = extractErrorCode(payload);
     if (code === API_ERROR_CODES.authorizationPending) {
+      transientFailures = 0;
       nextPollDelay = interval;
       continue;
     }
     if (code === API_ERROR_CODES.slowDown) {
+      transientFailures = 0;
       interval = Math.min(
         retryAfterSeconds(polled) ?? interval + 5,
         MAX_CLI_LOGIN_POLL_INTERVAL_SECONDS,
@@ -150,6 +171,26 @@ export async function pollCliLoginUntilApproved(params: {
       throw cliError(
         `Primitive CLI login device code is invalid. Run \`primitive ${retryCommand}\` again.`,
       );
+    }
+
+    const status = polled.response?.status ?? 0;
+    const isTransientNetworkError =
+      polled.response === undefined &&
+      polled.error instanceof Error &&
+      polled.error.name !== "AbortError";
+    if (
+      isTransientNetworkError ||
+      status === 408 ||
+      status === 429 ||
+      status >= 500
+    ) {
+      transientFailures += 1;
+      nextPollDelay = Math.min(
+        retryAfterSeconds(polled) ??
+          interval * 2 ** Math.min(transientFailures - 1, 3),
+        MAX_CLI_LOGIN_POLL_INTERVAL_SECONDS,
+      );
+      continue;
     }
 
     writeErrorWithHints(payload);

@@ -169,6 +169,8 @@ export async function eventRetry<T>(
 /** Shared by the SDK and CLI. Completion retries preserve the original evidence. */
 export class EventConnection {
   private socket?: WebSocket;
+  private authenticated = false;
+  private opening = false;
   private pending?: {
     resolve(value: unknown): void;
     reject(error: unknown): void;
@@ -189,6 +191,7 @@ export class EventConnection {
   close(): void {
     const socket = this.socket;
     this.socket = undefined;
+    this.authenticated = false;
     this.pending?.reject(
       new EventReceiverError("Event connection closed", "disconnected"),
     );
@@ -196,133 +199,167 @@ export class EventConnection {
     socket?.close();
   }
   async open(signal: AbortSignal): Promise<void> {
-    if (this.options.transport === "poll" || this.socket?.readyState === 1)
-      return;
-    const config = this.client.getConfig();
-    if (this.origin !== undefined && this.origin !== config.baseUrl)
-      throw new EventReceiverError(
-        "The API environment changed; restart the receiver",
-        "identity_changed",
-        403,
-      );
-    this.origin = config.baseUrl;
-    // The server authenticates the credential against this exact subscription
-    // during the handshake and again on receive/completion. No account access
-    // is needed, including when reconnecting an address-scoped credential.
-    const token = await bearerToken(config);
-    if (!token)
-      throw new EventReceiverError(
-        "Event receiver requires bearer credentials",
-        "unauthorized",
-        401,
-      );
-    const url = new URL(
-      `${config.baseUrl?.replace(/\/+$/, "")}/endpoints/${encodeURIComponent(this.endpointId)}/stream`,
-    );
     if (
-      url.protocol !== "https:" &&
-      !(
-        url.protocol === "http:" &&
-        ["localhost", "127.0.0.1", "[::1]"].includes(url.hostname)
-      )
+      this.options.transport === "poll" ||
+      (this.authenticated && this.socket?.readyState === 1)
     )
-      throw new EventReceiverError(
-        "Event connections require HTTPS (except loopback development)",
-        "unsupported",
+      return;
+    if (this.opening)
+      throw new EventReceiverError("Concurrent event operation", "busy", 409);
+    this.opening = true;
+    try {
+      this.authenticated = false;
+      if (this.socket) this.close();
+      signal.throwIfAborted();
+      const config = this.client.getConfig();
+      if (this.origin !== undefined && this.origin !== config.baseUrl)
+        throw new EventReceiverError(
+          "The API environment changed; restart the receiver",
+          "identity_changed",
+          403,
+        );
+      this.origin = config.baseUrl;
+      // The server authenticates the credential against this exact subscription
+      // during the handshake and again on receive/completion. No account access
+      // is needed, including when reconnecting an address-scoped credential.
+      const token = await bearerToken(config);
+      if (!token)
+        throw new EventReceiverError(
+          "Event receiver requires bearer credentials",
+          "unauthorized",
+          401,
+        );
+      const url = new URL(
+        `${config.baseUrl?.replace(/\/+$/, "")}/endpoints/${encodeURIComponent(this.endpointId)}/stream`,
       );
-    url.protocol = url.protocol === "https:" ? "wss:" : "ws:";
-    const socket = (
-      this.options.webSocketFactory ??
-      ((address, protocol) => new WebSocket(address, protocol))
-    )(url.href, "primitive.events.v1");
-    this.socket = socket;
-    socket.addEventListener("message", (message) => {
-      if (this.socket !== socket) return;
-      let frame: unknown;
+      if (
+        url.protocol !== "https:" &&
+        !(
+          url.protocol === "http:" &&
+          ["localhost", "127.0.0.1", "[::1]"].includes(url.hostname)
+        )
+      )
+        throw new EventReceiverError(
+          "Event connections require HTTPS (except loopback development)",
+          "unsupported",
+        );
+      url.protocol = url.protocol === "https:" ? "wss:" : "ws:";
+      signal.throwIfAborted();
+      const socket = (
+        this.options.webSocketFactory ??
+        ((address, protocol) => new WebSocket(address, protocol))
+      )(url.href, "primitive.events.v1");
+      this.socket = socket;
       try {
-        frame = JSON.parse(String(message.data));
-      } catch {
-        this.fail(
-          new EventReceiverError("Invalid event frame", "invalid_response"),
+        socket.addEventListener("message", (message) => {
+          if (this.socket !== socket) return;
+          let frame: unknown;
+          try {
+            frame = JSON.parse(String(message.data));
+          } catch {
+            this.fail(
+              new EventReceiverError("Invalid event frame", "invalid_response"),
+            );
+            return;
+          }
+          this.touch?.();
+          if (!record(frame)) {
+            this.fail(
+              new EventReceiverError("Invalid event frame", "invalid_response"),
+            );
+            return;
+          }
+          if (frame.type === "ping") {
+            socket.send(JSON.stringify({ type: "pong" }));
+            try {
+              this.options.onHeartbeat?.();
+            } catch (error) {
+              this.fail(error);
+            }
+            return;
+          }
+          if (frame.type === "status") {
+            try {
+              this.options.onStatus?.(validateOffer(frame.data));
+            } catch (error) {
+              this.fail(error);
+            }
+            return;
+          }
+          if (frame.type === "error") {
+            this.fail(
+              new EventReceiverError(
+                "Event stream request failed",
+                typeof frame.code === "string" ? frame.code : "request_failed",
+                typeof frame.status === "number" ? frame.status : 0,
+                retryAfter(
+                  typeof frame.retry_after === "string"
+                    ? frame.retry_after
+                    : null,
+                ),
+              ),
+            );
+            return;
+          }
+          this.pending?.resolve(frame);
+        });
+        socket.addEventListener("close", () => {
+          if (this.socket === socket)
+            this.fail(
+              new EventReceiverError(
+                "Event stream disconnected",
+                "disconnected",
+              ),
+            );
+        });
+        socket.addEventListener("error", () => {
+          if (this.socket === socket)
+            this.fail(
+              new EventReceiverError(
+                "Event stream connection failed",
+                "disconnected",
+              ),
+            );
+        });
+        const ready = await this.exchange(
+          signal,
+          undefined,
+          () => {
+            socket.addEventListener(
+              "open",
+              () =>
+                socket.send(JSON.stringify({ type: "authenticate", token })),
+              { once: true },
+            );
+          },
+          15000,
         );
-        return;
-      }
-      this.touch?.();
-      if (!record(frame)) {
-        this.fail(
-          new EventReceiverError("Invalid event frame", "invalid_response"),
-        );
-        return;
-      }
-      if (frame.type === "ping") {
-        socket.send(JSON.stringify({ type: "pong" }));
-        try {
-          this.options.onHeartbeat?.();
-        } catch (error) {
-          this.fail(error);
-        }
-        return;
-      }
-      if (frame.type === "status") {
-        try {
-          this.options.onStatus?.(validateOffer(frame.data));
-        } catch (error) {
-          this.fail(error);
-        }
-        return;
-      }
-      if (frame.type === "error") {
-        this.fail(
-          new EventReceiverError(
-            "Event stream request failed",
-            typeof frame.code === "string" ? frame.code : "request_failed",
-            typeof frame.status === "number" ? frame.status : 0,
-            retryAfter(
-              typeof frame.retry_after === "string" ? frame.retry_after : null,
-            ),
-          ),
-        );
-        return;
-      }
-      this.pending?.resolve(frame);
-    });
-    socket.addEventListener("close", () => {
-      if (this.socket === socket)
-        this.fail(
-          new EventReceiverError("Event stream disconnected", "disconnected"),
-        );
-    });
-    socket.addEventListener("error", () => {
-      if (this.socket === socket)
-        this.fail(
-          new EventReceiverError(
-            "Event stream connection failed",
+        if (this.socket !== socket) {
+          socket.close();
+          throw new EventReceiverError(
+            "Event connection closed",
             "disconnected",
-          ),
-        );
-    });
-    const ready = await this.exchange(
-      signal,
-      undefined,
-      () => {
-        socket.addEventListener(
-          "open",
-          () => socket.send(JSON.stringify({ type: "authenticate", token })),
-          { once: true },
-        );
-      },
-      15000,
-    );
-    if (
-      !record(ready) ||
-      ready.type !== "ready" ||
-      ready.protocol !== "primitive.events.v1"
-    ) {
-      this.close();
-      throw new EventReceiverError(
-        "Unsupported event stream protocol",
-        "unsupported",
-      );
+          );
+        }
+        if (
+          !record(ready) ||
+          ready.type !== "ready" ||
+          ready.protocol !== "primitive.events.v1"
+        ) {
+          this.close();
+          throw new EventReceiverError(
+            "Unsupported event stream protocol",
+            "unsupported",
+          );
+        }
+        this.authenticated = true;
+      } catch (error) {
+        if (this.socket === socket) this.close();
+        else socket.close();
+        throw error;
+      }
+    } finally {
+      this.opening = false;
     }
   }
   private fail(error: unknown): void {

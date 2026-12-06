@@ -38,6 +38,8 @@ type ResponseLike = {
   headers?: { get?: (name: string) => string | null };
 };
 
+// State invariant: stateless bounded retry helper scoped to a single idempotent
+// read call with caller-supplied deadline; never persists cross-call state.
 const BASE_BACKOFF_MS = 1000;
 const MAX_BACKOFF_MS = 30_000;
 const HTTP_DATE =

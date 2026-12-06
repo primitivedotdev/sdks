@@ -18,6 +18,8 @@ export const ATTACHMENT_WAIT_OPERATIONS: ReadonlySet<string> = new Set([
 export const ATTACHMENT_NOT_READY = "attachment_not_ready";
 
 /** Longest a download command waits for attachment content, in total. */
+// State invariant: stateless bounded wait loop scoped to one attachment download
+// invocation (at most ATTACHMENT_WAIT_MAX_MS); no cross-call state is retained.
 export const ATTACHMENT_WAIT_MAX_MS = 60_000;
 
 const INITIAL_DELAY_MS = 1000;
