@@ -21,8 +21,6 @@ jobs:
     outputs:
       node: ${{ steps.full.outputs.node || steps.filter.outputs.node }}
       cli: ${{ steps.full.outputs.cli || steps.filter.outputs.cli }}
-      python: ${{ steps.full.outputs.python || steps.filter.outputs.python }}
-      go: ${{ steps.full.outputs.go || steps.filter.outputs.go }}
       shared: ${{ steps.full.outputs.shared || steps.filter.outputs.shared }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
@@ -32,8 +30,6 @@ jobs:
         run: |
           printf 'node=true\n' >> "$GITHUB_OUTPUT"
           printf 'cli=true\n' >> "$GITHUB_OUTPUT"
-          printf 'python=true\n' >> "$GITHUB_OUTPUT"
-          printf 'go=true\n' >> "$GITHUB_OUTPUT"
           printf 'shared=true\n' >> "$GITHUB_OUTPUT"
 
       - id: filter
@@ -58,12 +54,6 @@ jobs:
               - 'openapi/**'
               - 'pnpm-lock.yaml'
               - 'pnpm-workspace.yaml'
-            python:
-              - 'sdk-python/**'
-              - 'openapi/**'
-            go:
-              - 'sdk-go/**'
-              - 'openapi/**'
             shared:
               - '.github/workflows/**'
               - 'Makefile'
@@ -74,12 +64,6 @@ jobs:
               - 'scripts/signal-retry/**'
               - 'scripts/parser-differential/**'
               - 'sdk-node/src/interactions/**'
-              - 'sdk-python/src/primitive/interactions.py'
-              - 'sdk-python/src/primitive/signals.py'
-              - 'sdk-python/src/primitive/signal_content.py'
-              - 'sdk-go/interactions.go'
-              - 'sdk-go/signals.go'
-              - 'sdk-go/signal_content.go'
 
   node:
     name: Node (${{ matrix.node-version }})
@@ -221,67 +205,6 @@ jobs:
       - name: Check the bundled skill matches its source commit
         run: node cli-node/scripts/vendor-connect-skill.mjs --from skills-source --check
 
-  python:
-    name: Python (${{ matrix.python-version }})
-    needs: changes
-    if: ${{ needs.changes.outputs.python == 'true' || needs.changes.outputs.shared == 'true' }}
-    runs-on: blacksmith-2vcpu-ubuntu-2404
-    strategy:
-      fail-fast: false
-      matrix:
-        python-version: ["3.11", "3.14"]
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-
-      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d
-        with:
-          python-version: ${{ matrix.python-version }}
-
-      - name: Sync dependencies
-        run: make python-sync
-
-      - name: Run python checks
-        run: make python-check
-
-      - name: Build python package
-        run: make python-build
-
-      - name: Smoke test built python wheel
-        run: make python-smoke
-
-      - name: Collect python coverage
-        run: make python-coverage
-
-  go:
-    name: Go (${{ matrix.go-version }})
-    needs: changes
-    if: ${{ needs.changes.outputs.go == 'true' || needs.changes.outputs.shared == 'true' }}
-    runs-on: blacksmith-2vcpu-ubuntu-2404
-    strategy:
-      fail-fast: false
-      matrix:
-        go-version: ["1.26", "1.27"]
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-
-      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
-        with:
-          python-version: "3.14"
-
-      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5
-        with:
-          go-version: ${{ matrix.go-version }}
-          cache-dependency-path: sdk-go/go.sum
-
-      - name: Run go checks
-        run: make go-check
-
-      - name: Build go package
-        run: make go-build
-
-      - name: Collect go coverage
-        run: make go-coverage
-
   shared:
     name: Shared
     needs: changes
@@ -300,21 +223,8 @@ jobs:
           cache: pnpm
           cache-dependency-path: pnpm-lock.yaml
 
-      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d
-        with:
-          python-version: "3.14"
-          save-cache: false
-
-      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5
-        with:
-          go-version: "1.26"
-          cache-dependency-path: sdk-go/go.sum
-
       - name: Install node dependencies
         run: make node-install
-
-      - name: Sync python dependencies
-        run: make python-sync
 
       - name: Run shared fixture checks
         run: make shared-check
@@ -322,20 +232,20 @@ jobs:
       - name: Check packaged signal crash and retry
         run: make signal-retry-smoke
 
-      - name: Compare interaction parsers and calibrate fault detection
+      - name: Check interaction parser invariants and calibrate fault detection
         run: |
           python3 scripts/parser-differential/run.py --cases 1000 --seed 1000 --output "${RUNNER_TEMP}/parser-differential"
           python3 scripts/parser-differential/selftest.py
 
   ci:
     name: CI
-    needs: [changes, node, cli, cli-smoke, bundled-skill, python, go, shared]
+    needs: [changes, node, cli, cli-smoke, bundled-skill, shared]
     if: always()
     runs-on: ubuntu-latest
     steps:
       - name: Check results
         run: |
-          results=("${{ needs.changes.result }}" "${{ needs.node.result }}" "${{ needs.cli.result }}" "${{ needs.cli-smoke.result }}" "${{ needs.bundled-skill.result }}" "${{ needs.python.result }}" "${{ needs.go.result }}" "${{ needs.shared.result }}")
+          results=("${{ needs.changes.result }}" "${{ needs.node.result }}" "${{ needs.cli.result }}" "${{ needs.cli-smoke.result }}" "${{ needs.bundled-skill.result }}" "${{ needs.shared.result }}")
           for r in "${results[@]}"; do
             if [[ "$r" != "success" && "$r" != "skipped" ]]; then
               echo "Job failed with result: $r"

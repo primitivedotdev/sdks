@@ -39,11 +39,7 @@ if (reply.status === "prepared") {
 ```
 
 Node exports `parsePresenceEnvelope`, `preparePresenceProbeEmail`, and
-`preparePresenceAliveEmail` from `@primitivedotdev/sdk/interactions`. Python
-exports the corresponding snake_case helpers from `primitive.presence` and
-`primitive.interactions`. Go exports `ParsePresenceEnvelope`,
-`ParsePresenceEnvelopeString`, `PreparePresenceProbeEmail`, and
-`PreparePresenceAliveEmail` from the root package.
+`preparePresenceAliveEmail` from `@primitivedotdev/sdk/interactions`.
 
 Probe preparation takes explicit account scope, sender and recipient, plus
 injected clock, UUID and nonce functions. Alive preparation takes the

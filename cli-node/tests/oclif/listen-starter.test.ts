@@ -126,13 +126,10 @@ describe("Python local receiver starter", () => {
         "interaction.ack.received",
       ).status,
     ).toBe(0);
-    // SDK behavior is checked separately; this exercises the actual generated
-    // processor's transaction/lock boundary with an application handler.
-    const program = `import sys,types,sqlite3
+    // Exercise the actual generated processor's transaction/lock boundary with an
+    // application handler (no external Python packages required).
+    const program = `import sys
 sys.path.insert(0,sys.argv[1])
-for name in ['primitive','primitive.api','primitive.api.api','primitive.api.api.emails']:
-    sys.modules[name]=types.ModuleType(name)
-sys.modules['primitive.api.api.emails'].get_conversation=None
 import process_events
 phase=sys.argv[2]
 def handle(*args):
@@ -165,26 +162,19 @@ process_events.main()
     expect(state()).toBe("1");
   });
 
-  it("binds both SDK clients to an explicit custom origin and refuses an isolated send override", () => {
+  it("uses the default API origin or an explicit custom origin and rejects blank overrides", () => {
     const dir = scaffold();
-    const program = `import sys,types,os,json
+    const program = `import sys,os
 sys.path.insert(0,sys.argv[1])
-for name in ['primitive','primitive.api','primitive.api.api','primitive.api.api.emails']:
-    sys.modules[name]=types.ModuleType(name)
-sys.modules['primitive.api.api.emails'].get_conversation=None
-sys.modules['primitive'].client=lambda **kwargs: kwargs
 import process_events
-os.environ['PRIMITIVE_API_KEY']='offline-key'
-os.environ['PRIMITIVE_API_BASE_URL']='https://custom.example.test/v1'
-os.environ.pop('PRIMITIVE_API_BASE_URL_2',None)
-first=process_events.create_client()
-assert first['api_base_url_1']==first['api_base_url_2']=='https://custom.example.test/v1'
-os.environ['PRIMITIVE_API_BASE_URL_2']='https://send.example.test/v1'
-assert process_events.create_client()['api_base_url_2']=='https://send.example.test/v1'
-del os.environ['PRIMITIVE_API_BASE_URL']
-try: process_events.create_client()
+os.environ.pop('PRIMITIVE_API_BASE_URL',None)
+assert process_events.api_base_url()=='https://api.primitive.dev/v1'
+os.environ['PRIMITIVE_API_BASE_URL']='https://custom.example.test/v1/'
+assert process_events.api_base_url()=='https://custom.example.test/v1'
+os.environ['PRIMITIVE_API_BASE_URL']='   '
+try: process_events.api_base_url()
 except ValueError: pass
-else: raise AssertionError('custom send origin cannot silently select default read origin')
+else: raise AssertionError('blank origin override must fail')
 `;
     const result = spawnSync("python3", ["-c", program, dir], {
       encoding: "utf8",

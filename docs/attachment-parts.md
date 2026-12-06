@@ -74,28 +74,6 @@ if (sentAttachment) {
 Generated operations of the same names also remain available from `/api`. Their
 default binary response is a Blob, and their result exposes the HTTP response.
 
-## Python
-
-```python
-from primitive.api.api.emails import download_email_attachment_part
-from primitive.api.types import File
-
-result = download_email_attachment_part.sync_detailed(email_id, attachment_index, client=client)
-if isinstance(result.parsed, File):
-    original_bytes = result.parsed.payload.read()
-    digest = result.headers.get('x-content-sha256')
-```
-
-The sent equivalent is `primitive.api.api.sending.download_sent_attachment_part`.
-Both modules provide sync and async operations and preserve response headers.
-
-## Go
-
-Use the generated client's `DownloadEmailAttachmentPart` or
-`DownloadSentAttachmentPart` with the corresponding params struct. Successful
-results are `*api.AttachmentPartHeaders`; read original bytes from its `Response`
-using `io.ReadAll`. The wrapper exposes the digest and disposition headers.
-
 ## CLI
 
 The existing generated command router exposes both operations. There are no
