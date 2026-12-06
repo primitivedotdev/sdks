@@ -9,6 +9,7 @@ from attrs import field as _attrs_field
 from ..types import UNSET, Unset
 
 from ..models.change_inbound_message_direction import ChangeInboundMessageDirection
+from ..models.email_spam_state import EmailSpamState
 from ..models.email_status import EmailStatus
 from ..models.email_summary_awaiting import EmailSummaryAwaiting
 from ..models.email_summary_truncated_fields_item import EmailSummaryTruncatedFieldsItem
@@ -140,6 +141,10 @@ class ChangeInboundMessage:
             org_id (None | Unset | UUID):
             subject (None | str | Unset):
             spam_score (float | None | Unset):
+            spam_state (EmailSpamState | None | Unset): Effective spam classification state (`clean`, `spam`, or `null` when
+                unflagged).
+            spam_reason (None | str | Unset): Machine-readable reason for the spam classification (for example a mailbox
+                provider verdict or manual override), or `null`.
             raw_size_bytes (int | None | Unset):
             webhook_status (EmailWebhookStatusType1 | EmailWebhookStatusType2Type1 | EmailWebhookStatusType3Type1 | None |
                 Unset): Webhook-delivery state for an inbound email. Tracks a
@@ -252,6 +257,8 @@ class ChangeInboundMessage:
     org_id: None | Unset | UUID = UNSET
     subject: None | str | Unset = UNSET
     spam_score: float | None | Unset = UNSET
+    spam_state: EmailSpamState | None | Unset = UNSET
+    spam_reason: None | str | Unset = UNSET
     raw_size_bytes: int | None | Unset = UNSET
     webhook_status: EmailWebhookStatusType1 | EmailWebhookStatusType2Type1 | EmailWebhookStatusType3Type1 | None | Unset = UNSET
     thread_id: None | Unset | UUID = UNSET
@@ -354,6 +361,20 @@ class ChangeInboundMessage:
             spam_score = UNSET
         else:
             spam_score = self.spam_score
+
+        spam_state: None | str | Unset
+        if isinstance(self.spam_state, Unset):
+            spam_state = UNSET
+        elif isinstance(self.spam_state, EmailSpamState):
+            spam_state = self.spam_state.value
+        else:
+            spam_state = self.spam_state
+
+        spam_reason: None | str | Unset
+        if isinstance(self.spam_reason, Unset):
+            spam_reason = UNSET
+        else:
+            spam_reason = self.spam_reason
 
         raw_size_bytes: int | None | Unset
         if isinstance(self.raw_size_bytes, Unset):
@@ -520,6 +541,10 @@ class ChangeInboundMessage:
             field_dict["subject"] = subject
         if spam_score is not UNSET:
             field_dict["spam_score"] = spam_score
+        if spam_state is not UNSET:
+            field_dict["spam_state"] = spam_state
+        if spam_reason is not UNSET:
+            field_dict["spam_reason"] = spam_reason
         if raw_size_bytes is not UNSET:
             field_dict["raw_size_bytes"] = raw_size_bytes
         if webhook_status is not UNSET:
@@ -708,6 +733,36 @@ class ChangeInboundMessage:
             return cast(float | None | Unset, data)
 
         spam_score = _parse_spam_score(d.pop("spam_score", UNSET))
+
+
+        def _parse_spam_state(data: object) -> EmailSpamState | None | Unset:
+            if data is None:
+                return data
+            if isinstance(data, Unset):
+                return data
+            try:
+                if not isinstance(data, str):
+                    raise TypeError()
+                spam_state_type_1 = EmailSpamState(data)
+
+
+
+                return spam_state_type_1
+            except (TypeError, ValueError, AttributeError, KeyError):
+                pass
+            return cast(EmailSpamState | None | Unset, data)
+
+        spam_state = _parse_spam_state(d.pop("spam_state", UNSET))
+
+
+        def _parse_spam_reason(data: object) -> None | str | Unset:
+            if data is None:
+                return data
+            if isinstance(data, Unset):
+                return data
+            return cast(None | str | Unset, data)
+
+        spam_reason = _parse_spam_reason(d.pop("spam_reason", UNSET))
 
 
         def _parse_raw_size_bytes(data: object) -> int | None | Unset:
@@ -1012,6 +1067,8 @@ class ChangeInboundMessage:
             org_id=org_id,
             subject=subject,
             spam_score=spam_score,
+            spam_state=spam_state,
+            spam_reason=spam_reason,
             raw_size_bytes=raw_size_bytes,
             webhook_status=webhook_status,
             thread_id=thread_id,

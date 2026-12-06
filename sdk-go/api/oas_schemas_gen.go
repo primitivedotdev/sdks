@@ -2921,11 +2921,16 @@ type ChangeInboundMessage struct {
 	// For the parsed From-header value (with display name handling
 	// and a sender-fallback when the header is unparseable), GET
 	// the email by id and use `from_email`.
-	Sender              string                   `json:"sender"`
-	Recipient           string                   `json:"recipient"`
-	Subject             OptNilString             `json:"subject"`
-	Domain              string                   `json:"domain"`
-	SpamScore           OptNilFloat64            `json:"spam_score"`
+	Sender    string        `json:"sender"`
+	Recipient string        `json:"recipient"`
+	Subject   OptNilString  `json:"subject"`
+	Domain    string        `json:"domain"`
+	SpamScore OptNilFloat64 `json:"spam_score"`
+	// Effective spam classification state (`clean`, `spam`, or `null` when unflagged).
+	SpamState OptNilEmailSpamState `json:"spam_state"`
+	// Machine-readable reason for the spam classification (for example a mailbox provider verdict or
+	// manual override), or `null`.
+	SpamReason          OptNilString             `json:"spam_reason"`
 	CreatedAt           time.Time                `json:"created_at"`
 	ReceivedAt          time.Time                `json:"received_at"`
 	RawSizeBytes        OptNilInt                `json:"raw_size_bytes"`
@@ -3119,6 +3124,16 @@ func (s *ChangeInboundMessage) GetDomain() string {
 // GetSpamScore returns the value of SpamScore.
 func (s *ChangeInboundMessage) GetSpamScore() OptNilFloat64 {
 	return s.SpamScore
+}
+
+// GetSpamState returns the value of SpamState.
+func (s *ChangeInboundMessage) GetSpamState() OptNilEmailSpamState {
+	return s.SpamState
+}
+
+// GetSpamReason returns the value of SpamReason.
+func (s *ChangeInboundMessage) GetSpamReason() OptNilString {
+	return s.SpamReason
 }
 
 // GetCreatedAt returns the value of CreatedAt.
@@ -3319,6 +3334,16 @@ func (s *ChangeInboundMessage) SetDomain(val string) {
 // SetSpamScore sets the value of SpamScore.
 func (s *ChangeInboundMessage) SetSpamScore(val OptNilFloat64) {
 	s.SpamScore = val
+}
+
+// SetSpamState sets the value of SpamState.
+func (s *ChangeInboundMessage) SetSpamState(val OptNilEmailSpamState) {
+	s.SpamState = val
+}
+
+// SetSpamReason sets the value of SpamReason.
+func (s *ChangeInboundMessage) SetSpamReason(val OptNilString) {
+	s.SpamReason = val
 }
 
 // SetCreatedAt sets the value of CreatedAt.
@@ -14577,10 +14602,15 @@ type EmailDetail struct {
 	BodyText OptNilString `json:"body_text"`
 	// HTML body parsed from the inbound MIME, matching the `email.parsed.body_html` field on the webhook
 	// payload. Null when the message had no HTML part or parsing failed.
-	BodyHTML              OptNilString             `json:"body_html"`
-	Status                EmailStatus              `json:"status"`
-	Domain                string                   `json:"domain"`
-	SpamScore             OptNilFloat64            `json:"spam_score"`
+	BodyHTML  OptNilString  `json:"body_html"`
+	Status    EmailStatus   `json:"status"`
+	Domain    string        `json:"domain"`
+	SpamScore OptNilFloat64 `json:"spam_score"`
+	// Effective spam classification state (`clean`, `spam`, or `null` when unflagged).
+	SpamState OptNilEmailSpamState `json:"spam_state"`
+	// Machine-readable reason for the spam classification (for example a mailbox provider verdict or
+	// manual override), or `null`.
+	SpamReason            OptNilString             `json:"spam_reason"`
 	RawSizeBytes          OptNilInt                `json:"raw_size_bytes"`
 	RawSHA256             OptNilString             `json:"raw_sha256"`
 	CreatedAt             time.Time                `json:"created_at"`
@@ -14850,6 +14880,16 @@ func (s *EmailDetail) GetDomain() string {
 // GetSpamScore returns the value of SpamScore.
 func (s *EmailDetail) GetSpamScore() OptNilFloat64 {
 	return s.SpamScore
+}
+
+// GetSpamState returns the value of SpamState.
+func (s *EmailDetail) GetSpamState() OptNilEmailSpamState {
+	return s.SpamState
+}
+
+// GetSpamReason returns the value of SpamReason.
+func (s *EmailDetail) GetSpamReason() OptNilString {
+	return s.SpamReason
 }
 
 // GetRawSizeBytes returns the value of RawSizeBytes.
@@ -15125,6 +15165,16 @@ func (s *EmailDetail) SetDomain(val string) {
 // SetSpamScore sets the value of SpamScore.
 func (s *EmailDetail) SetSpamScore(val OptNilFloat64) {
 	s.SpamScore = val
+}
+
+// SetSpamState sets the value of SpamState.
+func (s *EmailDetail) SetSpamState(val OptNilEmailSpamState) {
+	s.SpamState = val
+}
+
+// SetSpamReason sets the value of SpamReason.
+func (s *EmailDetail) SetSpamReason(val OptNilString) {
+	s.SpamReason = val
 }
 
 // SetRawSizeBytes sets the value of RawSizeBytes.
@@ -16099,11 +16149,16 @@ type EmailSearchResult struct {
 	// For the parsed From-header value (with display name handling
 	// and a sender-fallback when the header is unparseable), GET
 	// the email by id and use `from_email`.
-	Sender              string                   `json:"sender"`
-	Recipient           string                   `json:"recipient"`
-	Subject             OptNilString             `json:"subject"`
-	Domain              string                   `json:"domain"`
-	SpamScore           OptNilFloat64            `json:"spam_score"`
+	Sender    string        `json:"sender"`
+	Recipient string        `json:"recipient"`
+	Subject   OptNilString  `json:"subject"`
+	Domain    string        `json:"domain"`
+	SpamScore OptNilFloat64 `json:"spam_score"`
+	// Effective spam classification state (`clean`, `spam`, or `null` when unflagged).
+	SpamState OptNilEmailSpamState `json:"spam_state"`
+	// Machine-readable reason for the spam classification (for example a mailbox provider verdict or
+	// manual override), or `null`.
+	SpamReason          OptNilString             `json:"spam_reason"`
 	CreatedAt           time.Time                `json:"created_at"`
 	ReceivedAt          time.Time                `json:"received_at"`
 	RawSizeBytes        OptNilInt                `json:"raw_size_bytes"`
@@ -16307,6 +16362,16 @@ func (s *EmailSearchResult) GetDomain() string {
 // GetSpamScore returns the value of SpamScore.
 func (s *EmailSearchResult) GetSpamScore() OptNilFloat64 {
 	return s.SpamScore
+}
+
+// GetSpamState returns the value of SpamState.
+func (s *EmailSearchResult) GetSpamState() OptNilEmailSpamState {
+	return s.SpamState
+}
+
+// GetSpamReason returns the value of SpamReason.
+func (s *EmailSearchResult) GetSpamReason() OptNilString {
+	return s.SpamReason
 }
 
 // GetCreatedAt returns the value of CreatedAt.
@@ -16532,6 +16597,16 @@ func (s *EmailSearchResult) SetDomain(val string) {
 // SetSpamScore sets the value of SpamScore.
 func (s *EmailSearchResult) SetSpamScore(val OptNilFloat64) {
 	s.SpamScore = val
+}
+
+// SetSpamState sets the value of SpamState.
+func (s *EmailSearchResult) SetSpamState(val OptNilEmailSpamState) {
+	s.SpamState = val
+}
+
+// SetSpamReason sets the value of SpamReason.
+func (s *EmailSearchResult) SetSpamReason(val OptNilString) {
+	s.SpamReason = val
 }
 
 // SetCreatedAt sets the value of CreatedAt.
@@ -17106,6 +17181,49 @@ func (s *EmailSearchResultTruncatedFieldsItem) UnmarshalText(data []byte) error 
 	}
 }
 
+// Effective spam classification state (`clean` or `spam`).
+// Ref: #/components/schemas/EmailSpamState
+type EmailSpamState string
+
+const (
+	EmailSpamStateClean EmailSpamState = "clean"
+	EmailSpamStateSpam  EmailSpamState = "spam"
+)
+
+// AllValues returns all EmailSpamState values.
+func (EmailSpamState) AllValues() []EmailSpamState {
+	return []EmailSpamState{
+		EmailSpamStateClean,
+		EmailSpamStateSpam,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s EmailSpamState) MarshalText() ([]byte, error) {
+	switch s {
+	case EmailSpamStateClean:
+		return []byte(s), nil
+	case EmailSpamStateSpam:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *EmailSpamState) UnmarshalText(data []byte) error {
+	switch EmailSpamState(data) {
+	case EmailSpamStateClean:
+		*s = EmailSpamStateClean
+		return nil
+	case EmailSpamStateSpam:
+		*s = EmailSpamStateSpam
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
 // Lifecycle status of an INBOUND email (a row in the `emails`
 // table). Distinct from `SentEmailStatus`, which describes
 // the OUTBOUND lifecycle (the `sent_emails` table) and uses
@@ -17202,11 +17320,16 @@ type EmailSummary struct {
 	// For the parsed From-header value (with display name handling
 	// and a sender-fallback when the header is unparseable), GET
 	// the email by id and use `from_email`.
-	Sender              string                   `json:"sender"`
-	Recipient           string                   `json:"recipient"`
-	Subject             OptNilString             `json:"subject"`
-	Domain              string                   `json:"domain"`
-	SpamScore           OptNilFloat64            `json:"spam_score"`
+	Sender    string        `json:"sender"`
+	Recipient string        `json:"recipient"`
+	Subject   OptNilString  `json:"subject"`
+	Domain    string        `json:"domain"`
+	SpamScore OptNilFloat64 `json:"spam_score"`
+	// Effective spam classification state (`clean`, `spam`, or `null` when unflagged).
+	SpamState OptNilEmailSpamState `json:"spam_state"`
+	// Machine-readable reason for the spam classification (for example a mailbox provider verdict or
+	// manual override), or `null`.
+	SpamReason          OptNilString             `json:"spam_reason"`
 	CreatedAt           time.Time                `json:"created_at"`
 	ReceivedAt          time.Time                `json:"received_at"`
 	RawSizeBytes        OptNilInt                `json:"raw_size_bytes"`
@@ -17399,6 +17522,16 @@ func (s *EmailSummary) GetDomain() string {
 // GetSpamScore returns the value of SpamScore.
 func (s *EmailSummary) GetSpamScore() OptNilFloat64 {
 	return s.SpamScore
+}
+
+// GetSpamState returns the value of SpamState.
+func (s *EmailSummary) GetSpamState() OptNilEmailSpamState {
+	return s.SpamState
+}
+
+// GetSpamReason returns the value of SpamReason.
+func (s *EmailSummary) GetSpamReason() OptNilString {
+	return s.SpamReason
 }
 
 // GetCreatedAt returns the value of CreatedAt.
@@ -17594,6 +17727,16 @@ func (s *EmailSummary) SetDomain(val string) {
 // SetSpamScore sets the value of SpamScore.
 func (s *EmailSummary) SetSpamScore(val OptNilFloat64) {
 	s.SpamScore = val
+}
+
+// SetSpamState sets the value of SpamState.
+func (s *EmailSummary) SetSpamState(val OptNilEmailSpamState) {
+	s.SpamState = val
+}
+
+// SetSpamReason sets the value of SpamReason.
+func (s *EmailSummary) SetSpamReason(val OptNilString) {
+	s.SpamReason = val
 }
 
 // SetCreatedAt sets the value of CreatedAt.
@@ -27612,6 +27755,54 @@ func (s *ListEmailsOK) SetData(val []EmailSummary) {
 
 func (*ListEmailsOK) listEmailsRes() {}
 
+type ListEmailsSpam string
+
+const (
+	ListEmailsSpamExclude ListEmailsSpam = "exclude"
+	ListEmailsSpamOnly    ListEmailsSpam = "only"
+	ListEmailsSpamInclude ListEmailsSpam = "include"
+)
+
+// AllValues returns all ListEmailsSpam values.
+func (ListEmailsSpam) AllValues() []ListEmailsSpam {
+	return []ListEmailsSpam{
+		ListEmailsSpamExclude,
+		ListEmailsSpamOnly,
+		ListEmailsSpamInclude,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s ListEmailsSpam) MarshalText() ([]byte, error) {
+	switch s {
+	case ListEmailsSpamExclude:
+		return []byte(s), nil
+	case ListEmailsSpamOnly:
+		return []byte(s), nil
+	case ListEmailsSpamInclude:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *ListEmailsSpam) UnmarshalText(data []byte) error {
+	switch ListEmailsSpam(data) {
+	case ListEmailsSpamExclude:
+		*s = ListEmailsSpamExclude
+		return nil
+	case ListEmailsSpamOnly:
+		*s = ListEmailsSpamOnly
+		return nil
+	case ListEmailsSpamInclude:
+		*s = ListEmailsSpamInclude
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
 type ListEmailsUnauthorized ErrorResponse
 
 func (*ListEmailsUnauthorized) listEmailsRes() {}
@@ -33028,6 +33219,52 @@ func (o OptListEmailsFromVerified) Or(d ListEmailsFromVerified) ListEmailsFromVe
 	return d
 }
 
+// NewOptListEmailsSpam returns new OptListEmailsSpam with value set to v.
+func NewOptListEmailsSpam(v ListEmailsSpam) OptListEmailsSpam {
+	return OptListEmailsSpam{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptListEmailsSpam is optional ListEmailsSpam.
+type OptListEmailsSpam struct {
+	Value ListEmailsSpam
+	Set   bool
+}
+
+// IsSet returns true if OptListEmailsSpam was set.
+func (o OptListEmailsSpam) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptListEmailsSpam) Reset() {
+	var v ListEmailsSpam
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptListEmailsSpam) SetTo(v ListEmailsSpam) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptListEmailsSpam) Get() (v ListEmailsSpam, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptListEmailsSpam) Or(d ListEmailsSpam) ListEmailsSpam {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewOptListMailActivityActorsIncludePrivate returns new OptListMailActivityActorsIncludePrivate with value set to v.
 func NewOptListMailActivityActorsIncludePrivate(v ListMailActivityActorsIncludePrivate) OptListMailActivityActorsIncludePrivate {
 	return OptListMailActivityActorsIncludePrivate{
@@ -35423,6 +35660,69 @@ func (o OptNilEmailSearchResultSenderMember) Get() (v EmailSearchResultSenderMem
 
 // Or returns value if set, or given parameter if does not.
 func (o OptNilEmailSearchResultSenderMember) Or(d EmailSearchResultSenderMember) EmailSearchResultSenderMember {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptNilEmailSpamState returns new OptNilEmailSpamState with value set to v.
+func NewOptNilEmailSpamState(v EmailSpamState) OptNilEmailSpamState {
+	return OptNilEmailSpamState{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptNilEmailSpamState is optional nullable EmailSpamState.
+type OptNilEmailSpamState struct {
+	Value EmailSpamState
+	Set   bool
+	Null  bool
+}
+
+// IsSet returns true if OptNilEmailSpamState was set.
+func (o OptNilEmailSpamState) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptNilEmailSpamState) Reset() {
+	var v EmailSpamState
+	o.Value = v
+	o.Set = false
+	o.Null = false
+}
+
+// SetTo sets value to v.
+func (o *OptNilEmailSpamState) SetTo(v EmailSpamState) {
+	o.Set = true
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o OptNilEmailSpamState) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *OptNilEmailSpamState) SetToNull() {
+	o.Set = true
+	o.Null = true
+	var v EmailSpamState
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptNilEmailSpamState) Get() (v EmailSpamState, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptNilEmailSpamState) Or(d EmailSpamState) EmailSpamState {
 	if v, ok := o.Get(); ok {
 		return v
 	}

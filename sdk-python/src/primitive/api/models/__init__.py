@@ -242,6 +242,7 @@ from .email_search_meta import EmailSearchMeta
 from .email_search_meta_sort import EmailSearchMetaSort
 from .email_search_result import EmailSearchResult
 from .email_search_result_direction import EmailSearchResultDirection
+from .email_spam_state import EmailSpamState
 from .email_status import EmailStatus
 from .email_summary import EmailSummary
 from .email_summary_attachments_item import EmailSummaryAttachmentsItem
@@ -385,6 +386,7 @@ from .list_emails_awaiting import ListEmailsAwaiting
 from .list_emails_exclude_fyi import ListEmailsExcludeFyi
 from .list_emails_from_verified import ListEmailsFromVerified
 from .list_emails_response_200 import ListEmailsResponse200
+from .list_emails_spam import ListEmailsSpam
 from .list_endpoints_response_200 import ListEndpointsResponse200
 from .list_envelope import ListEnvelope
 from .list_filters_response_200 import ListFiltersResponse200
@@ -980,6 +982,7 @@ __all__ = (
     "EmailSearchMetaSort",
     "EmailSearchResult",
     "EmailSearchResultDirection",
+    "EmailSpamState",
     "EmailStatus",
     "EmailSummary",
     "EmailSummaryAttachmentsItem",
@@ -1123,6 +1126,7 @@ __all__ = (
     "ListEmailsExcludeFyi",
     "ListEmailsFromVerified",
     "ListEmailsResponse200",
+    "ListEmailsSpam",
     "ListEndpointsResponse200",
     "ListEnvelope",
     "ListFiltersResponse200",

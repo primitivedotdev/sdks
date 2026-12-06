@@ -1759,6 +1759,24 @@ func (s *ChangeInboundMessage) Validate() error {
 		})
 	}
 	if err := func() error {
+		if value, ok := s.SpamState.Get(); ok {
+			if err := func() error {
+				if err := value.Validate(); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "spam_state",
+			Error: err,
+		})
+	}
+	if err := func() error {
 		if value, ok := s.WebhookStatus.Get(); ok {
 			if err := func() error {
 				if err := value.Validate(); err != nil {
@@ -9931,6 +9949,24 @@ func (s *EmailDetail) Validate() error {
 		})
 	}
 	if err := func() error {
+		if value, ok := s.SpamState.Get(); ok {
+			if err := func() error {
+				if err := value.Validate(); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "spam_state",
+			Error: err,
+		})
+	}
+	if err := func() error {
 		if value, ok := s.WebhookStatus.Get(); ok {
 			if err := func() error {
 				if err := value.Validate(); err != nil {
@@ -10429,6 +10465,24 @@ func (s *EmailSearchResult) Validate() error {
 		})
 	}
 	if err := func() error {
+		if value, ok := s.SpamState.Get(); ok {
+			if err := func() error {
+				if err := value.Validate(); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "spam_state",
+			Error: err,
+		})
+	}
+	if err := func() error {
 		if value, ok := s.WebhookStatus.Get(); ok {
 			if err := func() error {
 				if err := value.Validate(); err != nil {
@@ -10797,6 +10851,17 @@ func (s EmailSearchResultTruncatedFieldsItem) Validate() error {
 	}
 }
 
+func (s EmailSpamState) Validate() error {
+	switch s {
+	case "clean":
+		return nil
+	case "spam":
+		return nil
+	default:
+		return errors.Errorf("invalid value: %v", s)
+	}
+}
+
 func (s EmailStatus) Validate() error {
 	switch s {
 	case "pending":
@@ -10844,6 +10909,24 @@ func (s *EmailSummary) Validate() error {
 	}(); err != nil {
 		failures = append(failures, validate.FieldError{
 			Name:  "spam_score",
+			Error: err,
+		})
+	}
+	if err := func() error {
+		if value, ok := s.SpamState.Get(); ok {
+			if err := func() error {
+				if err := value.Validate(); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "spam_state",
 			Error: err,
 		})
 	}
@@ -16330,6 +16413,19 @@ func (s *ListEmailsOK) Validate() error {
 		return &validate.Error{Fields: failures}
 	}
 	return nil
+}
+
+func (s ListEmailsSpam) Validate() error {
+	switch s {
+	case "exclude":
+		return nil
+	case "only":
+		return nil
+	case "include":
+		return nil
+	default:
+		return errors.Errorf("invalid value: %v", s)
+	}
 }
 
 func (s *ListEmailsUnauthorized) Validate() error {

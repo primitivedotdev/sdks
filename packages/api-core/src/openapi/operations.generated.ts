@@ -6772,6 +6772,29 @@ export const operationManifest: PrimitiveOperationManifest[] = [
                                   "null"
                                 ]
                               },
+                              "spam_state": {
+                                "anyOf": [
+                                  {
+                                    "type": "string",
+                                    "enum": [
+                                      "clean",
+                                      "spam"
+                                    ],
+                                    "description": "Effective spam classification state (`clean` or `spam`)."
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ],
+                                "description": "Effective spam classification state (`clean`, `spam`, or `null` when unflagged)."
+                              },
+                              "spam_reason": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ],
+                                "description": "Machine-readable reason for the spam classification (for example a mailbox provider verdict or manual override), or `null`."
+                              },
                               "created_at": {
                                 "type": "string",
                                 "format": "date-time"
@@ -12252,6 +12275,29 @@ export const operationManifest: PrimitiveOperationManifest[] = [
             "null"
           ]
         },
+        "spam_state": {
+          "anyOf": [
+            {
+              "type": "string",
+              "enum": [
+                "clean",
+                "spam"
+              ],
+              "description": "Effective spam classification state (`clean` or `spam`)."
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Effective spam classification state (`clean`, `spam`, or `null` when unflagged)."
+        },
+        "spam_reason": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Machine-readable reason for the spam classification (for example a mailbox provider verdict or manual override), or `null`."
+        },
         "raw_size_bytes": {
           "type": [
             "integer",
@@ -13263,6 +13309,17 @@ export const operationManifest: PrimitiveOperationManifest[] = [
         "type": "string"
       },
       {
+        "description": "Filter by spam status. Defaults to `exclude` so spam mail is omitted from normal inbox reads. Use `only` to list spam mail, or `include` to return both spam and non-spam mail.",
+        "enum": [
+          "exclude",
+          "only",
+          "include"
+        ],
+        "name": "spam",
+        "required": false,
+        "type": "string"
+      },
+      {
         "description": "Extra parts on every row, comma-separated: `body_text`, `body_html`, `headers`, `attachments`. Reads a page of messages in one request instead of one detail read per row. Parts are withheld where the detail read withholds them. Each body field is cut to 64 KiB per row and a response carries at most 2048 KiB of body text, in page order; a cut or omitted body is named in `truncated_fields`. Unknown values are a `validation_error`.",
         "enum": null,
         "name": "include",
@@ -13332,6 +13389,29 @@ export const operationManifest: PrimitiveOperationManifest[] = [
               "number",
               "null"
             ]
+          },
+          "spam_state": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "clean",
+                  "spam"
+                ],
+                "description": "Effective spam classification state (`clean` or `spam`)."
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Effective spam classification state (`clean`, `spam`, or `null` when unflagged)."
+          },
+          "spam_reason": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Machine-readable reason for the spam classification (for example a mailbox provider verdict or manual override), or `null`."
           },
           "created_at": {
             "type": "string",
@@ -14061,6 +14141,29 @@ export const operationManifest: PrimitiveOperationManifest[] = [
                   "number",
                   "null"
                 ]
+              },
+              "spam_state": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "enum": [
+                      "clean",
+                      "spam"
+                    ],
+                    "description": "Effective spam classification state (`clean` or `spam`)."
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Effective spam classification state (`clean`, `spam`, or `null` when unflagged)."
+              },
+              "spam_reason": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "Machine-readable reason for the spam classification (for example a mailbox provider verdict or manual override), or `null`."
               },
               "created_at": {
                 "type": "string",

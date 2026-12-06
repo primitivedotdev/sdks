@@ -9484,6 +9484,9 @@ type ListEmailsParams struct {
 	// With `true`, leave out emails whose `fyi` is true. Combines with every other filter and with both
 	// `cursor` and `since`.
 	ExcludeFyi OptListEmailsExcludeFyi `json:",omitempty,omitzero"`
+	// Filter by spam status. Defaults to `exclude` so spam mail is omitted from normal inbox reads. Use
+	// `only` to list spam mail, or `include` to return both spam and non-spam mail.
+	Spam OptListEmailsSpam `json:",omitempty,omitzero"`
 	// Extra parts on every row, comma-separated: `body_text`, `body_html`, `headers`, `attachments`.
 	// Reads a page of messages in one request instead of one detail read per row. Parts are withheld
 	// where the detail read withholds them. Each body field is cut to 64 KiB per row and a response
@@ -9617,6 +9620,15 @@ func unpackListEmailsParams(packed middleware.Parameters) (params ListEmailsPara
 		}
 		if v, ok := packed[key]; ok {
 			params.ExcludeFyi = v.(OptListEmailsExcludeFyi)
+		}
+	}
+	{
+		key := middleware.ParameterKey{
+			Name: "spam",
+			In:   "query",
+		}
+		if v, ok := packed[key]; ok {
+			params.Spam = v.(OptListEmailsSpam)
 		}
 	}
 	{
@@ -10414,6 +10426,62 @@ func decodeListEmailsParams(args [0]string, argsEscaped bool, r *http.Request) (
 	}(); err != nil {
 		return params, &ogenerrors.DecodeParamError{
 			Name: "exclude_fyi",
+			In:   "query",
+			Err:  err,
+		}
+	}
+	// Decode query: spam.
+	if err := func() error {
+		cfg := uri.QueryParameterDecodingConfig{
+			Name:    "spam",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.HasParam(cfg); err == nil {
+			if err := q.DecodeParam(cfg, func(d uri.Decoder) error {
+				var paramsDotSpamVal ListEmailsSpam
+				if err := func() error {
+					val, err := d.DecodeValue()
+					if err != nil {
+						return err
+					}
+
+					c, err := conv.ToString(val)
+					if err != nil {
+						return err
+					}
+
+					paramsDotSpamVal = ListEmailsSpam(c)
+					return nil
+				}(); err != nil {
+					return err
+				}
+				params.Spam.SetTo(paramsDotSpamVal)
+				return nil
+			}); err != nil {
+				return err
+			}
+			if err := func() error {
+				if value, ok := params.Spam.Get(); ok {
+					if err := func() error {
+						if err := value.Validate(); err != nil {
+							return err
+						}
+						return nil
+					}(); err != nil {
+						return err
+					}
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "spam",
 			In:   "query",
 			Err:  err,
 		}

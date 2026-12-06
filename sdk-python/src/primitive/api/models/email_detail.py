@@ -9,6 +9,7 @@ from attrs import field as _attrs_field
 from ..types import UNSET, Unset
 
 from ..models.email_detail_awaiting import EmailDetailAwaiting
+from ..models.email_spam_state import EmailSpamState
 from ..models.email_status import EmailStatus
 from ..models.email_webhook_status_type_1 import EmailWebhookStatusType1
 from ..models.email_webhook_status_type_2_type_1 import EmailWebhookStatusType2Type1
@@ -178,6 +179,10 @@ class EmailDetail:
             body_html (None | str | Unset): HTML body parsed from the inbound MIME, matching the `email.parsed.body_html`
                 field on the webhook payload. Null when the message had no HTML part or parsing failed.
             spam_score (float | None | Unset):
+            spam_state (EmailSpamState | None | Unset): Effective spam classification state (`clean`, `spam`, or `null` when
+                unflagged).
+            spam_reason (None | str | Unset): Machine-readable reason for the spam classification (for example a mailbox
+                provider verdict or manual override), or `null`.
             raw_size_bytes (int | None | Unset):
             raw_sha256 (None | str | Unset):
             rejection_reason (None | str | Unset):
@@ -323,6 +328,8 @@ class EmailDetail:
     body_text: None | str | Unset = UNSET
     body_html: None | str | Unset = UNSET
     spam_score: float | None | Unset = UNSET
+    spam_state: EmailSpamState | None | Unset = UNSET
+    spam_reason: None | str | Unset = UNSET
     raw_size_bytes: int | None | Unset = UNSET
     raw_sha256: None | str | Unset = UNSET
     rejection_reason: None | str | Unset = UNSET
@@ -461,6 +468,20 @@ class EmailDetail:
             spam_score = UNSET
         else:
             spam_score = self.spam_score
+
+        spam_state: None | str | Unset
+        if isinstance(self.spam_state, Unset):
+            spam_state = UNSET
+        elif isinstance(self.spam_state, EmailSpamState):
+            spam_state = self.spam_state.value
+        else:
+            spam_state = self.spam_state
+
+        spam_reason: None | str | Unset
+        if isinstance(self.spam_reason, Unset):
+            spam_reason = UNSET
+        else:
+            spam_reason = self.spam_reason
 
         raw_size_bytes: int | None | Unset
         if isinstance(self.raw_size_bytes, Unset):
@@ -684,6 +705,10 @@ class EmailDetail:
             field_dict["body_html"] = body_html
         if spam_score is not UNSET:
             field_dict["spam_score"] = spam_score
+        if spam_state is not UNSET:
+            field_dict["spam_state"] = spam_state
+        if spam_reason is not UNSET:
+            field_dict["spam_reason"] = spam_reason
         if raw_size_bytes is not UNSET:
             field_dict["raw_size_bytes"] = raw_size_bytes
         if raw_sha256 is not UNSET:
@@ -930,6 +955,36 @@ class EmailDetail:
             return cast(float | None | Unset, data)
 
         spam_score = _parse_spam_score(d.pop("spam_score", UNSET))
+
+
+        def _parse_spam_state(data: object) -> EmailSpamState | None | Unset:
+            if data is None:
+                return data
+            if isinstance(data, Unset):
+                return data
+            try:
+                if not isinstance(data, str):
+                    raise TypeError()
+                spam_state_type_1 = EmailSpamState(data)
+
+
+
+                return spam_state_type_1
+            except (TypeError, ValueError, AttributeError, KeyError):
+                pass
+            return cast(EmailSpamState | None | Unset, data)
+
+        spam_state = _parse_spam_state(d.pop("spam_state", UNSET))
+
+
+        def _parse_spam_reason(data: object) -> None | str | Unset:
+            if data is None:
+                return data
+            if isinstance(data, Unset):
+                return data
+            return cast(None | str | Unset, data)
+
+        spam_reason = _parse_spam_reason(d.pop("spam_reason", UNSET))
 
 
         def _parse_raw_size_bytes(data: object) -> int | None | Unset:
@@ -1347,6 +1402,8 @@ class EmailDetail:
             body_text=body_text,
             body_html=body_html,
             spam_score=spam_score,
+            spam_state=spam_state,
+            spam_reason=spam_reason,
             raw_size_bytes=raw_size_bytes,
             raw_sha256=raw_sha256,
             rejection_reason=rejection_reason,
