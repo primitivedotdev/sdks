@@ -1,4 +1,4 @@
-import { spawnSync } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import {
   mkdtempSync,
@@ -7,6 +7,8 @@ import {
   statSync,
   writeFileSync,
 } from "node:fs";
+import { createServer } from "node:http";
+import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
@@ -162,24 +164,198 @@ process_events.main()
     expect(state()).toBe("1");
   });
 
-  it("uses the default API origin or an explicit custom origin and rejects blank overrides", () => {
+  it("uses the default API origin or an explicit custom origin and rejects invalid overrides", () => {
     const dir = scaffold();
     const program = `import sys,os
 sys.path.insert(0,sys.argv[1])
 import process_events
 os.environ.pop('PRIMITIVE_API_BASE_URL',None)
 assert process_events.api_base_url()=='https://api.primitive.dev/v1'
-os.environ['PRIMITIVE_API_BASE_URL']='https://custom.example.test/v1/'
+os.environ['PRIMITIVE_API_BASE_URL']='  https://custom.example.test/v1/  '
 assert process_events.api_base_url()=='https://custom.example.test/v1'
-os.environ['PRIMITIVE_API_BASE_URL']='   '
-try: process_events.api_base_url()
-except ValueError: pass
-else: raise AssertionError('blank origin override must fail')
+for bad in ['   ', 'file:///etc/passwd', 'ftp://example.test/v1']:
+    os.environ['PRIMITIVE_API_BASE_URL']=bad
+    try: process_events.api_base_url()
+    except ValueError: pass
+    else: raise AssertionError(f'expected ValueError for {bad!r}')
 `;
     const result = spawnSync("python3", ["-c", program, dir], {
       encoding: "utf8",
       timeout: 10_000,
     });
     expect(result.status, result.stderr).toBe(0);
+  });
+
+  it("loads conversation and sends opt-in reply via REST API, skips non-email events, and leaves failures pending", async () => {
+    const dir = scaffold();
+    const seen: Array<{
+      method: string;
+      url: string;
+      auth: string | undefined;
+      accept: string | undefined;
+      contentType: string | undefined;
+      idempotencyKey: string | undefined;
+      userAgent: string | undefined;
+      body: string;
+    }> = [];
+    let failNext = false;
+
+    const server = createServer((req, res) => {
+      let body = "";
+      req.on("data", (chunk) => {
+        body += chunk;
+      });
+      req.on("end", () => {
+        seen.push({
+          method: req.method ?? "",
+          url: req.url ?? "",
+          auth: req.headers.authorization,
+          accept: req.headers.accept,
+          contentType: req.headers["content-type"],
+          idempotencyKey: req.headers["idempotency-key"] as string | undefined,
+          userAgent: req.headers["user-agent"],
+          body,
+        });
+        if (failNext) {
+          failNext = false;
+          res.writeHead(503, { "content-type": "application/json" });
+          res.end(JSON.stringify({ success: false, error: "unavailable" }));
+          return;
+        }
+        res.writeHead(200, { "content-type": "application/json" });
+        res.end(JSON.stringify({ success: true, data: { messages: [] } }));
+      });
+    });
+
+    await new Promise<void>((resolve) => {
+      server.listen(0, "127.0.0.1", () => resolve());
+    });
+
+    try {
+      const { port } = server.address() as AddressInfo;
+      const baseUrl = `http://127.0.0.1:${port}/v1`;
+      const runProcessor = (extraArgs: string[]) =>
+        new Promise<{ status: number | null; stdout: string; stderr: string }>(
+          (resolve, reject) => {
+            const child = spawn(
+              "python3",
+              [join(dir, "process_events.py"), "--once", ...extraArgs],
+              {
+                env: {
+                  ...process.env,
+                  PRIMITIVE_API_KEY: "prim_test_key",
+                  PRIMITIVE_API_BASE_URL: baseUrl,
+                  PYTHONDONTWRITEBYTECODE: "1",
+                },
+              },
+            );
+            let stdout = "";
+            let stderr = "";
+            child.stdout.on("data", (chunk) => {
+              stdout += String(chunk);
+            });
+            child.stderr.on("data", (chunk) => {
+              stderr += String(chunk);
+            });
+            const timer = setTimeout(() => {
+              child.kill("SIGKILL");
+              reject(new Error("process_events.py timed out"));
+            }, 10_000);
+            child.on("error", (err) => {
+              clearTimeout(timer);
+              reject(err);
+            });
+            child.on("close", (status) => {
+              clearTimeout(timer);
+              resolve({ status, stdout, stderr });
+            });
+          },
+        );
+      const isProcessed = (eventId: string) =>
+        spawnSync(
+          "python3",
+          [
+            "-c",
+            "import sqlite3,sys; d=sqlite3.connect(sys.argv[1]); print(d.execute('SELECT processed_at IS NOT NULL FROM events WHERE event_id=?',(sys.argv[2],)).fetchone()[0])",
+            join(dir, ".primitive-inbox/events.sqlite3"),
+            eventId,
+          ],
+          { encoding: "utf8" },
+        ).stdout.trim();
+
+      // 1. Real email.received with opt-in reply hits conversation GET + reply POST
+      const emailId = randomUUID();
+      const eventId = randomUUID();
+      expect(
+        accept(
+          dir,
+          JSON.stringify({
+            event: "email.received",
+            email: { id: emailId },
+          }),
+          eventId,
+          "email.received",
+        ).status,
+      ).toBe(0);
+
+      const ok = await runProcessor(["--reply-text", "Thanks"]);
+      expect(ok.status, ok.stderr).toBe(0);
+      expect(isProcessed(eventId)).toBe("1");
+      expect(seen).toHaveLength(2);
+      expect(seen[0]).toMatchObject({
+        method: "GET",
+        url: `/v1/emails/${emailId}/conversation`,
+        auth: "Bearer prim_test_key",
+        accept: "application/json",
+        userAgent: "primitive-listener-starter",
+      });
+      expect(seen[1]).toMatchObject({
+        method: "POST",
+        url: `/v1/emails/${emailId}/reply`,
+        auth: "Bearer prim_test_key",
+        contentType: "application/json",
+        idempotencyKey: `listener-reply-${eventId}`,
+        userAgent: "primitive-listener-starter",
+      });
+      expect(JSON.parse(seen[1]?.body ?? "{}")).toEqual({
+        body_text: "Thanks",
+      });
+
+      // 2. Non-email event makes zero HTTP calls and marks processed
+      const otherEventId = randomUUID();
+      expect(
+        accept(
+          dir,
+          JSON.stringify({ interaction: { id: "abc" } }),
+          otherEventId,
+          "interaction.ack.received",
+        ).status,
+      ).toBe(0);
+      const nonEmail = await runProcessor([]);
+      expect(nonEmail.status, nonEmail.stderr).toBe(0);
+      expect(isProcessed(otherEventId)).toBe("1");
+      expect(seen).toHaveLength(2);
+
+      // 3. Non-2xx response exits nonzero and leaves row pending
+      const failEmailId = randomUUID();
+      const failEventId = randomUUID();
+      expect(
+        accept(
+          dir,
+          JSON.stringify({
+            event: "email.received",
+            email: { id: failEmailId },
+          }),
+          failEventId,
+          "email.received",
+        ).status,
+      ).toBe(0);
+      failNext = true;
+      const failed = await runProcessor([]);
+      expect(failed.status).not.toBe(0);
+      expect(isProcessed(failEventId)).toBe("0");
+    } finally {
+      await new Promise<void>((resolve) => server.close(() => resolve()));
+    }
   });
 });

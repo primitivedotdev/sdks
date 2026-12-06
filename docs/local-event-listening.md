@@ -10,7 +10,7 @@ Creating a subscription requires a connected agent credential (an API key
 starting with `pconn_`, as saved by `primitive agent connect`). The subscription
 receives inbound email for that agent's address. Account API keys and member
 sign-in are refused with `pull_subscription_requires_agent_connection`: the CLI
-and SDKs stop before making a request, with a message naming the alternatives.
+and SDK stop before making a request, with a message naming the alternatives.
 With an account key, receive mail with `GET /emails?since=<cursor>&wait=30`
 (`primitive emails watch` in the CLI) or an HTTP webhook endpoint.
 
@@ -30,7 +30,7 @@ the SDK. The SDK neither prints nor installs process-wide signal handlers.
 
 ## Identity and readiness
 
-One stable subscription name is required by SDKs. It uses the existing name
+One stable subscription name is required by the SDK. It uses the existing name
 format: 1-64 ASCII letters/digits/underscores/hyphens, beginning with a letter
 or digit. CLI users retain their saved credential/environment-scoped default.
 
@@ -83,7 +83,7 @@ SDK handlers use additive `mode: "sdk"`, `accepted`, and bounded `duration_ms`.
 Optional `transport_error` is timeout or io. SDK completion cannot request content
 discard. Existing http, exec, and stdout completion modes retain their behavior.
 Endpoint responses advertise typed `receiver_capabilities` containing supported
-completion modes and stream protocols. SDKs check support before receiving.
+completion modes and stream protocols. The SDK checks support before receiving.
 
 ## WebSocket protocol
 
@@ -115,12 +115,12 @@ does not silently downgrade to HTTP polling.
 ## Verification
 
 Shared fixtures cover subscription validation, unknown events, and exact payload
-preservation. Per-language tests exercise explicit acceptance, pending handles,
-context/cancellation, timeout, and stable evidence after lost receipts. Real socket
+preservation. SDK tests exercise explicit acceptance, pending handles,
+cancellation, timeout, and stable evidence after lost receipts. Real socket
 tests cover authentication, receive credit, shutdown, and reconnect. CLI package
 smokes exercise actual command shapes, forwarding, offline init, and one-shot
-waiting. Release gates include generated-file parity, lint/type checks, all SDKs,
-CLI checks, cross-language checks, review resolution, and production-path smoke.
+waiting. Release gates include generated-file parity, lint/type checks, SDK and
+CLI checks, review resolution, and production-path smoke.
 
 ### Connected-agent listeners
 

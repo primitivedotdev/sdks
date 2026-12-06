@@ -61,8 +61,9 @@ The CLI passes the unchanged event body on stdin, plus `PRIMITIVE_EVENT_ID`,
 `PRIMITIVE_DELIVERY_ID`, and `PRIMITIVE_EVENT_TYPE` in the hook environment.
 Deduplicate by `PRIMITIVE_EVENT_ID`, which stays the same on redelivery. Delivery
 IDs identify individual attempts. Related events need not contain an email or a
-body-level event ID. The generated processing example shows existing Python SDK
-conversation and reply calls; sending requires an explicit choice.
+body-level event ID. The generated processing example calls the Primitive REST
+API directly using Python's standard library for conversation lookup and opt-in
+replies; sending requires an explicit choice.
 
 To run an existing HTTP webhook handler locally:
 

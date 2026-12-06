@@ -1,4 +1,4 @@
-"""Prove the parser invariant harness detects intentional faults, without modifying SDKs."""
+"""Prove the parser invariant harness detects intentional faults, without modifying the SDK."""
 
 import argparse
 import json
@@ -43,7 +43,7 @@ export function validateInteractionEnvelope(input) {
     )
     cases = []
     for protocol in ["copy-probe", "crash-probe"]:
-        value = {**BASE, "protocol": protocol, "payload": -0.0}
+        value = {**BASE, "protocol": protocol}
         cases.append(
             {
                 "mode": "bytes",

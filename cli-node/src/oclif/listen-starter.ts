@@ -84,9 +84,12 @@ def api_base_url():
     origin = os.environ.get("PRIMITIVE_API_BASE_URL")
     if origin is None:
         return DEFAULT_API_BASE_URL
-    if not origin.strip():
+    cleaned = origin.strip().rstrip("/")
+    if not cleaned:
         raise ValueError("PRIMITIVE_API_BASE_URL must not be empty")
-    return origin.rstrip("/")
+    if not cleaned.startswith(("http://", "https://")):
+        raise ValueError("PRIMITIVE_API_BASE_URL must start with http:// or https://")
+    return cleaned
 
 
 def api_request(method, path, *, body=None, idempotency_key=None):
@@ -94,6 +97,7 @@ def api_request(method, path, *, body=None, idempotency_key=None):
     headers = {
         "Authorization": "Bearer " + os.environ["PRIMITIVE_API_KEY"],
         "Accept": "application/json",
+        "User-Agent": "primitive-listener-starter",
     }
     data = None
     if body is not None:

@@ -12,13 +12,13 @@ interaction/signal runtime files trigger the job.
 
 The harness runs 8 scenarios for the packaged Node SDK:
 
-- ACK, Read and Working: prepare once, fsync the prepared record, then dispatch
+- ACK, Read, Working, and Typing: prepare once, fsync the prepared record, then dispatch
   through the generated ordinary send client in a new process. The local server
   commits acceptance to SQLite without returning any response bytes. Kill the
   caller, restart the server from SQLite, and retry twice from fresh processes.
 - After each uncertain first acceptance, switch account scope and verify rejection
   before any HTTP request.
-- Working: refuse at the original absolute expiry before any attempt, after an
+- Working and Typing: refuse at the original absolute expiry before any attempt, after an
   uncertain acceptance without retrying first, and after a confirmed replay.
   Expiry preserves the key for reconciliation; it does not mean a prior attempt
   failed and never renews the original expiry.

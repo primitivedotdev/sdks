@@ -1,4 +1,4 @@
-"""Seeded, bounded differential probe. No network or SDK effects are exercised."""
+"""Seeded, bounded parser invariant probe. No network or SDK effects are exercised."""
 
 import argparse
 import collections
@@ -408,12 +408,9 @@ def main():
                 f"{lang}: lost output rows {len(parsed)} != {len(rows)}"
             )
         outputs[lang] = parsed
-    mismatches = []
     failures = []
     for i, row in enumerate(rows):
         result = {lang: items[i] for lang, items in outputs.items()}
-        if any(v != result["node"] for v in result.values()):
-            mismatches.append({"index": i, "case": row, "results": result})
         if any(
             "crash" in r
             or r.get("source") is not True
@@ -423,13 +420,12 @@ def main():
         ):
             failures.append({"index": i, "case": row, "results": result})
     args.output.mkdir(parents=True, exist_ok=True)
-    for name, items in [("mismatches", mismatches), ("invariant-failures", failures)]:
-        (args.output / f"{name}.json").write_text(
-            json.dumps(items, indent=2, ensure_ascii=True) + "\n"
-        )
-        (args.output / f"{name}-replay.json").write_text(
-            json.dumps([v["case"] for v in items], ensure_ascii=True) + "\n"
-        )
+    (args.output / "invariant-failures.json").write_text(
+        json.dumps(failures, indent=2, ensure_ascii=True) + "\n"
+    )
+    (args.output / "invariant-failures-replay.json").write_text(
+        json.dumps([v["case"] for v in failures], ensure_ascii=True) + "\n"
+    )
     report = {
         "source_revision": subprocess.check_output(
             ["git", "rev-parse", "HEAD"], cwd=ROOT, text=True
@@ -451,13 +447,12 @@ def main():
         },
         "seconds": elapsed,
         "peak_rss_bytes": peak_rss,
-        "mismatches": len(mismatches),
         "invariant_failures": len(failures),
         "timeout_seconds_per_runner": 90,
     }
     (args.output / "report.json").write_text(json.dumps(report, indent=2) + "\n")
     print(json.dumps(report, indent=2))
-    return 1 if mismatches or failures else 0
+    return 1 if failures else 0
 
 
 if __name__ == "__main__":

@@ -163,9 +163,9 @@ class LocalMail:
 def saved(record):
     raw = json.loads(record.read_text())
     return {
-        "request": raw.get("requestJson", raw.get("request_json")),
-        "key": raw.get("idempotencyKey", raw.get("idempotency_key")),
-        "expires": raw.get("expiresAtMs", raw.get("expires_at_ms")),
+        "request": raw["requestJson"],
+        "key": raw["idempotencyKey"],
+        "expires": raw.get("expiresAtMs"),
     }
 
 
