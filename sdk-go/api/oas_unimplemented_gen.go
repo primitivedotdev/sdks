@@ -729,6 +729,19 @@ func (UnimplementedHandler) CreateKey(ctx context.Context, req *CredentialsCreat
 	return r, ht.ErrNotImplemented
 }
 
+// CreateMyAgentClaim implements createMyAgentClaim operation.
+//
+// Atomically creates or updates a cross-thread claim keyed on (org_id, agent_id, idempotency_key).
+// Mirrors thread claim semantics (if_absent, claim_ttl_seconds lease takeover, reclaim_statuses, 409
+// carrying error.details.claim), plus retain_seconds (default 30 days on completion) so finished
+// claims expire and keys become cleanly reusable. Refuses unbound credentials with 403
+// agent_binding_required.
+//
+// POST /agents/me/claims
+func (UnimplementedHandler) CreateMyAgentClaim(ctx context.Context, req *CreateAgentClaimInput) (r CreateMyAgentClaimRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // CreateOrgSecret implements createOrgSecret operation.
 //
 // Idempotent insert-or-update keyed on `(org_id, key)`. Returns
@@ -1445,6 +1458,16 @@ func (UnimplementedHandler) GetAgent(ctx context.Context, params GetAgentParams)
 	return r, ht.ErrNotImplemented
 }
 
+// GetAgentClaim implements getAgentClaim operation.
+//
+// Returns one cross-thread claim for an agent identity, including activity_id and sent_email_id
+// audit links. Visible only to the agent itself, its owner or owning group members, and org admins.
+//
+// GET /agents/{id}/claims/{claim_id}
+func (UnimplementedHandler) GetAgentClaim(ctx context.Context, params GetAgentClaimParams) (r GetAgentClaimRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // GetAgentConnectionSettings implements getAgentConnectionSettings operation.
 //
 // Read the organization agent settings. idle_hide_after_days is how many days a connected agent may
@@ -2105,6 +2128,16 @@ func (UnimplementedHandler) GetMyAgent(ctx context.Context) (r GetMyAgentRes, _ 
 	return r, ht.ErrNotImplemented
 }
 
+// GetMyAgentClaim implements getMyAgentClaim operation.
+//
+// Returns one cross-thread claim belonging to the calling bound agent. Returns 403
+// agent_binding_required for unbound credentials.
+//
+// GET /agents/me/claims/{claim_id}
+func (UnimplementedHandler) GetMyAgentClaim(ctx context.Context, params GetMyAgentClaimParams) (r GetMyAgentClaimRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // GetOrgFunctionFallback implements getOrgFunctionFallback operation.
 //
 // Where mail that no domain route claims is delivered: an HTTP endpoint or a function. Null data
@@ -2601,6 +2634,16 @@ func (UnimplementedHandler) ListAddressNotes(ctx context.Context, params ListAdd
 //
 // GET /address-notes/batch
 func (UnimplementedHandler) ListAddressNotesBatch(ctx context.Context, params ListAddressNotesBatchParams) (r ListAddressNotesBatchRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// ListAgentClaims implements listAgentClaims operation.
+//
+// Lists cross-thread claims for one agent identity, including activity_id and sent_email_id audit
+// links. Visible only to the agent itself, its owner or owning group members, and org admins.
+//
+// GET /agents/{id}/claims
+func (UnimplementedHandler) ListAgentClaims(ctx context.Context, params ListAgentClaimsParams) (r ListAgentClaimsRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 
@@ -3284,6 +3327,17 @@ func (UnimplementedHandler) ListMailboxAccess(ctx context.Context) (r ListMailbo
 //
 // GET /threads/muted
 func (UnimplementedHandler) ListMutedThreads(ctx context.Context, params ListMutedThreadsParams) (r ListMutedThreadsRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// ListMyAgentClaims implements listMyAgentClaims operation.
+//
+// Lists cross-thread atomic dedupe and lease claims scoped to the calling credential's bound agent
+// identity. Returns 403 agent_binding_required for unbound credentials. Excludes expired finished
+// claims unless include_expired is true.
+//
+// GET /agents/me/claims
+func (UnimplementedHandler) ListMyAgentClaims(ctx context.Context, params ListMyAgentClaimsParams) (r ListMyAgentClaimsRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 
@@ -5177,6 +5231,17 @@ func (UnimplementedHandler) UpdateMailTopicEdits(ctx context.Context, req *PutMa
 //
 // PUT /mail-topic-generations
 func (UnimplementedHandler) UpdateMailTopicGenerations(ctx context.Context, req *PutMailTopicGenerationsRequest) (r UpdateMailTopicGenerationsRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// UpdateMyAgentClaim implements updateMyAgentClaim operation.
+//
+// Updates status, summary, detail, data, audit links (activity_id, sent_email_id), lease TTL, or
+// retention on a claim owned by the calling bound agent. Pass if_revision for optimistic
+// compare-and-set (mismatch returns 409 with error.details.claim).
+//
+// PATCH /agents/me/claims/{claim_id}
+func (UnimplementedHandler) UpdateMyAgentClaim(ctx context.Context, req *UpdateAgentClaimInput, params UpdateMyAgentClaimParams) (r UpdateMyAgentClaimRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 

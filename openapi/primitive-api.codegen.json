@@ -67166,6 +67166,827 @@
         }
       }
     },
+    "/agents/me/claims": {
+      "get": {
+        "operationId": "listMyAgentClaims",
+        "x-primitive-permission": [
+          "mail.activity:read"
+        ],
+        "summary": "List cross-thread claims owned by the calling bound agent",
+        "description": "Lists cross-thread atomic dedupe and lease claims scoped to the calling credential's bound agent identity. Returns 403 agent_binding_required for unbound credentials. Excludes expired finished claims unless include_expired is true.",
+        "tags": [
+          "Agents"
+        ],
+        "parameters": [
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "description": "Optional comma-separated status filter (started, succeeded, failed, skipped, needs_review).",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 120
+            }
+          },
+          {
+            "name": "action",
+            "in": "query",
+            "required": false,
+            "description": "Optional exact action filter.",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
+            }
+          },
+          {
+            "name": "key_prefix",
+            "in": "query",
+            "required": false,
+            "description": "Optional prefix filter on idempotency_key (for example alert:monitor:7: or digest:).",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 255
+            }
+          },
+          {
+            "name": "include_expired",
+            "in": "query",
+            "required": false,
+            "description": "Set true to include finished claims whose retain_until window has elapsed.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "true",
+                "false"
+              ],
+              "default": "false"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "description": "Maximum claims to return (1 to 100; defaults to 50).",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 50
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "description": "Opaque next_cursor token from the previous page.",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Cross-thread agent claims list",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/SuccessEnvelope"
+                    },
+                    {
+                      "type": "object",
+                      "required": [
+                        "data"
+                      ],
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/ListAgentClaimsResult"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden (feature_not_enabled, agent_binding_required, grant_forbidden, agent_paused, or agent_retired)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal server error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "createMyAgentClaim",
+        "x-primitive-permission": [
+          "mail.activity:write"
+        ],
+        "summary": "Create, upsert, or atomically acquire a cross-thread agent claim",
+        "description": "Atomically creates or updates a cross-thread claim keyed on (org_id, agent_id, idempotency_key). Mirrors thread claim semantics (if_absent, claim_ttl_seconds lease takeover, reclaim_statuses, 409 carrying error.details.claim), plus retain_seconds (default 30 days on completion) so finished claims expire and keys become cleanly reusable. Refuses unbound credentials with 403 agent_binding_required.",
+        "tags": [
+          "Agents"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateAgentClaimInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Existing claim updated in place or reclaimed via idempotency_key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/SuccessEnvelope"
+                    },
+                    {
+                      "type": "object",
+                      "required": [
+                        "data"
+                      ],
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/AgentClaimWriteResult"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "Cross-thread agent claim created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/SuccessEnvelope"
+                    },
+                    {
+                      "type": "object",
+                      "required": [
+                        "data"
+                      ],
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/AgentClaimWriteResult"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden (feature_not_enabled, agent_binding_required, grant_forbidden, agent_paused, or agent_retired)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict (if_absent is true and an active or retained claim already exists for this idempotency_key; error.details.claim contains the existing claim)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal server error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/agents/me/claims/{claim_id}": {
+      "get": {
+        "operationId": "getMyAgentClaim",
+        "x-primitive-permission": [
+          "mail.activity:read"
+        ],
+        "summary": "Get one cross-thread claim owned by the calling bound agent",
+        "description": "Returns one cross-thread claim belonging to the calling bound agent. Returns 403 agent_binding_required for unbound credentials.",
+        "tags": [
+          "Agents"
+        ],
+        "parameters": [
+          {
+            "name": "claim_id",
+            "in": "path",
+            "required": true,
+            "description": "Agent claim UUID.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Cross-thread agent claim",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/SuccessEnvelope"
+                    },
+                    {
+                      "type": "object",
+                      "required": [
+                        "data"
+                      ],
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/AgentClaimDetailResult"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden (feature_not_enabled, agent_binding_required, grant_forbidden, agent_paused, or agent_retired)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal server error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "operationId": "updateMyAgentClaim",
+        "x-primitive-permission": [
+          "mail.activity:write"
+        ],
+        "summary": "Update or complete a cross-thread claim owned by the calling bound agent",
+        "description": "Updates status, summary, detail, data, audit links (activity_id, sent_email_id), lease TTL, or retention on a claim owned by the calling bound agent. Pass if_revision for optimistic compare-and-set (mismatch returns 409 with error.details.claim).",
+        "tags": [
+          "Agents"
+        ],
+        "parameters": [
+          {
+            "name": "claim_id",
+            "in": "path",
+            "required": true,
+            "description": "Agent claim UUID.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateAgentClaimInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Updated cross-thread agent claim",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/SuccessEnvelope"
+                    },
+                    {
+                      "type": "object",
+                      "required": [
+                        "data"
+                      ],
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/AgentClaimDetailResult"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden (feature_not_enabled, agent_binding_required, grant_forbidden, agent_paused, or agent_retired)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict (if_revision mismatch; error.details.claim contains the current claim)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal server error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/agents/{id}/claims": {
+      "get": {
+        "operationId": "listAgentClaims",
+        "x-primitive-permission": [
+          "mail.activity:read"
+        ],
+        "summary": "List cross-thread claims for an agent identity (audit view)",
+        "description": "Lists cross-thread claims for one agent identity, including activity_id and sent_email_id audit links. Visible only to the agent itself, its owner or owning group members, and org admins.",
+        "tags": [
+          "Agents"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Agent identity UUID.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "description": "Optional comma-separated status filter (started, succeeded, failed, skipped, needs_review).",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 120
+            }
+          },
+          {
+            "name": "action",
+            "in": "query",
+            "required": false,
+            "description": "Optional exact action filter.",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
+            }
+          },
+          {
+            "name": "key_prefix",
+            "in": "query",
+            "required": false,
+            "description": "Optional prefix filter on idempotency_key.",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 255
+            }
+          },
+          {
+            "name": "include_expired",
+            "in": "query",
+            "required": false,
+            "description": "Set true to include finished claims whose retain_until window has elapsed.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "true",
+                "false"
+              ],
+              "default": "false"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "description": "Maximum claims to return (1 to 100; defaults to 50).",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 50
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "description": "Opaque next_cursor token from the previous page.",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Cross-thread agent claims list",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/SuccessEnvelope"
+                    },
+                    {
+                      "type": "object",
+                      "required": [
+                        "data"
+                      ],
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/ListAgentClaimsResult"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal server error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/agents/{id}/claims/{claim_id}": {
+      "get": {
+        "operationId": "getAgentClaim",
+        "x-primitive-permission": [
+          "mail.activity:read"
+        ],
+        "summary": "Get one cross-thread claim for an agent identity (audit view)",
+        "description": "Returns one cross-thread claim for an agent identity, including activity_id and sent_email_id audit links. Visible only to the agent itself, its owner or owning group members, and org admins.",
+        "tags": [
+          "Agents"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Agent identity UUID.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "claim_id",
+            "in": "path",
+            "required": true,
+            "description": "Agent claim UUID.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Cross-thread agent claim",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/SuccessEnvelope"
+                    },
+                    {
+                      "type": "object",
+                      "required": [
+                        "data"
+                      ],
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/AgentClaimDetailResult"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal server error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/agents": {
       "get": {
         "operationId": "listAgents",
@@ -99621,6 +100442,356 @@
         "properties": {
           "agent": {
             "$ref": "#/components/schemas/AgentSelfSummary"
+          }
+        }
+      },
+      "AgentClaimActorRef": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "kind",
+          "id",
+          "label"
+        ],
+        "properties": {
+          "kind": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "label": {
+            "type": "string",
+            "nullable": true
+          }
+        }
+      },
+      "AgentClaim": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "org_id",
+          "agent_id",
+          "idempotency_key",
+          "action",
+          "status",
+          "summary",
+          "detail",
+          "data",
+          "run_id",
+          "trace_url",
+          "activity_id",
+          "sent_email_id",
+          "revision",
+          "status_history",
+          "started_at",
+          "completed_at",
+          "claim_expires_at",
+          "retain_until",
+          "actor",
+          "updated_by",
+          "created_at",
+          "updated_at"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "org_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "agent_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "idempotency_key": {
+            "type": "string"
+          },
+          "action": {
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/ThreadActivityStatus"
+          },
+          "summary": {
+            "type": "string"
+          },
+          "detail": {
+            "type": "string",
+            "nullable": true
+          },
+          "data": {
+            "type": "object",
+            "additionalProperties": true
+          },
+          "run_id": {
+            "type": "string",
+            "nullable": true
+          },
+          "trace_url": {
+            "type": "string",
+            "nullable": true
+          },
+          "activity_id": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "sent_email_id": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "revision": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "status_history": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ActivityStatusHistoryEntry"
+            }
+          },
+          "started_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "completed_at": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "claim_expires_at": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "retain_until": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "actor": {
+            "$ref": "#/components/schemas/AgentClaimActorRef"
+          },
+          "updated_by": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/AgentClaimActorRef"
+              }
+            ],
+            "nullable": true
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "CreateAgentClaimInput": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "idempotency_key",
+          "action",
+          "summary"
+        ],
+        "properties": {
+          "idempotency_key": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 255,
+            "description": "Agent-scoped dedupe key (for example alert:monitor:7:2026-12-06T00 or digest:2026-12-06)."
+          },
+          "action": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128,
+            "description": "Lowercase dot/colon/dash action verb (for example datadog.alert or digest.send)."
+          },
+          "status": {
+            "$ref": "#/components/schemas/ThreadActivityStatus"
+          },
+          "summary": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1000,
+            "description": "Human-readable one-line summary of the claimed work."
+          },
+          "detail": {
+            "type": "string",
+            "maxLength": 8000,
+            "nullable": true
+          },
+          "data": {
+            "type": "object",
+            "additionalProperties": true
+          },
+          "run_id": {
+            "type": "string",
+            "maxLength": 128,
+            "nullable": true
+          },
+          "trace_url": {
+            "type": "string",
+            "maxLength": 2048,
+            "nullable": true
+          },
+          "activity_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Optional thread_activities UUID produced by this claim for audit tracing.",
+            "nullable": true
+          },
+          "sent_email_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Optional sent_emails UUID produced by this claim for audit tracing.",
+            "nullable": true
+          },
+          "if_absent": {
+            "type": "boolean",
+            "description": "Atomically create only if no active or retained claim holds this idempotency_key (409 error.details.claim on conflict)."
+          },
+          "claim_ttl_seconds": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 86400,
+            "description": "Lease duration in seconds for status=started; expired leases can be atomically reclaimed by another worker."
+          },
+          "reclaim_statuses": {
+            "type": "array",
+            "maxItems": 2,
+            "description": "With if_absent=true, allow atomically reclaiming existing claims in failed or needs_review status.",
+            "items": {
+              "type": "string",
+              "enum": [
+                "failed",
+                "needs_review"
+              ]
+            }
+          },
+          "retain_seconds": {
+            "type": "integer",
+            "minimum": 60,
+            "maximum": 31536000,
+            "description": "Retention window in seconds (60 to 31536000; defaults to 30 days on completion). Finished claims past retain_until expire and keys become cleanly reusable."
+          }
+        }
+      },
+      "UpdateAgentClaimInput": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "status": {
+            "$ref": "#/components/schemas/ThreadActivityStatus"
+          },
+          "summary": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1000
+          },
+          "detail": {
+            "type": "string",
+            "maxLength": 8000,
+            "nullable": true
+          },
+          "data": {
+            "type": "object",
+            "additionalProperties": true
+          },
+          "run_id": {
+            "type": "string",
+            "maxLength": 128,
+            "nullable": true
+          },
+          "trace_url": {
+            "type": "string",
+            "maxLength": 2048,
+            "nullable": true
+          },
+          "activity_id": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "sent_email_id": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "claim_ttl_seconds": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 86400,
+            "nullable": true
+          },
+          "retain_seconds": {
+            "type": "integer",
+            "minimum": 60,
+            "maximum": 31536000
+          },
+          "if_revision": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "Optimistic compare-and-set revision; mismatch returns 409 carrying error.details.claim."
+          }
+        }
+      },
+      "AgentClaimWriteResult": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "claim",
+          "updated"
+        ],
+        "properties": {
+          "claim": {
+            "$ref": "#/components/schemas/AgentClaim"
+          },
+          "updated": {
+            "type": "boolean"
+          }
+        }
+      },
+      "AgentClaimDetailResult": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "claim"
+        ],
+        "properties": {
+          "claim": {
+            "$ref": "#/components/schemas/AgentClaim"
+          }
+        }
+      },
+      "ListAgentClaimsResult": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "claims",
+          "next_cursor"
+        ],
+        "properties": {
+          "claims": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AgentClaim"
+            }
+          },
+          "next_cursor": {
+            "type": "string",
+            "nullable": true
           }
         }
       },

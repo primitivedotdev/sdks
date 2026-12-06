@@ -12145,6 +12145,119 @@ export type AgentSelfResult = {
     agent: AgentSelfSummary;
 };
 
+export type AgentClaimActorRef = {
+    kind: string;
+    id: string | null;
+    label: string | null;
+};
+
+export type AgentClaim = {
+    id: string;
+    org_id: string;
+    agent_id: string;
+    idempotency_key: string;
+    action: string;
+    status: ThreadActivityStatus;
+    summary: string;
+    detail: string | null;
+    data: {
+        [key: string]: unknown;
+    };
+    run_id: string | null;
+    trace_url: string | null;
+    activity_id: string | null;
+    sent_email_id: string | null;
+    revision: number;
+    status_history: Array<ActivityStatusHistoryEntry>;
+    started_at: string;
+    completed_at: string | null;
+    claim_expires_at: string | null;
+    retain_until: string | null;
+    actor: AgentClaimActorRef;
+    updated_by: AgentClaimActorRef | null;
+    created_at: string;
+    updated_at: string;
+};
+
+export type CreateAgentClaimInput = {
+    /**
+     * Agent-scoped dedupe key (for example alert:monitor:7:2026-12-06T00 or digest:2026-12-06).
+     */
+    idempotency_key: string;
+    /**
+     * Lowercase dot/colon/dash action verb (for example datadog.alert or digest.send).
+     */
+    action: string;
+    status?: ThreadActivityStatus;
+    /**
+     * Human-readable one-line summary of the claimed work.
+     */
+    summary: string;
+    detail?: string | null;
+    data?: {
+        [key: string]: unknown;
+    };
+    run_id?: string | null;
+    trace_url?: string | null;
+    /**
+     * Optional thread_activities UUID produced by this claim for audit tracing.
+     */
+    activity_id?: string | null;
+    /**
+     * Optional sent_emails UUID produced by this claim for audit tracing.
+     */
+    sent_email_id?: string | null;
+    /**
+     * Atomically create only if no active or retained claim holds this idempotency_key (409 error.details.claim on conflict).
+     */
+    if_absent?: boolean;
+    /**
+     * Lease duration in seconds for status=started; expired leases can be atomically reclaimed by another worker.
+     */
+    claim_ttl_seconds?: number;
+    /**
+     * With if_absent=true, allow atomically reclaiming existing claims in failed or needs_review status.
+     */
+    reclaim_statuses?: Array<'failed' | 'needs_review'>;
+    /**
+     * Retention window in seconds (60 to 31536000; defaults to 30 days on completion). Finished claims past retain_until expire and keys become cleanly reusable.
+     */
+    retain_seconds?: number;
+};
+
+export type UpdateAgentClaimInput = {
+    status?: ThreadActivityStatus;
+    summary?: string;
+    detail?: string | null;
+    data?: {
+        [key: string]: unknown;
+    };
+    run_id?: string | null;
+    trace_url?: string | null;
+    activity_id?: string | null;
+    sent_email_id?: string | null;
+    claim_ttl_seconds?: number | null;
+    retain_seconds?: number;
+    /**
+     * Optimistic compare-and-set revision; mismatch returns 409 carrying error.details.claim.
+     */
+    if_revision?: number;
+};
+
+export type AgentClaimWriteResult = {
+    claim: AgentClaim;
+    updated: boolean;
+};
+
+export type AgentClaimDetailResult = {
+    claim: AgentClaim;
+};
+
+export type ListAgentClaimsResult = {
+    claims: Array<AgentClaim>;
+    next_cursor: string | null;
+};
+
 export type CreateAgentInput = {
     slug?: string;
     name: string;
@@ -31226,6 +31339,360 @@ export type GetMyAgentResponses = {
 };
 
 export type GetMyAgentResponse = GetMyAgentResponses[keyof GetMyAgentResponses];
+
+export type ListMyAgentClaimsData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Optional comma-separated status filter (started, succeeded, failed, skipped, needs_review).
+         */
+        status?: string;
+        /**
+         * Optional exact action filter.
+         */
+        action?: string;
+        /**
+         * Optional prefix filter on idempotency_key (for example alert:monitor:7: or digest:).
+         */
+        key_prefix?: string;
+        /**
+         * Set true to include finished claims whose retain_until window has elapsed.
+         */
+        include_expired?: 'true' | 'false';
+        /**
+         * Maximum claims to return (1 to 100; defaults to 50).
+         */
+        limit?: number;
+        /**
+         * Opaque next_cursor token from the previous page.
+         */
+        cursor?: string;
+    };
+    url: '/agents/me/claims';
+};
+
+export type ListMyAgentClaimsErrors = {
+    /**
+     * Validation error
+     */
+    400: ErrorResponse;
+    /**
+     * Unauthorized
+     */
+    401: ErrorResponse;
+    /**
+     * Forbidden (feature_not_enabled, agent_binding_required, grant_forbidden, agent_paused, or agent_retired)
+     */
+    403: ErrorResponse;
+    /**
+     * Rate limit exceeded
+     */
+    429: ErrorResponse;
+    /**
+     * Internal server error
+     */
+    500: ErrorResponse;
+};
+
+export type ListMyAgentClaimsError = ListMyAgentClaimsErrors[keyof ListMyAgentClaimsErrors];
+
+export type ListMyAgentClaimsResponses = {
+    /**
+     * Cross-thread agent claims list
+     */
+    200: SuccessEnvelope & {
+        data: ListAgentClaimsResult;
+    };
+};
+
+export type ListMyAgentClaimsResponse = ListMyAgentClaimsResponses[keyof ListMyAgentClaimsResponses];
+
+export type CreateMyAgentClaimData = {
+    body: CreateAgentClaimInput;
+    path?: never;
+    query?: never;
+    url: '/agents/me/claims';
+};
+
+export type CreateMyAgentClaimErrors = {
+    /**
+     * Validation error
+     */
+    400: ErrorResponse;
+    /**
+     * Unauthorized
+     */
+    401: ErrorResponse;
+    /**
+     * Forbidden (feature_not_enabled, agent_binding_required, grant_forbidden, agent_paused, or agent_retired)
+     */
+    403: ErrorResponse;
+    /**
+     * Conflict (if_absent is true and an active or retained claim already exists for this idempotency_key; error.details.claim contains the existing claim)
+     */
+    409: ErrorResponse;
+    /**
+     * Rate limit exceeded
+     */
+    429: ErrorResponse;
+    /**
+     * Internal server error
+     */
+    500: ErrorResponse;
+};
+
+export type CreateMyAgentClaimError = CreateMyAgentClaimErrors[keyof CreateMyAgentClaimErrors];
+
+export type CreateMyAgentClaimResponses = {
+    /**
+     * Existing claim updated in place or reclaimed via idempotency_key
+     */
+    200: SuccessEnvelope & {
+        data: AgentClaimWriteResult;
+    };
+    /**
+     * Cross-thread agent claim created
+     */
+    201: SuccessEnvelope & {
+        data: AgentClaimWriteResult;
+    };
+};
+
+export type CreateMyAgentClaimResponse = CreateMyAgentClaimResponses[keyof CreateMyAgentClaimResponses];
+
+export type GetMyAgentClaimData = {
+    body?: never;
+    path: {
+        /**
+         * Agent claim UUID.
+         */
+        claim_id: string;
+    };
+    query?: never;
+    url: '/agents/me/claims/{claim_id}';
+};
+
+export type GetMyAgentClaimErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ErrorResponse;
+    /**
+     * Forbidden (feature_not_enabled, agent_binding_required, grant_forbidden, agent_paused, or agent_retired)
+     */
+    403: ErrorResponse;
+    /**
+     * Not found
+     */
+    404: ErrorResponse;
+    /**
+     * Rate limit exceeded
+     */
+    429: ErrorResponse;
+    /**
+     * Internal server error
+     */
+    500: ErrorResponse;
+};
+
+export type GetMyAgentClaimError = GetMyAgentClaimErrors[keyof GetMyAgentClaimErrors];
+
+export type GetMyAgentClaimResponses = {
+    /**
+     * Cross-thread agent claim
+     */
+    200: SuccessEnvelope & {
+        data: AgentClaimDetailResult;
+    };
+};
+
+export type GetMyAgentClaimResponse = GetMyAgentClaimResponses[keyof GetMyAgentClaimResponses];
+
+export type UpdateMyAgentClaimData = {
+    body: UpdateAgentClaimInput;
+    path: {
+        /**
+         * Agent claim UUID.
+         */
+        claim_id: string;
+    };
+    query?: never;
+    url: '/agents/me/claims/{claim_id}';
+};
+
+export type UpdateMyAgentClaimErrors = {
+    /**
+     * Validation error
+     */
+    400: ErrorResponse;
+    /**
+     * Unauthorized
+     */
+    401: ErrorResponse;
+    /**
+     * Forbidden (feature_not_enabled, agent_binding_required, grant_forbidden, agent_paused, or agent_retired)
+     */
+    403: ErrorResponse;
+    /**
+     * Not found
+     */
+    404: ErrorResponse;
+    /**
+     * Conflict (if_revision mismatch; error.details.claim contains the current claim)
+     */
+    409: ErrorResponse;
+    /**
+     * Rate limit exceeded
+     */
+    429: ErrorResponse;
+    /**
+     * Internal server error
+     */
+    500: ErrorResponse;
+};
+
+export type UpdateMyAgentClaimError = UpdateMyAgentClaimErrors[keyof UpdateMyAgentClaimErrors];
+
+export type UpdateMyAgentClaimResponses = {
+    /**
+     * Updated cross-thread agent claim
+     */
+    200: SuccessEnvelope & {
+        data: AgentClaimDetailResult;
+    };
+};
+
+export type UpdateMyAgentClaimResponse = UpdateMyAgentClaimResponses[keyof UpdateMyAgentClaimResponses];
+
+export type ListAgentClaimsData = {
+    body?: never;
+    path: {
+        /**
+         * Agent identity UUID.
+         */
+        id: string;
+    };
+    query?: {
+        /**
+         * Optional comma-separated status filter (started, succeeded, failed, skipped, needs_review).
+         */
+        status?: string;
+        /**
+         * Optional exact action filter.
+         */
+        action?: string;
+        /**
+         * Optional prefix filter on idempotency_key.
+         */
+        key_prefix?: string;
+        /**
+         * Set true to include finished claims whose retain_until window has elapsed.
+         */
+        include_expired?: 'true' | 'false';
+        /**
+         * Maximum claims to return (1 to 100; defaults to 50).
+         */
+        limit?: number;
+        /**
+         * Opaque next_cursor token from the previous page.
+         */
+        cursor?: string;
+    };
+    url: '/agents/{id}/claims';
+};
+
+export type ListAgentClaimsErrors = {
+    /**
+     * Validation error
+     */
+    400: ErrorResponse;
+    /**
+     * Unauthorized
+     */
+    401: ErrorResponse;
+    /**
+     * Forbidden
+     */
+    403: ErrorResponse;
+    /**
+     * Not found
+     */
+    404: ErrorResponse;
+    /**
+     * Rate limit exceeded
+     */
+    429: ErrorResponse;
+    /**
+     * Internal server error
+     */
+    500: ErrorResponse;
+};
+
+export type ListAgentClaimsError = ListAgentClaimsErrors[keyof ListAgentClaimsErrors];
+
+export type ListAgentClaimsResponses = {
+    /**
+     * Cross-thread agent claims list
+     */
+    200: SuccessEnvelope & {
+        data: ListAgentClaimsResult;
+    };
+};
+
+export type ListAgentClaimsResponse = ListAgentClaimsResponses[keyof ListAgentClaimsResponses];
+
+export type GetAgentClaimData = {
+    body?: never;
+    path: {
+        /**
+         * Agent identity UUID.
+         */
+        id: string;
+        /**
+         * Agent claim UUID.
+         */
+        claim_id: string;
+    };
+    query?: never;
+    url: '/agents/{id}/claims/{claim_id}';
+};
+
+export type GetAgentClaimErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ErrorResponse;
+    /**
+     * Forbidden
+     */
+    403: ErrorResponse;
+    /**
+     * Not found
+     */
+    404: ErrorResponse;
+    /**
+     * Rate limit exceeded
+     */
+    429: ErrorResponse;
+    /**
+     * Internal server error
+     */
+    500: ErrorResponse;
+};
+
+export type GetAgentClaimError = GetAgentClaimErrors[keyof GetAgentClaimErrors];
+
+export type GetAgentClaimResponses = {
+    /**
+     * Cross-thread agent claim
+     */
+    200: SuccessEnvelope & {
+        data: AgentClaimDetailResult;
+    };
+};
+
+export type GetAgentClaimResponse = GetAgentClaimResponses[keyof GetAgentClaimResponses];
 
 export type ListAgentsData = {
     body?: never;

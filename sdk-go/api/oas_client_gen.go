@@ -606,6 +606,16 @@ type Invoker interface {
 	//
 	// POST /keys
 	CreateKey(ctx context.Context, request *CredentialsCreateKeyInput, params CreateKeyParams) (CreateKeyRes, error)
+	// CreateMyAgentClaim invokes createMyAgentClaim operation.
+	//
+	// Atomically creates or updates a cross-thread claim keyed on (org_id, agent_id, idempotency_key).
+	// Mirrors thread claim semantics (if_absent, claim_ttl_seconds lease takeover, reclaim_statuses, 409
+	// carrying error.details.claim), plus retain_seconds (default 30 days on completion) so finished
+	// claims expire and keys become cleanly reusable. Refuses unbound credentials with 403
+	// agent_binding_required.
+	//
+	// POST /agents/me/claims
+	CreateMyAgentClaim(ctx context.Context, request *CreateAgentClaimInput) (CreateMyAgentClaimRes, error)
 	// CreateOrgSecret invokes createOrgSecret operation.
 	//
 	// Idempotent insert-or-update keyed on `(org_id, key)`. Returns
@@ -1162,6 +1172,13 @@ type Invoker interface {
 	//
 	// GET /agents/{id}
 	GetAgent(ctx context.Context, params GetAgentParams) (GetAgentRes, error)
+	// GetAgentClaim invokes getAgentClaim operation.
+	//
+	// Returns one cross-thread claim for an agent identity, including activity_id and sent_email_id
+	// audit links. Visible only to the agent itself, its owner or owning group members, and org admins.
+	//
+	// GET /agents/{id}/claims/{claim_id}
+	GetAgentClaim(ctx context.Context, params GetAgentClaimParams) (GetAgentClaimRes, error)
 	// GetAgentConnectionSettings invokes getAgentConnectionSettings operation.
 	//
 	// Read the organization agent settings. idle_hide_after_days is how many days a connected agent may
@@ -1689,6 +1706,13 @@ type Invoker interface {
 	//
 	// GET /agents/me
 	GetMyAgent(ctx context.Context) (GetMyAgentRes, error)
+	// GetMyAgentClaim invokes getMyAgentClaim operation.
+	//
+	// Returns one cross-thread claim belonging to the calling bound agent. Returns 403
+	// agent_binding_required for unbound credentials.
+	//
+	// GET /agents/me/claims/{claim_id}
+	GetMyAgentClaim(ctx context.Context, params GetMyAgentClaimParams) (GetMyAgentClaimRes, error)
 	// GetOrgFunctionFallback invokes getOrgFunctionFallback operation.
 	//
 	// Where mail that no domain route claims is delivered: an HTTP endpoint or a function. Null data
@@ -2078,6 +2102,13 @@ type Invoker interface {
 	//
 	// GET /address-notes/batch
 	ListAddressNotesBatch(ctx context.Context, params ListAddressNotesBatchParams) (ListAddressNotesBatchRes, error)
+	// ListAgentClaims invokes listAgentClaims operation.
+	//
+	// Lists cross-thread claims for one agent identity, including activity_id and sent_email_id audit
+	// links. Visible only to the agent itself, its owner or owning group members, and org admins.
+	//
+	// GET /agents/{id}/claims
+	ListAgentClaims(ctx context.Context, params ListAgentClaimsParams) (ListAgentClaimsRes, error)
 	// ListAgentConnections invokes listAgentConnections operation.
 	//
 	// Address-bound external runtime pairing. Any current human organization member may create and
@@ -2610,6 +2641,14 @@ type Invoker interface {
 	//
 	// GET /threads/muted
 	ListMutedThreads(ctx context.Context, params ListMutedThreadsParams) (ListMutedThreadsRes, error)
+	// ListMyAgentClaims invokes listMyAgentClaims operation.
+	//
+	// Lists cross-thread atomic dedupe and lease claims scoped to the calling credential's bound agent
+	// identity. Returns 403 agent_binding_required for unbound credentials. Excludes expired finished
+	// claims unless include_expired is true.
+	//
+	// GET /agents/me/claims
+	ListMyAgentClaims(ctx context.Context, params ListMyAgentClaimsParams) (ListMyAgentClaimsRes, error)
 	// ListMyGrants invokes listMyGrants operation.
 	//
 	// The apps the calling person connected to this organization (OAuth) and, where enabled, their CLI
@@ -4110,6 +4149,14 @@ type Invoker interface {
 	//
 	// PUT /mail-topic-generations
 	UpdateMailTopicGenerations(ctx context.Context, request *PutMailTopicGenerationsRequest) (UpdateMailTopicGenerationsRes, error)
+	// UpdateMyAgentClaim invokes updateMyAgentClaim operation.
+	//
+	// Updates status, summary, detail, data, audit links (activity_id, sent_email_id), lease TTL, or
+	// retention on a claim owned by the calling bound agent. Pass if_revision for optimistic
+	// compare-and-set (mismatch returns 409 with error.details.claim).
+	//
+	// PATCH /agents/me/claims/{claim_id}
+	UpdateMyAgentClaim(ctx context.Context, request *UpdateAgentClaimInput, params UpdateMyAgentClaimParams) (UpdateMyAgentClaimRes, error)
 	// UpdateOrganization invokes updateOrganization operation.
 	//
 	// Change the organization's name.
@@ -10475,6 +10522,120 @@ func (c *Client) sendCreateKey(ctx context.Context, request *CredentialsCreateKe
 
 	stage = "DecodeResponse"
 	result, err := decodeCreateKeyResponse(resp)
+	if err != nil {
+		return res, errors.Wrap(err, "decode response")
+	}
+
+	return result, nil
+}
+
+// CreateMyAgentClaim invokes createMyAgentClaim operation.
+//
+// Atomically creates or updates a cross-thread claim keyed on (org_id, agent_id, idempotency_key).
+// Mirrors thread claim semantics (if_absent, claim_ttl_seconds lease takeover, reclaim_statuses, 409
+// carrying error.details.claim), plus retain_seconds (default 30 days on completion) so finished
+// claims expire and keys become cleanly reusable. Refuses unbound credentials with 403
+// agent_binding_required.
+//
+// POST /agents/me/claims
+func (c *Client) CreateMyAgentClaim(ctx context.Context, request *CreateAgentClaimInput) (CreateMyAgentClaimRes, error) {
+	res, err := c.sendCreateMyAgentClaim(ctx, request)
+	return res, err
+}
+
+func (c *Client) sendCreateMyAgentClaim(ctx context.Context, request *CreateAgentClaimInput) (res CreateMyAgentClaimRes, err error) {
+	otelAttrs := []attribute.KeyValue{
+		otelogen.OperationID("createMyAgentClaim"),
+		semconv.HTTPRequestMethodKey.String("POST"),
+		semconv.URLTemplateKey.String("/agents/me/claims"),
+	}
+	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
+
+	// Run stopwatch.
+	startTime := time.Now()
+	defer func() {
+		// Use floating point division here for higher precision (instead of Millisecond method).
+		elapsedDuration := time.Since(startTime)
+		c.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), metric.WithAttributes(otelAttrs...))
+	}()
+
+	// Increment request counter.
+	c.requests.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+
+	// Start a span for this request.
+	ctx, span := c.cfg.Tracer.Start(ctx, CreateMyAgentClaimOperation,
+		trace.WithAttributes(otelAttrs...),
+		clientSpanKind,
+	)
+	// Track stage for error reporting.
+	var stage string
+	defer func() {
+		if err != nil {
+			span.RecordError(err)
+			span.SetStatus(codes.Error, stage)
+			c.errors.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+		}
+		span.End()
+	}()
+
+	stage = "BuildURL"
+	u := uri.Clone(c.requestURL(ctx))
+	var pathParts [1]string
+	pathParts[0] = "/agents/me/claims"
+	uri.AddPathParts(u, pathParts[:]...)
+
+	stage = "EncodeRequest"
+	r, err := ht.NewRequest(ctx, "POST", u)
+	if err != nil {
+		return res, errors.Wrap(err, "create request")
+	}
+	if err := encodeCreateMyAgentClaimRequest(request, r); err != nil {
+		return res, errors.Wrap(err, "encode request")
+	}
+
+	{
+		type bitset = [1]uint8
+		var satisfied bitset
+		{
+			stage = "Security:BearerAuth"
+			switch err := c.securityBearerAuth(ctx, CreateMyAgentClaimOperation, r); {
+			case err == nil: // if NO error
+				satisfied[0] |= 1 << 0
+			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
+				// Skip this security.
+			default:
+				return res, errors.Wrap(err, "security \"BearerAuth\"")
+			}
+		}
+
+		if ok := func() bool {
+		nextRequirement:
+			for _, requirement := range []bitset{
+				{0b00000001},
+			} {
+				for i, mask := range requirement {
+					if satisfied[i]&mask != mask {
+						continue nextRequirement
+					}
+				}
+				return true
+			}
+			return false
+		}(); !ok {
+			return res, ogenerrors.ErrSecurityRequirementIsNotSatisfied
+		}
+	}
+
+	stage = "SendRequest"
+	resp, err := c.cfg.Client.Do(r)
+	if err != nil {
+		return res, errors.Wrap(err, "do request")
+	}
+	body := resp.Body
+	defer body.Close()
+
+	stage = "DecodeResponse"
+	result, err := decodeCreateMyAgentClaimResponse(resp)
 	if err != nil {
 		return res, errors.Wrap(err, "decode response")
 	}
@@ -17703,6 +17864,151 @@ func (c *Client) sendGetAgent(ctx context.Context, params GetAgentParams) (res G
 	return result, nil
 }
 
+// GetAgentClaim invokes getAgentClaim operation.
+//
+// Returns one cross-thread claim for an agent identity, including activity_id and sent_email_id
+// audit links. Visible only to the agent itself, its owner or owning group members, and org admins.
+//
+// GET /agents/{id}/claims/{claim_id}
+func (c *Client) GetAgentClaim(ctx context.Context, params GetAgentClaimParams) (GetAgentClaimRes, error) {
+	res, err := c.sendGetAgentClaim(ctx, params)
+	return res, err
+}
+
+func (c *Client) sendGetAgentClaim(ctx context.Context, params GetAgentClaimParams) (res GetAgentClaimRes, err error) {
+	otelAttrs := []attribute.KeyValue{
+		otelogen.OperationID("getAgentClaim"),
+		semconv.HTTPRequestMethodKey.String("GET"),
+		semconv.URLTemplateKey.String("/agents/{id}/claims/{claim_id}"),
+	}
+	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
+
+	// Run stopwatch.
+	startTime := time.Now()
+	defer func() {
+		// Use floating point division here for higher precision (instead of Millisecond method).
+		elapsedDuration := time.Since(startTime)
+		c.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), metric.WithAttributes(otelAttrs...))
+	}()
+
+	// Increment request counter.
+	c.requests.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+
+	// Start a span for this request.
+	ctx, span := c.cfg.Tracer.Start(ctx, GetAgentClaimOperation,
+		trace.WithAttributes(otelAttrs...),
+		clientSpanKind,
+	)
+	// Track stage for error reporting.
+	var stage string
+	defer func() {
+		if err != nil {
+			span.RecordError(err)
+			span.SetStatus(codes.Error, stage)
+			c.errors.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+		}
+		span.End()
+	}()
+
+	stage = "BuildURL"
+	u := uri.Clone(c.requestURL(ctx))
+	var pathParts [4]string
+	pathParts[0] = "/agents/"
+	{
+		// Encode "id" parameter.
+		e := uri.NewPathEncoder(uri.PathEncoderConfig{
+			Param:   "id",
+			Style:   uri.PathStyleSimple,
+			Explode: false,
+		})
+		if err := func() error {
+			return e.EncodeValue(conv.UUIDToString(params.ID))
+		}(); err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		encoded, err := e.Result()
+		if err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		pathParts[1] = encoded
+	}
+	pathParts[2] = "/claims/"
+	{
+		// Encode "claim_id" parameter.
+		e := uri.NewPathEncoder(uri.PathEncoderConfig{
+			Param:   "claim_id",
+			Style:   uri.PathStyleSimple,
+			Explode: false,
+		})
+		if err := func() error {
+			return e.EncodeValue(conv.UUIDToString(params.ClaimID))
+		}(); err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		encoded, err := e.Result()
+		if err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		pathParts[3] = encoded
+	}
+	uri.AddPathParts(u, pathParts[:]...)
+
+	stage = "EncodeRequest"
+	r, err := ht.NewRequest(ctx, "GET", u)
+	if err != nil {
+		return res, errors.Wrap(err, "create request")
+	}
+
+	{
+		type bitset = [1]uint8
+		var satisfied bitset
+		{
+			stage = "Security:BearerAuth"
+			switch err := c.securityBearerAuth(ctx, GetAgentClaimOperation, r); {
+			case err == nil: // if NO error
+				satisfied[0] |= 1 << 0
+			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
+				// Skip this security.
+			default:
+				return res, errors.Wrap(err, "security \"BearerAuth\"")
+			}
+		}
+
+		if ok := func() bool {
+		nextRequirement:
+			for _, requirement := range []bitset{
+				{0b00000001},
+			} {
+				for i, mask := range requirement {
+					if satisfied[i]&mask != mask {
+						continue nextRequirement
+					}
+				}
+				return true
+			}
+			return false
+		}(); !ok {
+			return res, ogenerrors.ErrSecurityRequirementIsNotSatisfied
+		}
+	}
+
+	stage = "SendRequest"
+	resp, err := c.cfg.Client.Do(r)
+	if err != nil {
+		return res, errors.Wrap(err, "do request")
+	}
+	body := resp.Body
+	defer body.Close()
+
+	stage = "DecodeResponse"
+	result, err := decodeGetAgentClaimResponse(resp)
+	if err != nil {
+		return res, errors.Wrap(err, "decode response")
+	}
+
+	return result, nil
+}
+
 // GetAgentConnectionSettings invokes getAgentConnectionSettings operation.
 //
 // Read the organization agent settings. idle_hide_after_days is how many days a connected agent may
@@ -23264,6 +23570,132 @@ func (c *Client) sendGetMyAgent(ctx context.Context) (res GetMyAgentRes, err err
 	return result, nil
 }
 
+// GetMyAgentClaim invokes getMyAgentClaim operation.
+//
+// Returns one cross-thread claim belonging to the calling bound agent. Returns 403
+// agent_binding_required for unbound credentials.
+//
+// GET /agents/me/claims/{claim_id}
+func (c *Client) GetMyAgentClaim(ctx context.Context, params GetMyAgentClaimParams) (GetMyAgentClaimRes, error) {
+	res, err := c.sendGetMyAgentClaim(ctx, params)
+	return res, err
+}
+
+func (c *Client) sendGetMyAgentClaim(ctx context.Context, params GetMyAgentClaimParams) (res GetMyAgentClaimRes, err error) {
+	otelAttrs := []attribute.KeyValue{
+		otelogen.OperationID("getMyAgentClaim"),
+		semconv.HTTPRequestMethodKey.String("GET"),
+		semconv.URLTemplateKey.String("/agents/me/claims/{claim_id}"),
+	}
+	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
+
+	// Run stopwatch.
+	startTime := time.Now()
+	defer func() {
+		// Use floating point division here for higher precision (instead of Millisecond method).
+		elapsedDuration := time.Since(startTime)
+		c.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), metric.WithAttributes(otelAttrs...))
+	}()
+
+	// Increment request counter.
+	c.requests.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+
+	// Start a span for this request.
+	ctx, span := c.cfg.Tracer.Start(ctx, GetMyAgentClaimOperation,
+		trace.WithAttributes(otelAttrs...),
+		clientSpanKind,
+	)
+	// Track stage for error reporting.
+	var stage string
+	defer func() {
+		if err != nil {
+			span.RecordError(err)
+			span.SetStatus(codes.Error, stage)
+			c.errors.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+		}
+		span.End()
+	}()
+
+	stage = "BuildURL"
+	u := uri.Clone(c.requestURL(ctx))
+	var pathParts [2]string
+	pathParts[0] = "/agents/me/claims/"
+	{
+		// Encode "claim_id" parameter.
+		e := uri.NewPathEncoder(uri.PathEncoderConfig{
+			Param:   "claim_id",
+			Style:   uri.PathStyleSimple,
+			Explode: false,
+		})
+		if err := func() error {
+			return e.EncodeValue(conv.UUIDToString(params.ClaimID))
+		}(); err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		encoded, err := e.Result()
+		if err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		pathParts[1] = encoded
+	}
+	uri.AddPathParts(u, pathParts[:]...)
+
+	stage = "EncodeRequest"
+	r, err := ht.NewRequest(ctx, "GET", u)
+	if err != nil {
+		return res, errors.Wrap(err, "create request")
+	}
+
+	{
+		type bitset = [1]uint8
+		var satisfied bitset
+		{
+			stage = "Security:BearerAuth"
+			switch err := c.securityBearerAuth(ctx, GetMyAgentClaimOperation, r); {
+			case err == nil: // if NO error
+				satisfied[0] |= 1 << 0
+			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
+				// Skip this security.
+			default:
+				return res, errors.Wrap(err, "security \"BearerAuth\"")
+			}
+		}
+
+		if ok := func() bool {
+		nextRequirement:
+			for _, requirement := range []bitset{
+				{0b00000001},
+			} {
+				for i, mask := range requirement {
+					if satisfied[i]&mask != mask {
+						continue nextRequirement
+					}
+				}
+				return true
+			}
+			return false
+		}(); !ok {
+			return res, ogenerrors.ErrSecurityRequirementIsNotSatisfied
+		}
+	}
+
+	stage = "SendRequest"
+	resp, err := c.cfg.Client.Do(r)
+	if err != nil {
+		return res, errors.Wrap(err, "do request")
+	}
+	body := resp.Body
+	defer body.Close()
+
+	stage = "DecodeResponse"
+	result, err := decodeGetMyAgentClaimResponse(resp)
+	if err != nil {
+		return res, errors.Wrap(err, "decode response")
+	}
+
+	return result, nil
+}
+
 // GetOrgFunctionFallback invokes getOrgFunctionFallback operation.
 //
 // Where mail that no domain route claims is delivered: an HTTP endpoint or a function. Null data
@@ -28018,6 +28450,239 @@ func (c *Client) sendListAddressNotesBatch(ctx context.Context, params ListAddre
 
 	stage = "DecodeResponse"
 	result, err := decodeListAddressNotesBatchResponse(resp)
+	if err != nil {
+		return res, errors.Wrap(err, "decode response")
+	}
+
+	return result, nil
+}
+
+// ListAgentClaims invokes listAgentClaims operation.
+//
+// Lists cross-thread claims for one agent identity, including activity_id and sent_email_id audit
+// links. Visible only to the agent itself, its owner or owning group members, and org admins.
+//
+// GET /agents/{id}/claims
+func (c *Client) ListAgentClaims(ctx context.Context, params ListAgentClaimsParams) (ListAgentClaimsRes, error) {
+	res, err := c.sendListAgentClaims(ctx, params)
+	return res, err
+}
+
+func (c *Client) sendListAgentClaims(ctx context.Context, params ListAgentClaimsParams) (res ListAgentClaimsRes, err error) {
+	otelAttrs := []attribute.KeyValue{
+		otelogen.OperationID("listAgentClaims"),
+		semconv.HTTPRequestMethodKey.String("GET"),
+		semconv.URLTemplateKey.String("/agents/{id}/claims"),
+	}
+	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
+
+	// Run stopwatch.
+	startTime := time.Now()
+	defer func() {
+		// Use floating point division here for higher precision (instead of Millisecond method).
+		elapsedDuration := time.Since(startTime)
+		c.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), metric.WithAttributes(otelAttrs...))
+	}()
+
+	// Increment request counter.
+	c.requests.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+
+	// Start a span for this request.
+	ctx, span := c.cfg.Tracer.Start(ctx, ListAgentClaimsOperation,
+		trace.WithAttributes(otelAttrs...),
+		clientSpanKind,
+	)
+	// Track stage for error reporting.
+	var stage string
+	defer func() {
+		if err != nil {
+			span.RecordError(err)
+			span.SetStatus(codes.Error, stage)
+			c.errors.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+		}
+		span.End()
+	}()
+
+	stage = "BuildURL"
+	u := uri.Clone(c.requestURL(ctx))
+	var pathParts [3]string
+	pathParts[0] = "/agents/"
+	{
+		// Encode "id" parameter.
+		e := uri.NewPathEncoder(uri.PathEncoderConfig{
+			Param:   "id",
+			Style:   uri.PathStyleSimple,
+			Explode: false,
+		})
+		if err := func() error {
+			return e.EncodeValue(conv.UUIDToString(params.ID))
+		}(); err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		encoded, err := e.Result()
+		if err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		pathParts[1] = encoded
+	}
+	pathParts[2] = "/claims"
+	uri.AddPathParts(u, pathParts[:]...)
+
+	stage = "EncodeQueryParams"
+	q := uri.NewQueryEncoder()
+	{
+		// Encode "status" parameter.
+		cfg := uri.QueryParameterEncodingConfig{
+			Name:    "status",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
+			if val, ok := params.Status.Get(); ok {
+				return e.EncodeValue(conv.StringToString(val))
+			}
+			return nil
+		}); err != nil {
+			return res, errors.Wrap(err, "encode query")
+		}
+	}
+	{
+		// Encode "action" parameter.
+		cfg := uri.QueryParameterEncodingConfig{
+			Name:    "action",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
+			if val, ok := params.Action.Get(); ok {
+				return e.EncodeValue(conv.StringToString(val))
+			}
+			return nil
+		}); err != nil {
+			return res, errors.Wrap(err, "encode query")
+		}
+	}
+	{
+		// Encode "key_prefix" parameter.
+		cfg := uri.QueryParameterEncodingConfig{
+			Name:    "key_prefix",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
+			if val, ok := params.KeyPrefix.Get(); ok {
+				return e.EncodeValue(conv.StringToString(val))
+			}
+			return nil
+		}); err != nil {
+			return res, errors.Wrap(err, "encode query")
+		}
+	}
+	{
+		// Encode "include_expired" parameter.
+		cfg := uri.QueryParameterEncodingConfig{
+			Name:    "include_expired",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
+			if val, ok := params.IncludeExpired.Get(); ok {
+				return e.EncodeValue(conv.StringToString(string(val)))
+			}
+			return nil
+		}); err != nil {
+			return res, errors.Wrap(err, "encode query")
+		}
+	}
+	{
+		// Encode "limit" parameter.
+		cfg := uri.QueryParameterEncodingConfig{
+			Name:    "limit",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
+			if val, ok := params.Limit.Get(); ok {
+				return e.EncodeValue(conv.IntToString(val))
+			}
+			return nil
+		}); err != nil {
+			return res, errors.Wrap(err, "encode query")
+		}
+	}
+	{
+		// Encode "cursor" parameter.
+		cfg := uri.QueryParameterEncodingConfig{
+			Name:    "cursor",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
+			if val, ok := params.Cursor.Get(); ok {
+				return e.EncodeValue(conv.StringToString(val))
+			}
+			return nil
+		}); err != nil {
+			return res, errors.Wrap(err, "encode query")
+		}
+	}
+	u.RawQuery = q.Values().Encode()
+
+	stage = "EncodeRequest"
+	r, err := ht.NewRequest(ctx, "GET", u)
+	if err != nil {
+		return res, errors.Wrap(err, "create request")
+	}
+
+	{
+		type bitset = [1]uint8
+		var satisfied bitset
+		{
+			stage = "Security:BearerAuth"
+			switch err := c.securityBearerAuth(ctx, ListAgentClaimsOperation, r); {
+			case err == nil: // if NO error
+				satisfied[0] |= 1 << 0
+			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
+				// Skip this security.
+			default:
+				return res, errors.Wrap(err, "security \"BearerAuth\"")
+			}
+		}
+
+		if ok := func() bool {
+		nextRequirement:
+			for _, requirement := range []bitset{
+				{0b00000001},
+			} {
+				for i, mask := range requirement {
+					if satisfied[i]&mask != mask {
+						continue nextRequirement
+					}
+				}
+				return true
+			}
+			return false
+		}(); !ok {
+			return res, ogenerrors.ErrSecurityRequirementIsNotSatisfied
+		}
+	}
+
+	stage = "SendRequest"
+	resp, err := c.cfg.Client.Do(r)
+	if err != nil {
+		return res, errors.Wrap(err, "do request")
+	}
+	body := resp.Body
+	defer body.Close()
+
+	stage = "DecodeResponse"
+	result, err := decodeListAgentClaimsResponse(resp)
 	if err != nil {
 		return res, errors.Wrap(err, "decode response")
 	}
@@ -36164,6 +36829,221 @@ func (c *Client) sendListMutedThreads(ctx context.Context, params ListMutedThrea
 
 	stage = "DecodeResponse"
 	result, err := decodeListMutedThreadsResponse(resp)
+	if err != nil {
+		return res, errors.Wrap(err, "decode response")
+	}
+
+	return result, nil
+}
+
+// ListMyAgentClaims invokes listMyAgentClaims operation.
+//
+// Lists cross-thread atomic dedupe and lease claims scoped to the calling credential's bound agent
+// identity. Returns 403 agent_binding_required for unbound credentials. Excludes expired finished
+// claims unless include_expired is true.
+//
+// GET /agents/me/claims
+func (c *Client) ListMyAgentClaims(ctx context.Context, params ListMyAgentClaimsParams) (ListMyAgentClaimsRes, error) {
+	res, err := c.sendListMyAgentClaims(ctx, params)
+	return res, err
+}
+
+func (c *Client) sendListMyAgentClaims(ctx context.Context, params ListMyAgentClaimsParams) (res ListMyAgentClaimsRes, err error) {
+	otelAttrs := []attribute.KeyValue{
+		otelogen.OperationID("listMyAgentClaims"),
+		semconv.HTTPRequestMethodKey.String("GET"),
+		semconv.URLTemplateKey.String("/agents/me/claims"),
+	}
+	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
+
+	// Run stopwatch.
+	startTime := time.Now()
+	defer func() {
+		// Use floating point division here for higher precision (instead of Millisecond method).
+		elapsedDuration := time.Since(startTime)
+		c.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), metric.WithAttributes(otelAttrs...))
+	}()
+
+	// Increment request counter.
+	c.requests.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+
+	// Start a span for this request.
+	ctx, span := c.cfg.Tracer.Start(ctx, ListMyAgentClaimsOperation,
+		trace.WithAttributes(otelAttrs...),
+		clientSpanKind,
+	)
+	// Track stage for error reporting.
+	var stage string
+	defer func() {
+		if err != nil {
+			span.RecordError(err)
+			span.SetStatus(codes.Error, stage)
+			c.errors.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+		}
+		span.End()
+	}()
+
+	stage = "BuildURL"
+	u := uri.Clone(c.requestURL(ctx))
+	var pathParts [1]string
+	pathParts[0] = "/agents/me/claims"
+	uri.AddPathParts(u, pathParts[:]...)
+
+	stage = "EncodeQueryParams"
+	q := uri.NewQueryEncoder()
+	{
+		// Encode "status" parameter.
+		cfg := uri.QueryParameterEncodingConfig{
+			Name:    "status",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
+			if val, ok := params.Status.Get(); ok {
+				return e.EncodeValue(conv.StringToString(val))
+			}
+			return nil
+		}); err != nil {
+			return res, errors.Wrap(err, "encode query")
+		}
+	}
+	{
+		// Encode "action" parameter.
+		cfg := uri.QueryParameterEncodingConfig{
+			Name:    "action",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
+			if val, ok := params.Action.Get(); ok {
+				return e.EncodeValue(conv.StringToString(val))
+			}
+			return nil
+		}); err != nil {
+			return res, errors.Wrap(err, "encode query")
+		}
+	}
+	{
+		// Encode "key_prefix" parameter.
+		cfg := uri.QueryParameterEncodingConfig{
+			Name:    "key_prefix",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
+			if val, ok := params.KeyPrefix.Get(); ok {
+				return e.EncodeValue(conv.StringToString(val))
+			}
+			return nil
+		}); err != nil {
+			return res, errors.Wrap(err, "encode query")
+		}
+	}
+	{
+		// Encode "include_expired" parameter.
+		cfg := uri.QueryParameterEncodingConfig{
+			Name:    "include_expired",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
+			if val, ok := params.IncludeExpired.Get(); ok {
+				return e.EncodeValue(conv.StringToString(string(val)))
+			}
+			return nil
+		}); err != nil {
+			return res, errors.Wrap(err, "encode query")
+		}
+	}
+	{
+		// Encode "limit" parameter.
+		cfg := uri.QueryParameterEncodingConfig{
+			Name:    "limit",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
+			if val, ok := params.Limit.Get(); ok {
+				return e.EncodeValue(conv.IntToString(val))
+			}
+			return nil
+		}); err != nil {
+			return res, errors.Wrap(err, "encode query")
+		}
+	}
+	{
+		// Encode "cursor" parameter.
+		cfg := uri.QueryParameterEncodingConfig{
+			Name:    "cursor",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
+			if val, ok := params.Cursor.Get(); ok {
+				return e.EncodeValue(conv.StringToString(val))
+			}
+			return nil
+		}); err != nil {
+			return res, errors.Wrap(err, "encode query")
+		}
+	}
+	u.RawQuery = q.Values().Encode()
+
+	stage = "EncodeRequest"
+	r, err := ht.NewRequest(ctx, "GET", u)
+	if err != nil {
+		return res, errors.Wrap(err, "create request")
+	}
+
+	{
+		type bitset = [1]uint8
+		var satisfied bitset
+		{
+			stage = "Security:BearerAuth"
+			switch err := c.securityBearerAuth(ctx, ListMyAgentClaimsOperation, r); {
+			case err == nil: // if NO error
+				satisfied[0] |= 1 << 0
+			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
+				// Skip this security.
+			default:
+				return res, errors.Wrap(err, "security \"BearerAuth\"")
+			}
+		}
+
+		if ok := func() bool {
+		nextRequirement:
+			for _, requirement := range []bitset{
+				{0b00000001},
+			} {
+				for i, mask := range requirement {
+					if satisfied[i]&mask != mask {
+						continue nextRequirement
+					}
+				}
+				return true
+			}
+			return false
+		}(); !ok {
+			return res, ogenerrors.ErrSecurityRequirementIsNotSatisfied
+		}
+	}
+
+	stage = "SendRequest"
+	resp, err := c.cfg.Client.Do(r)
+	if err != nil {
+		return res, errors.Wrap(err, "do request")
+	}
+	body := resp.Body
+	defer body.Close()
+
+	stage = "DecodeResponse"
+	result, err := decodeListMyAgentClaimsResponse(resp)
 	if err != nil {
 		return res, errors.Wrap(err, "decode response")
 	}
@@ -54477,6 +55357,136 @@ func (c *Client) sendUpdateMailTopicGenerations(ctx context.Context, request *Pu
 
 	stage = "DecodeResponse"
 	result, err := decodeUpdateMailTopicGenerationsResponse(resp)
+	if err != nil {
+		return res, errors.Wrap(err, "decode response")
+	}
+
+	return result, nil
+}
+
+// UpdateMyAgentClaim invokes updateMyAgentClaim operation.
+//
+// Updates status, summary, detail, data, audit links (activity_id, sent_email_id), lease TTL, or
+// retention on a claim owned by the calling bound agent. Pass if_revision for optimistic
+// compare-and-set (mismatch returns 409 with error.details.claim).
+//
+// PATCH /agents/me/claims/{claim_id}
+func (c *Client) UpdateMyAgentClaim(ctx context.Context, request *UpdateAgentClaimInput, params UpdateMyAgentClaimParams) (UpdateMyAgentClaimRes, error) {
+	res, err := c.sendUpdateMyAgentClaim(ctx, request, params)
+	return res, err
+}
+
+func (c *Client) sendUpdateMyAgentClaim(ctx context.Context, request *UpdateAgentClaimInput, params UpdateMyAgentClaimParams) (res UpdateMyAgentClaimRes, err error) {
+	otelAttrs := []attribute.KeyValue{
+		otelogen.OperationID("updateMyAgentClaim"),
+		semconv.HTTPRequestMethodKey.String("PATCH"),
+		semconv.URLTemplateKey.String("/agents/me/claims/{claim_id}"),
+	}
+	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
+
+	// Run stopwatch.
+	startTime := time.Now()
+	defer func() {
+		// Use floating point division here for higher precision (instead of Millisecond method).
+		elapsedDuration := time.Since(startTime)
+		c.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), metric.WithAttributes(otelAttrs...))
+	}()
+
+	// Increment request counter.
+	c.requests.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+
+	// Start a span for this request.
+	ctx, span := c.cfg.Tracer.Start(ctx, UpdateMyAgentClaimOperation,
+		trace.WithAttributes(otelAttrs...),
+		clientSpanKind,
+	)
+	// Track stage for error reporting.
+	var stage string
+	defer func() {
+		if err != nil {
+			span.RecordError(err)
+			span.SetStatus(codes.Error, stage)
+			c.errors.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+		}
+		span.End()
+	}()
+
+	stage = "BuildURL"
+	u := uri.Clone(c.requestURL(ctx))
+	var pathParts [2]string
+	pathParts[0] = "/agents/me/claims/"
+	{
+		// Encode "claim_id" parameter.
+		e := uri.NewPathEncoder(uri.PathEncoderConfig{
+			Param:   "claim_id",
+			Style:   uri.PathStyleSimple,
+			Explode: false,
+		})
+		if err := func() error {
+			return e.EncodeValue(conv.UUIDToString(params.ClaimID))
+		}(); err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		encoded, err := e.Result()
+		if err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		pathParts[1] = encoded
+	}
+	uri.AddPathParts(u, pathParts[:]...)
+
+	stage = "EncodeRequest"
+	r, err := ht.NewRequest(ctx, "PATCH", u)
+	if err != nil {
+		return res, errors.Wrap(err, "create request")
+	}
+	if err := encodeUpdateMyAgentClaimRequest(request, r); err != nil {
+		return res, errors.Wrap(err, "encode request")
+	}
+
+	{
+		type bitset = [1]uint8
+		var satisfied bitset
+		{
+			stage = "Security:BearerAuth"
+			switch err := c.securityBearerAuth(ctx, UpdateMyAgentClaimOperation, r); {
+			case err == nil: // if NO error
+				satisfied[0] |= 1 << 0
+			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
+				// Skip this security.
+			default:
+				return res, errors.Wrap(err, "security \"BearerAuth\"")
+			}
+		}
+
+		if ok := func() bool {
+		nextRequirement:
+			for _, requirement := range []bitset{
+				{0b00000001},
+			} {
+				for i, mask := range requirement {
+					if satisfied[i]&mask != mask {
+						continue nextRequirement
+					}
+				}
+				return true
+			}
+			return false
+		}(); !ok {
+			return res, ogenerrors.ErrSecurityRequirementIsNotSatisfied
+		}
+	}
+
+	stage = "SendRequest"
+	resp, err := c.cfg.Client.Do(r)
+	if err != nil {
+		return res, errors.Wrap(err, "do request")
+	}
+	body := resp.Body
+	defer body.Close()
+
+	stage = "DecodeResponse"
+	result, err := decodeUpdateMyAgentClaimResponse(resp)
 	if err != nil {
 		return res, errors.Wrap(err, "decode response")
 	}

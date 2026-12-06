@@ -1829,6 +1829,326 @@ func (s *AgentBoundCredentialSummary) SetCreatedAt(val time.Time) {
 	s.CreatedAt = val
 }
 
+// Ref: #/components/schemas/AgentClaim
+type AgentClaim struct {
+	ID             uuid.UUID                    `json:"id"`
+	OrgID          uuid.UUID                    `json:"org_id"`
+	AgentID        uuid.UUID                    `json:"agent_id"`
+	IdempotencyKey string                       `json:"idempotency_key"`
+	Action         string                       `json:"action"`
+	Status         ThreadActivityStatus         `json:"status"`
+	Summary        string                       `json:"summary"`
+	Detail         NilString                    `json:"detail"`
+	Data           AgentClaimData               `json:"data"`
+	RunID          NilString                    `json:"run_id"`
+	TraceURL       NilString                    `json:"trace_url"`
+	ActivityID     NilUUID                      `json:"activity_id"`
+	SentEmailID    NilUUID                      `json:"sent_email_id"`
+	Revision       int                          `json:"revision"`
+	StatusHistory  []ActivityStatusHistoryEntry `json:"status_history"`
+	StartedAt      time.Time                    `json:"started_at"`
+	CompletedAt    NilDateTime                  `json:"completed_at"`
+	ClaimExpiresAt NilDateTime                  `json:"claim_expires_at"`
+	RetainUntil    NilDateTime                  `json:"retain_until"`
+	Actor          AgentClaimActorRef           `json:"actor"`
+	UpdatedBy      NilAgentClaimActorRef        `json:"updated_by"`
+	CreatedAt      time.Time                    `json:"created_at"`
+	UpdatedAt      time.Time                    `json:"updated_at"`
+}
+
+// GetID returns the value of ID.
+func (s *AgentClaim) GetID() uuid.UUID {
+	return s.ID
+}
+
+// GetOrgID returns the value of OrgID.
+func (s *AgentClaim) GetOrgID() uuid.UUID {
+	return s.OrgID
+}
+
+// GetAgentID returns the value of AgentID.
+func (s *AgentClaim) GetAgentID() uuid.UUID {
+	return s.AgentID
+}
+
+// GetIdempotencyKey returns the value of IdempotencyKey.
+func (s *AgentClaim) GetIdempotencyKey() string {
+	return s.IdempotencyKey
+}
+
+// GetAction returns the value of Action.
+func (s *AgentClaim) GetAction() string {
+	return s.Action
+}
+
+// GetStatus returns the value of Status.
+func (s *AgentClaim) GetStatus() ThreadActivityStatus {
+	return s.Status
+}
+
+// GetSummary returns the value of Summary.
+func (s *AgentClaim) GetSummary() string {
+	return s.Summary
+}
+
+// GetDetail returns the value of Detail.
+func (s *AgentClaim) GetDetail() NilString {
+	return s.Detail
+}
+
+// GetData returns the value of Data.
+func (s *AgentClaim) GetData() AgentClaimData {
+	return s.Data
+}
+
+// GetRunID returns the value of RunID.
+func (s *AgentClaim) GetRunID() NilString {
+	return s.RunID
+}
+
+// GetTraceURL returns the value of TraceURL.
+func (s *AgentClaim) GetTraceURL() NilString {
+	return s.TraceURL
+}
+
+// GetActivityID returns the value of ActivityID.
+func (s *AgentClaim) GetActivityID() NilUUID {
+	return s.ActivityID
+}
+
+// GetSentEmailID returns the value of SentEmailID.
+func (s *AgentClaim) GetSentEmailID() NilUUID {
+	return s.SentEmailID
+}
+
+// GetRevision returns the value of Revision.
+func (s *AgentClaim) GetRevision() int {
+	return s.Revision
+}
+
+// GetStatusHistory returns the value of StatusHistory.
+func (s *AgentClaim) GetStatusHistory() []ActivityStatusHistoryEntry {
+	return s.StatusHistory
+}
+
+// GetStartedAt returns the value of StartedAt.
+func (s *AgentClaim) GetStartedAt() time.Time {
+	return s.StartedAt
+}
+
+// GetCompletedAt returns the value of CompletedAt.
+func (s *AgentClaim) GetCompletedAt() NilDateTime {
+	return s.CompletedAt
+}
+
+// GetClaimExpiresAt returns the value of ClaimExpiresAt.
+func (s *AgentClaim) GetClaimExpiresAt() NilDateTime {
+	return s.ClaimExpiresAt
+}
+
+// GetRetainUntil returns the value of RetainUntil.
+func (s *AgentClaim) GetRetainUntil() NilDateTime {
+	return s.RetainUntil
+}
+
+// GetActor returns the value of Actor.
+func (s *AgentClaim) GetActor() AgentClaimActorRef {
+	return s.Actor
+}
+
+// GetUpdatedBy returns the value of UpdatedBy.
+func (s *AgentClaim) GetUpdatedBy() NilAgentClaimActorRef {
+	return s.UpdatedBy
+}
+
+// GetCreatedAt returns the value of CreatedAt.
+func (s *AgentClaim) GetCreatedAt() time.Time {
+	return s.CreatedAt
+}
+
+// GetUpdatedAt returns the value of UpdatedAt.
+func (s *AgentClaim) GetUpdatedAt() time.Time {
+	return s.UpdatedAt
+}
+
+// SetID sets the value of ID.
+func (s *AgentClaim) SetID(val uuid.UUID) {
+	s.ID = val
+}
+
+// SetOrgID sets the value of OrgID.
+func (s *AgentClaim) SetOrgID(val uuid.UUID) {
+	s.OrgID = val
+}
+
+// SetAgentID sets the value of AgentID.
+func (s *AgentClaim) SetAgentID(val uuid.UUID) {
+	s.AgentID = val
+}
+
+// SetIdempotencyKey sets the value of IdempotencyKey.
+func (s *AgentClaim) SetIdempotencyKey(val string) {
+	s.IdempotencyKey = val
+}
+
+// SetAction sets the value of Action.
+func (s *AgentClaim) SetAction(val string) {
+	s.Action = val
+}
+
+// SetStatus sets the value of Status.
+func (s *AgentClaim) SetStatus(val ThreadActivityStatus) {
+	s.Status = val
+}
+
+// SetSummary sets the value of Summary.
+func (s *AgentClaim) SetSummary(val string) {
+	s.Summary = val
+}
+
+// SetDetail sets the value of Detail.
+func (s *AgentClaim) SetDetail(val NilString) {
+	s.Detail = val
+}
+
+// SetData sets the value of Data.
+func (s *AgentClaim) SetData(val AgentClaimData) {
+	s.Data = val
+}
+
+// SetRunID sets the value of RunID.
+func (s *AgentClaim) SetRunID(val NilString) {
+	s.RunID = val
+}
+
+// SetTraceURL sets the value of TraceURL.
+func (s *AgentClaim) SetTraceURL(val NilString) {
+	s.TraceURL = val
+}
+
+// SetActivityID sets the value of ActivityID.
+func (s *AgentClaim) SetActivityID(val NilUUID) {
+	s.ActivityID = val
+}
+
+// SetSentEmailID sets the value of SentEmailID.
+func (s *AgentClaim) SetSentEmailID(val NilUUID) {
+	s.SentEmailID = val
+}
+
+// SetRevision sets the value of Revision.
+func (s *AgentClaim) SetRevision(val int) {
+	s.Revision = val
+}
+
+// SetStatusHistory sets the value of StatusHistory.
+func (s *AgentClaim) SetStatusHistory(val []ActivityStatusHistoryEntry) {
+	s.StatusHistory = val
+}
+
+// SetStartedAt sets the value of StartedAt.
+func (s *AgentClaim) SetStartedAt(val time.Time) {
+	s.StartedAt = val
+}
+
+// SetCompletedAt sets the value of CompletedAt.
+func (s *AgentClaim) SetCompletedAt(val NilDateTime) {
+	s.CompletedAt = val
+}
+
+// SetClaimExpiresAt sets the value of ClaimExpiresAt.
+func (s *AgentClaim) SetClaimExpiresAt(val NilDateTime) {
+	s.ClaimExpiresAt = val
+}
+
+// SetRetainUntil sets the value of RetainUntil.
+func (s *AgentClaim) SetRetainUntil(val NilDateTime) {
+	s.RetainUntil = val
+}
+
+// SetActor sets the value of Actor.
+func (s *AgentClaim) SetActor(val AgentClaimActorRef) {
+	s.Actor = val
+}
+
+// SetUpdatedBy sets the value of UpdatedBy.
+func (s *AgentClaim) SetUpdatedBy(val NilAgentClaimActorRef) {
+	s.UpdatedBy = val
+}
+
+// SetCreatedAt sets the value of CreatedAt.
+func (s *AgentClaim) SetCreatedAt(val time.Time) {
+	s.CreatedAt = val
+}
+
+// SetUpdatedAt sets the value of UpdatedAt.
+func (s *AgentClaim) SetUpdatedAt(val time.Time) {
+	s.UpdatedAt = val
+}
+
+// Ref: #/components/schemas/AgentClaimActorRef
+type AgentClaimActorRef struct {
+	Kind  string    `json:"kind"`
+	ID    NilUUID   `json:"id"`
+	Label NilString `json:"label"`
+}
+
+// GetKind returns the value of Kind.
+func (s *AgentClaimActorRef) GetKind() string {
+	return s.Kind
+}
+
+// GetID returns the value of ID.
+func (s *AgentClaimActorRef) GetID() NilUUID {
+	return s.ID
+}
+
+// GetLabel returns the value of Label.
+func (s *AgentClaimActorRef) GetLabel() NilString {
+	return s.Label
+}
+
+// SetKind sets the value of Kind.
+func (s *AgentClaimActorRef) SetKind(val string) {
+	s.Kind = val
+}
+
+// SetID sets the value of ID.
+func (s *AgentClaimActorRef) SetID(val NilUUID) {
+	s.ID = val
+}
+
+// SetLabel sets the value of Label.
+func (s *AgentClaimActorRef) SetLabel(val NilString) {
+	s.Label = val
+}
+
+type AgentClaimData map[string]jx.Raw
+
+func (s *AgentClaimData) init() AgentClaimData {
+	m := *s
+	if m == nil {
+		m = map[string]jx.Raw{}
+		*s = m
+	}
+	return m
+}
+
+// Ref: #/components/schemas/AgentClaimDetailResult
+type AgentClaimDetailResult struct {
+	Claim AgentClaim `json:"claim"`
+}
+
+// GetClaim returns the value of Claim.
+func (s *AgentClaimDetailResult) GetClaim() AgentClaim {
+	return s.Claim
+}
+
+// SetClaim sets the value of Claim.
+func (s *AgentClaimDetailResult) SetClaim(val AgentClaim) {
+	s.Claim = val
+}
+
 // Ref: #/components/schemas/AgentClaimLinkResult
 type AgentClaimLinkResult struct {
 	ClaimToken string `json:"claim_token"`
@@ -1984,6 +2304,32 @@ func (s *AgentClaimStartResult) SetResendAfterSeconds(val int) {
 // SetExpiresInSeconds sets the value of ExpiresInSeconds.
 func (s *AgentClaimStartResult) SetExpiresInSeconds(val int) {
 	s.ExpiresInSeconds = val
+}
+
+// Ref: #/components/schemas/AgentClaimWriteResult
+type AgentClaimWriteResult struct {
+	Claim   AgentClaim `json:"claim"`
+	Updated bool       `json:"updated"`
+}
+
+// GetClaim returns the value of Claim.
+func (s *AgentClaimWriteResult) GetClaim() AgentClaim {
+	return s.Claim
+}
+
+// GetUpdated returns the value of Updated.
+func (s *AgentClaimWriteResult) GetUpdated() bool {
+	return s.Updated
+}
+
+// SetClaim sets the value of Claim.
+func (s *AgentClaimWriteResult) SetClaim(val AgentClaim) {
+	s.Claim = val
+}
+
+// SetUpdated sets the value of Updated.
+func (s *AgentClaimWriteResult) SetUpdated(val bool) {
+	s.Updated = val
 }
 
 // Ref: #/components/schemas/AgentConnection
@@ -14735,6 +15081,228 @@ type CreateAgentBadRequest ErrorResponse
 
 func (*CreateAgentBadRequest) createAgentRes() {}
 
+// Ref: #/components/schemas/CreateAgentClaimInput
+type CreateAgentClaimInput struct {
+	// Agent-scoped dedupe key (for example alert:monitor:7:2026-12-06T00 or digest:2026-12-06).
+	IdempotencyKey string `json:"idempotency_key"`
+	// Lowercase dot/colon/dash action verb (for example datadog.alert or digest.send).
+	Action string                  `json:"action"`
+	Status OptThreadActivityStatus `json:"status"`
+	// Human-readable one-line summary of the claimed work.
+	Summary  string                       `json:"summary"`
+	Detail   OptNilString                 `json:"detail"`
+	Data     OptCreateAgentClaimInputData `json:"data"`
+	RunID    OptNilString                 `json:"run_id"`
+	TraceURL OptNilString                 `json:"trace_url"`
+	// Optional thread_activities UUID produced by this claim for audit tracing.
+	ActivityID OptNilUUID `json:"activity_id"`
+	// Optional sent_emails UUID produced by this claim for audit tracing.
+	SentEmailID OptNilUUID `json:"sent_email_id"`
+	// Atomically create only if no active or retained claim holds this idempotency_key (409 error.
+	// details.claim on conflict).
+	IfAbsent OptBool `json:"if_absent"`
+	// Lease duration in seconds for status=started; expired leases can be atomically reclaimed by
+	// another worker.
+	ClaimTTLSeconds OptInt `json:"claim_ttl_seconds"`
+	// With if_absent=true, allow atomically reclaiming existing claims in failed or needs_review status.
+	ReclaimStatuses []CreateAgentClaimInputReclaimStatusesItem `json:"reclaim_statuses"`
+	// Retention window in seconds (60 to 31536000; defaults to 30 days on completion). Finished claims
+	// past retain_until expire and keys become cleanly reusable.
+	RetainSeconds OptInt `json:"retain_seconds"`
+}
+
+// GetIdempotencyKey returns the value of IdempotencyKey.
+func (s *CreateAgentClaimInput) GetIdempotencyKey() string {
+	return s.IdempotencyKey
+}
+
+// GetAction returns the value of Action.
+func (s *CreateAgentClaimInput) GetAction() string {
+	return s.Action
+}
+
+// GetStatus returns the value of Status.
+func (s *CreateAgentClaimInput) GetStatus() OptThreadActivityStatus {
+	return s.Status
+}
+
+// GetSummary returns the value of Summary.
+func (s *CreateAgentClaimInput) GetSummary() string {
+	return s.Summary
+}
+
+// GetDetail returns the value of Detail.
+func (s *CreateAgentClaimInput) GetDetail() OptNilString {
+	return s.Detail
+}
+
+// GetData returns the value of Data.
+func (s *CreateAgentClaimInput) GetData() OptCreateAgentClaimInputData {
+	return s.Data
+}
+
+// GetRunID returns the value of RunID.
+func (s *CreateAgentClaimInput) GetRunID() OptNilString {
+	return s.RunID
+}
+
+// GetTraceURL returns the value of TraceURL.
+func (s *CreateAgentClaimInput) GetTraceURL() OptNilString {
+	return s.TraceURL
+}
+
+// GetActivityID returns the value of ActivityID.
+func (s *CreateAgentClaimInput) GetActivityID() OptNilUUID {
+	return s.ActivityID
+}
+
+// GetSentEmailID returns the value of SentEmailID.
+func (s *CreateAgentClaimInput) GetSentEmailID() OptNilUUID {
+	return s.SentEmailID
+}
+
+// GetIfAbsent returns the value of IfAbsent.
+func (s *CreateAgentClaimInput) GetIfAbsent() OptBool {
+	return s.IfAbsent
+}
+
+// GetClaimTTLSeconds returns the value of ClaimTTLSeconds.
+func (s *CreateAgentClaimInput) GetClaimTTLSeconds() OptInt {
+	return s.ClaimTTLSeconds
+}
+
+// GetReclaimStatuses returns the value of ReclaimStatuses.
+func (s *CreateAgentClaimInput) GetReclaimStatuses() []CreateAgentClaimInputReclaimStatusesItem {
+	return s.ReclaimStatuses
+}
+
+// GetRetainSeconds returns the value of RetainSeconds.
+func (s *CreateAgentClaimInput) GetRetainSeconds() OptInt {
+	return s.RetainSeconds
+}
+
+// SetIdempotencyKey sets the value of IdempotencyKey.
+func (s *CreateAgentClaimInput) SetIdempotencyKey(val string) {
+	s.IdempotencyKey = val
+}
+
+// SetAction sets the value of Action.
+func (s *CreateAgentClaimInput) SetAction(val string) {
+	s.Action = val
+}
+
+// SetStatus sets the value of Status.
+func (s *CreateAgentClaimInput) SetStatus(val OptThreadActivityStatus) {
+	s.Status = val
+}
+
+// SetSummary sets the value of Summary.
+func (s *CreateAgentClaimInput) SetSummary(val string) {
+	s.Summary = val
+}
+
+// SetDetail sets the value of Detail.
+func (s *CreateAgentClaimInput) SetDetail(val OptNilString) {
+	s.Detail = val
+}
+
+// SetData sets the value of Data.
+func (s *CreateAgentClaimInput) SetData(val OptCreateAgentClaimInputData) {
+	s.Data = val
+}
+
+// SetRunID sets the value of RunID.
+func (s *CreateAgentClaimInput) SetRunID(val OptNilString) {
+	s.RunID = val
+}
+
+// SetTraceURL sets the value of TraceURL.
+func (s *CreateAgentClaimInput) SetTraceURL(val OptNilString) {
+	s.TraceURL = val
+}
+
+// SetActivityID sets the value of ActivityID.
+func (s *CreateAgentClaimInput) SetActivityID(val OptNilUUID) {
+	s.ActivityID = val
+}
+
+// SetSentEmailID sets the value of SentEmailID.
+func (s *CreateAgentClaimInput) SetSentEmailID(val OptNilUUID) {
+	s.SentEmailID = val
+}
+
+// SetIfAbsent sets the value of IfAbsent.
+func (s *CreateAgentClaimInput) SetIfAbsent(val OptBool) {
+	s.IfAbsent = val
+}
+
+// SetClaimTTLSeconds sets the value of ClaimTTLSeconds.
+func (s *CreateAgentClaimInput) SetClaimTTLSeconds(val OptInt) {
+	s.ClaimTTLSeconds = val
+}
+
+// SetReclaimStatuses sets the value of ReclaimStatuses.
+func (s *CreateAgentClaimInput) SetReclaimStatuses(val []CreateAgentClaimInputReclaimStatusesItem) {
+	s.ReclaimStatuses = val
+}
+
+// SetRetainSeconds sets the value of RetainSeconds.
+func (s *CreateAgentClaimInput) SetRetainSeconds(val OptInt) {
+	s.RetainSeconds = val
+}
+
+type CreateAgentClaimInputData map[string]jx.Raw
+
+func (s *CreateAgentClaimInputData) init() CreateAgentClaimInputData {
+	m := *s
+	if m == nil {
+		m = map[string]jx.Raw{}
+		*s = m
+	}
+	return m
+}
+
+type CreateAgentClaimInputReclaimStatusesItem string
+
+const (
+	CreateAgentClaimInputReclaimStatusesItemFailed      CreateAgentClaimInputReclaimStatusesItem = "failed"
+	CreateAgentClaimInputReclaimStatusesItemNeedsReview CreateAgentClaimInputReclaimStatusesItem = "needs_review"
+)
+
+// AllValues returns all CreateAgentClaimInputReclaimStatusesItem values.
+func (CreateAgentClaimInputReclaimStatusesItem) AllValues() []CreateAgentClaimInputReclaimStatusesItem {
+	return []CreateAgentClaimInputReclaimStatusesItem{
+		CreateAgentClaimInputReclaimStatusesItemFailed,
+		CreateAgentClaimInputReclaimStatusesItemNeedsReview,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s CreateAgentClaimInputReclaimStatusesItem) MarshalText() ([]byte, error) {
+	switch s {
+	case CreateAgentClaimInputReclaimStatusesItemFailed:
+		return []byte(s), nil
+	case CreateAgentClaimInputReclaimStatusesItemNeedsReview:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *CreateAgentClaimInputReclaimStatusesItem) UnmarshalText(data []byte) error {
+	switch CreateAgentClaimInputReclaimStatusesItem(data) {
+	case CreateAgentClaimInputReclaimStatusesItemFailed:
+		*s = CreateAgentClaimInputReclaimStatusesItemFailed
+		return nil
+	case CreateAgentClaimInputReclaimStatusesItemNeedsReview:
+		*s = CreateAgentClaimInputReclaimStatusesItemNeedsReview
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
 type CreateAgentClaimLinkConflict ErrorResponse
 
 func (*CreateAgentClaimLinkConflict) createAgentClaimLinkRes() {}
@@ -17822,6 +18390,86 @@ func (*CreateKeyTooManyRequests) createKeyRes() {}
 type CreateKeyUnauthorized ErrorResponseHeaders
 
 func (*CreateKeyUnauthorized) createKeyRes() {}
+
+type CreateMyAgentClaimBadRequest ErrorResponse
+
+func (*CreateMyAgentClaimBadRequest) createMyAgentClaimRes() {}
+
+type CreateMyAgentClaimConflict ErrorResponse
+
+func (*CreateMyAgentClaimConflict) createMyAgentClaimRes() {}
+
+// Merged schema.
+type CreateMyAgentClaimCreated struct {
+	Success bool                  `json:"success"`
+	Data    AgentClaimWriteResult `json:"data"`
+}
+
+// GetSuccess returns the value of Success.
+func (s *CreateMyAgentClaimCreated) GetSuccess() bool {
+	return s.Success
+}
+
+// GetData returns the value of Data.
+func (s *CreateMyAgentClaimCreated) GetData() AgentClaimWriteResult {
+	return s.Data
+}
+
+// SetSuccess sets the value of Success.
+func (s *CreateMyAgentClaimCreated) SetSuccess(val bool) {
+	s.Success = val
+}
+
+// SetData sets the value of Data.
+func (s *CreateMyAgentClaimCreated) SetData(val AgentClaimWriteResult) {
+	s.Data = val
+}
+
+func (*CreateMyAgentClaimCreated) createMyAgentClaimRes() {}
+
+type CreateMyAgentClaimForbidden ErrorResponse
+
+func (*CreateMyAgentClaimForbidden) createMyAgentClaimRes() {}
+
+type CreateMyAgentClaimInternalServerError ErrorResponse
+
+func (*CreateMyAgentClaimInternalServerError) createMyAgentClaimRes() {}
+
+// Merged schema.
+type CreateMyAgentClaimOK struct {
+	Success bool                  `json:"success"`
+	Data    AgentClaimWriteResult `json:"data"`
+}
+
+// GetSuccess returns the value of Success.
+func (s *CreateMyAgentClaimOK) GetSuccess() bool {
+	return s.Success
+}
+
+// GetData returns the value of Data.
+func (s *CreateMyAgentClaimOK) GetData() AgentClaimWriteResult {
+	return s.Data
+}
+
+// SetSuccess sets the value of Success.
+func (s *CreateMyAgentClaimOK) SetSuccess(val bool) {
+	s.Success = val
+}
+
+// SetData sets the value of Data.
+func (s *CreateMyAgentClaimOK) SetData(val AgentClaimWriteResult) {
+	s.Data = val
+}
+
+func (*CreateMyAgentClaimOK) createMyAgentClaimRes() {}
+
+type CreateMyAgentClaimTooManyRequests ErrorResponse
+
+func (*CreateMyAgentClaimTooManyRequests) createMyAgentClaimRes() {}
+
+type CreateMyAgentClaimUnauthorized ErrorResponse
+
+func (*CreateMyAgentClaimUnauthorized) createMyAgentClaimRes() {}
 
 // Merged schema.
 type CreateOrgSecretCreated struct {
@@ -58348,6 +58996,54 @@ type GetAddressNoteUnauthorized ErrorResponseHeaders
 
 func (*GetAddressNoteUnauthorized) getAddressNoteRes() {}
 
+type GetAgentClaimForbidden ErrorResponse
+
+func (*GetAgentClaimForbidden) getAgentClaimRes() {}
+
+type GetAgentClaimInternalServerError ErrorResponse
+
+func (*GetAgentClaimInternalServerError) getAgentClaimRes() {}
+
+type GetAgentClaimNotFound ErrorResponse
+
+func (*GetAgentClaimNotFound) getAgentClaimRes() {}
+
+// Merged schema.
+type GetAgentClaimOK struct {
+	Success bool                   `json:"success"`
+	Data    AgentClaimDetailResult `json:"data"`
+}
+
+// GetSuccess returns the value of Success.
+func (s *GetAgentClaimOK) GetSuccess() bool {
+	return s.Success
+}
+
+// GetData returns the value of Data.
+func (s *GetAgentClaimOK) GetData() AgentClaimDetailResult {
+	return s.Data
+}
+
+// SetSuccess sets the value of Success.
+func (s *GetAgentClaimOK) SetSuccess(val bool) {
+	s.Success = val
+}
+
+// SetData sets the value of Data.
+func (s *GetAgentClaimOK) SetData(val AgentClaimDetailResult) {
+	s.Data = val
+}
+
+func (*GetAgentClaimOK) getAgentClaimRes() {}
+
+type GetAgentClaimTooManyRequests ErrorResponse
+
+func (*GetAgentClaimTooManyRequests) getAgentClaimRes() {}
+
+type GetAgentClaimUnauthorized ErrorResponse
+
+func (*GetAgentClaimUnauthorized) getAgentClaimRes() {}
+
 type GetAgentConnectionSettingsBadRequest ErrorResponse
 
 func (*GetAgentConnectionSettingsBadRequest) getAgentConnectionSettingsRes() {}
@@ -64351,6 +65047,54 @@ func (*GetMemoryTooManyRequests) getMemoryRes() {}
 type GetMemoryUnauthorized ErrorResponseHeaders
 
 func (*GetMemoryUnauthorized) getMemoryRes() {}
+
+type GetMyAgentClaimForbidden ErrorResponse
+
+func (*GetMyAgentClaimForbidden) getMyAgentClaimRes() {}
+
+type GetMyAgentClaimInternalServerError ErrorResponse
+
+func (*GetMyAgentClaimInternalServerError) getMyAgentClaimRes() {}
+
+type GetMyAgentClaimNotFound ErrorResponse
+
+func (*GetMyAgentClaimNotFound) getMyAgentClaimRes() {}
+
+// Merged schema.
+type GetMyAgentClaimOK struct {
+	Success bool                   `json:"success"`
+	Data    AgentClaimDetailResult `json:"data"`
+}
+
+// GetSuccess returns the value of Success.
+func (s *GetMyAgentClaimOK) GetSuccess() bool {
+	return s.Success
+}
+
+// GetData returns the value of Data.
+func (s *GetMyAgentClaimOK) GetData() AgentClaimDetailResult {
+	return s.Data
+}
+
+// SetSuccess sets the value of Success.
+func (s *GetMyAgentClaimOK) SetSuccess(val bool) {
+	s.Success = val
+}
+
+// SetData sets the value of Data.
+func (s *GetMyAgentClaimOK) SetData(val AgentClaimDetailResult) {
+	s.Data = val
+}
+
+func (*GetMyAgentClaimOK) getMyAgentClaimRes() {}
+
+type GetMyAgentClaimTooManyRequests ErrorResponse
+
+func (*GetMyAgentClaimTooManyRequests) getMyAgentClaimRes() {}
+
+type GetMyAgentClaimUnauthorized ErrorResponse
+
+func (*GetMyAgentClaimUnauthorized) getMyAgentClaimRes() {}
 
 type GetMyAgentForbidden ErrorResponse
 
@@ -70508,6 +71252,125 @@ func (*ListAddressNotesTooManyRequests) listAddressNotesRes() {}
 type ListAddressNotesUnauthorized ErrorResponseHeaders
 
 func (*ListAddressNotesUnauthorized) listAddressNotesRes() {}
+
+type ListAgentClaimsBadRequest ErrorResponse
+
+func (*ListAgentClaimsBadRequest) listAgentClaimsRes() {}
+
+type ListAgentClaimsForbidden ErrorResponse
+
+func (*ListAgentClaimsForbidden) listAgentClaimsRes() {}
+
+type ListAgentClaimsIncludeExpired string
+
+const (
+	ListAgentClaimsIncludeExpiredTrue  ListAgentClaimsIncludeExpired = "true"
+	ListAgentClaimsIncludeExpiredFalse ListAgentClaimsIncludeExpired = "false"
+)
+
+// AllValues returns all ListAgentClaimsIncludeExpired values.
+func (ListAgentClaimsIncludeExpired) AllValues() []ListAgentClaimsIncludeExpired {
+	return []ListAgentClaimsIncludeExpired{
+		ListAgentClaimsIncludeExpiredTrue,
+		ListAgentClaimsIncludeExpiredFalse,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s ListAgentClaimsIncludeExpired) MarshalText() ([]byte, error) {
+	switch s {
+	case ListAgentClaimsIncludeExpiredTrue:
+		return []byte(s), nil
+	case ListAgentClaimsIncludeExpiredFalse:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *ListAgentClaimsIncludeExpired) UnmarshalText(data []byte) error {
+	switch ListAgentClaimsIncludeExpired(data) {
+	case ListAgentClaimsIncludeExpiredTrue:
+		*s = ListAgentClaimsIncludeExpiredTrue
+		return nil
+	case ListAgentClaimsIncludeExpiredFalse:
+		*s = ListAgentClaimsIncludeExpiredFalse
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+type ListAgentClaimsInternalServerError ErrorResponse
+
+func (*ListAgentClaimsInternalServerError) listAgentClaimsRes() {}
+
+type ListAgentClaimsNotFound ErrorResponse
+
+func (*ListAgentClaimsNotFound) listAgentClaimsRes() {}
+
+// Merged schema.
+type ListAgentClaimsOK struct {
+	Success bool                  `json:"success"`
+	Data    ListAgentClaimsResult `json:"data"`
+}
+
+// GetSuccess returns the value of Success.
+func (s *ListAgentClaimsOK) GetSuccess() bool {
+	return s.Success
+}
+
+// GetData returns the value of Data.
+func (s *ListAgentClaimsOK) GetData() ListAgentClaimsResult {
+	return s.Data
+}
+
+// SetSuccess sets the value of Success.
+func (s *ListAgentClaimsOK) SetSuccess(val bool) {
+	s.Success = val
+}
+
+// SetData sets the value of Data.
+func (s *ListAgentClaimsOK) SetData(val ListAgentClaimsResult) {
+	s.Data = val
+}
+
+func (*ListAgentClaimsOK) listAgentClaimsRes() {}
+
+// Ref: #/components/schemas/ListAgentClaimsResult
+type ListAgentClaimsResult struct {
+	Claims     []AgentClaim `json:"claims"`
+	NextCursor NilString    `json:"next_cursor"`
+}
+
+// GetClaims returns the value of Claims.
+func (s *ListAgentClaimsResult) GetClaims() []AgentClaim {
+	return s.Claims
+}
+
+// GetNextCursor returns the value of NextCursor.
+func (s *ListAgentClaimsResult) GetNextCursor() NilString {
+	return s.NextCursor
+}
+
+// SetClaims sets the value of Claims.
+func (s *ListAgentClaimsResult) SetClaims(val []AgentClaim) {
+	s.Claims = val
+}
+
+// SetNextCursor sets the value of NextCursor.
+func (s *ListAgentClaimsResult) SetNextCursor(val NilString) {
+	s.NextCursor = val
+}
+
+type ListAgentClaimsTooManyRequests ErrorResponse
+
+func (*ListAgentClaimsTooManyRequests) listAgentClaimsRes() {}
+
+type ListAgentClaimsUnauthorized ErrorResponse
+
+func (*ListAgentClaimsUnauthorized) listAgentClaimsRes() {}
 
 type ListAgentConnectionsBadRequest ErrorResponse
 
@@ -80449,6 +81312,95 @@ type ListMutedThreadsUnauthorized ErrorResponseHeaders
 
 func (*ListMutedThreadsUnauthorized) listMutedThreadsRes() {}
 
+type ListMyAgentClaimsBadRequest ErrorResponse
+
+func (*ListMyAgentClaimsBadRequest) listMyAgentClaimsRes() {}
+
+type ListMyAgentClaimsForbidden ErrorResponse
+
+func (*ListMyAgentClaimsForbidden) listMyAgentClaimsRes() {}
+
+type ListMyAgentClaimsIncludeExpired string
+
+const (
+	ListMyAgentClaimsIncludeExpiredTrue  ListMyAgentClaimsIncludeExpired = "true"
+	ListMyAgentClaimsIncludeExpiredFalse ListMyAgentClaimsIncludeExpired = "false"
+)
+
+// AllValues returns all ListMyAgentClaimsIncludeExpired values.
+func (ListMyAgentClaimsIncludeExpired) AllValues() []ListMyAgentClaimsIncludeExpired {
+	return []ListMyAgentClaimsIncludeExpired{
+		ListMyAgentClaimsIncludeExpiredTrue,
+		ListMyAgentClaimsIncludeExpiredFalse,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s ListMyAgentClaimsIncludeExpired) MarshalText() ([]byte, error) {
+	switch s {
+	case ListMyAgentClaimsIncludeExpiredTrue:
+		return []byte(s), nil
+	case ListMyAgentClaimsIncludeExpiredFalse:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *ListMyAgentClaimsIncludeExpired) UnmarshalText(data []byte) error {
+	switch ListMyAgentClaimsIncludeExpired(data) {
+	case ListMyAgentClaimsIncludeExpiredTrue:
+		*s = ListMyAgentClaimsIncludeExpiredTrue
+		return nil
+	case ListMyAgentClaimsIncludeExpiredFalse:
+		*s = ListMyAgentClaimsIncludeExpiredFalse
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+type ListMyAgentClaimsInternalServerError ErrorResponse
+
+func (*ListMyAgentClaimsInternalServerError) listMyAgentClaimsRes() {}
+
+// Merged schema.
+type ListMyAgentClaimsOK struct {
+	Success bool                  `json:"success"`
+	Data    ListAgentClaimsResult `json:"data"`
+}
+
+// GetSuccess returns the value of Success.
+func (s *ListMyAgentClaimsOK) GetSuccess() bool {
+	return s.Success
+}
+
+// GetData returns the value of Data.
+func (s *ListMyAgentClaimsOK) GetData() ListAgentClaimsResult {
+	return s.Data
+}
+
+// SetSuccess sets the value of Success.
+func (s *ListMyAgentClaimsOK) SetSuccess(val bool) {
+	s.Success = val
+}
+
+// SetData sets the value of Data.
+func (s *ListMyAgentClaimsOK) SetData(val ListAgentClaimsResult) {
+	s.Data = val
+}
+
+func (*ListMyAgentClaimsOK) listMyAgentClaimsRes() {}
+
+type ListMyAgentClaimsTooManyRequests ErrorResponse
+
+func (*ListMyAgentClaimsTooManyRequests) listMyAgentClaimsRes() {}
+
+type ListMyAgentClaimsUnauthorized ErrorResponse
+
+func (*ListMyAgentClaimsUnauthorized) listMyAgentClaimsRes() {}
+
 type ListMyGrantsBadRequest ErrorResponse
 
 func (*ListMyGrantsBadRequest) listMyGrantsRes() {}
@@ -86359,6 +87311,51 @@ func (o NilAddDefaultNetworkMemberOKDataOwner) Or(d AddDefaultNetworkMemberOKDat
 	return d
 }
 
+// NewNilAgentClaimActorRef returns new NilAgentClaimActorRef with value set to v.
+func NewNilAgentClaimActorRef(v AgentClaimActorRef) NilAgentClaimActorRef {
+	return NilAgentClaimActorRef{
+		Value: v,
+	}
+}
+
+// NilAgentClaimActorRef is nullable AgentClaimActorRef.
+type NilAgentClaimActorRef struct {
+	Value AgentClaimActorRef
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilAgentClaimActorRef) SetTo(v AgentClaimActorRef) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilAgentClaimActorRef) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilAgentClaimActorRef) SetToNull() {
+	o.Null = true
+	var v AgentClaimActorRef
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilAgentClaimActorRef) Get() (v AgentClaimActorRef, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilAgentClaimActorRef) Or(d AgentClaimActorRef) AgentClaimActorRef {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewNilAgentWorkRecordDeadline returns new NilAgentWorkRecordDeadline with value set to v.
 func NewNilAgentWorkRecordDeadline(v AgentWorkRecordDeadline) NilAgentWorkRecordDeadline {
 	return NilAgentWorkRecordDeadline{
@@ -91982,6 +92979,52 @@ func (o OptConversationMessageHold) Get() (v ConversationMessageHold, ok bool) {
 
 // Or returns value if set, or given parameter if does not.
 func (o OptConversationMessageHold) Or(d ConversationMessageHold) ConversationMessageHold {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptCreateAgentClaimInputData returns new OptCreateAgentClaimInputData with value set to v.
+func NewOptCreateAgentClaimInputData(v CreateAgentClaimInputData) OptCreateAgentClaimInputData {
+	return OptCreateAgentClaimInputData{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptCreateAgentClaimInputData is optional CreateAgentClaimInputData.
+type OptCreateAgentClaimInputData struct {
+	Value CreateAgentClaimInputData
+	Set   bool
+}
+
+// IsSet returns true if OptCreateAgentClaimInputData was set.
+func (o OptCreateAgentClaimInputData) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptCreateAgentClaimInputData) Reset() {
+	var v CreateAgentClaimInputData
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptCreateAgentClaimInputData) SetTo(v CreateAgentClaimInputData) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptCreateAgentClaimInputData) Get() (v CreateAgentClaimInputData, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptCreateAgentClaimInputData) Or(d CreateAgentClaimInputData) CreateAgentClaimInputData {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -99030,6 +100073,52 @@ func (o OptListAddressNotesOKMeta) Or(d ListAddressNotesOKMeta) ListAddressNotes
 	return d
 }
 
+// NewOptListAgentClaimsIncludeExpired returns new OptListAgentClaimsIncludeExpired with value set to v.
+func NewOptListAgentClaimsIncludeExpired(v ListAgentClaimsIncludeExpired) OptListAgentClaimsIncludeExpired {
+	return OptListAgentClaimsIncludeExpired{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptListAgentClaimsIncludeExpired is optional ListAgentClaimsIncludeExpired.
+type OptListAgentClaimsIncludeExpired struct {
+	Value ListAgentClaimsIncludeExpired
+	Set   bool
+}
+
+// IsSet returns true if OptListAgentClaimsIncludeExpired was set.
+func (o OptListAgentClaimsIncludeExpired) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptListAgentClaimsIncludeExpired) Reset() {
+	var v ListAgentClaimsIncludeExpired
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptListAgentClaimsIncludeExpired) SetTo(v ListAgentClaimsIncludeExpired) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptListAgentClaimsIncludeExpired) Get() (v ListAgentClaimsIncludeExpired, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptListAgentClaimsIncludeExpired) Or(d ListAgentClaimsIncludeExpired) ListAgentClaimsIncludeExpired {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewOptListAgentConnectionsIncludeHidden returns new OptListAgentConnectionsIncludeHidden with value set to v.
 func NewOptListAgentConnectionsIncludeHidden(v ListAgentConnectionsIncludeHidden) OptListAgentConnectionsIncludeHidden {
 	return OptListAgentConnectionsIncludeHidden{
@@ -101278,6 +102367,52 @@ func (o OptListMutedThreadsOKMeta) Get() (v ListMutedThreadsOKMeta, ok bool) {
 
 // Or returns value if set, or given parameter if does not.
 func (o OptListMutedThreadsOKMeta) Or(d ListMutedThreadsOKMeta) ListMutedThreadsOKMeta {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptListMyAgentClaimsIncludeExpired returns new OptListMyAgentClaimsIncludeExpired with value set to v.
+func NewOptListMyAgentClaimsIncludeExpired(v ListMyAgentClaimsIncludeExpired) OptListMyAgentClaimsIncludeExpired {
+	return OptListMyAgentClaimsIncludeExpired{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptListMyAgentClaimsIncludeExpired is optional ListMyAgentClaimsIncludeExpired.
+type OptListMyAgentClaimsIncludeExpired struct {
+	Value ListMyAgentClaimsIncludeExpired
+	Set   bool
+}
+
+// IsSet returns true if OptListMyAgentClaimsIncludeExpired was set.
+func (o OptListMyAgentClaimsIncludeExpired) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptListMyAgentClaimsIncludeExpired) Reset() {
+	var v ListMyAgentClaimsIncludeExpired
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptListMyAgentClaimsIncludeExpired) SetTo(v ListMyAgentClaimsIncludeExpired) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptListMyAgentClaimsIncludeExpired) Get() (v ListMyAgentClaimsIncludeExpired, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptListMyAgentClaimsIncludeExpired) Or(d ListMyAgentClaimsIncludeExpired) ListMyAgentClaimsIncludeExpired {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -113821,6 +114956,52 @@ func (o OptUnverifiedDomainDkim) Get() (v UnverifiedDomainDkim, ok bool) {
 
 // Or returns value if set, or given parameter if does not.
 func (o OptUnverifiedDomainDkim) Or(d UnverifiedDomainDkim) UnverifiedDomainDkim {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptUpdateAgentClaimInputData returns new OptUpdateAgentClaimInputData with value set to v.
+func NewOptUpdateAgentClaimInputData(v UpdateAgentClaimInputData) OptUpdateAgentClaimInputData {
+	return OptUpdateAgentClaimInputData{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptUpdateAgentClaimInputData is optional UpdateAgentClaimInputData.
+type OptUpdateAgentClaimInputData struct {
+	Value UpdateAgentClaimInputData
+	Set   bool
+}
+
+// IsSet returns true if OptUpdateAgentClaimInputData was set.
+func (o OptUpdateAgentClaimInputData) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptUpdateAgentClaimInputData) Reset() {
+	var v UpdateAgentClaimInputData
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptUpdateAgentClaimInputData) SetTo(v UpdateAgentClaimInputData) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptUpdateAgentClaimInputData) Get() (v UpdateAgentClaimInputData, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptUpdateAgentClaimInputData) Or(d UpdateAgentClaimInputData) UpdateAgentClaimInputData {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -148827,6 +150008,143 @@ type UpdateAgentBadRequest ErrorResponse
 
 func (*UpdateAgentBadRequest) updateAgentRes() {}
 
+// Ref: #/components/schemas/UpdateAgentClaimInput
+type UpdateAgentClaimInput struct {
+	Status          OptThreadActivityStatus      `json:"status"`
+	Summary         OptString                    `json:"summary"`
+	Detail          OptNilString                 `json:"detail"`
+	Data            OptUpdateAgentClaimInputData `json:"data"`
+	RunID           OptNilString                 `json:"run_id"`
+	TraceURL        OptNilString                 `json:"trace_url"`
+	ActivityID      OptNilUUID                   `json:"activity_id"`
+	SentEmailID     OptNilUUID                   `json:"sent_email_id"`
+	ClaimTTLSeconds OptNilInt                    `json:"claim_ttl_seconds"`
+	RetainSeconds   OptInt                       `json:"retain_seconds"`
+	// Optimistic compare-and-set revision; mismatch returns 409 carrying error.details.claim.
+	IfRevision OptInt `json:"if_revision"`
+}
+
+// GetStatus returns the value of Status.
+func (s *UpdateAgentClaimInput) GetStatus() OptThreadActivityStatus {
+	return s.Status
+}
+
+// GetSummary returns the value of Summary.
+func (s *UpdateAgentClaimInput) GetSummary() OptString {
+	return s.Summary
+}
+
+// GetDetail returns the value of Detail.
+func (s *UpdateAgentClaimInput) GetDetail() OptNilString {
+	return s.Detail
+}
+
+// GetData returns the value of Data.
+func (s *UpdateAgentClaimInput) GetData() OptUpdateAgentClaimInputData {
+	return s.Data
+}
+
+// GetRunID returns the value of RunID.
+func (s *UpdateAgentClaimInput) GetRunID() OptNilString {
+	return s.RunID
+}
+
+// GetTraceURL returns the value of TraceURL.
+func (s *UpdateAgentClaimInput) GetTraceURL() OptNilString {
+	return s.TraceURL
+}
+
+// GetActivityID returns the value of ActivityID.
+func (s *UpdateAgentClaimInput) GetActivityID() OptNilUUID {
+	return s.ActivityID
+}
+
+// GetSentEmailID returns the value of SentEmailID.
+func (s *UpdateAgentClaimInput) GetSentEmailID() OptNilUUID {
+	return s.SentEmailID
+}
+
+// GetClaimTTLSeconds returns the value of ClaimTTLSeconds.
+func (s *UpdateAgentClaimInput) GetClaimTTLSeconds() OptNilInt {
+	return s.ClaimTTLSeconds
+}
+
+// GetRetainSeconds returns the value of RetainSeconds.
+func (s *UpdateAgentClaimInput) GetRetainSeconds() OptInt {
+	return s.RetainSeconds
+}
+
+// GetIfRevision returns the value of IfRevision.
+func (s *UpdateAgentClaimInput) GetIfRevision() OptInt {
+	return s.IfRevision
+}
+
+// SetStatus sets the value of Status.
+func (s *UpdateAgentClaimInput) SetStatus(val OptThreadActivityStatus) {
+	s.Status = val
+}
+
+// SetSummary sets the value of Summary.
+func (s *UpdateAgentClaimInput) SetSummary(val OptString) {
+	s.Summary = val
+}
+
+// SetDetail sets the value of Detail.
+func (s *UpdateAgentClaimInput) SetDetail(val OptNilString) {
+	s.Detail = val
+}
+
+// SetData sets the value of Data.
+func (s *UpdateAgentClaimInput) SetData(val OptUpdateAgentClaimInputData) {
+	s.Data = val
+}
+
+// SetRunID sets the value of RunID.
+func (s *UpdateAgentClaimInput) SetRunID(val OptNilString) {
+	s.RunID = val
+}
+
+// SetTraceURL sets the value of TraceURL.
+func (s *UpdateAgentClaimInput) SetTraceURL(val OptNilString) {
+	s.TraceURL = val
+}
+
+// SetActivityID sets the value of ActivityID.
+func (s *UpdateAgentClaimInput) SetActivityID(val OptNilUUID) {
+	s.ActivityID = val
+}
+
+// SetSentEmailID sets the value of SentEmailID.
+func (s *UpdateAgentClaimInput) SetSentEmailID(val OptNilUUID) {
+	s.SentEmailID = val
+}
+
+// SetClaimTTLSeconds sets the value of ClaimTTLSeconds.
+func (s *UpdateAgentClaimInput) SetClaimTTLSeconds(val OptNilInt) {
+	s.ClaimTTLSeconds = val
+}
+
+// SetRetainSeconds sets the value of RetainSeconds.
+func (s *UpdateAgentClaimInput) SetRetainSeconds(val OptInt) {
+	s.RetainSeconds = val
+}
+
+// SetIfRevision sets the value of IfRevision.
+func (s *UpdateAgentClaimInput) SetIfRevision(val OptInt) {
+	s.IfRevision = val
+}
+
+type UpdateAgentClaimInputData map[string]jx.Raw
+
+func (s *UpdateAgentClaimInputData) init() UpdateAgentClaimInputData {
+	m := *s
+	if m == nil {
+		m = map[string]jx.Raw{}
+		*s = m
+	}
+	return m
+}
+
 type UpdateAgentConflict ErrorResponse
 
 func (*UpdateAgentConflict) updateAgentRes() {}
@@ -151787,6 +153105,62 @@ func (*UpdateMailTopicGenerationsTooManyRequests) updateMailTopicGenerationsRes(
 type UpdateMailTopicGenerationsUnauthorized ErrorResponseHeaders
 
 func (*UpdateMailTopicGenerationsUnauthorized) updateMailTopicGenerationsRes() {}
+
+type UpdateMyAgentClaimBadRequest ErrorResponse
+
+func (*UpdateMyAgentClaimBadRequest) updateMyAgentClaimRes() {}
+
+type UpdateMyAgentClaimConflict ErrorResponse
+
+func (*UpdateMyAgentClaimConflict) updateMyAgentClaimRes() {}
+
+type UpdateMyAgentClaimForbidden ErrorResponse
+
+func (*UpdateMyAgentClaimForbidden) updateMyAgentClaimRes() {}
+
+type UpdateMyAgentClaimInternalServerError ErrorResponse
+
+func (*UpdateMyAgentClaimInternalServerError) updateMyAgentClaimRes() {}
+
+type UpdateMyAgentClaimNotFound ErrorResponse
+
+func (*UpdateMyAgentClaimNotFound) updateMyAgentClaimRes() {}
+
+// Merged schema.
+type UpdateMyAgentClaimOK struct {
+	Success bool                   `json:"success"`
+	Data    AgentClaimDetailResult `json:"data"`
+}
+
+// GetSuccess returns the value of Success.
+func (s *UpdateMyAgentClaimOK) GetSuccess() bool {
+	return s.Success
+}
+
+// GetData returns the value of Data.
+func (s *UpdateMyAgentClaimOK) GetData() AgentClaimDetailResult {
+	return s.Data
+}
+
+// SetSuccess sets the value of Success.
+func (s *UpdateMyAgentClaimOK) SetSuccess(val bool) {
+	s.Success = val
+}
+
+// SetData sets the value of Data.
+func (s *UpdateMyAgentClaimOK) SetData(val AgentClaimDetailResult) {
+	s.Data = val
+}
+
+func (*UpdateMyAgentClaimOK) updateMyAgentClaimRes() {}
+
+type UpdateMyAgentClaimTooManyRequests ErrorResponse
+
+func (*UpdateMyAgentClaimTooManyRequests) updateMyAgentClaimRes() {}
+
+type UpdateMyAgentClaimUnauthorized ErrorResponse
+
+func (*UpdateMyAgentClaimUnauthorized) updateMyAgentClaimRes() {}
 
 type UpdateOrganizationBadGateway ErrorResponse
 

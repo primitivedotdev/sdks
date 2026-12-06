@@ -46,6 +46,9 @@ import {
   type GateDenial,
   type Account as GeneratedAccount,
   type AgentAddressResult as GeneratedAgentAddressResult,
+  type AgentClaim as GeneratedAgentClaim,
+  type AgentClaimDetailResult as GeneratedAgentClaimDetailResult,
+  type AgentClaimWriteResult as GeneratedAgentClaimWriteResult,
   type AgentCredentialBindKind as GeneratedAgentCredentialBindKind,
   type AgentDetailResult as GeneratedAgentDetailResult,
   type AgentSelfResult as GeneratedAgentSelfResult,
@@ -54,6 +57,7 @@ import {
   type ChangePage as GeneratedChangePage,
   type ClaimAgentAddressInput as GeneratedClaimAgentAddressInput,
   type Conversation as GeneratedConversation,
+  type CreateAgentClaimInput as GeneratedCreateAgentClaimInput,
   type CreateAgentInput as GeneratedCreateAgentInput,
   type CreateEmailActivityInput as GeneratedCreateEmailActivityInput,
   type CreateThreadActivityInput as GeneratedCreateThreadActivityInput,
@@ -69,10 +73,12 @@ import {
   type GetEmailReadableData as GeneratedGetEmailReadableData,
   type GetMemoryData as GeneratedGetMemoryData,
   type GetThreadTimelineData as GeneratedGetThreadTimelineData,
+  type ListAgentClaimsResult as GeneratedListAgentClaimsResult,
   type ListAgentsData as GeneratedListAgentsData,
   type ListAgentsResult as GeneratedListAgentsResult,
   type ListChangesData as GeneratedListChangesData,
   type ListMailActivityActorsData as GeneratedListMailActivityActorsData,
+  type ListMyAgentClaimsData as GeneratedListMyAgentClaimsData,
   type ListOrgMailActivityData as GeneratedListOrgMailActivityData,
   type MailActivityActorsResult as GeneratedMailActivityActorsResult,
   type MemoryRecord as GeneratedMemoryRecord,
@@ -99,6 +105,7 @@ import {
   type SetMemoryInput as GeneratedSetMemoryInput,
   type ThreadTimelineResult as GeneratedThreadTimelineResult,
   type UnbindAgentCredentialResult as GeneratedUnbindAgentCredentialResult,
+  type UpdateAgentClaimInput as GeneratedUpdateAgentClaimInput,
   type UpdateAgentInput as GeneratedUpdateAgentInput,
   type UpdateRepeatingSendRequest as GeneratedUpdateRepeatingSendRequest,
   type UpdateThreadActivityInput as GeneratedUpdateThreadActivityInput,
@@ -2075,9 +2082,123 @@ export class EmailsResource {
   }
 }
 
-/** Durable per-organization agent identities (`GET /v1/agents/me`, lifecycle, credentials, addresses). */
-export class AgentsResource {
+/** Query parameters for listing cross-thread agent claims. */
+export type AgentClaimsListQuery = NonNullable<
+  GeneratedListMyAgentClaimsData["query"]
+>;
+
+/** Cross-thread agent-scoped atomic claims (`POST/GET/PATCH /v1/agents/me/claims*` and audit views). */
+export class AgentClaimsResource {
   constructor(private readonly client: PrimitiveApiClient["client"]) {}
+
+  /** Create, upsert, or atomically acquire a cross-thread claim for the calling bound agent. */
+  async claim(
+    input: GeneratedCreateAgentClaimInput,
+    options?: RequestOptions,
+  ): Promise<GeneratedAgentClaimWriteResult> {
+    const result = await generatedOperations.createMyAgentClaim({
+      body: input,
+      ...resolveRequestOptions(options),
+      client: this.client,
+      responseStyle: "fields",
+    });
+    return unwrapData<GeneratedAgentClaimWriteResult>(result, "agent claim");
+  }
+
+  /** List cross-thread claims owned by the calling bound agent. */
+  async list(
+    query?: AgentClaimsListQuery,
+    options?: RequestOptions,
+  ): Promise<GeneratedListAgentClaimsResult> {
+    const result = await generatedOperations.listMyAgentClaims({
+      ...(query ? { query } : {}),
+      ...resolveRequestOptions(options),
+      client: this.client,
+      responseStyle: "fields",
+    });
+    return unwrapData<GeneratedListAgentClaimsResult>(result, "agent claims");
+  }
+
+  /** Get one cross-thread claim owned by the calling bound agent. */
+  async get(
+    claimId: string,
+    options?: RequestOptions,
+  ): Promise<GeneratedAgentClaim> {
+    assertUuid(claimId, "claimId");
+    const result = await generatedOperations.getMyAgentClaim({
+      path: { claim_id: claimId },
+      ...resolveRequestOptions(options),
+      client: this.client,
+      responseStyle: "fields",
+    });
+    return unwrapData<GeneratedAgentClaimDetailResult>(result, "agent claim")
+      .claim;
+  }
+
+  /** Update or complete a cross-thread claim owned by the calling bound agent. */
+  async update(
+    claimId: string,
+    input: GeneratedUpdateAgentClaimInput,
+    options?: RequestOptions,
+  ): Promise<GeneratedAgentClaim> {
+    assertUuid(claimId, "claimId");
+    const result = await generatedOperations.updateMyAgentClaim({
+      path: { claim_id: claimId },
+      body: input,
+      ...resolveRequestOptions(options),
+      client: this.client,
+      responseStyle: "fields",
+    });
+    return unwrapData<GeneratedAgentClaimDetailResult>(
+      result,
+      "updated agent claim",
+    ).claim;
+  }
+
+  /** List cross-thread claims for a specific agent identity (visible to the agent, its owner/group, and org admins). */
+  async listForAgent(
+    agentId: string,
+    query?: AgentClaimsListQuery,
+    options?: RequestOptions,
+  ): Promise<GeneratedListAgentClaimsResult> {
+    assertUuid(agentId, "agentId");
+    const result = await generatedOperations.listAgentClaims({
+      path: { id: agentId },
+      ...(query ? { query } : {}),
+      ...resolveRequestOptions(options),
+      client: this.client,
+      responseStyle: "fields",
+    });
+    return unwrapData<GeneratedListAgentClaimsResult>(result, "agent claims");
+  }
+
+  /** Get one cross-thread claim for a specific agent identity (audit view). */
+  async getForAgent(
+    agentId: string,
+    claimId: string,
+    options?: RequestOptions,
+  ): Promise<GeneratedAgentClaim> {
+    assertUuid(agentId, "agentId");
+    assertUuid(claimId, "claimId");
+    const result = await generatedOperations.getAgentClaim({
+      path: { id: agentId, claim_id: claimId },
+      ...resolveRequestOptions(options),
+      client: this.client,
+      responseStyle: "fields",
+    });
+    return unwrapData<GeneratedAgentClaimDetailResult>(result, "agent claim")
+      .claim;
+  }
+}
+
+/** Durable per-organization agent identities (`GET /v1/agents/me`, lifecycle, credentials, addresses, claims). */
+export class AgentsResource {
+  /** Cross-thread agent-scoped atomic claims (`/v1/agents/me/claims*` and `/v1/agents/:id/claims*`). */
+  readonly claims: AgentClaimsResource;
+
+  constructor(private readonly client: PrimitiveApiClient["client"]) {
+    this.claims = new AgentClaimsResource(client);
+  }
 
   /** Return the calling credential's own bound agent identity and claimed addresses. */
   async me(options?: RequestOptions): Promise<AgentSelfSummary> {

@@ -31,10 +31,15 @@ from .agent_account_upgrade_hint_plan import AgentAccountUpgradeHintPlan
 from .agent_address import AgentAddress
 from .agent_address_result import AgentAddressResult
 from .agent_bound_credential_summary import AgentBoundCredentialSummary
+from .agent_claim import AgentClaim
+from .agent_claim_actor_ref import AgentClaimActorRef
+from .agent_claim_data import AgentClaimData
+from .agent_claim_detail_result import AgentClaimDetailResult
 from .agent_claim_link_result import AgentClaimLinkResult
 from .agent_claim_result import AgentClaimResult
 from .agent_claim_result_plan import AgentClaimResultPlan
 from .agent_claim_start_result import AgentClaimStartResult
+from .agent_claim_write_result import AgentClaimWriteResult
 from .agent_connection import AgentConnection
 from .agent_connection_hidden_reason_type_1 import AgentConnectionHiddenReasonType1
 from .agent_connection_hidden_reason_type_2_type_1 import AgentConnectionHiddenReasonType2Type1
@@ -209,6 +214,9 @@ from .conversation_message_role import ConversationMessageRole
 from .conversation_message_sender_member_type_0 import ConversationMessageSenderMemberType0
 from .create_agent_account_input import CreateAgentAccountInput
 from .create_agent_account_response_200 import CreateAgentAccountResponse200
+from .create_agent_claim_input import CreateAgentClaimInput
+from .create_agent_claim_input_data import CreateAgentClaimInputData
+from .create_agent_claim_input_reclaim_statuses_item import CreateAgentClaimInputReclaimStatusesItem
 from .create_agent_claim_link_input import CreateAgentClaimLinkInput
 from .create_agent_claim_link_response_200 import CreateAgentClaimLinkResponse200
 from .create_agent_connection_body import CreateAgentConnectionBody
@@ -268,6 +276,8 @@ from .create_group_request import CreateGroupRequest
 from .create_group_response_201 import CreateGroupResponse201
 from .create_group_result import CreateGroupResult
 from .create_key_response_201 import CreateKeyResponse201
+from .create_my_agent_claim_response_200 import CreateMyAgentClaimResponse200
+from .create_my_agent_claim_response_201 import CreateMyAgentClaimResponse201
 from .create_org_secret_input import CreateOrgSecretInput
 from .create_org_secret_response_200 import CreateOrgSecretResponse200
 from .create_org_secret_response_201 import CreateOrgSecretResponse201
@@ -815,6 +825,7 @@ from .get_access_mode_result_notices_item import GetAccessModeResultNoticesItem
 from .get_access_mode_result_preview_item import GetAccessModeResultPreviewItem
 from .get_account_response_200 import GetAccountResponse200
 from .get_address_note_response_200 import GetAddressNoteResponse200
+from .get_agent_claim_response_200 import GetAgentClaimResponse200
 from .get_agent_connection_settings_response_200 import GetAgentConnectionSettingsResponse200
 from .get_agent_connection_settings_response_200_data import GetAgentConnectionSettingsResponse200Data
 from .get_agent_contact_policy_response_200 import GetAgentContactPolicyResponse200
@@ -933,6 +944,7 @@ from .get_key_response_200 import GetKeyResponse200
 from .get_key_suggestion_response_200 import GetKeySuggestionResponse200
 from .get_memory_response_200 import GetMemoryResponse200
 from .get_memory_scope_type import GetMemoryScopeType
+from .get_my_agent_claim_response_200 import GetMyAgentClaimResponse200
 from .get_my_agent_response_200 import GetMyAgentResponse200
 from .get_org_function_fallback_response_200 import GetOrgFunctionFallbackResponse200
 from .get_org_function_fallback_result import GetOrgFunctionFallbackResult
@@ -1044,6 +1056,9 @@ from .list_address_notes_batch_response_200 import ListAddressNotesBatchResponse
 from .list_address_notes_batch_response_200_meta import ListAddressNotesBatchResponse200Meta
 from .list_address_notes_response_200 import ListAddressNotesResponse200
 from .list_address_notes_response_200_meta import ListAddressNotesResponse200Meta
+from .list_agent_claims_include_expired import ListAgentClaimsIncludeExpired
+from .list_agent_claims_response_200 import ListAgentClaimsResponse200
+from .list_agent_claims_result import ListAgentClaimsResult
 from .list_agent_connections_include_hidden import ListAgentConnectionsIncludeHidden
 from .list_agent_connections_owner import ListAgentConnectionsOwner
 from .list_agent_connections_response_200 import ListAgentConnectionsResponse200
@@ -1206,6 +1221,8 @@ from .list_mailbox_access_result_entries_item_mailbox_kind_type_3_type_1 import 
 from .list_mailbox_access_result_entries_item_principal_kind import ListMailboxAccessResultEntriesItemPrincipalKind
 from .list_muted_threads_response_200 import ListMutedThreadsResponse200
 from .list_muted_threads_response_200_meta import ListMutedThreadsResponse200Meta
+from .list_my_agent_claims_include_expired import ListMyAgentClaimsIncludeExpired
+from .list_my_agent_claims_response_200 import ListMyAgentClaimsResponse200
 from .list_my_grants_response_200 import ListMyGrantsResponse200
 from .list_o_auth_grants_response_200 import ListOAuthGrantsResponse200
 from .list_org_mail_activity_attention import ListOrgMailActivityAttention
@@ -1933,6 +1950,8 @@ from .unverified_domain import UnverifiedDomain
 from .unverified_domain_dkim import UnverifiedDomainDkim
 from .update_account_input import UpdateAccountInput
 from .update_account_response_200 import UpdateAccountResponse200
+from .update_agent_claim_input import UpdateAgentClaimInput
+from .update_agent_claim_input_data import UpdateAgentClaimInputData
 from .update_agent_connection_settings_body import UpdateAgentConnectionSettingsBody
 from .update_agent_connection_settings_response_200 import UpdateAgentConnectionSettingsResponse200
 from .update_agent_connection_settings_response_200_data import UpdateAgentConnectionSettingsResponse200Data
@@ -1986,6 +2005,7 @@ from .update_key_response_200 import UpdateKeyResponse200
 from .update_mail_routing_response_200 import UpdateMailRoutingResponse200
 from .update_mail_topic_edits_response_200 import UpdateMailTopicEditsResponse200
 from .update_mail_topic_generations_response_200 import UpdateMailTopicGenerationsResponse200
+from .update_my_agent_claim_response_200 import UpdateMyAgentClaimResponse200
 from .update_organization_logo_response_200 import UpdateOrganizationLogoResponse200
 from .update_organization_response_200 import UpdateOrganizationResponse200
 from .update_project_response_200 import UpdateProjectResponse200
@@ -2079,10 +2099,15 @@ __all__ = (
     "AgentAddress",
     "AgentAddressResult",
     "AgentBoundCredentialSummary",
+    "AgentClaim",
+    "AgentClaimActorRef",
+    "AgentClaimData",
+    "AgentClaimDetailResult",
     "AgentClaimLinkResult",
     "AgentClaimResult",
     "AgentClaimResultPlan",
     "AgentClaimStartResult",
+    "AgentClaimWriteResult",
     "AgentConnection",
     "AgentConnectionHiddenReasonType1",
     "AgentConnectionHiddenReasonType2Type1",
@@ -2257,6 +2282,9 @@ __all__ = (
     "ConversationMessageSenderMemberType0",
     "CreateAgentAccountInput",
     "CreateAgentAccountResponse200",
+    "CreateAgentClaimInput",
+    "CreateAgentClaimInputData",
+    "CreateAgentClaimInputReclaimStatusesItem",
     "CreateAgentClaimLinkInput",
     "CreateAgentClaimLinkResponse200",
     "CreateAgentConnectionBody",
@@ -2317,6 +2345,8 @@ __all__ = (
     "CreateGroupResponse201",
     "CreateGroupResult",
     "CreateKeyResponse201",
+    "CreateMyAgentClaimResponse200",
+    "CreateMyAgentClaimResponse201",
     "CreateOrgSecretInput",
     "CreateOrgSecretResponse200",
     "CreateOrgSecretResponse201",
@@ -2863,6 +2893,7 @@ __all__ = (
     "GetAccessModeResultPreviewItem",
     "GetAccountResponse200",
     "GetAddressNoteResponse200",
+    "GetAgentClaimResponse200",
     "GetAgentConnectionSettingsResponse200",
     "GetAgentConnectionSettingsResponse200Data",
     "GetAgentContactPolicyResponse200",
@@ -2981,6 +3012,7 @@ __all__ = (
     "GetKeySuggestionResponse200",
     "GetMemoryResponse200",
     "GetMemoryScopeType",
+    "GetMyAgentClaimResponse200",
     "GetMyAgentResponse200",
     "GetOrganizationResponse200",
     "GetOrgFunctionFallbackResponse200",
@@ -3092,6 +3124,9 @@ __all__ = (
     "ListAddressNotesBatchResponse200Meta",
     "ListAddressNotesResponse200",
     "ListAddressNotesResponse200Meta",
+    "ListAgentClaimsIncludeExpired",
+    "ListAgentClaimsResponse200",
+    "ListAgentClaimsResult",
     "ListAgentConnectionsIncludeHidden",
     "ListAgentConnectionsOwner",
     "ListAgentConnectionsResponse200",
@@ -3254,6 +3289,8 @@ __all__ = (
     "ListMailTopicGenerationsResponse200",
     "ListMutedThreadsResponse200",
     "ListMutedThreadsResponse200Meta",
+    "ListMyAgentClaimsIncludeExpired",
+    "ListMyAgentClaimsResponse200",
     "ListMyGrantsResponse200",
     "ListOAuthGrantsResponse200",
     "ListOrganizationInvitationsResponse200",
@@ -3981,6 +4018,8 @@ __all__ = (
     "UnverifiedDomainDkim",
     "UpdateAccountInput",
     "UpdateAccountResponse200",
+    "UpdateAgentClaimInput",
+    "UpdateAgentClaimInputData",
     "UpdateAgentConnectionSettingsBody",
     "UpdateAgentConnectionSettingsResponse200",
     "UpdateAgentConnectionSettingsResponse200Data",
@@ -4037,6 +4076,7 @@ __all__ = (
     "UpdateMailRoutingResponse200",
     "UpdateMailTopicEditsResponse200",
     "UpdateMailTopicGenerationsResponse200",
+    "UpdateMyAgentClaimResponse200",
     "UpdateOrganizationLogoResponse200",
     "UpdateOrganizationResponse200",
     "UpdateProjectResponse200",

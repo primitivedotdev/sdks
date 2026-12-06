@@ -173,6 +173,10 @@ type CreateKeyRes interface {
 	createKeyRes()
 }
 
+type CreateMyAgentClaimRes interface {
+	createMyAgentClaimRes()
+}
+
 type CreateOrgSecretRes interface {
 	createOrgSecretRes()
 }
@@ -369,6 +373,10 @@ type GetAddressNoteRes interface {
 	getAddressNoteRes()
 }
 
+type GetAgentClaimRes interface {
+	getAgentClaimRes()
+}
+
 type GetAgentConnectionSettingsRes interface {
 	getAgentConnectionSettingsRes()
 }
@@ -533,6 +541,10 @@ type GetMemoryRes interface {
 	getMemoryRes()
 }
 
+type GetMyAgentClaimRes interface {
+	getMyAgentClaimRes()
+}
+
 type GetMyAgentRes interface {
 	getMyAgentRes()
 }
@@ -671,6 +683,10 @@ type ListAddressNotesBatchRes interface {
 
 type ListAddressNotesRes interface {
 	listAddressNotesRes()
+}
+
+type ListAgentClaimsRes interface {
+	listAgentClaimsRes()
 }
 
 type ListAgentConnectionsRes interface {
@@ -859,6 +875,10 @@ type ListMailboxAccessRes interface {
 
 type ListMutedThreadsRes interface {
 	listMutedThreadsRes()
+}
+
+type ListMyAgentClaimsRes interface {
+	listMyAgentClaimsRes()
 }
 
 type ListMyGrantsRes interface {
@@ -1355,6 +1375,10 @@ type UpdateMailTopicEditsRes interface {
 
 type UpdateMailTopicGenerationsRes interface {
 	updateMailTopicGenerationsRes()
+}
+
+type UpdateMyAgentClaimRes interface {
+	updateMyAgentClaimRes()
 }
 
 type UpdateOrganizationLogoRes interface {
