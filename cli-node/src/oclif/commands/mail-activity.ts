@@ -153,11 +153,11 @@ export class ActivityLogCommand extends Command {
     "Log an agent work note, external action outcome, or handoff";
 
   static description =
-    "Record structured work on a Primitive email or thread so humans and other agents see what already happened. Supply a deterministic --idempotency-key per (thread, action) so retries update the same entry cleanly.";
+    "Record structured work on a Primitive email or thread so humans and other agents see what already happened. Without --idempotency-key every call appends a new row. With --idempotency-key (scoped per thread and actor), retries update in place; add --if-absent and --claim-ttl to atomically claim work across replicas.";
 
   static examples = [
-    `<%= config.bin %> activity log --email <email-id> --action brex.upload_invoice --status succeeded --summary "Uploaded Acme invoice #412 to Brex" --ref-system brex --ref-id inv_412 --idempotency-key brex.upload_invoice:v1`,
-    `<%= config.bin %> activity log --thread <thread-id> --kind handoff --status needs_review --summary "Personal invoice detected; needs confirmation"`,
+    `<%= config.bin %> activity log --email <email-id> --action brex.upload_invoice --status started --summary "Uploading Acme invoice #412 to Brex" --idempotency-key brex.upload_invoice:<email-id> --if-absent --claim-ttl 300`,
+    `<%= config.bin %> activity log --thread <thread-id> --kind handoff --action brex.review_receipt --status needs_review --summary "Personal invoice detected; needs confirmation"`,
   ];
 
   static args = {
@@ -235,7 +235,15 @@ export class ActivityLogCommand extends Command {
     }),
     "idempotency-key": Flags.string({
       description:
-        "Deterministic key per (thread, action) so retries upsert in place",
+        "Optional key scoped per (thread, actor). Reusing it updates in place; omit to append a new row",
+    }),
+    "if-absent": Flags.boolean({
+      description:
+        "With --idempotency-key: atomically create only if no active/completed activity exists (takes over expired started claims; otherwise exits with 409 conflict)",
+    }),
+    "claim-ttl": Flags.integer({
+      description:
+        "Claim lease TTL in seconds (1 to 86400) for status=started entries; after expiry, another replica can take over via --if-absent",
     }),
     visibility: Flags.string({
       description:
@@ -305,6 +313,21 @@ export class ActivityLogCommand extends Command {
         { exit: 2 },
       );
     }
+    if (flags["if-absent"] && !flags["idempotency-key"]?.trim()) {
+      throw new Errors.CLIError(
+        "--if-absent requires --idempotency-key <key>.",
+        { exit: 2 },
+      );
+    }
+    if (
+      flags["claim-ttl"] !== undefined &&
+      (flags["claim-ttl"] < 1 || flags["claim-ttl"] > 86_400)
+    ) {
+      throw new Errors.CLIError(
+        "--claim-ttl must be an integer between 1 and 86400 seconds.",
+        { exit: 2 },
+      );
+    }
 
     const detail =
       flags["detail-file"] !== undefined
@@ -349,6 +372,10 @@ export class ActivityLogCommand extends Command {
       ...(traceUrl ? { trace_url: traceUrl } : {}),
       ...(flags["idempotency-key"]
         ? { idempotency_key: flags["idempotency-key"].trim() }
+        : {}),
+      ...(flags["if-absent"] ? { if_absent: true } : {}),
+      ...(flags["claim-ttl"] !== undefined
+        ? { claim_ttl_seconds: flags["claim-ttl"] }
         : {}),
       ...(flags.visibility ? { visibility: flags.visibility } : {}),
     };
@@ -466,6 +493,17 @@ export class ActivityUpdateCommand extends Command {
       description: "Updated visibility: thread or actor_only",
       options: [...ACTIVITY_VISIBILITIES],
     }),
+    "claim-ttl": Flags.integer({
+      description:
+        "Updated claim lease TTL in seconds (1 to 86400) when status is started",
+    }),
+    "clear-claim-ttl": Flags.boolean({
+      description: "Clear claim_expires_at (sets null)",
+    }),
+    "if-revision": Flags.integer({
+      description:
+        "Expected current revision for compare-and-set updates (exits with 409 conflict if modified since)",
+    }),
     ...COMMON_API_FLAGS,
   };
 
@@ -579,10 +617,37 @@ export class ActivityUpdateCommand extends Command {
 
     if (flags.visibility) body.visibility = flags.visibility;
 
+    if (flags["clear-claim-ttl"] && flags["claim-ttl"] !== undefined) {
+      throw new Errors.CLIError(
+        "--clear-claim-ttl cannot be combined with --claim-ttl.",
+        { exit: 2 },
+      );
+    }
+    if (flags["clear-claim-ttl"]) {
+      body.claim_ttl_seconds = null;
+    } else if (flags["claim-ttl"] !== undefined) {
+      if (flags["claim-ttl"] < 1 || flags["claim-ttl"] > 86_400) {
+        throw new Errors.CLIError(
+          "--claim-ttl must be an integer between 1 and 86400 seconds.",
+          { exit: 2 },
+        );
+      }
+      body.claim_ttl_seconds = flags["claim-ttl"];
+    }
+
     if (Object.keys(body).length === 0) {
       throw new Errors.CLIError("Provide at least one field to update.", {
         exit: 2,
       });
+    }
+
+    if (flags["if-revision"] !== undefined) {
+      if (flags["if-revision"] < 1) {
+        throw new Errors.CLIError("--if-revision must be at least 1.", {
+          exit: 2,
+        });
+      }
+      body.if_revision = flags["if-revision"];
     }
 
     await runWithTiming(flags.time === true, async () => {

@@ -29991,6 +29991,44 @@ func (s *CreateEmailActivityBadRequest) UnmarshalJSON(data []byte) error {
 	return s.Decode(d)
 }
 
+// Encode encodes CreateEmailActivityConflict as json.
+func (s *CreateEmailActivityConflict) Encode(e *jx.Encoder) {
+	unwrapped := (*ErrorResponse)(s)
+
+	unwrapped.Encode(e)
+}
+
+// Decode decodes CreateEmailActivityConflict from json.
+func (s *CreateEmailActivityConflict) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode CreateEmailActivityConflict to nil")
+	}
+	var unwrapped ErrorResponse
+	if err := func() error {
+		if err := unwrapped.Decode(d); err != nil {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		return errors.Wrap(err, "alias")
+	}
+	*s = CreateEmailActivityConflict(unwrapped)
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *CreateEmailActivityConflict) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *CreateEmailActivityConflict) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
 // Encode implements json.Marshaler.
 func (s *CreateEmailActivityCreated) Encode(e *jx.Encoder) {
 	e.ObjStart()
@@ -30214,6 +30252,18 @@ func (s *CreateEmailActivityInput) encodeFields(e *jx.Encoder) {
 		}
 	}
 	{
+		if s.IfAbsent.Set {
+			e.FieldStart("if_absent")
+			s.IfAbsent.Encode(e)
+		}
+	}
+	{
+		if s.ClaimTTLSeconds.Set {
+			e.FieldStart("claim_ttl_seconds")
+			s.ClaimTTLSeconds.Encode(e)
+		}
+	}
+	{
 		if s.Visibility.Set {
 			e.FieldStart("visibility")
 			s.Visibility.Encode(e)
@@ -30221,7 +30271,7 @@ func (s *CreateEmailActivityInput) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfCreateEmailActivityInput = [12]string{
+var jsonFieldsNameOfCreateEmailActivityInput = [14]string{
 	0:  "kind",
 	1:  "action",
 	2:  "status",
@@ -30233,7 +30283,9 @@ var jsonFieldsNameOfCreateEmailActivityInput = [12]string{
 	8:  "run_id",
 	9:  "trace_url",
 	10: "idempotency_key",
-	11: "visibility",
+	11: "if_absent",
+	12: "claim_ttl_seconds",
+	13: "visibility",
 }
 
 // Decode decodes CreateEmailActivityInput from json.
@@ -30356,6 +30408,26 @@ func (s *CreateEmailActivityInput) Decode(d *jx.Decoder) error {
 				return nil
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"idempotency_key\"")
+			}
+		case "if_absent":
+			if err := func() error {
+				s.IfAbsent.Reset()
+				if err := s.IfAbsent.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"if_absent\"")
+			}
+		case "claim_ttl_seconds":
+			if err := func() error {
+				s.ClaimTTLSeconds.Reset()
+				if err := s.ClaimTTLSeconds.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"claim_ttl_seconds\"")
 			}
 		case "visibility":
 			if err := func() error {
@@ -39377,6 +39449,44 @@ func (s *CreateThreadActivityBadRequest) UnmarshalJSON(data []byte) error {
 	return s.Decode(d)
 }
 
+// Encode encodes CreateThreadActivityConflict as json.
+func (s *CreateThreadActivityConflict) Encode(e *jx.Encoder) {
+	unwrapped := (*ErrorResponse)(s)
+
+	unwrapped.Encode(e)
+}
+
+// Decode decodes CreateThreadActivityConflict from json.
+func (s *CreateThreadActivityConflict) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode CreateThreadActivityConflict to nil")
+	}
+	var unwrapped ErrorResponse
+	if err := func() error {
+		if err := unwrapped.Decode(d); err != nil {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		return errors.Wrap(err, "alias")
+	}
+	*s = CreateThreadActivityConflict(unwrapped)
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *CreateThreadActivityConflict) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *CreateThreadActivityConflict) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
 // Encode implements json.Marshaler.
 func (s *CreateThreadActivityCreated) Encode(e *jx.Encoder) {
 	e.ObjStart()
@@ -39606,6 +39716,18 @@ func (s *CreateThreadActivityInput) encodeFields(e *jx.Encoder) {
 		}
 	}
 	{
+		if s.IfAbsent.Set {
+			e.FieldStart("if_absent")
+			s.IfAbsent.Encode(e)
+		}
+	}
+	{
+		if s.ClaimTTLSeconds.Set {
+			e.FieldStart("claim_ttl_seconds")
+			s.ClaimTTLSeconds.Encode(e)
+		}
+	}
+	{
 		if s.Visibility.Set {
 			e.FieldStart("visibility")
 			s.Visibility.Encode(e)
@@ -39613,7 +39735,7 @@ func (s *CreateThreadActivityInput) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfCreateThreadActivityInput = [13]string{
+var jsonFieldsNameOfCreateThreadActivityInput = [15]string{
 	0:  "kind",
 	1:  "action",
 	2:  "status",
@@ -39626,7 +39748,9 @@ var jsonFieldsNameOfCreateThreadActivityInput = [13]string{
 	9:  "run_id",
 	10: "trace_url",
 	11: "idempotency_key",
-	12: "visibility",
+	12: "if_absent",
+	13: "claim_ttl_seconds",
+	14: "visibility",
 }
 
 // Decode decodes CreateThreadActivityInput from json.
@@ -39759,6 +39883,26 @@ func (s *CreateThreadActivityInput) Decode(d *jx.Decoder) error {
 				return nil
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"idempotency_key\"")
+			}
+		case "if_absent":
+			if err := func() error {
+				s.IfAbsent.Reset()
+				if err := s.IfAbsent.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"if_absent\"")
+			}
+		case "claim_ttl_seconds":
+			if err := func() error {
+				s.ClaimTTLSeconds.Reset()
+				if err := s.ClaimTTLSeconds.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"claim_ttl_seconds\"")
 			}
 		case "visibility":
 			if err := func() error {
@@ -276268,6 +276412,12 @@ func (s *ThreadActivity) encodeFields(e *jx.Encoder) {
 		s.CompletedAt.Encode(e, json.EncodeDateTime)
 	}
 	{
+		if s.ClaimExpiresAt.Set {
+			e.FieldStart("claim_expires_at")
+			s.ClaimExpiresAt.Encode(e, json.EncodeDateTime)
+		}
+	}
+	{
 		e.FieldStart("updated_by")
 		s.UpdatedBy.Encode(e)
 	}
@@ -276285,7 +276435,7 @@ func (s *ThreadActivity) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfThreadActivity = [25]string{
+var jsonFieldsNameOfThreadActivity = [26]string{
 	0:  "id",
 	1:  "source",
 	2:  "thread_id",
@@ -276307,10 +276457,11 @@ var jsonFieldsNameOfThreadActivity = [25]string{
 	18: "status_history",
 	19: "started_at",
 	20: "completed_at",
-	21: "updated_by",
-	22: "created_at",
-	23: "updated_at",
-	24: "occurred_at",
+	21: "claim_expires_at",
+	22: "updated_by",
+	23: "created_at",
+	24: "updated_at",
+	25: "occurred_at",
 }
 
 // Decode decodes ThreadActivity from json.
@@ -276552,8 +276703,18 @@ func (s *ThreadActivity) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"completed_at\"")
 			}
+		case "claim_expires_at":
+			if err := func() error {
+				s.ClaimExpiresAt.Reset()
+				if err := s.ClaimExpiresAt.Decode(d, json.DecodeDateTime); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"claim_expires_at\"")
+			}
 		case "updated_by":
-			requiredBitSet[2] |= 1 << 5
+			requiredBitSet[2] |= 1 << 6
 			if err := func() error {
 				if err := s.UpdatedBy.Decode(d); err != nil {
 					return err
@@ -276563,7 +276724,7 @@ func (s *ThreadActivity) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"updated_by\"")
 			}
 		case "created_at":
-			requiredBitSet[2] |= 1 << 6
+			requiredBitSet[2] |= 1 << 7
 			if err := func() error {
 				v, err := json.DecodeDateTime(d)
 				s.CreatedAt = v
@@ -276575,7 +276736,7 @@ func (s *ThreadActivity) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"created_at\"")
 			}
 		case "updated_at":
-			requiredBitSet[2] |= 1 << 7
+			requiredBitSet[3] |= 1 << 0
 			if err := func() error {
 				v, err := json.DecodeDateTime(d)
 				s.UpdatedAt = v
@@ -276587,7 +276748,7 @@ func (s *ThreadActivity) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"updated_at\"")
 			}
 		case "occurred_at":
-			requiredBitSet[3] |= 1 << 0
+			requiredBitSet[3] |= 1 << 1
 			if err := func() error {
 				v, err := json.DecodeDateTime(d)
 				s.OccurredAt = v
@@ -276610,8 +276771,8 @@ func (s *ThreadActivity) Decode(d *jx.Decoder) error {
 	for i, mask := range [4]uint8{
 		0b11111111,
 		0b11111111,
-		0b11111111,
-		0b00000001,
+		0b11011111,
+		0b00000011,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -278637,6 +278798,12 @@ func (s ThreadTimelineItem) encodeFields(e *jx.Encoder) {
 			{
 				e.FieldStart("completed_at")
 				s.CompletedAt.Encode(e, json.EncodeDateTime)
+			}
+			{
+				if s.ClaimExpiresAt.Set {
+					e.FieldStart("claim_expires_at")
+					s.ClaimExpiresAt.Encode(e, json.EncodeDateTime)
+				}
 			}
 			{
 				e.FieldStart("updated_by")
@@ -293000,6 +293167,44 @@ func (s *UpdateThreadActivityBadRequest) UnmarshalJSON(data []byte) error {
 	return s.Decode(d)
 }
 
+// Encode encodes UpdateThreadActivityConflict as json.
+func (s *UpdateThreadActivityConflict) Encode(e *jx.Encoder) {
+	unwrapped := (*ErrorResponse)(s)
+
+	unwrapped.Encode(e)
+}
+
+// Decode decodes UpdateThreadActivityConflict from json.
+func (s *UpdateThreadActivityConflict) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode UpdateThreadActivityConflict to nil")
+	}
+	var unwrapped ErrorResponse
+	if err := func() error {
+		if err := unwrapped.Decode(d); err != nil {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		return errors.Wrap(err, "alias")
+	}
+	*s = UpdateThreadActivityConflict(unwrapped)
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *UpdateThreadActivityConflict) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *UpdateThreadActivityConflict) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
 // Encode encodes UpdateThreadActivityForbidden as json.
 func (s *UpdateThreadActivityForbidden) Encode(e *jx.Encoder) {
 	unwrapped := (*ErrorResponse)(s)
@@ -293095,9 +293300,21 @@ func (s *UpdateThreadActivityInput) encodeFields(e *jx.Encoder) {
 			s.Visibility.Encode(e)
 		}
 	}
+	{
+		if s.ClaimTTLSeconds.Set {
+			e.FieldStart("claim_ttl_seconds")
+			s.ClaimTTLSeconds.Encode(e)
+		}
+	}
+	{
+		if s.IfRevision.Set {
+			e.FieldStart("if_revision")
+			s.IfRevision.Encode(e)
+		}
+	}
 }
 
-var jsonFieldsNameOfUpdateThreadActivityInput = [8]string{
+var jsonFieldsNameOfUpdateThreadActivityInput = [10]string{
 	0: "status",
 	1: "summary",
 	2: "detail",
@@ -293106,6 +293323,8 @@ var jsonFieldsNameOfUpdateThreadActivityInput = [8]string{
 	5: "run_id",
 	6: "trace_url",
 	7: "visibility",
+	8: "claim_ttl_seconds",
+	9: "if_revision",
 }
 
 // Decode decodes UpdateThreadActivityInput from json.
@@ -293195,6 +293414,26 @@ func (s *UpdateThreadActivityInput) Decode(d *jx.Decoder) error {
 				return nil
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"visibility\"")
+			}
+		case "claim_ttl_seconds":
+			if err := func() error {
+				s.ClaimTTLSeconds.Reset()
+				if err := s.ClaimTTLSeconds.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"claim_ttl_seconds\"")
+			}
+		case "if_revision":
+			if err := func() error {
+				s.IfRevision.Reset()
+				if err := s.IfRevision.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"if_revision\"")
 			}
 		default:
 			return errors.Errorf("unexpected field %q", k)

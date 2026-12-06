@@ -11817,6 +11817,10 @@ export type ThreadActivity = {
     status_history: Array<ActivityStatusHistoryEntry>;
     started_at: string;
     completed_at: string | null;
+    /**
+     * Optional expiry timestamp for an active started claim lease.
+     */
+    claim_expires_at?: string | null;
     updated_by: ThreadActivityUpdatedBy | null;
     created_at: string;
     updated_at: string;
@@ -11871,6 +11875,14 @@ export type CreateThreadActivityInput = {
      */
     trace_url?: string | null;
     idempotency_key?: string;
+    /**
+     * When true with idempotency_key, atomically claim work only if no active or completed activity exists for this actor and key (takes over expired started claims; otherwise returns 409 with error.details.activity).
+     */
+    if_absent?: boolean;
+    /**
+     * Optional lease duration in seconds (1 to 86400) for status started claims.
+     */
+    claim_ttl_seconds?: number;
     visibility?: ThreadActivityVisibility;
 };
 
@@ -11894,6 +11906,14 @@ export type CreateEmailActivityInput = {
      */
     trace_url?: string | null;
     idempotency_key?: string;
+    /**
+     * When true with idempotency_key, atomically claim work only if no active or completed activity exists for this actor and key (takes over expired started claims; otherwise returns 409 with error.details.activity).
+     */
+    if_absent?: boolean;
+    /**
+     * Optional lease duration in seconds (1 to 86400) for status started claims.
+     */
+    claim_ttl_seconds?: number;
     visibility?: ThreadActivityVisibility;
 };
 
@@ -11911,6 +11931,14 @@ export type UpdateThreadActivityInput = {
      */
     trace_url?: string | null;
     visibility?: ThreadActivityVisibility;
+    /**
+     * Optional lease duration in seconds (1 to 86400) when status is started (null clears).
+     */
+    claim_ttl_seconds?: number | null;
+    /**
+     * Expected current revision for compare-and-set updates (returns 409 with error.details.activity on mismatch).
+     */
+    if_revision?: number;
 };
 
 export type CreateThreadActivityResult = {
@@ -30416,6 +30444,10 @@ export type CreateThreadActivityErrors = {
      */
     404: ErrorResponse;
     /**
+     * Conflict (existing activity when if_absent is true, or revision mismatch; error.details.activity contains the current activity)
+     */
+    409: ErrorResponse;
+    /**
      * Rate limit exceeded. The `ratelimit-*` headers describe the limiter that rejected this request, with its own limit and window, not the API budget that successful responses report. A limiter that reports only a wait sends `Retry-After` alone.
      */
     429: ErrorResponse;
@@ -30484,6 +30516,10 @@ export type CreateEmailActivityErrors = {
      */
     404: ErrorResponse;
     /**
+     * Conflict (existing activity when if_absent is true, or revision mismatch; error.details.activity contains the current activity)
+     */
+    409: ErrorResponse;
+    /**
      * Rate limit exceeded. The `ratelimit-*` headers describe the limiter that rejected this request, with its own limit and window, not the API budget that successful responses report. A limiter that reports only a wait sends `Retry-After` alone.
      */
     429: ErrorResponse;
@@ -30549,6 +30585,10 @@ export type UpdateThreadActivityErrors = {
      * Resource not found
      */
     404: ErrorResponse;
+    /**
+     * Revision mismatch when if_revision does not match current revision (error.details.activity contains the current activity)
+     */
+    409: ErrorResponse;
     /**
      * Rate limit exceeded. The `ratelimit-*` headers describe the limiter that rejected this request, with its own limit and window, not the API budget that successful responses report. A limiter that reports only a wait sends `Retry-After` alone.
      */

@@ -75,6 +75,7 @@ export type ThreadActivityItem = {
   } | null;
   started_at: string;
   completed_at: string | null;
+  claim_expires_at?: string | null;
   created_at: string;
   updated_at: string;
   occurred_at: string;
@@ -274,18 +275,43 @@ export async function callActivityApi<T>(options: {
   if (!response.ok) {
     let message = `Primitive API returned HTTP ${response.status}.`;
     let code: string | undefined;
+    let details: Record<string, unknown> | undefined;
     try {
       const parsed = JSON.parse(rawText) as {
-        error?: { code?: string; message?: string };
+        error?: {
+          code?: string;
+          message?: string;
+          details?: Record<string, unknown>;
+        };
       };
       code = parsed.error?.code;
       if (parsed.error?.message) {
         message = parsed.error.message;
       }
+      if (parsed.error?.details && typeof parsed.error.details === "object") {
+        details = parsed.error.details;
+      }
     } catch {
       const sanitized = sanitizeErrorText(rawText);
       if (sanitized) message = sanitized;
     }
+    const existingActivity =
+      details?.activity && typeof details.activity === "object"
+        ? (details.activity as Partial<ThreadActivityItem>)
+        : null;
+    const conflictMetaParts: string[] = [];
+    if (existingActivity?.started_at) {
+      conflictMetaParts.push(`started ${existingActivity.started_at}`);
+    }
+    if (existingActivity?.claim_expires_at) {
+      conflictMetaParts.push(
+        `claim expires ${existingActivity.claim_expires_at}`,
+      );
+    }
+    const conflictSummary =
+      response.status === 409 && existingActivity
+        ? ` Existing activity ${existingActivity.id ?? "unknown"} [${existingActivity.status ?? "unknown"}] rev ${existingActivity.revision ?? "?"}${conflictMetaParts.length > 0 ? ` (${conflictMetaParts.join(", ")})` : ""}.`
+        : "";
     const hint =
       code === "grant_forbidden"
         ? " Check whether this credential holds mail.activity:read / mail.activity:write."
@@ -296,10 +322,12 @@ export async function callActivityApi<T>(options: {
             : code === "activity_header_invalid"
               ? " Check --reason / PRIMITIVE_REASON (1-500 printable ASCII) and --run-id / PRIMITIVE_RUN_ID ([A-Za-z0-9._:/-], 1-128 chars)."
               : "";
-    throw new Errors.CLIError(`${message}${hint}`, {
+    const cliErr = new Errors.CLIError(`${message}${conflictSummary}${hint}`, {
       exit: 1,
       ...(code ? { code } : {}),
-    });
+    }) as Errors.CLIError & { details?: Record<string, unknown> };
+    if (details) cliErr.details = details;
+    throw cliErr;
   }
 
   if (options.rawText) {

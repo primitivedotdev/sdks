@@ -339,6 +339,23 @@ func TestActivityErrorResponseDecoding(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		switch statusToReturn {
+		case http.StatusConflict:
+			w.WriteHeader(http.StatusConflict)
+			_ = json.NewEncoder(w).Encode(map[string]any{
+				"success": false,
+				"error": map[string]any{
+					"code":    "conflict",
+					"message": "An activity with this idempotency_key already exists on this thread.",
+					"details": map[string]any{
+						"reason": "already_exists",
+						"activity": map[string]any{
+							"id":       "33333333-3333-4333-8333-333333333333",
+							"status":   "started",
+							"revision": 2,
+						},
+					},
+				},
+			})
 		case http.StatusTooManyRequests:
 			w.Header().Set("Retry-After", "12")
 			w.Header().Set("ratelimit-limit", "60")
@@ -375,6 +392,18 @@ func TestActivityErrorResponseDecoding(t *testing.T) {
 	}
 
 	ctx := context.Background()
+
+	statusToReturn = http.StatusConflict
+	_, err = client.Activity.LogThread(ctx, threadID, &primitiveapi.CreateThreadActivityInput{
+		Summary:         "Claim check",
+		IdempotencyKey:  primitiveapi.NewOptString("k:1"),
+		IfAbsent:        primitiveapi.NewOptBool(true),
+		ClaimTTLSeconds: primitiveapi.NewOptInt(300),
+	}, "")
+	var conflictErr *APIError
+	if !errors.As(err, &conflictErr) || conflictErr.StatusCode != http.StatusConflict || conflictErr.Code != "conflict" {
+		t.Fatalf("expected 409 conflict APIError, got %T (%v)", err, err)
+	}
 
 	statusToReturn = http.StatusTooManyRequests
 	_, err = client.Activity.LogThread(ctx, threadID, &primitiveapi.CreateThreadActivityInput{
