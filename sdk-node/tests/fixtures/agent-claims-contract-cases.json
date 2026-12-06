@@ -1,6 +1,6 @@
 {
-  "version": 1,
-  "description": "Shared deterministic contract cases for cross-thread agent claims, retain_seconds clock rules, atomic complete_claim send fencing, external_ref filtering, and agent pause/retire/unbound enforcement. Executed against both the Primitive backend store and @primitivedotdev/sdk/testing.",
+  "version": 2,
+  "description": "Shared deterministic contract cases covering agent claims, retain_seconds clock rules, atomic complete_claim send fencing, post-accept send failure + idempotent retry, pause/retire enforcement on all reads and writes, /v1/changes baseline/email.visible/pagination, emails.readable body_text + emails.list pagination, strict input validation (including spaces in idempotency_key), and list cursor pagination. Executed against both the Primitive backend and @primitivedotdev/sdk/testing.",
   "cases": [
     {
       "id": "unbound_agent_claims_refused",
@@ -57,6 +57,93 @@
           "status": "started",
           "summary": "Building digest",
           "if_absent": true,
+          "expect": { "ok": false, "status": 403, "code": "agent_retired" }
+        }
+      ]
+    },
+    {
+      "id": "pause_and_retire_block_reads_and_writes",
+      "description": "Pausing or retiring an agent refuses EVERY call (reads and writes alike: agents.me, changes.poll, emails.list, emails.readable, activity.list, claims.list) just like API auth middleware.",
+      "initial_agent": { "bound": true, "status": "active" },
+      "steps": [
+        {
+          "op": "seed_email",
+          "as": "e1",
+          "from": "alerts@datadoghq.com",
+          "to": "watcher@example.com",
+          "subject": "Monitor 7",
+          "body_text": "CPU high"
+        },
+        {
+          "op": "set_agent_status",
+          "status": "paused",
+          "reason": "Manual pause"
+        },
+        {
+          "op": "agents_me",
+          "expect": {
+            "ok": false,
+            "status": 403,
+            "code": "agent_paused",
+            "has_paused_details": true
+          }
+        },
+        {
+          "op": "changes_poll",
+          "expect": {
+            "ok": false,
+            "status": 403,
+            "code": "agent_paused",
+            "has_paused_details": true
+          }
+        },
+        {
+          "op": "emails_list",
+          "expect": {
+            "ok": false,
+            "status": 403,
+            "code": "agent_paused",
+            "has_paused_details": true
+          }
+        },
+        {
+          "op": "emails_readable",
+          "email_ref": "e1",
+          "expect": {
+            "ok": false,
+            "status": 403,
+            "code": "agent_paused",
+            "has_paused_details": true
+          }
+        },
+        {
+          "op": "activity_list",
+          "expect": {
+            "ok": false,
+            "status": 403,
+            "code": "agent_paused",
+            "has_paused_details": true
+          }
+        },
+        {
+          "op": "claims_list",
+          "expect": {
+            "ok": false,
+            "status": 403,
+            "code": "agent_paused",
+            "has_paused_details": true
+          }
+        },
+        {
+          "op": "set_agent_status",
+          "status": "retired"
+        },
+        {
+          "op": "changes_poll",
+          "expect": { "ok": false, "status": 403, "code": "agent_retired" }
+        },
+        {
+          "op": "emails_list",
           "expect": { "ok": false, "status": 403, "code": "agent_retired" }
         }
       ]
@@ -393,6 +480,357 @@
             "has_claim_details": true,
             "sent_count": 1
           }
+        }
+      ]
+    },
+    {
+      "id": "send_fail_after_accept_then_idempotent_retry",
+      "description": "When a send fails after server acceptance (dropped network response), the claim is already completed and retrying with the same Idempotency-Key and original if_revision succeeds as an idempotent replay with zero duplicate sends.",
+      "initial_agent": { "bound": true, "status": "active" },
+      "steps": [
+        {
+          "op": "claim",
+          "as": "c_drop",
+          "key": "alert:monitor:99",
+          "action": "alert.send",
+          "status": "started",
+          "summary": "Preparing alert 99",
+          "if_absent": true,
+          "claim_ttl_seconds": 300,
+          "expect": {
+            "ok": true,
+            "updated": false,
+            "revision": 1,
+            "status": "started"
+          }
+        },
+        {
+          "op": "send_with_complete_claim",
+          "idempotency_key": "idem-drop-99",
+          "claim_ref": "c_drop",
+          "if_revision": 1,
+          "summary": "Alert 99 sent",
+          "fail_after_accept": true,
+          "expect": {
+            "ok": false,
+            "status": 504,
+            "code": "gateway_timeout",
+            "sent_count": 1,
+            "claim_revision": 2,
+            "claim_status": "succeeded"
+          }
+        },
+        {
+          "op": "send_with_complete_claim",
+          "idempotency_key": "idem-drop-99",
+          "claim_ref": "c_drop",
+          "if_revision": 1,
+          "summary": "Alert 99 sent",
+          "expect": {
+            "ok": true,
+            "idempotent_replay": true,
+            "sent_count": 1,
+            "claim_revision": 2,
+            "claim_status": "succeeded"
+          }
+        }
+      ]
+    },
+    {
+      "id": "changes_feed_baseline_visible_and_pagination",
+      "description": "Omitting since returns baseline=true with empty changes (never replaying history); new inbound emails emit kind=email.visible; expand=message attaches inbound EmailSummary; limit paginates with has_more; invalid since returns 400 invalid_cursor.",
+      "initial_agent": { "bound": true, "status": "active" },
+      "steps": [
+        {
+          "op": "seed_email",
+          "as": "old_email",
+          "from": "old@datadoghq.com",
+          "to": "watcher@example.com",
+          "subject": "Historical page",
+          "body_text": "Old body"
+        },
+        {
+          "op": "changes_poll",
+          "as": "base",
+          "expect": {
+            "ok": true,
+            "baseline": true,
+            "count": 0,
+            "has_more": false,
+            "has_next_cursor": true
+          }
+        },
+        {
+          "op": "seed_email",
+          "as": "new_1",
+          "from": "alerts@datadoghq.com",
+          "sender": "bounces+dd@datadoghq.com",
+          "from_verified": true,
+          "to": "watcher@example.com",
+          "subject": "Monitor 1",
+          "body_text": "First page"
+        },
+        {
+          "op": "seed_email",
+          "as": "new_2",
+          "from": "alerts@datadoghq.com",
+          "sender": "bounces+dd@datadoghq.com",
+          "from_verified": false,
+          "to": "watcher@example.com",
+          "subject": "Monitor 2",
+          "body_text": "Second page"
+        },
+        {
+          "op": "changes_poll",
+          "as": "page_1",
+          "since_ref": "base",
+          "limit": 1,
+          "expand": "message",
+          "expect": {
+            "ok": true,
+            "baseline": false,
+            "count": 1,
+            "has_more": true,
+            "first_kind": "email.visible",
+            "first_message_direction": "inbound",
+            "first_message_from_verified": true,
+            "first_message_sender": "bounces+dd@datadoghq.com"
+          }
+        },
+        {
+          "op": "changes_poll",
+          "as": "page_2",
+          "since_ref": "page_1",
+          "limit": 1,
+          "expand": "message",
+          "expect": {
+            "ok": true,
+            "baseline": false,
+            "count": 1,
+            "has_more": false,
+            "first_kind": "email.visible",
+            "first_message_direction": "inbound",
+            "first_message_from_verified": false
+          }
+        },
+        {
+          "op": "changes_poll",
+          "since": "not-a-valid-cursor",
+          "expect": { "ok": false, "status": 400, "code": "invalid_cursor" }
+        }
+      ]
+    },
+    {
+      "id": "email_readable_and_list_pagination",
+      "description": "emails.readable returns body_text (never text) with body_source and body_chars; emails.list preserves from_verified and envelope sender and paginates with cursor and hasMore.",
+      "initial_agent": { "bound": true, "status": "active" },
+      "steps": [
+        {
+          "op": "seed_email",
+          "as": "r1",
+          "from": "alerts@datadoghq.com",
+          "sender": "bounces@datadoghq.com",
+          "from_verified": true,
+          "to": "watcher@example.com",
+          "subject": "Page 1",
+          "body_text": "Readable body line one."
+        },
+        {
+          "op": "seed_email",
+          "as": "r2",
+          "from": "spoof@evil.test",
+          "sender": "relay@evil.test",
+          "from_verified": false,
+          "to": "watcher@example.com",
+          "subject": "Page 2",
+          "body_text": "Readable body line two."
+        },
+        {
+          "op": "emails_readable",
+          "email_ref": "r1",
+          "expect": {
+            "ok": true,
+            "body_text": "Readable body line one.",
+            "body_source": "text",
+            "no_legacy_text_field": true
+          }
+        },
+        {
+          "op": "emails_list",
+          "as": "el_1",
+          "limit": 1,
+          "expect": {
+            "ok": true,
+            "count": 1,
+            "has_more": true,
+            "has_cursor": true,
+            "first_from_verified": true,
+            "first_sender": "bounces@datadoghq.com"
+          }
+        },
+        {
+          "op": "emails_list",
+          "as": "el_2",
+          "cursor_ref": "el_1",
+          "limit": 1,
+          "expect": {
+            "ok": true,
+            "count": 1,
+            "has_more": false,
+            "has_cursor": false,
+            "first_from_verified": false,
+            "first_sender": "relay@evil.test"
+          }
+        }
+      ]
+    },
+    {
+      "id": "idempotency_key_and_input_validation",
+      "description": "Spaces in idempotency_key and invalid action slugs are rejected with 400 validation_error on both agent claims and thread activities.",
+      "initial_agent": { "bound": true, "status": "active" },
+      "steps": [
+        {
+          "op": "seed_email",
+          "as": "v1",
+          "from": "alerts@datadoghq.com",
+          "to": "watcher@example.com",
+          "subject": "Validation check",
+          "body_text": "Check"
+        },
+        {
+          "op": "claim",
+          "key": "alert monitor 7",
+          "action": "alert.send",
+          "status": "started",
+          "summary": "Key with spaces must fail",
+          "if_absent": true,
+          "expect": { "ok": false, "status": 400, "code": "validation_error" }
+        },
+        {
+          "op": "claim",
+          "key": "alert:monitor:7",
+          "action": "Bad Action",
+          "status": "started",
+          "summary": "Invalid action slug must fail",
+          "if_absent": true,
+          "expect": { "ok": false, "status": 400, "code": "validation_error" }
+        },
+        {
+          "op": "log_activity",
+          "email_ref": "v1",
+          "key": "triage page 1",
+          "action": "monitor.triage",
+          "status": "started",
+          "summary": "Activity key with spaces must fail",
+          "if_absent": true,
+          "expect": { "ok": false, "status": 400, "code": "validation_error" }
+        }
+      ]
+    },
+    {
+      "id": "claims_and_activity_list_cursor_pagination",
+      "description": "agents.claims.list and activity.list return next_cursor when more items remain and return all items across cursor pages.",
+      "initial_agent": { "bound": true, "status": "active" },
+      "steps": [
+        {
+          "op": "seed_email",
+          "as": "p1",
+          "from": "alerts@datadoghq.com",
+          "to": "watcher@example.com",
+          "subject": "Pagination thread",
+          "body_text": "Body"
+        },
+        {
+          "op": "claim",
+          "key": "page:claim:1",
+          "action": "alert.send",
+          "status": "started",
+          "summary": "Claim 1",
+          "expect": { "ok": true, "revision": 1 }
+        },
+        {
+          "op": "advance_time_seconds",
+          "seconds": 1
+        },
+        {
+          "op": "claim",
+          "key": "page:claim:2",
+          "action": "alert.send",
+          "status": "started",
+          "summary": "Claim 2",
+          "expect": { "ok": true, "revision": 1 }
+        },
+        {
+          "op": "advance_time_seconds",
+          "seconds": 1
+        },
+        {
+          "op": "claim",
+          "key": "page:claim:3",
+          "action": "alert.send",
+          "status": "started",
+          "summary": "Claim 3",
+          "expect": { "ok": true, "revision": 1 }
+        },
+        {
+          "op": "claims_list",
+          "as": "cl_1",
+          "limit": 2,
+          "expect": { "ok": true, "count": 2, "has_next_cursor": true }
+        },
+        {
+          "op": "claims_list",
+          "as": "cl_2",
+          "cursor_ref": "cl_1",
+          "limit": 2,
+          "expect": { "ok": true, "count": 1, "has_next_cursor": false }
+        },
+        {
+          "op": "log_activity",
+          "email_ref": "p1",
+          "action": "monitor.triage",
+          "status": "succeeded",
+          "summary": "Act 1",
+          "expect": { "ok": true }
+        },
+        {
+          "op": "advance_time_seconds",
+          "seconds": 1
+        },
+        {
+          "op": "log_activity",
+          "email_ref": "p1",
+          "action": "monitor.triage",
+          "status": "succeeded",
+          "summary": "Act 2",
+          "expect": { "ok": true }
+        },
+        {
+          "op": "advance_time_seconds",
+          "seconds": 1
+        },
+        {
+          "op": "log_activity",
+          "email_ref": "p1",
+          "action": "monitor.triage",
+          "status": "succeeded",
+          "summary": "Act 3",
+          "expect": { "ok": true }
+        },
+        {
+          "op": "activity_list",
+          "as": "al_1",
+          "source": "agent",
+          "limit": 2,
+          "expect": { "ok": true, "count": 2, "has_next_cursor": true }
+        },
+        {
+          "op": "activity_list",
+          "as": "al_2",
+          "source": "agent",
+          "cursor_ref": "al_1",
+          "limit": 2,
+          "expect": { "ok": true, "count": 1, "has_next_cursor": false }
         }
       ]
     }

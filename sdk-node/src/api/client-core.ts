@@ -2159,14 +2159,26 @@ export type EmailsListQuery = NonNullable<GeneratedListEmailsData["query"]>;
 /**
  * Unified message summary shared across `client.emails.list()` backfill rows
  * (`EmailSummary`) and `client.changes.poll({ expand: "message" })` rows
- * (`ChangeMessage`).
+ * (`ChangeMessage`). Preserves inbound authentication (`fromVerified`),
+ * envelope `sender`, parsed `fromHeaderEmail`, and `fromName`.
  */
 export interface EmailRowSummary {
   id: string;
   direction: "inbound" | "outbound";
   threadId: string | null;
   messageId: string | null;
+  /** Parsed From-header address when available, else envelope sender or outbound from_address. */
   from: string;
+  /** Decoded display name from the From header (inbound), or null. */
+  fromName: string | null;
+  /** Lowercased From-header address that `fromVerified` applies to (inbound), or null. */
+  fromHeaderEmail: string | null;
+  /** True when `fromHeaderEmail` passed aligned DMARC on arrival; null on outbound or older rows. */
+  fromVerified: boolean | null;
+  /** SMTP envelope sender (return-path) for inbound mail, or from_address for outbound mail. */
+  sender: string;
+  /** Delivery recipient for inbound mail, or primary to_address for outbound mail. */
+  recipient: string | null;
   to: string[];
   subject: string | null;
   status: string;
@@ -2190,6 +2202,11 @@ export function toEmailRowSummary(
       threadId: row.thread_id ?? null,
       messageId: row.message_id ?? null,
       from: row.from_address,
+      fromName: null,
+      fromHeaderEmail: null,
+      fromVerified: null,
+      sender: row.from_address,
+      recipient: row.to_address ?? null,
       to: row.to_address ? [row.to_address] : [],
       subject: row.subject ?? null,
       status: row.status,
@@ -2199,14 +2216,18 @@ export function toEmailRowSummary(
     };
   }
   const inbound = row as GeneratedEmailSummary;
+  const fromHeaderEmail = inbound.from_header_email ?? null;
   return {
     id: inbound.id,
     direction: "inbound",
     threadId: inbound.thread_id ?? null,
     messageId: inbound.message_id ?? null,
-    from:
-      (inbound as GeneratedEmailSummary & { from_email?: string | null })
-        .from_email ?? inbound.sender,
+    from: fromHeaderEmail ?? inbound.sender,
+    fromName: inbound.from_name ?? null,
+    fromHeaderEmail,
+    fromVerified: inbound.from_verified ?? null,
+    sender: inbound.sender,
+    recipient: inbound.recipient,
     to: [inbound.recipient],
     subject: inbound.subject ?? null,
     status: inbound.status,
