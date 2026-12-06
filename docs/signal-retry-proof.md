@@ -1,25 +1,24 @@
 # Optional signal crash and retry proof
 
-Run `make signal-retry-smoke` from the repository root. It builds and installs the
-Node tarball and Python wheel in a temporary directory and compiles an external
-Go consumer against an archived source module. Requires Node/npm/pnpm, Python
-3.12+, uv and Go 1.26+. Package installation can access package registries; all
-email API traffic goes exclusively to a loopback HTTP test server. No real email
-is sent.
+Run `make signal-retry-smoke` from the repository root. It builds and installs
+the Node tarball in a temporary directory and runs crash/retry scenarios against
+a loopback HTTP test server. Requires Node/npm/pnpm and Python 3.11+ (for the
+test harness). All email API traffic goes exclusively to the loopback server. No
+real email is sent.
 
-The existing Shared CI job runs this packaged smoke test before the bounded
-parser differential battery and fault calibration. Changes to either harness or
-the interaction/signal runtime files trigger the job.
+The Shared CI job runs this packaged smoke test before the bounded parser
+invariant battery and fault calibration. Changes to either harness or the
+interaction/signal runtime files trigger the job.
 
-The harness runs 15 scenarios across the three SDKs:
+The harness runs 8 scenarios for the packaged Node SDK:
 
-- ACK, Read and Working: prepare once, fsync the prepared record, then dispatch
+- ACK, Read, Working, and Typing: prepare once, fsync the prepared record, then dispatch
   through the generated ordinary send client in a new process. The local server
   commits acceptance to SQLite without returning any response bytes. Kill the
   caller, restart the server from SQLite, and retry twice from fresh processes.
 - After each uncertain first acceptance, switch account scope and verify rejection
   before any HTTP request.
-- Working: refuse at the original absolute expiry before any attempt, after an
+- Working and Typing: refuse at the original absolute expiry before any attempt, after an
   uncertain acceptance without retrying first, and after a confirmed replay.
   Expiry preserves the key for reconciliation; it does not mean a prior attempt
   failed and never renews the original expiry.

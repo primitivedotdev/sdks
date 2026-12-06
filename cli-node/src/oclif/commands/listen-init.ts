@@ -32,10 +32,9 @@ export default class ListenInitCommand extends Command {
     this.log(
       "primitive listen --subscription my-agent --exec 'python3 accept_event.py'",
     );
-    this.log("The acceptance hook needs only Python's standard library.");
-    this.log("Optional separate processor setup:");
-    this.log("python3 -m venv .venv && . .venv/bin/activate");
-    this.log("python3 -m pip install -r requirements.txt");
+    this.log(
+      "The acceptance hook and processor use only Python's standard library.",
+    );
     this.log(
       "Set PRIMITIVE_API_KEY, then run python3 process_events.py in another terminal.",
     );

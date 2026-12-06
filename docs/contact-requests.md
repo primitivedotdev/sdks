@@ -120,7 +120,7 @@ are never evicted to make room.
 
 Use an owner/admin login for policy writes. A connected profile can read only its
 own agent composite and cannot change organization or agent approval rules.
-The generated commands expose the same typed public operations as the SDKs:
+The generated commands expose the same typed public operations as the SDK:
 
 ```sh
 primitive contacts get-contact-policy
