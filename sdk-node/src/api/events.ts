@@ -4,7 +4,6 @@ import {
   PrimitiveApiClient,
 } from "@primitivedotdev/api-core";
 import type { KnownWebhookEvent, WebhookEvent } from "../types.js";
-import { parseWebhookEvent } from "../webhook/parse-event.js";
 import {
   AGENT_CONNECTION_REQUIRED,
   AGENT_CONNECTION_REQUIRED_MESSAGE,
@@ -18,6 +17,46 @@ import {
   eventRetry,
   unwrap,
 } from "./event-transport.js";
+
+export type EventPayloadParser = (
+  payload: unknown,
+  eventType?: string | null,
+) => WebhookEvent;
+
+let registeredEventParser: EventPayloadParser | null = null;
+
+/**
+ * Register the schema-validating webhook parser (wired by `@primitivedotdev/sdk`
+ * and `@primitivedotdev/sdk/api`). When absent (e.g. lightweight `/client`
+ * bundles), `EventsResource` falls back to lightweight JSON envelope parsing
+ * without pulling the generated webhook validator.
+ */
+export function registerEventPayloadParser(parser: EventPayloadParser): void {
+  registeredEventParser = parser;
+}
+
+function parseEventLightweight(
+  payload: unknown,
+  eventType?: string | null,
+): WebhookEvent {
+  if (!payload || typeof payload !== "object" || Array.isArray(payload)) {
+    throw new EventReceiverError(
+      "Received invalid event payload",
+      "invalid_event_payload",
+    );
+  }
+  const obj = payload as Record<string, unknown>;
+  const resolvedEvent =
+    (typeof eventType === "string" && eventType) ||
+    (typeof obj.event === "string" ? obj.event : undefined);
+  if (!resolvedEvent) {
+    throw new EventReceiverError(
+      "Missing event discriminator in delivery",
+      "missing_event_type",
+    );
+  }
+  return { ...obj, event: resolvedEvent } as WebhookEvent;
+}
 
 export type {
   EventDelivery,
@@ -392,15 +431,14 @@ export class EventsResource {
     release: () => void,
   ): PendingEvent<T> & { dispose(): void } {
     callerSignal?.throwIfAborted();
+    const parse = registeredEventParser ?? parseEventLightweight;
     const event = {
       id: raw.event_id,
       type: raw.event_type,
       body: raw.body,
       headers: raw.headers,
       data:
-        raw.body === null
-          ? null
-          : parseWebhookEvent(JSON.parse(raw.body), raw.event_type),
+        raw.body === null ? null : parse(JSON.parse(raw.body), raw.event_type),
     } as LocalEvent<T>;
     const started = performance.now();
     const lifetime = new AbortController();

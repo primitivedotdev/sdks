@@ -36,7 +36,9 @@ class UpdateAgentClaimInput:
             activity_id (None | Unset | UUID):
             sent_email_id (None | Unset | UUID):
             claim_ttl_seconds (int | None | Unset):
-            retain_seconds (int | Unset):
+            retain_seconds (int | Unset): Optional new retention window in seconds (60 to 31536000), counted from this PATCH
+                request. If omitted, any future retain_until set at creation is preserved, or defaults to 30 days from
+                completion when transitioning to succeeded, failed, or skipped.
             if_revision (int | Unset): Optimistic compare-and-set revision; mismatch returns 409 carrying
                 error.details.claim.
      """

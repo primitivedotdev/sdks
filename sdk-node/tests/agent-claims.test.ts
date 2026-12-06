@@ -1,8 +1,13 @@
+import { existsSync, readFileSync } from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import {
   type AgentClaim,
+  claimConflict,
   createPrimitiveClient,
   PrimitiveApiError,
+  unwrapApiEnvelope,
 } from "../src/client/index.js";
 
 const ORG_ID = "11111111-1111-4111-8111-111111111111";
@@ -215,16 +220,147 @@ describe("client.agents.claims resource", () => {
         if_absent: true,
       }),
     ).rejects.toSatisfy((err: unknown) => {
-      if (!(err instanceof PrimitiveApiError)) return false;
-      expect(err.status).toBe(409);
-      expect(err.code).toBe("conflict");
-      const details = err.details as {
-        reason?: string;
-        claim?: { id?: string };
-      };
-      expect(details.reason).toBe("already_exists");
-      expect(details.claim?.id).toBe(CLAIM_ID);
+      const conflict = claimConflict(err);
+      if (conflict?.kind !== "agent") return false;
+      expect(conflict.reason).toBe("already_exists");
+      expect(conflict.claim.id).toBe(CLAIM_ID);
+      expect(conflict.error.status).toBe(409);
       return true;
     });
+  });
+
+  it("unifies thread and agent claim conflicts (already_exists and revision_mismatch) via claimConflict()", () => {
+    const agentMismatch = new PrimitiveApiError("revision mismatch", {
+      status: 409,
+      code: "conflict",
+      details: {
+        reason: "revision_mismatch",
+        expected_revision: 1,
+        current_revision: 2,
+        claim: sampleClaim({ revision: 2 }),
+      },
+    });
+    const parsedAgent = claimConflict(agentMismatch);
+    expect(parsedAgent?.kind).toBe("agent");
+    if (parsedAgent?.kind === "agent") {
+      expect(parsedAgent.reason).toBe("revision_mismatch");
+      expect(parsedAgent.expectedRevision).toBe(1);
+      expect(parsedAgent.currentRevision).toBe(2);
+      expect(parsedAgent.claim.id).toBe(CLAIM_ID);
+    }
+
+    const threadExists = new PrimitiveApiError("already exists", {
+      status: 409,
+      code: "conflict",
+      details: {
+        reason: "already_exists",
+        activity: { id: "55555555-5555-4555-8555-555555555555" },
+      },
+    });
+    const parsedThread = claimConflict(threadExists);
+    expect(parsedThread?.kind).toBe("thread");
+    if (parsedThread?.kind === "thread") {
+      expect(parsedThread.reason).toBe("already_exists");
+      expect(parsedThread.activity.id).toBe(
+        "55555555-5555-4555-8555-555555555555",
+      );
+    }
+
+    expect(
+      claimConflict(
+        new PrimitiveApiError("paused", { status: 403, code: "agent_paused" }),
+      ),
+    ).toBeNull();
+    expect(claimConflict(new Error("boom"))).toBeNull();
+  });
+
+  it("supports client.emails.list() with cursor/meta and unwrapApiEnvelope()", async () => {
+    let seenReason: string | null = null;
+    const fetchMock: typeof fetch = async (input, init) => {
+      const req = new Request(input, init);
+      seenReason = req.headers.get("x-primitive-reason");
+      return new Response(
+        JSON.stringify({
+          success: true,
+          data: [
+            {
+              id: "77777777-7777-4777-8777-777777777777",
+              subject: "Alert: High CPU",
+            },
+          ],
+          meta: {
+            limit: 20,
+            cursor:
+              "2026-12-06T00:00:00.000Z|77777777-7777-4777-8777-777777777777",
+            has_more: true,
+          },
+        }),
+        { status: 200, headers: { "content-type": "application/json" } },
+      );
+    };
+
+    const client = createPrimitiveClient({
+      apiKey: "pk_test",
+      apiBaseUrl: "https://api.example.test/v1",
+      fetch: fetchMock,
+    });
+
+    const page = await client.emails.list(
+      { limit: 20 },
+      { reason: "Scan recent alerts" },
+    );
+    expect(seenReason).toBe("Scan recent alerts");
+    expect(page.emails).toHaveLength(1);
+    expect(page.cursor).toBe(
+      "2026-12-06T00:00:00.000Z|77777777-7777-4777-8777-777777777777",
+    );
+    expect(page.hasMore).toBe(true);
+    expect(page.meta.limit).toBe(20);
+
+    const unwrapped = unwrapApiEnvelope({
+      data: { data: [1, 2], meta: { cursor: "next-1" } },
+    });
+    expect(unwrapped).toEqual({ data: [1, 2], meta: { cursor: "next-1" } });
+  });
+
+  it("keeps the built /client bundle free of the generated webhook validator and parser dependencies", () => {
+    const distClient = path.resolve(
+      path.dirname(fileURLToPath(import.meta.url)),
+      "..",
+      "dist",
+      "client",
+      "index.js",
+    );
+    if (!existsSync(distClient)) return;
+
+    const visited = new Set<string>();
+    const forbidden = [
+      "understanding-",
+      "parse-event-",
+      "operations.generated-",
+      "validator/lib/isEmail",
+      "mailparser",
+      "nodemailer",
+      "sanitize-html",
+    ];
+    const walk = (file: string) => {
+      if (visited.has(file)) return;
+      visited.add(file);
+      const src = readFileSync(file, "utf8");
+      for (const bad of forbidden) {
+        expect(
+          src,
+          `${path.basename(file)} must not reference ${bad}`,
+        ).not.toContain(bad);
+      }
+      for (const match of src.matchAll(
+        /^\s*(?:import|export)\s+[^'"]*from\s+["'](\.[^"']+)["']/gm,
+      )) {
+        const rel = match[1];
+        if (rel) walk(path.resolve(path.dirname(file), rel));
+      }
+    };
+    walk(distClient);
+    expect(visited.size).toBeGreaterThan(0);
   });
 });

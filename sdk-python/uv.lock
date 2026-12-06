@@ -908,7 +908,7 @@ wheels = [
 
 [[package]]
 name = "primitivedotdev"
-version = "3.0.0rc31"
+version = "3.0.0rc32"
 source = { editable = "." }
 dependencies = [
     { name = "attrs" },

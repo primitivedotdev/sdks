@@ -12105,7 +12105,7 @@ export const operationManifest: PrimitiveOperationManifest[] = [
           "type": "integer",
           "minimum": 60,
           "maximum": 31536000,
-          "description": "Retention window in seconds (60 to 31536000; defaults to 30 days on completion). Finished claims past retain_until expire and keys become cleanly reusable."
+          "description": "Retention window in seconds (60 to 31536000). Counts from the request that sets it: passing retain_seconds on POST sets retain_until from creation (and PATCH preserves that deadline if omitted); passing retain_seconds on PATCH resets retain_until from that update/completion. If omitted on both POST and PATCH, completing a claim (succeeded, failed, skipped) defaults retain_until to 30 days from completion. Finished claims past retain_until expire and keys become cleanly reusable."
         }
       }
     },
@@ -16692,7 +16692,8 @@ export const operationManifest: PrimitiveOperationManifest[] = [
         "retain_seconds": {
           "type": "integer",
           "minimum": 60,
-          "maximum": 31536000
+          "maximum": 31536000,
+          "description": "Optional new retention window in seconds (60 to 31536000), counted from this PATCH request. If omitted, any future retain_until set at creation is preserved, or defaults to 30 days from completion when transitioning to succeeded, failed, or skipped."
         },
         "if_revision": {
           "type": "integer",
