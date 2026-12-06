@@ -1,5 +1,5 @@
 {
-  "_comment": "Cross-implementation conformance vector for the Primitive Payloads object model. Generated from the SERVER reference implementation (@primitivedotdev/payloads-core in the primitive mono-repo). Any payloads client (this SDK, and future Python/Go SDKs) MUST reproduce `expectedManifest` byte-for-byte for the given input + cek + objectId. A mismatch means the client crypto / content-addressing / Merkle construction has drifted from the server and would break interop, cross-decrypt, and content-address dedup. Regenerate from the mono-repo (packages/payloads-format) whenever the object model changes.",
+  "_comment": "Conformance vector for the Primitive Payloads object model. Generated from the server reference implementation. Any payloads client MUST reproduce `expectedManifest` byte-for-byte for the given input + cek + objectId. A mismatch means the client crypto / content-addressing / Merkle construction has drifted from the server and would break interop, cross-decrypt, and content-address dedup. Regenerate whenever the object model changes.",
   "input": {
     "sizeBytes": 200000,
     "recipe": "byteAt(i) = (i * 31 + 7) & 0xff"

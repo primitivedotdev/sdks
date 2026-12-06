@@ -66,55 +66,112 @@ if __name__ == "__main__":
         sys.exit(1)
 `;
 
-export const PROCESS_EVENTS_PY = `"""A separate, restartable example processor. Run one worker per inbox."""
+export const PROCESS_EVENTS_PY = `"""A separate, restartable example processor using the REST API. Run one worker per inbox."""
 import argparse
 import fcntl
 import json
 import os
 import time
+import urllib.error
+import urllib.parse
+import urllib.request
 from uuid import UUID
-import primitive
-from primitive.api.api.emails import get_conversation
 from accept_event import INBOX, open_inbox
 
+DEFAULT_API_BASE_URL = "https://api.primitive.dev/v1"
 
-def create_client():
+
+class _NoRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        raise urllib.error.HTTPError(req.full_url, code, msg, headers, fp)
+
+
+_OPENER = urllib.request.build_opener(_NoRedirect)
+
+
+def api_base_url():
     # This independent Python process does not read the CLI's saved config.
     origin = os.environ.get("PRIMITIVE_API_BASE_URL")
-    sending_origin = os.environ.get("PRIMITIVE_API_BASE_URL_2")
-    options = {}
-    if origin is not None:
-        if not origin.strip() or (sending_origin is not None and not sending_origin.strip()):
-            raise ValueError("API origins must not be empty")
-        # Custom environments stay on that host for BOTH SDK clients unless
-        # their operator explicitly provides a separate sending host.
-        options = {"api_base_url_1": origin, "api_base_url_2": sending_origin or origin}
-    elif sending_origin is not None:
-        raise ValueError("Set PRIMITIVE_API_BASE_URL with a custom sending origin")
-    return primitive.client(api_key=os.environ["PRIMITIVE_API_KEY"], **options)
+    if origin is None:
+        return DEFAULT_API_BASE_URL
+    cleaned = origin.strip().rstrip("/")
+    if not cleaned:
+        raise ValueError("PRIMITIVE_API_BASE_URL must not be empty")
+    parsed = urllib.parse.urlsplit(cleaned)
+    if parsed.scheme not in ("http", "https") or not parsed.hostname:
+        raise ValueError("PRIMITIVE_API_BASE_URL must be an http:// or https:// URL with a host")
+    if parsed.query or parsed.fragment:
+        raise ValueError("PRIMITIVE_API_BASE_URL must not include a query string or fragment")
+    return cleaned
+
+
+def api_key():
+    raw = os.environ.get("PRIMITIVE_API_KEY", "")
+    if "\\r" in raw or "\\n" in raw:
+        raise ValueError("PRIMITIVE_API_KEY must not contain newline characters")
+    key = raw.strip()
+    if not key:
+        raise ValueError("PRIMITIVE_API_KEY must be set")
+    return key
+
+
+def api_request(method, path, *, body=None, idempotency_key=None):
+    url = api_base_url() + path
+    headers = {
+        "Authorization": "Bearer " + api_key(),
+        "Accept": "application/json",
+        "User-Agent": "primitive-listener-starter",
+    }
+    data = None
+    if body is not None:
+        headers["Content-Type"] = "application/json"
+        data = json.dumps(body).encode("utf-8")
+    if idempotency_key is not None:
+        headers["Idempotency-Key"] = idempotency_key
+    req = urllib.request.Request(url, data=data, headers=headers, method=method)
+    try:
+        with _OPENER.open(req, timeout=30) as resp:
+            parsed = json.loads(resp.read().decode("utf-8"))
+    except urllib.error.HTTPError as err:
+        with err:
+            detail = ""
+            try:
+                err_body = json.loads(err.read(4096).decode("utf-8", errors="replace"))
+                if isinstance(err_body, dict):
+                    err_obj = err_body.get("error")
+                    if isinstance(err_obj, dict):
+                        parts = [str(err_obj[k]) for k in ("code", "message") if err_obj.get(k)]
+                        detail = ": " + ": ".join(parts) if parts else ""
+                    elif isinstance(err_obj, str) and err_obj:
+                        detail = ": " + err_obj
+            except Exception:
+                pass
+            raise RuntimeError(f"Primitive API {method} {path} failed with HTTP {err.code}{detail}") from None
+    if not isinstance(parsed, dict):
+        raise ValueError(f"Expected JSON object from Primitive API {method} {path}")
+    return parsed
 
 
 def process_event(event_id, event_type, body, reply_text):
-    event = primitive.parse_webhook_event(json.loads(body), event_type=event_type)
-    if not primitive.is_email_received_event(event):
+    payload = json.loads(body)
+    if event_type != "email.received":
         # Interaction and future events do not require email lookups.
         print(event_id, event_type, flush=True)
         return
-    email = primitive.normalize_received_email(event)
-    client = create_client()
-    try:
-        response = get_conversation.sync_detailed(UUID(email.id), client=client.api_client)
-        if response.status_code != 200:
-            raise RuntimeError("Conversation unavailable")
-        # Pass response.parsed to your agent/model. Work may take >30 seconds.
-        print(event_id, event_type, "conversation loaded", flush=True)
-        if reply_text is not None:
-            # Sending is explicitly opt-in. Stable keys prevent duplicate replies
-            # if the process stops after sending but before marking this row done.
-            client.reply(email, reply_text, idempotency_key="listener-reply-" + event_id)
-    finally:
-        client.api_client.get_httpx_client().close()
-        client.api_send_client.get_httpx_client().close()
+    email_id = str(UUID(payload["email"]["id"]))
+    conversation = api_request("GET", f"/emails/{email_id}/conversation")
+    # Pass conversation["data"] to your agent/model. Work may take >30 seconds.
+    _ = conversation
+    print(event_id, event_type, "conversation loaded", flush=True)
+    if reply_text is not None:
+        # Sending is explicitly opt-in. Stable keys prevent duplicate replies
+        # if the process stops after sending but before marking this row done.
+        api_request(
+            "POST",
+            f"/emails/{email_id}/reply",
+            body={"body_text": reply_text},
+            idempotency_key="listener-reply-" + event_id,
+        )
 
 
 def main():
@@ -150,14 +207,13 @@ export function listenStarterFiles(): Record<string, string> {
   return {
     "accept_event.py": ACCEPT_EVENT_PY,
     "process_events.py": PROCESS_EVENTS_PY,
-    "requirements.txt": "primitivedotdev\n",
     ".gitignore": ".primitive-inbox/\n.venv/\n.env\n.env.*\n__pycache__/\n",
     "README.md": `# Receive events locally
 
-Python 3.11+; the optional processor uses a Unix advisory lock (macOS/Linux).
+Python 3.11+ standard library only; the optional processor uses a Unix advisory lock (macOS/Linux).
 
-1. Configure the Primitive CLI with your API key using your usual login/config.
-2. Start receiving (no Python dependencies needed for this hook):
+1. Connect the Primitive CLI with a connected-agent credential (\`primitive agent connect\`, or set \`PRIMITIVE_API_KEY\` to a \`pconn_\` key).
+2. Start receiving (no Python dependencies needed):
 
     primitive listen --subscription my-agent --exec 'python3 accept_event.py'
 
@@ -174,25 +230,22 @@ each occurrence; later attempts do not overwrite it.
 
 ## Separate processing example
 
-    python3 -m venv .venv
-    . .venv/bin/activate
-    pip install -r requirements.txt
     export PRIMITIVE_API_KEY='<your key>'
     python3 process_events.py
 
-The worker uses the existing Python SDK to parse the canonical event type and
-normalize email events, then get the conversation by email ID. Related events
-are handled without email lookups. Replace process_event() with your agent work.
+The worker calls the Primitive REST API directly using Python's standard library
+(OpenAPI spec: https://www.primitive.dev/openapi.json) to load the conversation
+by email ID. Related events are handled without email lookups. Replace
+process_event() with your agent work.
 The independent Python worker does not read saved CLI configuration. For a custom
-API environment, explicitly export PRIMITIVE_API_BASE_URL in its terminal. This
-sets both its reading and sending API origins; PRIMITIVE_API_BASE_URL_2 can
-override a separate sending origin. Without overrides it uses SDK defaults.
+API environment, explicitly export PRIMITIVE_API_BASE_URL in its terminal.
+Without an override it uses https://api.primitive.dev/v1.
 It runs independently of the CLI, so processing can exceed 30 seconds. --once
 processes at most one row. A failure leaves the row pending and exits; fix the
 cause and restart. A stopped worker resumes pending rows on its next run.
 
 No mail is sent by default. --reply-text 'Your message' explicitly enables a
-reply for every email processed. The SDK replies by the normalized email ID,
+reply for every email processed, sending a POST /v1/emails/{id}/reply request
 with a stable idempotency key. Other external effects also need idempotency:
 restarting after an effect but before the local commit can repeat processing.
 

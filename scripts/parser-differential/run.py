@@ -1,4 +1,4 @@
-"""Seeded, bounded differential probe. No network or SDK effects are exercised."""
+"""Seeded, bounded parser invariant probe. No network or SDK effects are exercised."""
 
 import argparse
 import collections
@@ -9,7 +9,6 @@ import os
 import random
 import signal
 import subprocess
-import tempfile
 import time
 from pathlib import Path
 
@@ -354,12 +353,6 @@ def main():
     ap.add_argument(
         "--node", default="node", help="Node executable (for runtime-matrix probes)"
     )
-    ap.add_argument(
-        "--go-source",
-        type=Path,
-        default=ROOT / "scripts/parser-differential/go.go",
-        help="Go runner source override for oracle calibration",
-    )
     ap.add_argument("--output", type=Path, required=True)
     ap.add_argument("--replay", type=Path)
     args = ap.parse_args()
@@ -379,65 +372,45 @@ def main():
     outputs = {}
     elapsed = {}
     peak_rss = {}
-    with tempfile.TemporaryDirectory(prefix="parser-differential-") as temp:
-        binary = Path(temp) / "go-runner"
-        subprocess.run(
-            ["go", "build", "-o", str(binary), str(args.go_source.resolve())],
-            cwd=ROOT / "sdk-go",
-            check=True,
-            timeout=90,
+    runners = {
+        "node": [
+            args.node,
+            str(here / "node.mjs"),
+            str(args.node_module.resolve()),
+        ],
+    }
+    for lang, cmd in runners.items():
+        start = time.monotonic()
+        process = subprocess.Popen(
+            ["python3", str(here / "measure.py"), *cmd],
+            stdin=subprocess.PIPE,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            cwd=ROOT,
+            start_new_session=True,
         )
-        runners = {
-            "node": [
-                args.node,
-                str(here / "node.mjs"),
-                str(args.node_module.resolve()),
-            ],
-            "python": [
-                "uv",
-                "run",
-                "--project",
-                str(ROOT / "sdk-python"),
-                "python",
-                str(here / "python.py"),
-            ],
-            "go": [str(binary)],
-        }
-        for lang, cmd in runners.items():
-            start = time.monotonic()
-            process = subprocess.Popen(
-                ["python3", str(here / "measure.py"), *cmd],
-                stdin=subprocess.PIPE,
-                stdout=subprocess.PIPE,
-                stderr=subprocess.PIPE,
-                cwd=ROOT,
-                start_new_session=True,
+        try:
+            stdout, stderr = process.communicate(data, timeout=90)
+        except subprocess.TimeoutExpired:
+            os.killpg(process.pid, signal.SIGKILL)
+            process.communicate()
+            raise
+        if process.returncode:
+            raise RuntimeError(
+                f"{lang} exited {process.returncode}: {stderr.decode(errors='replace')}"
             )
-            try:
-                stdout, stderr = process.communicate(data, timeout=90)
-            except subprocess.TimeoutExpired:
-                os.killpg(process.pid, signal.SIGKILL)
-                process.communicate()
-                raise
-            if process.returncode:
-                raise RuntimeError(
-                    f"{lang} exited {process.returncode}: {stderr.decode(errors='replace')}"
-                )
-            metric = json.loads(stderr.decode().split("RUNNER_METRICS ")[-1])
-            peak_rss[lang] = metric["peak_rss_bytes"]
-            elapsed[lang] = round(time.monotonic() - start, 3)
-            parsed = [json.loads(line) for line in stdout.splitlines()]
-            if len(parsed) != len(rows):
-                raise RuntimeError(
-                    f"{lang}: lost output rows {len(parsed)} != {len(rows)}"
-                )
-            outputs[lang] = parsed
-    mismatches = []
+        metric = json.loads(stderr.decode().split("RUNNER_METRICS ")[-1])
+        peak_rss[lang] = metric["peak_rss_bytes"]
+        elapsed[lang] = round(time.monotonic() - start, 3)
+        parsed = [json.loads(line) for line in stdout.splitlines()]
+        if len(parsed) != len(rows):
+            raise RuntimeError(
+                f"{lang}: lost output rows {len(parsed)} != {len(rows)}"
+            )
+        outputs[lang] = parsed
     failures = []
     for i, row in enumerate(rows):
         result = {lang: items[i] for lang, items in outputs.items()}
-        if any(v != result["node"] for v in result.values()):
-            mismatches.append({"index": i, "case": row, "results": result})
         if any(
             "crash" in r
             or r.get("source") is not True
@@ -447,13 +420,12 @@ def main():
         ):
             failures.append({"index": i, "case": row, "results": result})
     args.output.mkdir(parents=True, exist_ok=True)
-    for name, items in [("mismatches", mismatches), ("invariant-failures", failures)]:
-        (args.output / f"{name}.json").write_text(
-            json.dumps(items, indent=2, ensure_ascii=True) + "\n"
-        )
-        (args.output / f"{name}-replay.json").write_text(
-            json.dumps([v["case"] for v in items], ensure_ascii=True) + "\n"
-        )
+    (args.output / "invariant-failures.json").write_text(
+        json.dumps(failures, indent=2, ensure_ascii=True) + "\n"
+    )
+    (args.output / "invariant-failures-replay.json").write_text(
+        json.dumps([v["case"] for v in failures], ensure_ascii=True) + "\n"
+    )
     report = {
         "source_revision": subprocess.check_output(
             ["git", "rev-parse", "HEAD"], cwd=ROOT, text=True
@@ -463,18 +435,6 @@ def main():
             "node": subprocess.check_output(
                 [args.node, "--version"], text=True
             ).strip(),
-            "python": subprocess.check_output(
-                [
-                    "uv",
-                    "run",
-                    "--project",
-                    str(ROOT / "sdk-python"),
-                    "python",
-                    "--version",
-                ],
-                text=True,
-            ).strip(),
-            "go": subprocess.check_output(["go", "version"], text=True).strip(),
         },
         "seed": args.seed,
         "random_iterations": args.cases,
@@ -487,13 +447,12 @@ def main():
         },
         "seconds": elapsed,
         "peak_rss_bytes": peak_rss,
-        "mismatches": len(mismatches),
         "invariant_failures": len(failures),
         "timeout_seconds_per_runner": 90,
     }
     (args.output / "report.json").write_text(json.dumps(report, indent=2) + "\n")
     print(json.dumps(report, indent=2))
-    return 1 if mismatches or failures else 0
+    return 1 if failures else 0
 
 
 if __name__ == "__main__":

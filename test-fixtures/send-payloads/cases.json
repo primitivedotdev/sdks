@@ -1,5 +1,5 @@
 {
-  "$comment": "Cross-SDK send / reply / forward wire-payload fixtures. Each SDK loads this file, builds its native input shape from `input`, calls the corresponding client method against a captured fake transport, and asserts the captured JSON request body matches `expected_body`. The Idempotency-Key request header (when present) is asserted against `expected_idempotency_key`. Forward bodies use `expected_body_contains` because they include rendered free-form text that is not stable for exact-match comparison.",
+  "$comment": "Shared send / reply / forward wire-payload conformance fixtures. Tests build native input shapes from `input`, invoke the corresponding client method against a captured fake transport, and assert the captured JSON request body matches `expected_body`. The Idempotency-Key request header (when present) is asserted against `expected_idempotency_key`. Forward bodies use `expected_body_contains` because they include rendered free-form text that is not stable for exact-match comparison.",
   "canonical_inbound": {
     "id": "00000000-0000-0000-0000-000000000001",
     "event_id": "evt-1",

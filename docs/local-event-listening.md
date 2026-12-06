@@ -1,8 +1,8 @@
 # Local event listening
 
 The local receiver builds on named pull destinations and their durable queue.
-The CLI and Node, Python, and Go SDKs use WebSocket by default. HTTP polling is
-an explicit alternative, with the same subscription and completion semantics.
+The CLI and Node SDK use WebSocket by default. HTTP polling is an explicit
+alternative, with the same subscription and completion semantics.
 
 ## Credentials
 
@@ -10,7 +10,7 @@ Creating a subscription requires a connected agent credential (an API key
 starting with `pconn_`, as saved by `primitive agent connect`). The subscription
 receives inbound email for that agent's address. Account API keys and member
 sign-in are refused with `pull_subscription_requires_agent_connection`: the CLI
-and SDKs stop before making a request, with a message naming the alternatives.
+and SDK stop before making a request, with a message naming the alternatives.
 With an account key, receive mail with `GET /emails?since=<cursor>&wait=30`
 (`primitive emails watch` in the CLI) or an HTTP webhook endpoint.
 
@@ -22,20 +22,15 @@ With an account key, receive mail with `GET /emails?since=<cursor>&wait=30`
 - Node: `await client.events.listen(handler, { subscription: "my-agent" })`.
   Await `listener.closed` or supervise it alongside existing work. Close with
   `await listener.close()`.
-- Python: `await client.events.listen(handler, subscription="my-agent")`.
-  Await `listener.wait_closed()`; use `close()` or its async context manager.
-- Go: `client.Events.Listen(ctx, handler, EventOptions{Subscription: "my-agent"})`.
-  Use `Wait()` to supervise, `Close(ctx)` to finish the current handler, or cancel
-  the listener context to stop immediately.
 
-Each SDK also provides `wait` / `Wait`, returning a delivery with an explicit
+The SDK also provides `wait`, returning a delivery with an explicit
 acknowledgment or retry operation. Returning a delivery never acknowledges it.
 No local server, tunnel installation, subprocess, or CLI login is required by
-an SDK. The SDK neither prints nor installs process-wide signal handlers.
+the SDK. The SDK neither prints nor installs process-wide signal handlers.
 
 ## Identity and readiness
 
-One stable subscription name is required by SDKs. It uses the existing name
+One stable subscription name is required by the SDK. It uses the existing name
 format: 1-64 ASCII letters/digits/underscores/hyphens, beginning with a letter
 or digit. CLI users retain their saved credential/environment-scoped default.
 
@@ -51,9 +46,9 @@ the returned listener variable; use its event and context arguments directly.
 
 ## Acceptance and lifecycle
 
-Events expose canonical ID/type, parsed data (raw JSON in Go with Decode), exact
-body, and headers. Identity comes from delivery metadata, including unknown
-future event types. Parsing is not signature verification.
+Events expose canonical ID/type, parsed data, exact body, and headers. Identity
+comes from delivery metadata, including unknown future event types. Parsing is
+not signature verification.
 
 A callback has 30 seconds to accept or enqueue the event. Returning successfully
 means acceptance, not completion of longer background work. Handler errors report
@@ -68,10 +63,9 @@ is at least once; deduplicate side effects by canonical event ID when required.
 A returned wait handle blocks another receiver on the same client/subscription
 until settled or expired. Ack/retry is an idempotent choice; changing it fails.
 The acceptance deadline releases an abandoned handle. Waiting timeout covers
-setup, reconnects, and waiting: Node uses milliseconds, Python seconds, and Go
-context deadlines. Node/Python return null/None on a no-event timeout. Caller
-cancellation is separate. Graceful listener close finishes the current handler;
-cancellation interrupts work through the supplied signal/context.
+setup, reconnects, and waiting in milliseconds, returning `null` on a no-event
+timeout. Caller cancellation is separate. Graceful listener close finishes the
+current handler; cancellation interrupts work through the supplied signal.
 
 Optional status callbacks report readiness, reconnects, handler errors, closed
 state, and persistent gap counts. Applications may elect to stop on gaps.
@@ -89,7 +83,7 @@ SDK handlers use additive `mode: "sdk"`, `accepted`, and bounded `duration_ms`.
 Optional `transport_error` is timeout or io. SDK completion cannot request content
 discard. Existing http, exec, and stdout completion modes retain their behavior.
 Endpoint responses advertise typed `receiver_capabilities` containing supported
-completion modes and stream protocols. SDKs check support before receiving.
+completion modes and stream protocols. The SDK checks support before receiving.
 
 ## WebSocket protocol
 
@@ -121,12 +115,12 @@ does not silently downgrade to HTTP polling.
 ## Verification
 
 Shared fixtures cover subscription validation, unknown events, and exact payload
-preservation. Per-language tests exercise explicit acceptance, pending handles,
-context/cancellation, timeout, and stable evidence after lost receipts. Real socket
+preservation. SDK tests exercise explicit acceptance, pending handles,
+cancellation, timeout, and stable evidence after lost receipts. Real socket
 tests cover authentication, receive credit, shutdown, and reconnect. CLI package
 smokes exercise actual command shapes, forwarding, offline init, and one-shot
-waiting. Release gates include generated-file parity, lint/type checks, all SDKs,
-CLI checks, cross-language checks, review resolution, and production-path smoke.
+waiting. Release gates include generated-file parity, lint/type checks, SDK and
+CLI checks, review resolution, and production-path smoke.
 
 ### Connected-agent listeners
 

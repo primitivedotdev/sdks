@@ -8,7 +8,6 @@ import json
 import shutil
 import sqlite3
 import subprocess
-import tarfile
 import tempfile
 import threading
 import time
@@ -32,9 +31,7 @@ def command(args, cwd, timeout=600):
 
 
 def artifacts(output, reuse_node_build=False):
-    """Install deployable artifacts outside the workspace and compile a Go consumer."""
-    # The Make target builds both SDKs before calling this proof. Reuse that
-    # Node build just as we reuse the Python wheel below.
+    """Install the deployable Node SDK artifact outside the workspace."""
     if reuse_node_build:
         assert (ROOT / "sdk-node/dist/index.js").is_file(), (
             "build the Node SDK first with make signal-retry-smoke"
@@ -45,9 +42,6 @@ def artifacts(output, reuse_node_build=False):
     if reuse_node_build:
         pack_args.insert(2, "--ignore-scripts")
     command(pack_args, ROOT / "sdk-node")
-    wheels = list((ROOT / "sdk-python/dist").glob("*.whl"))
-    assert len(wheels) == 1, "build exactly one current Python wheel first"
-    wheel = Path(shutil.copy(wheels[0], packs))
     node = output / "node"
     node.mkdir()
     (node / "package.json").write_text('{"private":true,"type":"module"}')
@@ -63,34 +57,8 @@ def artifacts(output, reuse_node_build=False):
         node,
     )
     shutil.copy(ROOT / "scripts/signal-retry/node.mjs", node / "caller.mjs")
-    environment = output / "python"
-    command(["uv", "venv", str(environment)], output)
-    python = environment / "bin/python"
-    command(["uv", "pip", "install", "--python", str(python), str(wheel)], output)
-    shutil.copy(ROOT / "scripts/signal-retry/caller.py", output / "caller.py")
-    # Go distributes source modules. Archive tracked module files, then consume
-    # that snapshot from a separate module without workspace imports or symlinks.
-    archive = packs / "sdk-go.tar.gz"
-    paths = command(["git", "ls-files", "sdk-go"], ROOT).splitlines()
-    with tarfile.open(archive, "w:gz") as stream:
-        for path in paths:
-            stream.add(ROOT / path, arcname=path, recursive=False)
-    with tarfile.open(archive) as stream:
-        stream.extractall(output, filter="data")
-    go = output / "go"
-    go.mkdir()
-    shutil.copy(ROOT / "scripts/signal-retry/caller.go", go / "main.go")
-    (go / "go.mod").write_text(
-        "module example.test/signal-retry\n\ngo 1.25.0\n\n"
-        "require github.com/primitivedotdev/sdks/sdk-go/v3 v3.0.0\n"
-        "replace github.com/primitivedotdev/sdks/sdk-go/v3 => ../sdk-go\n"
-    )
-    command(["go", "mod", "tidy"], go)
-    command(["go", "build", "-o", str(go / "caller"), "."], go)
     return {
         "node": ["node", str(node / "caller.mjs")],
-        "python": [str(python), "-I", str(output / "caller.py")],
-        "go": [str(go / "caller")],
     }
 
 
@@ -195,9 +163,9 @@ class LocalMail:
 def saved(record):
     raw = json.loads(record.read_text())
     return {
-        "request": raw.get("requestJson", raw.get("request_json")),
-        "key": raw.get("idempotencyKey", raw.get("idempotency_key")),
-        "expires": raw.get("expiresAtMs", raw.get("expires_at_ms")),
+        "request": raw["requestJson"],
+        "key": raw["idempotencyKey"],
+        "expires": raw.get("expiresAtMs"),
     }
 
 
