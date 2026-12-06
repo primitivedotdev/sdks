@@ -41,6 +41,8 @@ import {
 } from "./shared-mail-files.js";
 import { sharedMailScope } from "./shared-mail-receiver.js";
 
+// State invariant: presence probe responses advance through a file-locked
+// durable WAL with idempotent reconciliation so crashes never emit duplicate replies.
 type Prepared = Extract<
   ReturnType<typeof preparePresenceAliveEmail>,
   { status: "prepared" }

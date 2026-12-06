@@ -203,18 +203,95 @@ type eventPacket struct {
 	err   error
 }
 
+type eventPacketQueue struct {
+	mu     sync.Mutex
+	items  []eventPacket
+	closed bool
+	notify chan struct{}
+}
+
+func newEventPacketQueue() *eventPacketQueue {
+	return &eventPacketQueue{notify: make(chan struct{}, 1)}
+}
+
+// push enqueues a frame in FIFO order while coalescing queued status snapshots
+// at the tail so slow handlers do not trip backpressure disconnects or invert
+// event/status ordering on periodic status pushes.
+func (q *eventPacketQueue) push(packet eventPacket) bool {
+	q.mu.Lock()
+	defer q.mu.Unlock()
+	if q.closed {
+		return false
+	}
+	if packet.err == nil && packet.frame.Type == "status" {
+		for i := len(q.items) - 1; i >= 0; i-- {
+			if q.items[i].err == nil && q.items[i].frame.Type == "status" {
+				copy(q.items[i:], q.items[i+1:])
+				q.items[len(q.items)-1] = packet
+				return true
+			}
+		}
+	}
+	if len(q.items) >= 4 {
+		return false
+	}
+	q.items = append(q.items, packet)
+	select {
+	case q.notify <- struct{}{}:
+	default:
+	}
+	return true
+}
+
+func (q *eventPacketQueue) close() {
+	q.mu.Lock()
+	q.closed = true
+	q.mu.Unlock()
+	select {
+	case q.notify <- struct{}{}:
+	default:
+	}
+}
+
+func (q *eventPacketQueue) pop(ctx context.Context) (eventPacket, bool, error) {
+	for {
+		q.mu.Lock()
+		if len(q.items) > 0 {
+			packet := q.items[0]
+			copy(q.items, q.items[1:])
+			q.items[len(q.items)-1] = eventPacket{}
+			q.items = q.items[:len(q.items)-1]
+			q.mu.Unlock()
+			return packet, true, nil
+		}
+		closed := q.closed
+		q.mu.Unlock()
+		if closed {
+			return eventPacket{}, false, nil
+		}
+		select {
+		case <-ctx.Done():
+			return eventPacket{}, false, ctx.Err()
+		case <-q.notify:
+		}
+	}
+}
+
 type eventConnection struct {
-	api      receiverAPI
-	endpoint string
-	options  EventOptions
-	socket   atomic.Pointer[websocket.Conn]
-	reads    <-chan eventPacket
-	origin   string
-	status   EventStatus
-	gaps     int
+	api           receiverAPI
+	endpoint      string
+	options       EventOptions
+	socket        atomic.Pointer[websocket.Conn]
+	authenticated atomic.Bool
+	opening       atomic.Bool
+	reads         *eventPacketQueue
+	origin        string
+	status        EventStatus
+	gaps          int
 }
 
 func (c *eventConnection) close() {
+	c.authenticated.Store(false)
 	if socket := c.socket.Swap(nil); socket != nil {
 		_ = socket.CloseNow()
 	}
@@ -255,8 +332,16 @@ func (t eventRoundTripper) RoundTrip(request *http.Request) (*http.Response, err
 	return t.api.ReceiverDo(request)
 }
 func (c *eventConnection) open(ctx context.Context) error {
-	if c.options.Transport == "poll" || c.socket.Load() != nil {
+	if c.options.Transport == "poll" || (c.authenticated.Load() && c.socket.Load() != nil) {
 		return nil
+	}
+	if !c.opening.CompareAndSwap(false, true) {
+		return &EventReceiverError{Code: "busy", Status: 409}
+	}
+	defer c.opening.Store(false)
+	c.authenticated.Store(false)
+	if c.socket.Load() != nil {
+		c.close()
 	}
 	// The handshake checks the credential against this exact subscription.
 	base, token, err := c.api.ReceiverConnection(ctx)
@@ -294,12 +379,12 @@ func (c *eventConnection) open(ctx context.Context) error {
 	}
 	c.socket.Store(socket)
 	socket.SetReadLimit(64 * 1024 * 1024)
-	packets := make(chan eventPacket, 2)
+	packets := newEventPacketQueue()
 	c.reads = packets
 	// A reader remains active while application code handles an offer, allowing
 	// control pongs to be sent independently of the handler's acceptance deadline.
 	go func() {
-		defer close(packets)
+		defer packets.close()
 		for {
 			var frame eventFrame
 			readCtx, stop := context.WithTimeout(context.Background(), 60*time.Second)
@@ -313,9 +398,7 @@ func (c *eventConnection) open(ctx context.Context) error {
 					continue
 				}
 			}
-			select {
-			case packets <- eventPacket{frame: frame, err: readErr}:
-			default:
+			if !packets.push(eventPacket{frame: frame, err: readErr}) {
 				_ = socket.CloseNow()
 				return
 			}
@@ -333,10 +416,15 @@ func (c *eventConnection) open(ctx context.Context) error {
 		c.close()
 		return err
 	}
+	if c.socket.Load() != socket {
+		_ = socket.CloseNow()
+		return &EventReceiverError{Code: "disconnected"}
+	}
 	if frame.Type != "ready" || frame.Protocol != "primitive.events.v1" {
 		c.close()
 		return &EventReceiverError{Code: "unsupported"}
 	}
+	c.authenticated.Store(true)
 	return nil
 }
 func (c *eventConnection) update(data json.RawMessage) (eventOffer, error) {
@@ -369,13 +457,10 @@ func (c *eventConnection) exchange(ctx context.Context, body interface{}) (event
 		return frame, err
 	}
 	for {
-		var packet eventPacket
-		var ok bool
-		select {
-		case <-ctx.Done():
+		packet, ok, popErr := c.reads.pop(ctx)
+		if popErr != nil {
 			c.close()
-			return frame, ctx.Err()
-		case packet, ok = <-c.reads:
+			return frame, popErr
 		}
 		if !ok {
 			c.close()

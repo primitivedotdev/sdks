@@ -930,6 +930,42 @@ export async function runBackgroundListenSupervisor(
       if (storageFailureCode(error) === null) throw error;
     }
   };
+  const notifyTerminalPhase = () => {
+    try {
+      if (process.connected) {
+        process.send?.(
+          {
+            type: "primitive-listen-state",
+            token,
+            phase: record.phase,
+            failureCode: record.failureCode,
+          },
+          () => {},
+        );
+      }
+    } catch {
+      /* Parent may have exited. */
+    }
+  };
+  const publishTerminal = (swallowAll = false) => {
+    notifyTerminalPhase();
+    try {
+      publish();
+    } catch (error) {
+      const storageCode = storageFailureCode(error);
+      if (storageCode !== null || swallowAll) {
+        try {
+          process.stderr.write(
+            `primitive listen supervisor: could not persist terminal state (${record.phase}, ${storageCode ?? "write_error"})\n`,
+          );
+        } catch {
+          /* Best-effort diagnostic on exit. */
+        }
+        return;
+      }
+      throw error;
+    }
+  };
   const stopRequested = () => {
     try {
       return stopToken(paths.stop) === token;
@@ -957,11 +993,7 @@ export async function runBackgroundListenSupervisor(
   const crashed = () => {
     record.phase = "failed";
     record.failureCode = "crashed";
-    try {
-      tryPublish();
-    } catch {
-      /* Exit regardless. */
-    }
+    publishTerminal(true);
     child?.kill("SIGTERM");
     process.exit(1);
   };
@@ -1048,7 +1080,7 @@ export async function runBackgroundListenSupervisor(
       if (HOLDING_FAILURE_CODES.includes(failureCode)) {
         record.phase = "failed";
         record.failureCode = failureCode;
-        tryPublish();
+        publishTerminal();
         return;
       }
       const now = Date.now();
@@ -1072,15 +1104,11 @@ export async function runBackgroundListenSupervisor(
     }
     record.phase = "stopped";
     record.failureCode = null;
-    tryPublish();
+    publishTerminal();
   } catch (error) {
     record.phase = "failed";
     record.failureCode = "crashed";
-    try {
-      publish();
-    } catch {
-      /* Preserve the first failure. */
-    }
+    publishTerminal(true);
     throw error;
   } finally {
     clearInterval(heartbeat);
