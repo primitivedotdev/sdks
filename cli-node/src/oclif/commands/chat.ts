@@ -1482,23 +1482,40 @@ class ChatCommand extends Command {
   // reported with the right outcome: before the send request nothing
   // went out, during it the result is unknown, and after it the
   // message is out and only the reply is missing.
-  private chatProgress: {
-    baseContext: ChatBaseContext | null;
-    replied: {
-      context: ChatOutputContext;
-      outcome: "already_sent" | "replied";
-    } | null;
-    idempotencyKey: string | null;
-    outcomeReported: boolean;
-    phase: "pre_send" | "sending" | "sent";
-    priorReplies: EmailDetailReply[] | null;
-    sendStartedAtIso: string | null;
-  } = {
-    baseContext: null,
-    idempotencyKey: null,
-    replied: null,
-    outcomeReported: false,
+  private outcomeReported = false;
+  private chatProgress:
+    | {
+        phase: "pre_send";
+        idempotencyKey: string | null;
+        priorReplies: EmailDetailReply[] | null;
+        sendStartedAtIso: string | null;
+      }
+    | {
+        phase: "sending";
+        idempotencyKey: string | null;
+        priorReplies: EmailDetailReply[] | null;
+        sendStartedAtIso: string | null;
+      }
+    | {
+        phase: "sent";
+        baseContext: ChatBaseContext;
+        idempotencyKey: string | null;
+        priorReplies: EmailDetailReply[] | null;
+        sendStartedAtIso: string;
+      }
+    | {
+        phase: "replied";
+        baseContext: ChatBaseContext;
+        idempotencyKey: string | null;
+        priorReplies: EmailDetailReply[] | null;
+        sendStartedAtIso: string;
+        replied: {
+          context: ChatOutputContext;
+          outcome: "already_sent" | "replied";
+        };
+      } = {
     phase: "pre_send",
+    idempotencyKey: null,
     priorReplies: null,
     sendStartedAtIso: null,
   };
@@ -1511,26 +1528,27 @@ class ChatCommand extends Command {
     try {
       await this.runChat(args, flags);
     } catch (error) {
-      if (this.chatProgress.outcomeReported) throw error;
-      this.chatProgress.outcomeReported = true;
+      if (this.outcomeReported) throw error;
+      this.outcomeReported = true;
       const detail = error instanceof Error ? error.message : String(error);
-      const { baseContext, phase, replied } = this.chatProgress;
+      const progress = this.chatProgress;
 
-      if (replied !== null) {
+      if (progress.phase === "replied") {
         // The reply is already in hand; a local bookkeeping failure
         // after that must not hide it or send the caller back to wait.
         process.stderr.write(`${chatFailureText(`Warning: ${detail}`)}\n`);
-        this.reportReplied(replied.context, replied.outcome);
+        this.reportReplied(progress.replied.context, progress.replied.outcome);
         return;
       }
 
-      if (phase === "sent" && baseContext !== null) {
+      if (progress.phase === "sent") {
         // The message is out; only the reply wait broke. Reporting
         // this as a failure is what made callers send twice.
         process.stderr.write(`${chatFailureText(`Error: ${detail}`)}\n`);
-        this.reportAwaitingReply(baseContext, {
+        this.reportAwaitingReply(progress.baseContext, {
           outcome:
-            baseContext.scopedInbox && baseContext.sent.idempotent_replay
+            progress.baseContext.scopedInbox &&
+            progress.baseContext.sent.idempotent_replay
               ? "already_sent"
               : "sent_awaiting_reply",
           waitError: detail,
@@ -1539,7 +1557,7 @@ class ChatCommand extends Command {
       }
 
       const outcome =
-        phase === "sending" || error instanceof UncertainChatSendError
+        progress.phase === "sending" || error instanceof UncertainChatSendError
           ? "uncertain"
           : "not_sent";
       if (flags.json) {
@@ -1549,19 +1567,19 @@ class ChatCommand extends Command {
               error: thrownErrorBody(error),
               exitCode:
                 outcome === "not_sent" ? thrownErrorExitCode(error) : undefined,
-              idempotencyKey: this.chatProgress.idempotencyKey,
+              idempotencyKey: progress.idempotencyKey,
               noun,
               outcome,
               outcomeMessage:
                 outcome === "not_sent"
                   ? formatSendFailureSummary(noun, "not_sent", undefined)
                   : `${noun} send outcome uncertain: ${detail}`,
-              priorReplies: this.chatProgress.priorReplies,
+              priorReplies: progress.priorReplies,
               // A retry refused by an unresolved receipt stops before
               // this attempt records a start time; the earlier
               // attempt's time is what sent history needs.
               sentHistorySince:
-                this.chatProgress.sendStartedAtIso ??
+                progress.sendStartedAtIso ??
                 (error instanceof UncertainChatSendError
                   ? error.sentAtIso
                   : undefined),
@@ -1687,7 +1705,7 @@ class ChatCommand extends Command {
       waitErrorPayload?: unknown;
     },
   ): void {
-    this.chatProgress.outcomeReported = true;
+    this.outcomeReported = true;
     const envelope = buildChatAwaitingReplyEnvelope(context, options);
     // The recovery transcript waits on this attempt's send time; an
     // idempotent replay's reply would predate it, so the replay
@@ -2006,26 +2024,48 @@ class ChatCommand extends Command {
         if (receipt.data.idempotency_key)
           this.chatProgress.idempotencyKey = receipt.data.idempotency_key;
         const restoreReceiptProgress = () => {
-          this.chatProgress.sendStartedAtIso = sentAtIso;
-          if (receipt.data.sent) {
-            this.chatProgress.phase = "sent";
-            this.chatProgress.baseContext = {
-              scopedInbox: isConnectedChatCredential(auth.apiKey),
-              from: receipt.data.sent.from || from,
-              json: flags.json,
-              parentReply,
-              quiet: flags.quiet,
-              recipient: args.recipient,
-              sent: receipt.data.sent,
-              sentAtIso,
-              strictOnly:
-                flags["strict-only"] || isConnectedChatCredential(auth.apiKey),
-              strictPhaseSeconds: flags["strict-phase-seconds"],
-              subject,
-              timeoutSeconds: flags.timeout,
+          const idempotencyKey = this.chatProgress.idempotencyKey;
+          const priorReplies = this.chatProgress.priorReplies;
+          if (
+            receipt.data.sent &&
+            successfulSendOutcome(receipt.data.sent) === "sent"
+          ) {
+            this.chatProgress = {
+              phase: "sent",
+              idempotencyKey,
+              priorReplies,
+              sendStartedAtIso: sentAtIso,
+              baseContext: {
+                scopedInbox: isConnectedChatCredential(auth.apiKey),
+                from: receipt.data.sent.from || from,
+                json: flags.json,
+                parentReply,
+                quiet: flags.quiet,
+                recipient: args.recipient,
+                sent: receipt.data.sent,
+                sentAtIso,
+                strictOnly:
+                  flags["strict-only"] ||
+                  isConnectedChatCredential(auth.apiKey),
+                strictPhaseSeconds: flags["strict-phase-seconds"],
+                subject,
+                timeoutSeconds: flags.timeout,
+              },
             };
-          } else if (receipt.data.send_attempted) {
-            this.chatProgress.phase = "sending";
+          } else if (receipt.data.sent || receipt.data.send_attempted) {
+            this.chatProgress = {
+              phase: "sending",
+              idempotencyKey,
+              priorReplies,
+              sendStartedAtIso: sentAtIso,
+            };
+          } else {
+            this.chatProgress = {
+              phase: "pre_send",
+              idempotencyKey,
+              priorReplies,
+              sendStartedAtIso: sentAtIso,
+            };
           }
         };
         restoreReceiptProgress();
@@ -2156,7 +2196,12 @@ class ChatCommand extends Command {
         }
 
         if (!resumed) {
-          this.chatProgress.phase = "sending";
+          this.chatProgress = {
+            phase: "sending",
+            idempotencyKey: this.chatProgress.idempotencyKey,
+            priorReplies: this.chatProgress.priorReplies,
+            sendStartedAtIso: this.chatProgress.sendStartedAtIso,
+          };
           if (connectedWait) {
             receipt.data.send_attempted = true;
             saveChatReceipt(receipt);
@@ -2292,8 +2337,13 @@ class ChatCommand extends Command {
           subject,
           timeoutSeconds: flags.timeout,
         };
-        this.chatProgress.baseContext = baseContext;
-        this.chatProgress.phase = "sent";
+        this.chatProgress = {
+          phase: "sent",
+          baseContext,
+          idempotencyKey: this.chatProgress.idempotencyKey,
+          priorReplies: this.chatProgress.priorReplies,
+          sendStartedAtIso: sentAtIso,
+        };
 
         receipt.data.sent = sent;
         saveChatReceipt(receipt);
@@ -2320,7 +2370,7 @@ class ChatCommand extends Command {
             http_status: null,
             error: null,
           };
-          this.chatProgress.outcomeReported = true;
+          this.outcomeReported = true;
           progress?.succeed(message);
           if (flags.json) this.log(JSON.stringify(result, null, 2));
           else this.log(message);
@@ -2407,9 +2457,16 @@ class ChatCommand extends Command {
               matchStrategy: "strict",
               reply: detail,
             };
-            this.chatProgress.replied = {
-              context: outputContext,
-              outcome: "already_sent",
+            this.chatProgress = {
+              phase: "replied",
+              baseContext,
+              idempotencyKey: this.chatProgress.idempotencyKey,
+              priorReplies: this.chatProgress.priorReplies,
+              sendStartedAtIso: sentAtIso,
+              replied: {
+                context: outputContext,
+                outcome: "already_sent",
+              },
             };
             const localChatId = await persistActiveChat({
               configDir: this.config.configDir,
@@ -2419,9 +2476,16 @@ class ChatCommand extends Command {
             });
             if (localChatId !== null) {
               outputContext = { ...outputContext, localChatId };
-              this.chatProgress.replied = {
-                context: outputContext,
-                outcome: "already_sent",
+              this.chatProgress = {
+                phase: "replied",
+                baseContext,
+                idempotencyKey: this.chatProgress.idempotencyKey,
+                priorReplies: this.chatProgress.priorReplies,
+                sendStartedAtIso: sentAtIso,
+                replied: {
+                  context: outputContext,
+                  outcome: "already_sent",
+                },
               };
             }
             receipt.data.completed = localChatId !== null;
@@ -2508,9 +2572,16 @@ class ChatCommand extends Command {
           matchStrategy: replyResult.matchStrategy,
           reply: replyResult.reply,
         };
-        this.chatProgress.replied = {
-          context: outputContext,
-          outcome: "replied",
+        this.chatProgress = {
+          phase: "replied",
+          baseContext,
+          idempotencyKey: this.chatProgress.idempotencyKey,
+          priorReplies: this.chatProgress.priorReplies,
+          sendStartedAtIso: sentAtIso,
+          replied: {
+            context: outputContext,
+            outcome: "replied",
+          },
         };
 
         const localChatId = await persistActiveChat({
@@ -2521,9 +2592,16 @@ class ChatCommand extends Command {
         });
         if (localChatId !== null) {
           outputContext = { ...outputContext, localChatId };
-          this.chatProgress.replied = {
-            context: outputContext,
-            outcome: "replied",
+          this.chatProgress = {
+            phase: "replied",
+            baseContext,
+            idempotencyKey: this.chatProgress.idempotencyKey,
+            priorReplies: this.chatProgress.priorReplies,
+            sendStartedAtIso: sentAtIso,
+            replied: {
+              context: outputContext,
+              outcome: "replied",
+            },
           };
         }
 
@@ -2544,7 +2622,7 @@ class ChatCommand extends Command {
     context: ChatOutputContext,
     outcome: "already_sent" | "replied",
   ): void {
-    this.chatProgress.outcomeReported = true;
+    this.outcomeReported = true;
     if (outcome === "already_sent") {
       process.stderr.write(
         `${chatNoticeText(formatAlreadySentNotice(context.sent, CHAT_REPLAY_NOTICE))}\n`,
@@ -2567,7 +2645,7 @@ class ChatCommand extends Command {
     sent: SendMailResult;
     sentAtIso: string;
   }): void {
-    this.chatProgress.outcomeReported = true;
+    this.outcomeReported = true;
     params.progress?.fail(
       params.outcome === "not_sent"
         ? `${params.noun} was not sent (status ${params.sent.status}).`
@@ -2603,7 +2681,7 @@ class ChatCommand extends Command {
     sendResult: { error?: unknown };
     sentAtIso: string;
   }): void {
-    this.chatProgress.outcomeReported = true;
+    this.outcomeReported = true;
     const httpStatus = apiResultHttpStatus(params.sendResult);
     const errorPayload = extractErrorPayload(params.sendResult.error);
     const outcome = classifySendError(httpStatus, errorPayload);

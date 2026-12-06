@@ -1008,6 +1008,10 @@ export async function setupAgent(params: {
       );
     }
   }
+  // State invariant: cross-file setup, enrollment, and profile credentials are
+  // guarded by non-blocking file locks (setup, agent-connection-setup, and
+  // enrollment) and fail closed on partial crash by refusing conflicting or
+  // mismatched invitation hashes rather than overwriting live credentials.
   privateMailDirectory(directory, true);
   const release = acquireListenLock(directory, "setup");
   // Held only while replacing a revoked or unfinished setup, until its

@@ -8,6 +8,8 @@ import { ListenStateError } from "./listen-state.js";
 import { NotificationRetryError } from "./notify-session-content.js";
 import { mailAddress, mailId, mailTime } from "./shared-mail-files.js";
 
+// State invariant: policy cache refreshes wipe stale entries fail-closed on
+// expiry or error and raise retry errors so mail waits rather than bypassing admission.
 export const CONTACT_POLICY_MAX_AGE_MS = 30_000;
 export const CONTACT_POLICY_RETRY_MIN_MS = 1000;
 export const CONTACT_POLICY_RETRY_MAX_MS = 30_000;
