@@ -69,16 +69,16 @@ without a second reply.
 The helpers parse and build data only; they make no requests and do not show
 that Primitive sent a message. Use the `repeat` marker for that.
 
-| Node (`@primitivedotdev/sdk/interactions`) | Python (`primitive.repeats`) | Go |
-|---|---|---|
-| `parseRepeatTick(bytes)` | `parse_repeat_tick(bytes)` | `ParseRepeatTick` |
-| `readRepeatTick(envelope)` | `read_repeat_tick(envelope)` | `ReadRepeatTick` |
-| `parseRepeatStop(bytes)` | `parse_repeat_stop(bytes)` | `ParseRepeatStop` |
-| `readRepeatStop(envelope)` | `read_repeat_stop(envelope)` | `ReadRepeatStop` |
-| `buildRepeatStopBody({ reason })` | `build_repeat_stop_body(reason)` | `BuildRepeatStopBody` |
-| `repeatStopCommand(emailId)` | `repeat_stop_command(email_id)` | `RepeatStopCommand` |
+| Node (`@primitivedotdev/sdk/interactions`) |
+|---|
+| `parseRepeatTick(bytes)` |
+| `readRepeatTick(envelope)` |
+| `parseRepeatStop(bytes)` |
+| `readRepeatStop(envelope)` |
+| `buildRepeatStopBody({ reason })` |
+| `repeatStopCommand(emailId)` |
 
 Parse results have status `valid`, `other` (a valid envelope of a different
 protocol or version) or `invalid` (`invalid_envelope`, `invalid_step` or
 `invalid_payload`). `test-fixtures/repeat-interactions.json` holds the shared
-cases all three SDKs run.
+cases the SDK runs.

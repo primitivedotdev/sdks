@@ -1,12 +1,10 @@
 .PHONY: node-install node-generate node-check-generated node-test node-check node-build node-smoke node-tarball-isolation node-tarball-isolation-built node-coverage
 .PHONY: cli-install cli-test cli-check cli-build cli-smoke cli-smoke-only cli-tarball-isolation cli-tarball-isolation-built cli-coverage
-.PHONY: python-sync python-generate python-check-generated python-test python-check python-build python-smoke python-coverage
-.PHONY: go-generate go-check-generated go-check go-build go-coverage
 .PHONY: shared-check check build release-check ci
 .PHONY: signal-retry-smoke
 
 # Local packaged-SDK crash/retry proof. No real email or deployed API calls.
-signal-retry-smoke: node-build python-build
+signal-retry-smoke: node-build
 	$(PYTHON) scripts/smoke-signal-retry.py --reuse-node-build
 
 PYTHON := $(shell if command -v python3 >/dev/null 2>&1; then printf python3; else printf python; fi)
@@ -273,87 +271,30 @@ cli-smoke-only:
 cli-coverage:
 	pnpm --dir cli-node test:coverage
 
-python-sync:
-	cd sdk-python && uv sync --dev
-
-python-generate:
-	cd sdk-python && uv run python scripts/generate_schema_module.py && uv run python scripts/generate_models.py && uv run python scripts/generate_api_client.py
-
-python-check-generated:
-	cd sdk-python && uv run python scripts/generate_schema_module.py && uv run python scripts/generate_models.py && uv run python scripts/generate_api_client.py && git diff --exit-code -- src/primitive/schemas src/primitive/models_generated.py src/primitive/sent_email_models_generated.py src/primitive/api
-
-python-test:
-	cd sdk-python && uv run pytest tests -k "not shared_fixtures"
-
-python-check: python-check-generated
-	if command -v ruff >/dev/null 2>&1; then cd sdk-python && ruff check .; else cd sdk-python && uv run ruff check .; fi
-	if command -v basedpyright >/dev/null 2>&1; then cd sdk-python && basedpyright; else cd sdk-python && uv run basedpyright; fi
-	$(MAKE) python-test
-
-python-build:
-	rm -rf sdk-python/dist
-	cd sdk-python && uv run python -m build && uv run twine check dist/*
-
-python-smoke: python-build
-	smoke_dir=$$(mktemp -d) && wheel_path=$$($(PYTHON) -c "from pathlib import Path; wheels = sorted(Path('sdk-python/dist').glob('*.whl')); assert len(wheels) == 1, wheels; print(wheels[0])") && $(PYTHON) -m venv "$$smoke_dir/venv" && "$$smoke_dir/venv/bin/pip" install "$$wheel_path" && "$$smoke_dir/venv/bin/python" -c "import primitive; import primitive.api; primitive.handle_webhook"
-
-python-coverage:
-	cd sdk-python && uv run pytest tests --cov=primitive --cov-report=term-missing
-
-go-generate:
-	cd sdk-go && $(PYTHON) scripts/generate_schema_module.py && $(PYTHON) scripts/generate_api_client.py && go mod tidy
-
-go-check-generated:
-	cd sdk-go && $(PYTHON) scripts/generate_schema_module.py && $(PYTHON) scripts/generate_api_client.py && go mod tidy && git diff --exit-code -- go.mod go.sum schema_generated.go api
-
-go-check: go-check-generated
-	scripts/check-go-module-major.sh
-	cd sdk-go && test -z "$$(gofmt -l .)"
-	cd sdk-go && go vet ./...
-	cd sdk-go && go test ./...
-
-go-build:
-	cd sdk-go && go build ./...
-
-go-coverage:
-	cd sdk-go && raw_coverage_file=$$(mktemp) && filtered_coverage_file=$$(mktemp) && go test ./... -coverprofile="$$raw_coverage_file" && { IFS= read -r header && printf '%s\n' "$$header" > "$$filtered_coverage_file" && while IFS= read -r line; do case "$$line" in *"/schema_generated.go:"*|*"/doc.go:"*) ;; *) printf '%s\n' "$$line" >> "$$filtered_coverage_file" ;; esac; done; } < "$$raw_coverage_file" && go tool cover -func="$$filtered_coverage_file" && rm -f "$$raw_coverage_file" "$$filtered_coverage_file"
-
 shared-check:
 	cd sdk-node && pnpm exec vitest run tests/webhook/shared-fixtures.test.ts tests/webhook/sent-email-events.test.ts tests/api/send-payloads.test.ts tests/api/attachment-parts.test.ts tests/api/sent-email-recipients.test.ts tests/api/events.test.ts tests/interactions/envelopes.test.ts tests/interactions/signals.test.ts tests/interactions/classify.test.ts tests/interactions/presence.test.ts tests/interactions/repeats.test.ts
-	cd sdk-python && uv run pytest tests/test_shared_fixtures.py tests/test_sent_email_events.py tests/test_send_payloads.py tests/test_attachment_parts.py tests/test_sent_email_recipients.py tests/test_event_receiver.py tests/test_interactions.py tests/test_signals.py tests/test_signal_content.py tests/test_presence.py tests/test_repeats.py
-	cd sdk-go && go test -run 'TestSharedCompatibilityFixtures|TestSharedSentEmailEvents|TestSharedSendPayloadFixtures|TestAttachmentPart|TestSentEmailRecipientLists|TestSharedInteractionEnvelopes|TestSharedDecodedInteractions|TestSharedSignalEmails|TestSharedSignalContent|TestSharedPresenceEmails|TestPresenceSourceCopy|TestSharedRepeatInteractions|TestEvents' ./...
 
-check: node-check cli-check python-check go-check shared-check
+check: node-check cli-check shared-check
 
-build: node-build cli-build python-build go-build
+build: node-build cli-build
 
-release-check: node-check node-build node-smoke cli-check cli-build cli-smoke python-check python-build python-smoke go-check go-build shared-check
+release-check: node-check node-build node-smoke cli-check cli-build cli-smoke shared-check
 
 ci:
 	$(MAKE) node-install
 	$(MAKE) cli-install
-	$(MAKE) python-sync
 	$(MAKE) node-check
 	$(MAKE) node-build
 	$(MAKE) node-smoke
 	$(MAKE) node-coverage
 	$(MAKE) cli-check CLI_COVERAGE=1
 	$(MAKE) cli-smoke
-	$(MAKE) python-check
-	$(MAKE) python-build
-	$(MAKE) python-smoke
-	$(MAKE) python-coverage
-	$(MAKE) go-check
-	$(MAKE) go-build
-	$(MAKE) go-coverage
 	$(MAKE) shared-check
 
-# Regenerate every artifact derived from the JSON schemas and the OpenAPI spec
-# (node, python, go). Run after editing json-schema/ or openapi/primitive-api.yaml;
-# the pre-commit hook in .githooks/ refuses source edits without regenerated output.
+# Regenerate every artifact derived from the JSON schemas and the OpenAPI spec.
+# Run after editing json-schema/ or openapi/primitive-api.yaml; the pre-commit
+# hook in .githooks/ refuses source edits without regenerated output.
 regen:
 	pnpm --filter @primitivedotdev/sdk generate
-	cd sdk-python && uv run python scripts/generate_schema_module.py && uv run python scripts/generate_models.py && uv run python scripts/generate_api_client.py
-	cd sdk-go && $(PYTHON) scripts/generate_schema_module.py && $(PYTHON) scripts/generate_api_client.py && go mod tidy
 
 .PHONY: regen
