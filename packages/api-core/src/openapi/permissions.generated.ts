@@ -144,6 +144,9 @@ export const OPERATION_PERMISSIONS: Readonly<Record<string, readonly Permission[
   "awaitReply": [
     "mail:read"
   ],
+  "bindAgentCredential": [
+    "agent_connections:manage"
+  ],
   "cancelSentEmail": [
     "sent:manage"
   ],
@@ -166,6 +169,9 @@ export const OPERATION_PERMISSIONS: Readonly<Record<string, readonly Permission[
   "checkVanityInboxName": [
     "domains:read"
   ],
+  "claimAgentAddress": [
+    "agent_connections:manage"
+  ],
   "claimAgentConnection": [
     "agent_connections:update"
   ],
@@ -180,6 +186,9 @@ export const OPERATION_PERMISSIONS: Readonly<Record<string, readonly Permission[
   ],
   "completeWebhookEvent": [
     "endpoints:pull"
+  ],
+  "createAgent": [
+    "agent_connections:manage"
   ],
   "createAgentClaimLink": [
     "account:claim"
@@ -360,6 +369,9 @@ export const OPERATION_PERMISSIONS: Readonly<Record<string, readonly Permission[
   ],
   "getAddressNote": [
     "notes:read"
+  ],
+  "getAgent": [
+    "org:read"
   ],
   "getAgentConnectionSettings": [
     "agent_connections:manage"
@@ -572,6 +584,9 @@ export const OPERATION_PERMISSIONS: Readonly<Record<string, readonly Permission[
   "listAgentNetworks": [
     "agent_networks:read"
   ],
+  "listAgents": [
+    "org:read"
+  ],
   "listBreakGlass": [
     "access_mode:manage"
   ],
@@ -758,6 +773,9 @@ export const OPERATION_PERMISSIONS: Readonly<Record<string, readonly Permission[
   "muteThread": [
     "threads:mute"
   ],
+  "pauseAgent": [
+    "agent_connections:manage"
+  ],
   "prepareContactAcceptance": [
     "mail:read"
   ],
@@ -797,6 +815,9 @@ export const OPERATION_PERMISSIONS: Readonly<Record<string, readonly Permission[
   "redeployFunction": [
     "functions:deploy"
   ],
+  "releaseAgentAddress": [
+    "agent_connections:manage"
+  ],
   "releaseSentEmail": [
     "sent:manage"
   ],
@@ -835,6 +856,12 @@ export const OPERATION_PERMISSIONS: Readonly<Record<string, readonly Permission[
   ],
   "rescheduleSentEmail": [
     "sent:manage"
+  ],
+  "resumeAgent": [
+    "agent_connections:manage"
+  ],
+  "retireAgent": [
+    "agent_connections:manage"
   ],
   "revokeAgentConnection": [
     "agent_connections:update"
@@ -961,6 +988,9 @@ export const OPERATION_PERMISSIONS: Readonly<Record<string, readonly Permission[
   "transferOwnedItems": [
     "members:manage"
   ],
+  "unbindAgentCredential": [
+    "agent_connections:manage"
+  ],
   "unmuteThread": [
     "threads:mute"
   ],
@@ -969,6 +999,9 @@ export const OPERATION_PERMISSIONS: Readonly<Record<string, readonly Permission[
   ],
   "updateAccount": [
     "account:manage"
+  ],
+  "updateAgent": [
+    "agent_connections:manage"
   ],
   "updateAgentConnectionSettings": [
     "agent_connections:manage"

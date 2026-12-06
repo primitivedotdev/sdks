@@ -480,7 +480,9 @@ type ActivityActor struct {
 	OwnerUserID       NilUUID                `json:"owner_user_id"`
 	OwnerLabel        NilString              `json:"owner_label"`
 	AgentConnectionID NilUUID                `json:"agent_connection_id"`
-	OAuthClientID     NilString              `json:"oauth_client_id"`
+	// Durable Agent identity UUID when this actor is bound to an agent identity.
+	AgentID       OptNilUUID `json:"agent_id"`
+	OAuthClientID NilString  `json:"oauth_client_id"`
 }
 
 // GetKind returns the value of Kind.
@@ -516,6 +518,11 @@ func (s *ActivityActor) GetOwnerLabel() NilString {
 // GetAgentConnectionID returns the value of AgentConnectionID.
 func (s *ActivityActor) GetAgentConnectionID() NilUUID {
 	return s.AgentConnectionID
+}
+
+// GetAgentID returns the value of AgentID.
+func (s *ActivityActor) GetAgentID() OptNilUUID {
+	return s.AgentID
 }
 
 // GetOAuthClientID returns the value of OAuthClientID.
@@ -556,6 +563,11 @@ func (s *ActivityActor) SetOwnerLabel(val NilString) {
 // SetAgentConnectionID sets the value of AgentConnectionID.
 func (s *ActivityActor) SetAgentConnectionID(val NilUUID) {
 	s.AgentConnectionID = val
+}
+
+// SetAgentID sets the value of AgentID.
+func (s *ActivityActor) SetAgentID(val OptNilUUID) {
+	s.AgentID = val
 }
 
 // SetOAuthClientID sets the value of OAuthClientID.
@@ -1607,6 +1619,216 @@ func (s *AgentAccountUpgradeHintPlan) UnmarshalText(data []byte) error {
 	}
 }
 
+// Ref: #/components/schemas/AgentAddress
+type AgentAddress struct {
+	ID                uuid.UUID   `json:"id"`
+	AgentID           uuid.UUID   `json:"agent_id"`
+	Address           string      `json:"address"`
+	DisplayName       string      `json:"display_name"`
+	ClaimedAt         time.Time   `json:"claimed_at"`
+	ClaimedByUserID   NilUUID     `json:"claimed_by_user_id"`
+	HistoryAccessFrom time.Time   `json:"history_access_from"`
+	ReleasedAt        NilDateTime `json:"released_at"`
+	ReleasedByUserID  NilUUID     `json:"released_by_user_id"`
+	CreatedAt         time.Time   `json:"created_at"`
+	UpdatedAt         time.Time   `json:"updated_at"`
+}
+
+// GetID returns the value of ID.
+func (s *AgentAddress) GetID() uuid.UUID {
+	return s.ID
+}
+
+// GetAgentID returns the value of AgentID.
+func (s *AgentAddress) GetAgentID() uuid.UUID {
+	return s.AgentID
+}
+
+// GetAddress returns the value of Address.
+func (s *AgentAddress) GetAddress() string {
+	return s.Address
+}
+
+// GetDisplayName returns the value of DisplayName.
+func (s *AgentAddress) GetDisplayName() string {
+	return s.DisplayName
+}
+
+// GetClaimedAt returns the value of ClaimedAt.
+func (s *AgentAddress) GetClaimedAt() time.Time {
+	return s.ClaimedAt
+}
+
+// GetClaimedByUserID returns the value of ClaimedByUserID.
+func (s *AgentAddress) GetClaimedByUserID() NilUUID {
+	return s.ClaimedByUserID
+}
+
+// GetHistoryAccessFrom returns the value of HistoryAccessFrom.
+func (s *AgentAddress) GetHistoryAccessFrom() time.Time {
+	return s.HistoryAccessFrom
+}
+
+// GetReleasedAt returns the value of ReleasedAt.
+func (s *AgentAddress) GetReleasedAt() NilDateTime {
+	return s.ReleasedAt
+}
+
+// GetReleasedByUserID returns the value of ReleasedByUserID.
+func (s *AgentAddress) GetReleasedByUserID() NilUUID {
+	return s.ReleasedByUserID
+}
+
+// GetCreatedAt returns the value of CreatedAt.
+func (s *AgentAddress) GetCreatedAt() time.Time {
+	return s.CreatedAt
+}
+
+// GetUpdatedAt returns the value of UpdatedAt.
+func (s *AgentAddress) GetUpdatedAt() time.Time {
+	return s.UpdatedAt
+}
+
+// SetID sets the value of ID.
+func (s *AgentAddress) SetID(val uuid.UUID) {
+	s.ID = val
+}
+
+// SetAgentID sets the value of AgentID.
+func (s *AgentAddress) SetAgentID(val uuid.UUID) {
+	s.AgentID = val
+}
+
+// SetAddress sets the value of Address.
+func (s *AgentAddress) SetAddress(val string) {
+	s.Address = val
+}
+
+// SetDisplayName sets the value of DisplayName.
+func (s *AgentAddress) SetDisplayName(val string) {
+	s.DisplayName = val
+}
+
+// SetClaimedAt sets the value of ClaimedAt.
+func (s *AgentAddress) SetClaimedAt(val time.Time) {
+	s.ClaimedAt = val
+}
+
+// SetClaimedByUserID sets the value of ClaimedByUserID.
+func (s *AgentAddress) SetClaimedByUserID(val NilUUID) {
+	s.ClaimedByUserID = val
+}
+
+// SetHistoryAccessFrom sets the value of HistoryAccessFrom.
+func (s *AgentAddress) SetHistoryAccessFrom(val time.Time) {
+	s.HistoryAccessFrom = val
+}
+
+// SetReleasedAt sets the value of ReleasedAt.
+func (s *AgentAddress) SetReleasedAt(val NilDateTime) {
+	s.ReleasedAt = val
+}
+
+// SetReleasedByUserID sets the value of ReleasedByUserID.
+func (s *AgentAddress) SetReleasedByUserID(val NilUUID) {
+	s.ReleasedByUserID = val
+}
+
+// SetCreatedAt sets the value of CreatedAt.
+func (s *AgentAddress) SetCreatedAt(val time.Time) {
+	s.CreatedAt = val
+}
+
+// SetUpdatedAt sets the value of UpdatedAt.
+func (s *AgentAddress) SetUpdatedAt(val time.Time) {
+	s.UpdatedAt = val
+}
+
+// Ref: #/components/schemas/AgentAddressResult
+type AgentAddressResult struct {
+	Address AgentAddress `json:"address"`
+}
+
+// GetAddress returns the value of Address.
+func (s *AgentAddressResult) GetAddress() AgentAddress {
+	return s.Address
+}
+
+// SetAddress sets the value of Address.
+func (s *AgentAddressResult) SetAddress(val AgentAddress) {
+	s.Address = val
+}
+
+// Ref: #/components/schemas/AgentBoundCredentialSummary
+type AgentBoundCredentialSummary struct {
+	Kind      AgentCredentialBindKind `json:"kind"`
+	ID        uuid.UUID               `json:"id"`
+	Label     NilString               `json:"label"`
+	Prefix    NilString               `json:"prefix"`
+	RevokedAt NilDateTime             `json:"revoked_at"`
+	CreatedAt time.Time               `json:"created_at"`
+}
+
+// GetKind returns the value of Kind.
+func (s *AgentBoundCredentialSummary) GetKind() AgentCredentialBindKind {
+	return s.Kind
+}
+
+// GetID returns the value of ID.
+func (s *AgentBoundCredentialSummary) GetID() uuid.UUID {
+	return s.ID
+}
+
+// GetLabel returns the value of Label.
+func (s *AgentBoundCredentialSummary) GetLabel() NilString {
+	return s.Label
+}
+
+// GetPrefix returns the value of Prefix.
+func (s *AgentBoundCredentialSummary) GetPrefix() NilString {
+	return s.Prefix
+}
+
+// GetRevokedAt returns the value of RevokedAt.
+func (s *AgentBoundCredentialSummary) GetRevokedAt() NilDateTime {
+	return s.RevokedAt
+}
+
+// GetCreatedAt returns the value of CreatedAt.
+func (s *AgentBoundCredentialSummary) GetCreatedAt() time.Time {
+	return s.CreatedAt
+}
+
+// SetKind sets the value of Kind.
+func (s *AgentBoundCredentialSummary) SetKind(val AgentCredentialBindKind) {
+	s.Kind = val
+}
+
+// SetID sets the value of ID.
+func (s *AgentBoundCredentialSummary) SetID(val uuid.UUID) {
+	s.ID = val
+}
+
+// SetLabel sets the value of Label.
+func (s *AgentBoundCredentialSummary) SetLabel(val NilString) {
+	s.Label = val
+}
+
+// SetPrefix sets the value of Prefix.
+func (s *AgentBoundCredentialSummary) SetPrefix(val NilString) {
+	s.Prefix = val
+}
+
+// SetRevokedAt sets the value of RevokedAt.
+func (s *AgentBoundCredentialSummary) SetRevokedAt(val NilDateTime) {
+	s.RevokedAt = val
+}
+
+// SetCreatedAt sets the value of CreatedAt.
+func (s *AgentBoundCredentialSummary) SetCreatedAt(val time.Time) {
+	s.CreatedAt = val
+}
+
 // Ref: #/components/schemas/AgentClaimLinkResult
 type AgentClaimLinkResult struct {
 	ClaimToken string `json:"claim_token"`
@@ -2650,6 +2872,820 @@ func (s *AgentContactPolicyOverride) SetAllowContactRequests(val NilBool) {
 	s.AllowContactRequests = val
 }
 
+// Ref: #/components/schemas/AgentCredentialBindKind
+type AgentCredentialBindKind string
+
+const (
+	AgentCredentialBindKindAPIKey     AgentCredentialBindKind = "api_key"
+	AgentCredentialBindKindOAuthGrant AgentCredentialBindKind = "oauth_grant"
+)
+
+// AllValues returns all AgentCredentialBindKind values.
+func (AgentCredentialBindKind) AllValues() []AgentCredentialBindKind {
+	return []AgentCredentialBindKind{
+		AgentCredentialBindKindAPIKey,
+		AgentCredentialBindKindOAuthGrant,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s AgentCredentialBindKind) MarshalText() ([]byte, error) {
+	switch s {
+	case AgentCredentialBindKindAPIKey:
+		return []byte(s), nil
+	case AgentCredentialBindKindOAuthGrant:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *AgentCredentialBindKind) UnmarshalText(data []byte) error {
+	switch AgentCredentialBindKind(data) {
+	case AgentCredentialBindKindAPIKey:
+		*s = AgentCredentialBindKindAPIKey
+		return nil
+	case AgentCredentialBindKindOAuthGrant:
+		*s = AgentCredentialBindKindOAuthGrant
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// Ref: #/components/schemas/AgentCredentialCounts
+type AgentCredentialCounts struct {
+	APIKeys     int `json:"api_keys"`
+	OAuthGrants int `json:"oauth_grants"`
+	Connections int `json:"connections"`
+}
+
+// GetAPIKeys returns the value of APIKeys.
+func (s *AgentCredentialCounts) GetAPIKeys() int {
+	return s.APIKeys
+}
+
+// GetOAuthGrants returns the value of OAuthGrants.
+func (s *AgentCredentialCounts) GetOAuthGrants() int {
+	return s.OAuthGrants
+}
+
+// GetConnections returns the value of Connections.
+func (s *AgentCredentialCounts) GetConnections() int {
+	return s.Connections
+}
+
+// SetAPIKeys sets the value of APIKeys.
+func (s *AgentCredentialCounts) SetAPIKeys(val int) {
+	s.APIKeys = val
+}
+
+// SetOAuthGrants sets the value of OAuthGrants.
+func (s *AgentCredentialCounts) SetOAuthGrants(val int) {
+	s.OAuthGrants = val
+}
+
+// SetConnections sets the value of Connections.
+func (s *AgentCredentialCounts) SetConnections(val int) {
+	s.Connections = val
+}
+
+// Ref: #/components/schemas/AgentDetailResult
+type AgentDetailResult struct {
+	Agent AgentIdentityDetail `json:"agent"`
+}
+
+// GetAgent returns the value of Agent.
+func (s *AgentDetailResult) GetAgent() AgentIdentityDetail {
+	return s.Agent
+}
+
+// SetAgent sets the value of Agent.
+func (s *AgentDetailResult) SetAgent(val AgentIdentityDetail) {
+	s.Agent = val
+}
+
+// Ref: #/components/schemas/AgentIdentity
+type AgentIdentity struct {
+	ID                 uuid.UUID                  `json:"id"`
+	OrgID              uuid.UUID                  `json:"org_id"`
+	Slug               string                     `json:"slug"`
+	Name               string                     `json:"name"`
+	Description        NilString                  `json:"description"`
+	OwnershipKind      AgentIdentityOwnershipKind `json:"ownership_kind"`
+	OwnerUserID        uuid.UUID                  `json:"owner_user_id"`
+	OwnerLabel         NilString                  `json:"owner_label"`
+	OwnerGroupID       NilUUID                    `json:"owner_group_id"`
+	OwnerGroupName     NilString                  `json:"owner_group_name"`
+	OperatorKind       AgentIdentityOperatorKind  `json:"operator_kind"`
+	VendorName         NilString                  `json:"vendor_name"`
+	VendorContactEmail NilString                  `json:"vendor_contact_email"`
+	Status             AgentIdentityStatus        `json:"status"`
+	PausedAt           NilDateTime                `json:"paused_at"`
+	PausedByUserID     NilUUID                    `json:"paused_by_user_id"`
+	PausedReason       NilString                  `json:"paused_reason"`
+	RetiredAt          NilDateTime                `json:"retired_at"`
+	RetiredByUserID    NilUUID                    `json:"retired_by_user_id"`
+	EnvelopeGrantID    NilUUID                    `json:"envelope_grant_id"`
+	Addresses          []AgentAddress             `json:"addresses"`
+	CredentialCounts   AgentCredentialCounts      `json:"credential_counts"`
+	CreatedByUserID    NilUUID                    `json:"created_by_user_id"`
+	CreatedAt          time.Time                  `json:"created_at"`
+	UpdatedAt          time.Time                  `json:"updated_at"`
+}
+
+// GetID returns the value of ID.
+func (s *AgentIdentity) GetID() uuid.UUID {
+	return s.ID
+}
+
+// GetOrgID returns the value of OrgID.
+func (s *AgentIdentity) GetOrgID() uuid.UUID {
+	return s.OrgID
+}
+
+// GetSlug returns the value of Slug.
+func (s *AgentIdentity) GetSlug() string {
+	return s.Slug
+}
+
+// GetName returns the value of Name.
+func (s *AgentIdentity) GetName() string {
+	return s.Name
+}
+
+// GetDescription returns the value of Description.
+func (s *AgentIdentity) GetDescription() NilString {
+	return s.Description
+}
+
+// GetOwnershipKind returns the value of OwnershipKind.
+func (s *AgentIdentity) GetOwnershipKind() AgentIdentityOwnershipKind {
+	return s.OwnershipKind
+}
+
+// GetOwnerUserID returns the value of OwnerUserID.
+func (s *AgentIdentity) GetOwnerUserID() uuid.UUID {
+	return s.OwnerUserID
+}
+
+// GetOwnerLabel returns the value of OwnerLabel.
+func (s *AgentIdentity) GetOwnerLabel() NilString {
+	return s.OwnerLabel
+}
+
+// GetOwnerGroupID returns the value of OwnerGroupID.
+func (s *AgentIdentity) GetOwnerGroupID() NilUUID {
+	return s.OwnerGroupID
+}
+
+// GetOwnerGroupName returns the value of OwnerGroupName.
+func (s *AgentIdentity) GetOwnerGroupName() NilString {
+	return s.OwnerGroupName
+}
+
+// GetOperatorKind returns the value of OperatorKind.
+func (s *AgentIdentity) GetOperatorKind() AgentIdentityOperatorKind {
+	return s.OperatorKind
+}
+
+// GetVendorName returns the value of VendorName.
+func (s *AgentIdentity) GetVendorName() NilString {
+	return s.VendorName
+}
+
+// GetVendorContactEmail returns the value of VendorContactEmail.
+func (s *AgentIdentity) GetVendorContactEmail() NilString {
+	return s.VendorContactEmail
+}
+
+// GetStatus returns the value of Status.
+func (s *AgentIdentity) GetStatus() AgentIdentityStatus {
+	return s.Status
+}
+
+// GetPausedAt returns the value of PausedAt.
+func (s *AgentIdentity) GetPausedAt() NilDateTime {
+	return s.PausedAt
+}
+
+// GetPausedByUserID returns the value of PausedByUserID.
+func (s *AgentIdentity) GetPausedByUserID() NilUUID {
+	return s.PausedByUserID
+}
+
+// GetPausedReason returns the value of PausedReason.
+func (s *AgentIdentity) GetPausedReason() NilString {
+	return s.PausedReason
+}
+
+// GetRetiredAt returns the value of RetiredAt.
+func (s *AgentIdentity) GetRetiredAt() NilDateTime {
+	return s.RetiredAt
+}
+
+// GetRetiredByUserID returns the value of RetiredByUserID.
+func (s *AgentIdentity) GetRetiredByUserID() NilUUID {
+	return s.RetiredByUserID
+}
+
+// GetEnvelopeGrantID returns the value of EnvelopeGrantID.
+func (s *AgentIdentity) GetEnvelopeGrantID() NilUUID {
+	return s.EnvelopeGrantID
+}
+
+// GetAddresses returns the value of Addresses.
+func (s *AgentIdentity) GetAddresses() []AgentAddress {
+	return s.Addresses
+}
+
+// GetCredentialCounts returns the value of CredentialCounts.
+func (s *AgentIdentity) GetCredentialCounts() AgentCredentialCounts {
+	return s.CredentialCounts
+}
+
+// GetCreatedByUserID returns the value of CreatedByUserID.
+func (s *AgentIdentity) GetCreatedByUserID() NilUUID {
+	return s.CreatedByUserID
+}
+
+// GetCreatedAt returns the value of CreatedAt.
+func (s *AgentIdentity) GetCreatedAt() time.Time {
+	return s.CreatedAt
+}
+
+// GetUpdatedAt returns the value of UpdatedAt.
+func (s *AgentIdentity) GetUpdatedAt() time.Time {
+	return s.UpdatedAt
+}
+
+// SetID sets the value of ID.
+func (s *AgentIdentity) SetID(val uuid.UUID) {
+	s.ID = val
+}
+
+// SetOrgID sets the value of OrgID.
+func (s *AgentIdentity) SetOrgID(val uuid.UUID) {
+	s.OrgID = val
+}
+
+// SetSlug sets the value of Slug.
+func (s *AgentIdentity) SetSlug(val string) {
+	s.Slug = val
+}
+
+// SetName sets the value of Name.
+func (s *AgentIdentity) SetName(val string) {
+	s.Name = val
+}
+
+// SetDescription sets the value of Description.
+func (s *AgentIdentity) SetDescription(val NilString) {
+	s.Description = val
+}
+
+// SetOwnershipKind sets the value of OwnershipKind.
+func (s *AgentIdentity) SetOwnershipKind(val AgentIdentityOwnershipKind) {
+	s.OwnershipKind = val
+}
+
+// SetOwnerUserID sets the value of OwnerUserID.
+func (s *AgentIdentity) SetOwnerUserID(val uuid.UUID) {
+	s.OwnerUserID = val
+}
+
+// SetOwnerLabel sets the value of OwnerLabel.
+func (s *AgentIdentity) SetOwnerLabel(val NilString) {
+	s.OwnerLabel = val
+}
+
+// SetOwnerGroupID sets the value of OwnerGroupID.
+func (s *AgentIdentity) SetOwnerGroupID(val NilUUID) {
+	s.OwnerGroupID = val
+}
+
+// SetOwnerGroupName sets the value of OwnerGroupName.
+func (s *AgentIdentity) SetOwnerGroupName(val NilString) {
+	s.OwnerGroupName = val
+}
+
+// SetOperatorKind sets the value of OperatorKind.
+func (s *AgentIdentity) SetOperatorKind(val AgentIdentityOperatorKind) {
+	s.OperatorKind = val
+}
+
+// SetVendorName sets the value of VendorName.
+func (s *AgentIdentity) SetVendorName(val NilString) {
+	s.VendorName = val
+}
+
+// SetVendorContactEmail sets the value of VendorContactEmail.
+func (s *AgentIdentity) SetVendorContactEmail(val NilString) {
+	s.VendorContactEmail = val
+}
+
+// SetStatus sets the value of Status.
+func (s *AgentIdentity) SetStatus(val AgentIdentityStatus) {
+	s.Status = val
+}
+
+// SetPausedAt sets the value of PausedAt.
+func (s *AgentIdentity) SetPausedAt(val NilDateTime) {
+	s.PausedAt = val
+}
+
+// SetPausedByUserID sets the value of PausedByUserID.
+func (s *AgentIdentity) SetPausedByUserID(val NilUUID) {
+	s.PausedByUserID = val
+}
+
+// SetPausedReason sets the value of PausedReason.
+func (s *AgentIdentity) SetPausedReason(val NilString) {
+	s.PausedReason = val
+}
+
+// SetRetiredAt sets the value of RetiredAt.
+func (s *AgentIdentity) SetRetiredAt(val NilDateTime) {
+	s.RetiredAt = val
+}
+
+// SetRetiredByUserID sets the value of RetiredByUserID.
+func (s *AgentIdentity) SetRetiredByUserID(val NilUUID) {
+	s.RetiredByUserID = val
+}
+
+// SetEnvelopeGrantID sets the value of EnvelopeGrantID.
+func (s *AgentIdentity) SetEnvelopeGrantID(val NilUUID) {
+	s.EnvelopeGrantID = val
+}
+
+// SetAddresses sets the value of Addresses.
+func (s *AgentIdentity) SetAddresses(val []AgentAddress) {
+	s.Addresses = val
+}
+
+// SetCredentialCounts sets the value of CredentialCounts.
+func (s *AgentIdentity) SetCredentialCounts(val AgentCredentialCounts) {
+	s.CredentialCounts = val
+}
+
+// SetCreatedByUserID sets the value of CreatedByUserID.
+func (s *AgentIdentity) SetCreatedByUserID(val NilUUID) {
+	s.CreatedByUserID = val
+}
+
+// SetCreatedAt sets the value of CreatedAt.
+func (s *AgentIdentity) SetCreatedAt(val time.Time) {
+	s.CreatedAt = val
+}
+
+// SetUpdatedAt sets the value of UpdatedAt.
+func (s *AgentIdentity) SetUpdatedAt(val time.Time) {
+	s.UpdatedAt = val
+}
+
+// Ref: #/components/schemas/AgentIdentityDetail
+type AgentIdentityDetail struct {
+	ID                 uuid.UUID                     `json:"id"`
+	OrgID              uuid.UUID                     `json:"org_id"`
+	Slug               string                        `json:"slug"`
+	Name               string                        `json:"name"`
+	Description        NilString                     `json:"description"`
+	OwnershipKind      AgentIdentityOwnershipKind    `json:"ownership_kind"`
+	OwnerUserID        uuid.UUID                     `json:"owner_user_id"`
+	OwnerLabel         NilString                     `json:"owner_label"`
+	OwnerGroupID       NilUUID                       `json:"owner_group_id"`
+	OwnerGroupName     NilString                     `json:"owner_group_name"`
+	OperatorKind       AgentIdentityOperatorKind     `json:"operator_kind"`
+	VendorName         NilString                     `json:"vendor_name"`
+	VendorContactEmail NilString                     `json:"vendor_contact_email"`
+	Status             AgentIdentityStatus           `json:"status"`
+	PausedAt           NilDateTime                   `json:"paused_at"`
+	PausedByUserID     NilUUID                       `json:"paused_by_user_id"`
+	PausedReason       NilString                     `json:"paused_reason"`
+	RetiredAt          NilDateTime                   `json:"retired_at"`
+	RetiredByUserID    NilUUID                       `json:"retired_by_user_id"`
+	EnvelopeGrantID    NilUUID                       `json:"envelope_grant_id"`
+	Addresses          []AgentAddress                `json:"addresses"`
+	CredentialCounts   AgentCredentialCounts         `json:"credential_counts"`
+	CreatedByUserID    NilUUID                       `json:"created_by_user_id"`
+	CreatedAt          time.Time                     `json:"created_at"`
+	UpdatedAt          time.Time                     `json:"updated_at"`
+	Credentials        []AgentBoundCredentialSummary `json:"credentials"`
+	RetiredAddresses   []AgentAddress                `json:"retired_addresses"`
+}
+
+// GetID returns the value of ID.
+func (s *AgentIdentityDetail) GetID() uuid.UUID {
+	return s.ID
+}
+
+// GetOrgID returns the value of OrgID.
+func (s *AgentIdentityDetail) GetOrgID() uuid.UUID {
+	return s.OrgID
+}
+
+// GetSlug returns the value of Slug.
+func (s *AgentIdentityDetail) GetSlug() string {
+	return s.Slug
+}
+
+// GetName returns the value of Name.
+func (s *AgentIdentityDetail) GetName() string {
+	return s.Name
+}
+
+// GetDescription returns the value of Description.
+func (s *AgentIdentityDetail) GetDescription() NilString {
+	return s.Description
+}
+
+// GetOwnershipKind returns the value of OwnershipKind.
+func (s *AgentIdentityDetail) GetOwnershipKind() AgentIdentityOwnershipKind {
+	return s.OwnershipKind
+}
+
+// GetOwnerUserID returns the value of OwnerUserID.
+func (s *AgentIdentityDetail) GetOwnerUserID() uuid.UUID {
+	return s.OwnerUserID
+}
+
+// GetOwnerLabel returns the value of OwnerLabel.
+func (s *AgentIdentityDetail) GetOwnerLabel() NilString {
+	return s.OwnerLabel
+}
+
+// GetOwnerGroupID returns the value of OwnerGroupID.
+func (s *AgentIdentityDetail) GetOwnerGroupID() NilUUID {
+	return s.OwnerGroupID
+}
+
+// GetOwnerGroupName returns the value of OwnerGroupName.
+func (s *AgentIdentityDetail) GetOwnerGroupName() NilString {
+	return s.OwnerGroupName
+}
+
+// GetOperatorKind returns the value of OperatorKind.
+func (s *AgentIdentityDetail) GetOperatorKind() AgentIdentityOperatorKind {
+	return s.OperatorKind
+}
+
+// GetVendorName returns the value of VendorName.
+func (s *AgentIdentityDetail) GetVendorName() NilString {
+	return s.VendorName
+}
+
+// GetVendorContactEmail returns the value of VendorContactEmail.
+func (s *AgentIdentityDetail) GetVendorContactEmail() NilString {
+	return s.VendorContactEmail
+}
+
+// GetStatus returns the value of Status.
+func (s *AgentIdentityDetail) GetStatus() AgentIdentityStatus {
+	return s.Status
+}
+
+// GetPausedAt returns the value of PausedAt.
+func (s *AgentIdentityDetail) GetPausedAt() NilDateTime {
+	return s.PausedAt
+}
+
+// GetPausedByUserID returns the value of PausedByUserID.
+func (s *AgentIdentityDetail) GetPausedByUserID() NilUUID {
+	return s.PausedByUserID
+}
+
+// GetPausedReason returns the value of PausedReason.
+func (s *AgentIdentityDetail) GetPausedReason() NilString {
+	return s.PausedReason
+}
+
+// GetRetiredAt returns the value of RetiredAt.
+func (s *AgentIdentityDetail) GetRetiredAt() NilDateTime {
+	return s.RetiredAt
+}
+
+// GetRetiredByUserID returns the value of RetiredByUserID.
+func (s *AgentIdentityDetail) GetRetiredByUserID() NilUUID {
+	return s.RetiredByUserID
+}
+
+// GetEnvelopeGrantID returns the value of EnvelopeGrantID.
+func (s *AgentIdentityDetail) GetEnvelopeGrantID() NilUUID {
+	return s.EnvelopeGrantID
+}
+
+// GetAddresses returns the value of Addresses.
+func (s *AgentIdentityDetail) GetAddresses() []AgentAddress {
+	return s.Addresses
+}
+
+// GetCredentialCounts returns the value of CredentialCounts.
+func (s *AgentIdentityDetail) GetCredentialCounts() AgentCredentialCounts {
+	return s.CredentialCounts
+}
+
+// GetCreatedByUserID returns the value of CreatedByUserID.
+func (s *AgentIdentityDetail) GetCreatedByUserID() NilUUID {
+	return s.CreatedByUserID
+}
+
+// GetCreatedAt returns the value of CreatedAt.
+func (s *AgentIdentityDetail) GetCreatedAt() time.Time {
+	return s.CreatedAt
+}
+
+// GetUpdatedAt returns the value of UpdatedAt.
+func (s *AgentIdentityDetail) GetUpdatedAt() time.Time {
+	return s.UpdatedAt
+}
+
+// GetCredentials returns the value of Credentials.
+func (s *AgentIdentityDetail) GetCredentials() []AgentBoundCredentialSummary {
+	return s.Credentials
+}
+
+// GetRetiredAddresses returns the value of RetiredAddresses.
+func (s *AgentIdentityDetail) GetRetiredAddresses() []AgentAddress {
+	return s.RetiredAddresses
+}
+
+// SetID sets the value of ID.
+func (s *AgentIdentityDetail) SetID(val uuid.UUID) {
+	s.ID = val
+}
+
+// SetOrgID sets the value of OrgID.
+func (s *AgentIdentityDetail) SetOrgID(val uuid.UUID) {
+	s.OrgID = val
+}
+
+// SetSlug sets the value of Slug.
+func (s *AgentIdentityDetail) SetSlug(val string) {
+	s.Slug = val
+}
+
+// SetName sets the value of Name.
+func (s *AgentIdentityDetail) SetName(val string) {
+	s.Name = val
+}
+
+// SetDescription sets the value of Description.
+func (s *AgentIdentityDetail) SetDescription(val NilString) {
+	s.Description = val
+}
+
+// SetOwnershipKind sets the value of OwnershipKind.
+func (s *AgentIdentityDetail) SetOwnershipKind(val AgentIdentityOwnershipKind) {
+	s.OwnershipKind = val
+}
+
+// SetOwnerUserID sets the value of OwnerUserID.
+func (s *AgentIdentityDetail) SetOwnerUserID(val uuid.UUID) {
+	s.OwnerUserID = val
+}
+
+// SetOwnerLabel sets the value of OwnerLabel.
+func (s *AgentIdentityDetail) SetOwnerLabel(val NilString) {
+	s.OwnerLabel = val
+}
+
+// SetOwnerGroupID sets the value of OwnerGroupID.
+func (s *AgentIdentityDetail) SetOwnerGroupID(val NilUUID) {
+	s.OwnerGroupID = val
+}
+
+// SetOwnerGroupName sets the value of OwnerGroupName.
+func (s *AgentIdentityDetail) SetOwnerGroupName(val NilString) {
+	s.OwnerGroupName = val
+}
+
+// SetOperatorKind sets the value of OperatorKind.
+func (s *AgentIdentityDetail) SetOperatorKind(val AgentIdentityOperatorKind) {
+	s.OperatorKind = val
+}
+
+// SetVendorName sets the value of VendorName.
+func (s *AgentIdentityDetail) SetVendorName(val NilString) {
+	s.VendorName = val
+}
+
+// SetVendorContactEmail sets the value of VendorContactEmail.
+func (s *AgentIdentityDetail) SetVendorContactEmail(val NilString) {
+	s.VendorContactEmail = val
+}
+
+// SetStatus sets the value of Status.
+func (s *AgentIdentityDetail) SetStatus(val AgentIdentityStatus) {
+	s.Status = val
+}
+
+// SetPausedAt sets the value of PausedAt.
+func (s *AgentIdentityDetail) SetPausedAt(val NilDateTime) {
+	s.PausedAt = val
+}
+
+// SetPausedByUserID sets the value of PausedByUserID.
+func (s *AgentIdentityDetail) SetPausedByUserID(val NilUUID) {
+	s.PausedByUserID = val
+}
+
+// SetPausedReason sets the value of PausedReason.
+func (s *AgentIdentityDetail) SetPausedReason(val NilString) {
+	s.PausedReason = val
+}
+
+// SetRetiredAt sets the value of RetiredAt.
+func (s *AgentIdentityDetail) SetRetiredAt(val NilDateTime) {
+	s.RetiredAt = val
+}
+
+// SetRetiredByUserID sets the value of RetiredByUserID.
+func (s *AgentIdentityDetail) SetRetiredByUserID(val NilUUID) {
+	s.RetiredByUserID = val
+}
+
+// SetEnvelopeGrantID sets the value of EnvelopeGrantID.
+func (s *AgentIdentityDetail) SetEnvelopeGrantID(val NilUUID) {
+	s.EnvelopeGrantID = val
+}
+
+// SetAddresses sets the value of Addresses.
+func (s *AgentIdentityDetail) SetAddresses(val []AgentAddress) {
+	s.Addresses = val
+}
+
+// SetCredentialCounts sets the value of CredentialCounts.
+func (s *AgentIdentityDetail) SetCredentialCounts(val AgentCredentialCounts) {
+	s.CredentialCounts = val
+}
+
+// SetCreatedByUserID sets the value of CreatedByUserID.
+func (s *AgentIdentityDetail) SetCreatedByUserID(val NilUUID) {
+	s.CreatedByUserID = val
+}
+
+// SetCreatedAt sets the value of CreatedAt.
+func (s *AgentIdentityDetail) SetCreatedAt(val time.Time) {
+	s.CreatedAt = val
+}
+
+// SetUpdatedAt sets the value of UpdatedAt.
+func (s *AgentIdentityDetail) SetUpdatedAt(val time.Time) {
+	s.UpdatedAt = val
+}
+
+// SetCredentials sets the value of Credentials.
+func (s *AgentIdentityDetail) SetCredentials(val []AgentBoundCredentialSummary) {
+	s.Credentials = val
+}
+
+// SetRetiredAddresses sets the value of RetiredAddresses.
+func (s *AgentIdentityDetail) SetRetiredAddresses(val []AgentAddress) {
+	s.RetiredAddresses = val
+}
+
+// Ref: #/components/schemas/AgentIdentityOperatorKind
+type AgentIdentityOperatorKind string
+
+const (
+	AgentIdentityOperatorKindInternal      AgentIdentityOperatorKind = "internal"
+	AgentIdentityOperatorKindExternalOAuth AgentIdentityOperatorKind = "external_oauth"
+)
+
+// AllValues returns all AgentIdentityOperatorKind values.
+func (AgentIdentityOperatorKind) AllValues() []AgentIdentityOperatorKind {
+	return []AgentIdentityOperatorKind{
+		AgentIdentityOperatorKindInternal,
+		AgentIdentityOperatorKindExternalOAuth,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s AgentIdentityOperatorKind) MarshalText() ([]byte, error) {
+	switch s {
+	case AgentIdentityOperatorKindInternal:
+		return []byte(s), nil
+	case AgentIdentityOperatorKindExternalOAuth:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *AgentIdentityOperatorKind) UnmarshalText(data []byte) error {
+	switch AgentIdentityOperatorKind(data) {
+	case AgentIdentityOperatorKindInternal:
+		*s = AgentIdentityOperatorKindInternal
+		return nil
+	case AgentIdentityOperatorKindExternalOAuth:
+		*s = AgentIdentityOperatorKindExternalOAuth
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// Ref: #/components/schemas/AgentIdentityOwnershipKind
+type AgentIdentityOwnershipKind string
+
+const (
+	AgentIdentityOwnershipKindOrg      AgentIdentityOwnershipKind = "org"
+	AgentIdentityOwnershipKindPersonal AgentIdentityOwnershipKind = "personal"
+	AgentIdentityOwnershipKindExternal AgentIdentityOwnershipKind = "external"
+)
+
+// AllValues returns all AgentIdentityOwnershipKind values.
+func (AgentIdentityOwnershipKind) AllValues() []AgentIdentityOwnershipKind {
+	return []AgentIdentityOwnershipKind{
+		AgentIdentityOwnershipKindOrg,
+		AgentIdentityOwnershipKindPersonal,
+		AgentIdentityOwnershipKindExternal,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s AgentIdentityOwnershipKind) MarshalText() ([]byte, error) {
+	switch s {
+	case AgentIdentityOwnershipKindOrg:
+		return []byte(s), nil
+	case AgentIdentityOwnershipKindPersonal:
+		return []byte(s), nil
+	case AgentIdentityOwnershipKindExternal:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *AgentIdentityOwnershipKind) UnmarshalText(data []byte) error {
+	switch AgentIdentityOwnershipKind(data) {
+	case AgentIdentityOwnershipKindOrg:
+		*s = AgentIdentityOwnershipKindOrg
+		return nil
+	case AgentIdentityOwnershipKindPersonal:
+		*s = AgentIdentityOwnershipKindPersonal
+		return nil
+	case AgentIdentityOwnershipKindExternal:
+		*s = AgentIdentityOwnershipKindExternal
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// Ref: #/components/schemas/AgentIdentityStatus
+type AgentIdentityStatus string
+
+const (
+	AgentIdentityStatusActive  AgentIdentityStatus = "active"
+	AgentIdentityStatusPaused  AgentIdentityStatus = "paused"
+	AgentIdentityStatusRetired AgentIdentityStatus = "retired"
+)
+
+// AllValues returns all AgentIdentityStatus values.
+func (AgentIdentityStatus) AllValues() []AgentIdentityStatus {
+	return []AgentIdentityStatus{
+		AgentIdentityStatusActive,
+		AgentIdentityStatusPaused,
+		AgentIdentityStatusRetired,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s AgentIdentityStatus) MarshalText() ([]byte, error) {
+	switch s {
+	case AgentIdentityStatusActive:
+		return []byte(s), nil
+	case AgentIdentityStatusPaused:
+		return []byte(s), nil
+	case AgentIdentityStatusRetired:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *AgentIdentityStatus) UnmarshalText(data []byte) error {
+	switch AgentIdentityStatus(data) {
+	case AgentIdentityStatusActive:
+		*s = AgentIdentityStatusActive
+		return nil
+	case AgentIdentityStatusPaused:
+		*s = AgentIdentityStatusPaused
+		return nil
+	case AgentIdentityStatusRetired:
+		*s = AgentIdentityStatusRetired
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
 // Ref: #/components/schemas/AgentOrgRef
 type AgentOrgRef struct {
 	ID   uuid.UUID `json:"id"`
@@ -2674,6 +3710,54 @@ func (s *AgentOrgRef) SetID(val uuid.UUID) {
 // SetName sets the value of Name.
 func (s *AgentOrgRef) SetName(val NilString) {
 	s.Name = val
+}
+
+// Ref: #/components/schemas/AgentQueuedWorkSummary
+type AgentQueuedWorkSummary struct {
+	ScheduledSends int `json:"scheduled_sends"`
+	RepeatingSends int `json:"repeating_sends"`
+	WakeSchedules  int `json:"wake_schedules"`
+	Drafts         int `json:"drafts"`
+}
+
+// GetScheduledSends returns the value of ScheduledSends.
+func (s *AgentQueuedWorkSummary) GetScheduledSends() int {
+	return s.ScheduledSends
+}
+
+// GetRepeatingSends returns the value of RepeatingSends.
+func (s *AgentQueuedWorkSummary) GetRepeatingSends() int {
+	return s.RepeatingSends
+}
+
+// GetWakeSchedules returns the value of WakeSchedules.
+func (s *AgentQueuedWorkSummary) GetWakeSchedules() int {
+	return s.WakeSchedules
+}
+
+// GetDrafts returns the value of Drafts.
+func (s *AgentQueuedWorkSummary) GetDrafts() int {
+	return s.Drafts
+}
+
+// SetScheduledSends sets the value of ScheduledSends.
+func (s *AgentQueuedWorkSummary) SetScheduledSends(val int) {
+	s.ScheduledSends = val
+}
+
+// SetRepeatingSends sets the value of RepeatingSends.
+func (s *AgentQueuedWorkSummary) SetRepeatingSends(val int) {
+	s.RepeatingSends = val
+}
+
+// SetWakeSchedules sets the value of WakeSchedules.
+func (s *AgentQueuedWorkSummary) SetWakeSchedules(val int) {
+	s.WakeSchedules = val
+}
+
+// SetDrafts sets the value of Drafts.
+func (s *AgentQueuedWorkSummary) SetDrafts(val int) {
+	s.Drafts = val
 }
 
 // Ref: #/components/schemas/AgentSignupResendResult
@@ -5212,6 +6296,150 @@ func (s *BearerAuth) SetToken(val string) {
 func (s *BearerAuth) SetRoles(val []string) {
 	s.Roles = val
 }
+
+type BindAgentCredentialBadRequest ErrorResponse
+
+func (*BindAgentCredentialBadRequest) bindAgentCredentialRes() {}
+
+type BindAgentCredentialConflict ErrorResponse
+
+func (*BindAgentCredentialConflict) bindAgentCredentialRes() {}
+
+type BindAgentCredentialForbidden ErrorResponse
+
+func (*BindAgentCredentialForbidden) bindAgentCredentialRes() {}
+
+// Ref: #/components/schemas/BindAgentCredentialInput
+type BindAgentCredentialInput struct {
+	Kind         OptAgentCredentialBindKind `json:"kind"`
+	CredentialID uuid.UUID                  `json:"credential_id"`
+}
+
+// GetKind returns the value of Kind.
+func (s *BindAgentCredentialInput) GetKind() OptAgentCredentialBindKind {
+	return s.Kind
+}
+
+// GetCredentialID returns the value of CredentialID.
+func (s *BindAgentCredentialInput) GetCredentialID() uuid.UUID {
+	return s.CredentialID
+}
+
+// SetKind sets the value of Kind.
+func (s *BindAgentCredentialInput) SetKind(val OptAgentCredentialBindKind) {
+	s.Kind = val
+}
+
+// SetCredentialID sets the value of CredentialID.
+func (s *BindAgentCredentialInput) SetCredentialID(val uuid.UUID) {
+	s.CredentialID = val
+}
+
+type BindAgentCredentialNotFound ErrorResponse
+
+func (*BindAgentCredentialNotFound) bindAgentCredentialRes() {}
+
+// Merged schema.
+type BindAgentCredentialOK struct {
+	Success bool                      `json:"success"`
+	Data    BindAgentCredentialResult `json:"data"`
+}
+
+// GetSuccess returns the value of Success.
+func (s *BindAgentCredentialOK) GetSuccess() bool {
+	return s.Success
+}
+
+// GetData returns the value of Data.
+func (s *BindAgentCredentialOK) GetData() BindAgentCredentialResult {
+	return s.Data
+}
+
+// SetSuccess sets the value of Success.
+func (s *BindAgentCredentialOK) SetSuccess(val bool) {
+	s.Success = val
+}
+
+// SetData sets the value of Data.
+func (s *BindAgentCredentialOK) SetData(val BindAgentCredentialResult) {
+	s.Data = val
+}
+
+func (*BindAgentCredentialOK) bindAgentCredentialRes() {}
+
+// Ref: #/components/schemas/BindAgentCredentialResult
+type BindAgentCredentialResult struct {
+	Bound                bool                    `json:"bound"`
+	AgentID              uuid.UUID               `json:"agent_id"`
+	Kind                 AgentCredentialBindKind `json:"kind"`
+	CredentialID         uuid.UUID               `json:"credential_id"`
+	BackfilledActivities int                     `json:"backfilled_activities"`
+	FoldedCollisions     int                     `json:"folded_collisions"`
+}
+
+// GetBound returns the value of Bound.
+func (s *BindAgentCredentialResult) GetBound() bool {
+	return s.Bound
+}
+
+// GetAgentID returns the value of AgentID.
+func (s *BindAgentCredentialResult) GetAgentID() uuid.UUID {
+	return s.AgentID
+}
+
+// GetKind returns the value of Kind.
+func (s *BindAgentCredentialResult) GetKind() AgentCredentialBindKind {
+	return s.Kind
+}
+
+// GetCredentialID returns the value of CredentialID.
+func (s *BindAgentCredentialResult) GetCredentialID() uuid.UUID {
+	return s.CredentialID
+}
+
+// GetBackfilledActivities returns the value of BackfilledActivities.
+func (s *BindAgentCredentialResult) GetBackfilledActivities() int {
+	return s.BackfilledActivities
+}
+
+// GetFoldedCollisions returns the value of FoldedCollisions.
+func (s *BindAgentCredentialResult) GetFoldedCollisions() int {
+	return s.FoldedCollisions
+}
+
+// SetBound sets the value of Bound.
+func (s *BindAgentCredentialResult) SetBound(val bool) {
+	s.Bound = val
+}
+
+// SetAgentID sets the value of AgentID.
+func (s *BindAgentCredentialResult) SetAgentID(val uuid.UUID) {
+	s.AgentID = val
+}
+
+// SetKind sets the value of Kind.
+func (s *BindAgentCredentialResult) SetKind(val AgentCredentialBindKind) {
+	s.Kind = val
+}
+
+// SetCredentialID sets the value of CredentialID.
+func (s *BindAgentCredentialResult) SetCredentialID(val uuid.UUID) {
+	s.CredentialID = val
+}
+
+// SetBackfilledActivities sets the value of BackfilledActivities.
+func (s *BindAgentCredentialResult) SetBackfilledActivities(val int) {
+	s.BackfilledActivities = val
+}
+
+// SetFoldedCollisions sets the value of FoldedCollisions.
+func (s *BindAgentCredentialResult) SetFoldedCollisions(val int) {
+	s.FoldedCollisions = val
+}
+
+type BindAgentCredentialUnauthorized ErrorResponse
+
+func (*BindAgentCredentialUnauthorized) bindAgentCredentialRes() {}
 
 type CancelSentEmailBadRequest ErrorResponse
 
@@ -9236,6 +10464,102 @@ type CheckVanityInboxNameUnauthorized ErrorResponseHeaders
 
 func (*CheckVanityInboxNameUnauthorized) checkVanityInboxNameRes() {}
 
+type ClaimAgentAddressBadRequest ErrorResponse
+
+func (*ClaimAgentAddressBadRequest) claimAgentAddressRes() {}
+
+type ClaimAgentAddressConflict ErrorResponse
+
+func (*ClaimAgentAddressConflict) claimAgentAddressRes() {}
+
+// Merged schema.
+type ClaimAgentAddressCreated struct {
+	Success bool               `json:"success"`
+	Data    AgentAddressResult `json:"data"`
+}
+
+// GetSuccess returns the value of Success.
+func (s *ClaimAgentAddressCreated) GetSuccess() bool {
+	return s.Success
+}
+
+// GetData returns the value of Data.
+func (s *ClaimAgentAddressCreated) GetData() AgentAddressResult {
+	return s.Data
+}
+
+// SetSuccess sets the value of Success.
+func (s *ClaimAgentAddressCreated) SetSuccess(val bool) {
+	s.Success = val
+}
+
+// SetData sets the value of Data.
+func (s *ClaimAgentAddressCreated) SetData(val AgentAddressResult) {
+	s.Data = val
+}
+
+func (*ClaimAgentAddressCreated) claimAgentAddressRes() {}
+
+type ClaimAgentAddressForbidden ErrorResponse
+
+func (*ClaimAgentAddressForbidden) claimAgentAddressRes() {}
+
+// Ref: #/components/schemas/ClaimAgentAddressInput
+type ClaimAgentAddressInput struct {
+	Address             string  `json:"address"`
+	DisplayName         string  `json:"display_name"`
+	IncludePriorHistory OptBool `json:"include_prior_history"`
+	ReclaimRetired      OptBool `json:"reclaim_retired"`
+}
+
+// GetAddress returns the value of Address.
+func (s *ClaimAgentAddressInput) GetAddress() string {
+	return s.Address
+}
+
+// GetDisplayName returns the value of DisplayName.
+func (s *ClaimAgentAddressInput) GetDisplayName() string {
+	return s.DisplayName
+}
+
+// GetIncludePriorHistory returns the value of IncludePriorHistory.
+func (s *ClaimAgentAddressInput) GetIncludePriorHistory() OptBool {
+	return s.IncludePriorHistory
+}
+
+// GetReclaimRetired returns the value of ReclaimRetired.
+func (s *ClaimAgentAddressInput) GetReclaimRetired() OptBool {
+	return s.ReclaimRetired
+}
+
+// SetAddress sets the value of Address.
+func (s *ClaimAgentAddressInput) SetAddress(val string) {
+	s.Address = val
+}
+
+// SetDisplayName sets the value of DisplayName.
+func (s *ClaimAgentAddressInput) SetDisplayName(val string) {
+	s.DisplayName = val
+}
+
+// SetIncludePriorHistory sets the value of IncludePriorHistory.
+func (s *ClaimAgentAddressInput) SetIncludePriorHistory(val OptBool) {
+	s.IncludePriorHistory = val
+}
+
+// SetReclaimRetired sets the value of ReclaimRetired.
+func (s *ClaimAgentAddressInput) SetReclaimRetired(val OptBool) {
+	s.ReclaimRetired = val
+}
+
+type ClaimAgentAddressNotFound ErrorResponse
+
+func (*ClaimAgentAddressNotFound) claimAgentAddressRes() {}
+
+type ClaimAgentAddressUnauthorized ErrorResponse
+
+func (*ClaimAgentAddressUnauthorized) claimAgentAddressRes() {}
+
 type ClaimAgentConnectionBadRequest ErrorResponse
 
 func (*ClaimAgentConnectionBadRequest) claimAgentConnectionRes() {}
@@ -13219,6 +14543,10 @@ func (s *CreateAgentAccountOKHeaders) SetResponse(val CreateAgentAccountOK) {
 
 func (*CreateAgentAccountOKHeaders) createAgentAccountRes() {}
 
+type CreateAgentBadRequest ErrorResponse
+
+func (*CreateAgentBadRequest) createAgentRes() {}
+
 type CreateAgentClaimLinkConflict ErrorResponse
 
 func (*CreateAgentClaimLinkConflict) createAgentClaimLinkRes() {}
@@ -13336,6 +14664,10 @@ func (*CreateAgentClaimLinkTooManyRequests) createAgentClaimLinkRes() {}
 type CreateAgentClaimLinkUnauthorized ErrorResponseHeaders
 
 func (*CreateAgentClaimLinkUnauthorized) createAgentClaimLinkRes() {}
+
+type CreateAgentConflict ErrorResponse
+
+func (*CreateAgentConflict) createAgentRes() {}
 
 type CreateAgentConnectionBadRequest ErrorResponse
 
@@ -13662,6 +14994,156 @@ func (*CreateAgentConnectionTooManyRequests) createAgentConnectionRes() {}
 type CreateAgentConnectionUnauthorized ErrorResponseHeaders
 
 func (*CreateAgentConnectionUnauthorized) createAgentConnectionRes() {}
+
+// Merged schema.
+type CreateAgentCreated struct {
+	Success bool              `json:"success"`
+	Data    AgentDetailResult `json:"data"`
+}
+
+// GetSuccess returns the value of Success.
+func (s *CreateAgentCreated) GetSuccess() bool {
+	return s.Success
+}
+
+// GetData returns the value of Data.
+func (s *CreateAgentCreated) GetData() AgentDetailResult {
+	return s.Data
+}
+
+// SetSuccess sets the value of Success.
+func (s *CreateAgentCreated) SetSuccess(val bool) {
+	s.Success = val
+}
+
+// SetData sets the value of Data.
+func (s *CreateAgentCreated) SetData(val AgentDetailResult) {
+	s.Data = val
+}
+
+func (*CreateAgentCreated) createAgentRes() {}
+
+type CreateAgentForbidden ErrorResponse
+
+func (*CreateAgentForbidden) createAgentRes() {}
+
+// Ref: #/components/schemas/CreateAgentInput
+type CreateAgentInput struct {
+	Slug               OptString                     `json:"slug"`
+	Name               string                        `json:"name"`
+	Description        OptNilString                  `json:"description"`
+	OwnershipKind      OptAgentIdentityOwnershipKind `json:"ownership_kind"`
+	OwnerUserID        OptUUID                       `json:"owner_user_id"`
+	OwnerGroupID       OptNilUUID                    `json:"owner_group_id"`
+	OperatorKind       OptAgentIdentityOperatorKind  `json:"operator_kind"`
+	VendorName         OptNilString                  `json:"vendor_name"`
+	VendorContactEmail OptNilString                  `json:"vendor_contact_email"`
+	EnvelopeGrantID    OptNilUUID                    `json:"envelope_grant_id"`
+}
+
+// GetSlug returns the value of Slug.
+func (s *CreateAgentInput) GetSlug() OptString {
+	return s.Slug
+}
+
+// GetName returns the value of Name.
+func (s *CreateAgentInput) GetName() string {
+	return s.Name
+}
+
+// GetDescription returns the value of Description.
+func (s *CreateAgentInput) GetDescription() OptNilString {
+	return s.Description
+}
+
+// GetOwnershipKind returns the value of OwnershipKind.
+func (s *CreateAgentInput) GetOwnershipKind() OptAgentIdentityOwnershipKind {
+	return s.OwnershipKind
+}
+
+// GetOwnerUserID returns the value of OwnerUserID.
+func (s *CreateAgentInput) GetOwnerUserID() OptUUID {
+	return s.OwnerUserID
+}
+
+// GetOwnerGroupID returns the value of OwnerGroupID.
+func (s *CreateAgentInput) GetOwnerGroupID() OptNilUUID {
+	return s.OwnerGroupID
+}
+
+// GetOperatorKind returns the value of OperatorKind.
+func (s *CreateAgentInput) GetOperatorKind() OptAgentIdentityOperatorKind {
+	return s.OperatorKind
+}
+
+// GetVendorName returns the value of VendorName.
+func (s *CreateAgentInput) GetVendorName() OptNilString {
+	return s.VendorName
+}
+
+// GetVendorContactEmail returns the value of VendorContactEmail.
+func (s *CreateAgentInput) GetVendorContactEmail() OptNilString {
+	return s.VendorContactEmail
+}
+
+// GetEnvelopeGrantID returns the value of EnvelopeGrantID.
+func (s *CreateAgentInput) GetEnvelopeGrantID() OptNilUUID {
+	return s.EnvelopeGrantID
+}
+
+// SetSlug sets the value of Slug.
+func (s *CreateAgentInput) SetSlug(val OptString) {
+	s.Slug = val
+}
+
+// SetName sets the value of Name.
+func (s *CreateAgentInput) SetName(val string) {
+	s.Name = val
+}
+
+// SetDescription sets the value of Description.
+func (s *CreateAgentInput) SetDescription(val OptNilString) {
+	s.Description = val
+}
+
+// SetOwnershipKind sets the value of OwnershipKind.
+func (s *CreateAgentInput) SetOwnershipKind(val OptAgentIdentityOwnershipKind) {
+	s.OwnershipKind = val
+}
+
+// SetOwnerUserID sets the value of OwnerUserID.
+func (s *CreateAgentInput) SetOwnerUserID(val OptUUID) {
+	s.OwnerUserID = val
+}
+
+// SetOwnerGroupID sets the value of OwnerGroupID.
+func (s *CreateAgentInput) SetOwnerGroupID(val OptNilUUID) {
+	s.OwnerGroupID = val
+}
+
+// SetOperatorKind sets the value of OperatorKind.
+func (s *CreateAgentInput) SetOperatorKind(val OptAgentIdentityOperatorKind) {
+	s.OperatorKind = val
+}
+
+// SetVendorName sets the value of VendorName.
+func (s *CreateAgentInput) SetVendorName(val OptNilString) {
+	s.VendorName = val
+}
+
+// SetVendorContactEmail sets the value of VendorContactEmail.
+func (s *CreateAgentInput) SetVendorContactEmail(val OptNilString) {
+	s.VendorContactEmail = val
+}
+
+// SetEnvelopeGrantID sets the value of EnvelopeGrantID.
+func (s *CreateAgentInput) SetEnvelopeGrantID(val OptNilUUID) {
+	s.EnvelopeGrantID = val
+}
+
+type CreateAgentUnauthorized ErrorResponse
+
+func (*CreateAgentUnauthorized) createAgentRes() {}
 
 type CreateEmailActivityBadRequest ErrorResponse
 
@@ -19619,7 +21101,9 @@ type CredentialsGetCredentialPolicyResult struct {
 	OAuthConsentAdminOnly    bool                                                      `json:"oauth_consent_admin_only"`
 	CliWritesRequireApproval OptBool                                                   `json:"cli_writes_require_approval"`
 	CliAccess                OptCredentialsGetCredentialPolicyResultCliAccess          `json:"cli_access"`
-	AdditionalProps          CredentialsGetCredentialPolicyResultAdditional
+	// Controls who can view agent-logged work summaries on threads.
+	MailActivityWorkVisibility OptCredentialsGetCredentialPolicyResultMailActivityWorkVisibility `json:"mail_activity_work_visibility"`
+	AdditionalProps            CredentialsGetCredentialPolicyResultAdditional
 }
 
 // GetMaxKeyLifetimeDays returns the value of MaxKeyLifetimeDays.
@@ -19670,6 +21154,11 @@ func (s *CredentialsGetCredentialPolicyResult) GetCliWritesRequireApproval() Opt
 // GetCliAccess returns the value of CliAccess.
 func (s *CredentialsGetCredentialPolicyResult) GetCliAccess() OptCredentialsGetCredentialPolicyResultCliAccess {
 	return s.CliAccess
+}
+
+// GetMailActivityWorkVisibility returns the value of MailActivityWorkVisibility.
+func (s *CredentialsGetCredentialPolicyResult) GetMailActivityWorkVisibility() OptCredentialsGetCredentialPolicyResultMailActivityWorkVisibility {
+	return s.MailActivityWorkVisibility
 }
 
 // GetAdditionalProps returns the value of AdditionalProps.
@@ -19725,6 +21214,11 @@ func (s *CredentialsGetCredentialPolicyResult) SetCliWritesRequireApproval(val O
 // SetCliAccess sets the value of CliAccess.
 func (s *CredentialsGetCredentialPolicyResult) SetCliAccess(val OptCredentialsGetCredentialPolicyResultCliAccess) {
 	s.CliAccess = val
+}
+
+// SetMailActivityWorkVisibility sets the value of MailActivityWorkVisibility.
+func (s *CredentialsGetCredentialPolicyResult) SetMailActivityWorkVisibility(val OptCredentialsGetCredentialPolicyResultMailActivityWorkVisibility) {
+	s.MailActivityWorkVisibility = val
 }
 
 // SetAdditionalProps sets the value of AdditionalProps.
@@ -19792,6 +21286,55 @@ func (s *CredentialsGetCredentialPolicyResultCliAccess) UnmarshalText(data []byt
 		return nil
 	case CredentialsGetCredentialPolicyResultCliAccessOff:
 		*s = CredentialsGetCredentialPolicyResultCliAccessOff
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// Controls who can view agent-logged work summaries on threads.
+type CredentialsGetCredentialPolicyResultMailActivityWorkVisibility string
+
+const (
+	CredentialsGetCredentialPolicyResultMailActivityWorkVisibilityEveryoneOnThread CredentialsGetCredentialPolicyResultMailActivityWorkVisibility = "everyone_on_thread"
+	CredentialsGetCredentialPolicyResultMailActivityWorkVisibilityMailboxAndAdmins CredentialsGetCredentialPolicyResultMailActivityWorkVisibility = "mailbox_and_admins"
+	CredentialsGetCredentialPolicyResultMailActivityWorkVisibilityAdminsOnly       CredentialsGetCredentialPolicyResultMailActivityWorkVisibility = "admins_only"
+)
+
+// AllValues returns all CredentialsGetCredentialPolicyResultMailActivityWorkVisibility values.
+func (CredentialsGetCredentialPolicyResultMailActivityWorkVisibility) AllValues() []CredentialsGetCredentialPolicyResultMailActivityWorkVisibility {
+	return []CredentialsGetCredentialPolicyResultMailActivityWorkVisibility{
+		CredentialsGetCredentialPolicyResultMailActivityWorkVisibilityEveryoneOnThread,
+		CredentialsGetCredentialPolicyResultMailActivityWorkVisibilityMailboxAndAdmins,
+		CredentialsGetCredentialPolicyResultMailActivityWorkVisibilityAdminsOnly,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s CredentialsGetCredentialPolicyResultMailActivityWorkVisibility) MarshalText() ([]byte, error) {
+	switch s {
+	case CredentialsGetCredentialPolicyResultMailActivityWorkVisibilityEveryoneOnThread:
+		return []byte(s), nil
+	case CredentialsGetCredentialPolicyResultMailActivityWorkVisibilityMailboxAndAdmins:
+		return []byte(s), nil
+	case CredentialsGetCredentialPolicyResultMailActivityWorkVisibilityAdminsOnly:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *CredentialsGetCredentialPolicyResultMailActivityWorkVisibility) UnmarshalText(data []byte) error {
+	switch CredentialsGetCredentialPolicyResultMailActivityWorkVisibility(data) {
+	case CredentialsGetCredentialPolicyResultMailActivityWorkVisibilityEveryoneOnThread:
+		*s = CredentialsGetCredentialPolicyResultMailActivityWorkVisibilityEveryoneOnThread
+		return nil
+	case CredentialsGetCredentialPolicyResultMailActivityWorkVisibilityMailboxAndAdmins:
+		*s = CredentialsGetCredentialPolicyResultMailActivityWorkVisibilityMailboxAndAdmins
+		return nil
+	case CredentialsGetCredentialPolicyResultMailActivityWorkVisibilityAdminsOnly:
+		*s = CredentialsGetCredentialPolicyResultMailActivityWorkVisibilityAdminsOnly
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -24758,6 +26301,8 @@ type CredentialsUpdateCredentialPolicyInput struct {
 	OAuthConsentAdminOnly    OptBool                                                        `json:"oauth_consent_admin_only"`
 	CliWritesRequireApproval OptBool                                                        `json:"cli_writes_require_approval"`
 	CliAccess                OptCredentialsUpdateCredentialPolicyInputCliAccess             `json:"cli_access"`
+	// Controls who can view agent-logged work summaries on threads.
+	MailActivityWorkVisibility OptCredentialsUpdateCredentialPolicyInputMailActivityWorkVisibility `json:"mail_activity_work_visibility"`
 }
 
 // GetMaxKeyLifetimeDays returns the value of MaxKeyLifetimeDays.
@@ -24810,6 +26355,11 @@ func (s *CredentialsUpdateCredentialPolicyInput) GetCliAccess() OptCredentialsUp
 	return s.CliAccess
 }
 
+// GetMailActivityWorkVisibility returns the value of MailActivityWorkVisibility.
+func (s *CredentialsUpdateCredentialPolicyInput) GetMailActivityWorkVisibility() OptCredentialsUpdateCredentialPolicyInputMailActivityWorkVisibility {
+	return s.MailActivityWorkVisibility
+}
+
 // SetMaxKeyLifetimeDays sets the value of MaxKeyLifetimeDays.
 func (s *CredentialsUpdateCredentialPolicyInput) SetMaxKeyLifetimeDays(val OptNilInt) {
 	s.MaxKeyLifetimeDays = val
@@ -24858,6 +26408,11 @@ func (s *CredentialsUpdateCredentialPolicyInput) SetCliWritesRequireApproval(val
 // SetCliAccess sets the value of CliAccess.
 func (s *CredentialsUpdateCredentialPolicyInput) SetCliAccess(val OptCredentialsUpdateCredentialPolicyInputCliAccess) {
 	s.CliAccess = val
+}
+
+// SetMailActivityWorkVisibility sets the value of MailActivityWorkVisibility.
+func (s *CredentialsUpdateCredentialPolicyInput) SetMailActivityWorkVisibility(val OptCredentialsUpdateCredentialPolicyInputMailActivityWorkVisibility) {
+	s.MailActivityWorkVisibility = val
 }
 
 type CredentialsUpdateCredentialPolicyInputCliAccess string
@@ -24909,6 +26464,55 @@ func (s *CredentialsUpdateCredentialPolicyInputCliAccess) UnmarshalText(data []b
 		return nil
 	case CredentialsUpdateCredentialPolicyInputCliAccessOff:
 		*s = CredentialsUpdateCredentialPolicyInputCliAccessOff
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// Controls who can view agent-logged work summaries on threads.
+type CredentialsUpdateCredentialPolicyInputMailActivityWorkVisibility string
+
+const (
+	CredentialsUpdateCredentialPolicyInputMailActivityWorkVisibilityEveryoneOnThread CredentialsUpdateCredentialPolicyInputMailActivityWorkVisibility = "everyone_on_thread"
+	CredentialsUpdateCredentialPolicyInputMailActivityWorkVisibilityMailboxAndAdmins CredentialsUpdateCredentialPolicyInputMailActivityWorkVisibility = "mailbox_and_admins"
+	CredentialsUpdateCredentialPolicyInputMailActivityWorkVisibilityAdminsOnly       CredentialsUpdateCredentialPolicyInputMailActivityWorkVisibility = "admins_only"
+)
+
+// AllValues returns all CredentialsUpdateCredentialPolicyInputMailActivityWorkVisibility values.
+func (CredentialsUpdateCredentialPolicyInputMailActivityWorkVisibility) AllValues() []CredentialsUpdateCredentialPolicyInputMailActivityWorkVisibility {
+	return []CredentialsUpdateCredentialPolicyInputMailActivityWorkVisibility{
+		CredentialsUpdateCredentialPolicyInputMailActivityWorkVisibilityEveryoneOnThread,
+		CredentialsUpdateCredentialPolicyInputMailActivityWorkVisibilityMailboxAndAdmins,
+		CredentialsUpdateCredentialPolicyInputMailActivityWorkVisibilityAdminsOnly,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s CredentialsUpdateCredentialPolicyInputMailActivityWorkVisibility) MarshalText() ([]byte, error) {
+	switch s {
+	case CredentialsUpdateCredentialPolicyInputMailActivityWorkVisibilityEveryoneOnThread:
+		return []byte(s), nil
+	case CredentialsUpdateCredentialPolicyInputMailActivityWorkVisibilityMailboxAndAdmins:
+		return []byte(s), nil
+	case CredentialsUpdateCredentialPolicyInputMailActivityWorkVisibilityAdminsOnly:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *CredentialsUpdateCredentialPolicyInputMailActivityWorkVisibility) UnmarshalText(data []byte) error {
+	switch CredentialsUpdateCredentialPolicyInputMailActivityWorkVisibility(data) {
+	case CredentialsUpdateCredentialPolicyInputMailActivityWorkVisibilityEveryoneOnThread:
+		*s = CredentialsUpdateCredentialPolicyInputMailActivityWorkVisibilityEveryoneOnThread
+		return nil
+	case CredentialsUpdateCredentialPolicyInputMailActivityWorkVisibilityMailboxAndAdmins:
+		*s = CredentialsUpdateCredentialPolicyInputMailActivityWorkVisibilityMailboxAndAdmins
+		return nil
+	case CredentialsUpdateCredentialPolicyInputMailActivityWorkVisibilityAdminsOnly:
+		*s = CredentialsUpdateCredentialPolicyInputMailActivityWorkVisibilityAdminsOnly
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -24968,7 +26572,9 @@ type CredentialsUpdateCredentialPolicyResult struct {
 	OAuthConsentAdminOnly    bool                                                         `json:"oauth_consent_admin_only"`
 	CliWritesRequireApproval OptBool                                                      `json:"cli_writes_require_approval"`
 	CliAccess                OptCredentialsUpdateCredentialPolicyResultCliAccess          `json:"cli_access"`
-	AdditionalProps          CredentialsUpdateCredentialPolicyResultAdditional
+	// Controls who can view agent-logged work summaries on threads.
+	MailActivityWorkVisibility OptCredentialsUpdateCredentialPolicyResultMailActivityWorkVisibility `json:"mail_activity_work_visibility"`
+	AdditionalProps            CredentialsUpdateCredentialPolicyResultAdditional
 }
 
 // GetMaxKeyLifetimeDays returns the value of MaxKeyLifetimeDays.
@@ -25019,6 +26625,11 @@ func (s *CredentialsUpdateCredentialPolicyResult) GetCliWritesRequireApproval() 
 // GetCliAccess returns the value of CliAccess.
 func (s *CredentialsUpdateCredentialPolicyResult) GetCliAccess() OptCredentialsUpdateCredentialPolicyResultCliAccess {
 	return s.CliAccess
+}
+
+// GetMailActivityWorkVisibility returns the value of MailActivityWorkVisibility.
+func (s *CredentialsUpdateCredentialPolicyResult) GetMailActivityWorkVisibility() OptCredentialsUpdateCredentialPolicyResultMailActivityWorkVisibility {
+	return s.MailActivityWorkVisibility
 }
 
 // GetAdditionalProps returns the value of AdditionalProps.
@@ -25074,6 +26685,11 @@ func (s *CredentialsUpdateCredentialPolicyResult) SetCliWritesRequireApproval(va
 // SetCliAccess sets the value of CliAccess.
 func (s *CredentialsUpdateCredentialPolicyResult) SetCliAccess(val OptCredentialsUpdateCredentialPolicyResultCliAccess) {
 	s.CliAccess = val
+}
+
+// SetMailActivityWorkVisibility sets the value of MailActivityWorkVisibility.
+func (s *CredentialsUpdateCredentialPolicyResult) SetMailActivityWorkVisibility(val OptCredentialsUpdateCredentialPolicyResultMailActivityWorkVisibility) {
+	s.MailActivityWorkVisibility = val
 }
 
 // SetAdditionalProps sets the value of AdditionalProps.
@@ -25141,6 +26757,55 @@ func (s *CredentialsUpdateCredentialPolicyResultCliAccess) UnmarshalText(data []
 		return nil
 	case CredentialsUpdateCredentialPolicyResultCliAccessOff:
 		*s = CredentialsUpdateCredentialPolicyResultCliAccessOff
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// Controls who can view agent-logged work summaries on threads.
+type CredentialsUpdateCredentialPolicyResultMailActivityWorkVisibility string
+
+const (
+	CredentialsUpdateCredentialPolicyResultMailActivityWorkVisibilityEveryoneOnThread CredentialsUpdateCredentialPolicyResultMailActivityWorkVisibility = "everyone_on_thread"
+	CredentialsUpdateCredentialPolicyResultMailActivityWorkVisibilityMailboxAndAdmins CredentialsUpdateCredentialPolicyResultMailActivityWorkVisibility = "mailbox_and_admins"
+	CredentialsUpdateCredentialPolicyResultMailActivityWorkVisibilityAdminsOnly       CredentialsUpdateCredentialPolicyResultMailActivityWorkVisibility = "admins_only"
+)
+
+// AllValues returns all CredentialsUpdateCredentialPolicyResultMailActivityWorkVisibility values.
+func (CredentialsUpdateCredentialPolicyResultMailActivityWorkVisibility) AllValues() []CredentialsUpdateCredentialPolicyResultMailActivityWorkVisibility {
+	return []CredentialsUpdateCredentialPolicyResultMailActivityWorkVisibility{
+		CredentialsUpdateCredentialPolicyResultMailActivityWorkVisibilityEveryoneOnThread,
+		CredentialsUpdateCredentialPolicyResultMailActivityWorkVisibilityMailboxAndAdmins,
+		CredentialsUpdateCredentialPolicyResultMailActivityWorkVisibilityAdminsOnly,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s CredentialsUpdateCredentialPolicyResultMailActivityWorkVisibility) MarshalText() ([]byte, error) {
+	switch s {
+	case CredentialsUpdateCredentialPolicyResultMailActivityWorkVisibilityEveryoneOnThread:
+		return []byte(s), nil
+	case CredentialsUpdateCredentialPolicyResultMailActivityWorkVisibilityMailboxAndAdmins:
+		return []byte(s), nil
+	case CredentialsUpdateCredentialPolicyResultMailActivityWorkVisibilityAdminsOnly:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *CredentialsUpdateCredentialPolicyResultMailActivityWorkVisibility) UnmarshalText(data []byte) error {
+	switch CredentialsUpdateCredentialPolicyResultMailActivityWorkVisibility(data) {
+	case CredentialsUpdateCredentialPolicyResultMailActivityWorkVisibilityEveryoneOnThread:
+		*s = CredentialsUpdateCredentialPolicyResultMailActivityWorkVisibilityEveryoneOnThread
+		return nil
+	case CredentialsUpdateCredentialPolicyResultMailActivityWorkVisibilityMailboxAndAdmins:
+		*s = CredentialsUpdateCredentialPolicyResultMailActivityWorkVisibilityMailboxAndAdmins
+		return nil
+	case CredentialsUpdateCredentialPolicyResultMailActivityWorkVisibilityAdminsOnly:
+		*s = CredentialsUpdateCredentialPolicyResultMailActivityWorkVisibilityAdminsOnly
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -49571,6 +51236,9 @@ const (
 	ErrorResponseErrorCodeGithubBindingPaused                      ErrorResponseErrorCode = "github_binding_paused"
 	ErrorResponseErrorCodeAccessReasonRequired                     ErrorResponseErrorCode = "access_reason_required"
 	ErrorResponseErrorCodeActivityHeaderInvalid                    ErrorResponseErrorCode = "activity_header_invalid"
+	ErrorResponseErrorCodeAgentPaused                              ErrorResponseErrorCode = "agent_paused"
+	ErrorResponseErrorCodeAgentRetired                             ErrorResponseErrorCode = "agent_retired"
+	ErrorResponseErrorCodeDisplayNameMismatch                      ErrorResponseErrorCode = "display_name_mismatch"
 	ErrorResponseErrorCodeGrantForbidden                           ErrorResponseErrorCode = "grant_forbidden"
 	ErrorResponseErrorCodeGrantNotAvailable                        ErrorResponseErrorCode = "grant_not_available"
 	ErrorResponseErrorCodeHashMismatch                             ErrorResponseErrorCode = "hash_mismatch"
@@ -49938,6 +51606,9 @@ func (ErrorResponseErrorCode) AllValues() []ErrorResponseErrorCode {
 		ErrorResponseErrorCodeGithubBindingPaused,
 		ErrorResponseErrorCodeAccessReasonRequired,
 		ErrorResponseErrorCodeActivityHeaderInvalid,
+		ErrorResponseErrorCodeAgentPaused,
+		ErrorResponseErrorCodeAgentRetired,
+		ErrorResponseErrorCodeDisplayNameMismatch,
 		ErrorResponseErrorCodeGrantForbidden,
 		ErrorResponseErrorCodeGrantNotAvailable,
 		ErrorResponseErrorCodeHashMismatch,
@@ -50492,6 +52163,12 @@ func (s ErrorResponseErrorCode) MarshalText() ([]byte, error) {
 	case ErrorResponseErrorCodeAccessReasonRequired:
 		return []byte(s), nil
 	case ErrorResponseErrorCodeActivityHeaderInvalid:
+		return []byte(s), nil
+	case ErrorResponseErrorCodeAgentPaused:
+		return []byte(s), nil
+	case ErrorResponseErrorCodeAgentRetired:
+		return []byte(s), nil
+	case ErrorResponseErrorCodeDisplayNameMismatch:
 		return []byte(s), nil
 	case ErrorResponseErrorCodeGrantForbidden:
 		return []byte(s), nil
@@ -51411,6 +53088,15 @@ func (s *ErrorResponseErrorCode) UnmarshalText(data []byte) error {
 		return nil
 	case ErrorResponseErrorCodeActivityHeaderInvalid:
 		*s = ErrorResponseErrorCodeActivityHeaderInvalid
+		return nil
+	case ErrorResponseErrorCodeAgentPaused:
+		*s = ErrorResponseErrorCodeAgentPaused
+		return nil
+	case ErrorResponseErrorCodeAgentRetired:
+		*s = ErrorResponseErrorCodeAgentRetired
+		return nil
+	case ErrorResponseErrorCodeDisplayNameMismatch:
+		*s = ErrorResponseErrorCodeDisplayNameMismatch
 		return nil
 	case ErrorResponseErrorCodeGrantForbidden:
 		*s = ErrorResponseErrorCodeGrantForbidden
@@ -56675,6 +58361,46 @@ func (*GetAgentContactPolicyTooManyRequests) getAgentContactPolicyRes() {}
 type GetAgentContactPolicyUnauthorized ErrorResponseHeaders
 
 func (*GetAgentContactPolicyUnauthorized) getAgentContactPolicyRes() {}
+
+type GetAgentForbidden ErrorResponse
+
+func (*GetAgentForbidden) getAgentRes() {}
+
+type GetAgentNotFound ErrorResponse
+
+func (*GetAgentNotFound) getAgentRes() {}
+
+// Merged schema.
+type GetAgentOK struct {
+	Success bool              `json:"success"`
+	Data    AgentDetailResult `json:"data"`
+}
+
+// GetSuccess returns the value of Success.
+func (s *GetAgentOK) GetSuccess() bool {
+	return s.Success
+}
+
+// GetData returns the value of Data.
+func (s *GetAgentOK) GetData() AgentDetailResult {
+	return s.Data
+}
+
+// SetSuccess sets the value of Success.
+func (s *GetAgentOK) SetSuccess(val bool) {
+	s.Success = val
+}
+
+// SetData sets the value of Data.
+func (s *GetAgentOK) SetData(val AgentDetailResult) {
+	s.Data = val
+}
+
+func (*GetAgentOK) getAgentRes() {}
+
+type GetAgentUnauthorized ErrorResponse
+
+func (*GetAgentUnauthorized) getAgentRes() {}
 
 type GetContactBadRequest ErrorResponse
 
@@ -69135,6 +70861,57 @@ type ListAgentNetworksUnauthorized ErrorResponseHeaders
 
 func (*ListAgentNetworksUnauthorized) listAgentNetworksRes() {}
 
+type ListAgentsForbidden ErrorResponse
+
+func (*ListAgentsForbidden) listAgentsRes() {}
+
+// Merged schema.
+type ListAgentsOK struct {
+	Success bool             `json:"success"`
+	Data    ListAgentsResult `json:"data"`
+}
+
+// GetSuccess returns the value of Success.
+func (s *ListAgentsOK) GetSuccess() bool {
+	return s.Success
+}
+
+// GetData returns the value of Data.
+func (s *ListAgentsOK) GetData() ListAgentsResult {
+	return s.Data
+}
+
+// SetSuccess sets the value of Success.
+func (s *ListAgentsOK) SetSuccess(val bool) {
+	s.Success = val
+}
+
+// SetData sets the value of Data.
+func (s *ListAgentsOK) SetData(val ListAgentsResult) {
+	s.Data = val
+}
+
+func (*ListAgentsOK) listAgentsRes() {}
+
+// Ref: #/components/schemas/ListAgentsResult
+type ListAgentsResult struct {
+	Agents []AgentIdentity `json:"agents"`
+}
+
+// GetAgents returns the value of Agents.
+func (s *ListAgentsResult) GetAgents() []AgentIdentity {
+	return s.Agents
+}
+
+// SetAgents sets the value of Agents.
+func (s *ListAgentsResult) SetAgents(val []AgentIdentity) {
+	s.Agents = val
+}
+
+type ListAgentsUnauthorized ErrorResponse
+
+func (*ListAgentsUnauthorized) listAgentsRes() {}
+
 type ListBreakGlassConflict ErrorResponse
 
 func (*ListBreakGlassConflict) listBreakGlassRes() {}
@@ -80726,6 +82503,9 @@ type MailActivityEvent struct {
 	RunID          NilString                 `json:"run_id"`
 	Metadata       MailActivityEventMetadata `json:"metadata"`
 	OccurredAt     time.Time                 `json:"occurred_at"`
+	// True when operational internals (request_id, run_id, metadata, actor owner fields) were stripped
+	// for this viewer.
+	InternalsRedacted OptBool `json:"internals_redacted"`
 }
 
 // GetID returns the value of ID.
@@ -80793,6 +82573,11 @@ func (s *MailActivityEvent) GetOccurredAt() time.Time {
 	return s.OccurredAt
 }
 
+// GetInternalsRedacted returns the value of InternalsRedacted.
+func (s *MailActivityEvent) GetInternalsRedacted() OptBool {
+	return s.InternalsRedacted
+}
+
 // SetID sets the value of ID.
 func (s *MailActivityEvent) SetID(val uuid.UUID) {
 	s.ID = val
@@ -80856,6 +82641,11 @@ func (s *MailActivityEvent) SetMetadata(val MailActivityEventMetadata) {
 // SetOccurredAt sets the value of OccurredAt.
 func (s *MailActivityEvent) SetOccurredAt(val time.Time) {
 	s.OccurredAt = val
+}
+
+// SetInternalsRedacted sets the value of InternalsRedacted.
+func (s *MailActivityEvent) SetInternalsRedacted(val OptBool) {
+	s.InternalsRedacted = val
 }
 
 type MailActivityEventMetadata map[string]jx.Raw
@@ -88371,6 +90161,190 @@ func (o OptAgentConnectionSetupOKCacheControl) Or(d AgentConnectionSetupOKCacheC
 	return d
 }
 
+// NewOptAgentCredentialBindKind returns new OptAgentCredentialBindKind with value set to v.
+func NewOptAgentCredentialBindKind(v AgentCredentialBindKind) OptAgentCredentialBindKind {
+	return OptAgentCredentialBindKind{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptAgentCredentialBindKind is optional AgentCredentialBindKind.
+type OptAgentCredentialBindKind struct {
+	Value AgentCredentialBindKind
+	Set   bool
+}
+
+// IsSet returns true if OptAgentCredentialBindKind was set.
+func (o OptAgentCredentialBindKind) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptAgentCredentialBindKind) Reset() {
+	var v AgentCredentialBindKind
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptAgentCredentialBindKind) SetTo(v AgentCredentialBindKind) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptAgentCredentialBindKind) Get() (v AgentCredentialBindKind, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptAgentCredentialBindKind) Or(d AgentCredentialBindKind) AgentCredentialBindKind {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptAgentIdentityOperatorKind returns new OptAgentIdentityOperatorKind with value set to v.
+func NewOptAgentIdentityOperatorKind(v AgentIdentityOperatorKind) OptAgentIdentityOperatorKind {
+	return OptAgentIdentityOperatorKind{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptAgentIdentityOperatorKind is optional AgentIdentityOperatorKind.
+type OptAgentIdentityOperatorKind struct {
+	Value AgentIdentityOperatorKind
+	Set   bool
+}
+
+// IsSet returns true if OptAgentIdentityOperatorKind was set.
+func (o OptAgentIdentityOperatorKind) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptAgentIdentityOperatorKind) Reset() {
+	var v AgentIdentityOperatorKind
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptAgentIdentityOperatorKind) SetTo(v AgentIdentityOperatorKind) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptAgentIdentityOperatorKind) Get() (v AgentIdentityOperatorKind, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptAgentIdentityOperatorKind) Or(d AgentIdentityOperatorKind) AgentIdentityOperatorKind {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptAgentIdentityOwnershipKind returns new OptAgentIdentityOwnershipKind with value set to v.
+func NewOptAgentIdentityOwnershipKind(v AgentIdentityOwnershipKind) OptAgentIdentityOwnershipKind {
+	return OptAgentIdentityOwnershipKind{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptAgentIdentityOwnershipKind is optional AgentIdentityOwnershipKind.
+type OptAgentIdentityOwnershipKind struct {
+	Value AgentIdentityOwnershipKind
+	Set   bool
+}
+
+// IsSet returns true if OptAgentIdentityOwnershipKind was set.
+func (o OptAgentIdentityOwnershipKind) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptAgentIdentityOwnershipKind) Reset() {
+	var v AgentIdentityOwnershipKind
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptAgentIdentityOwnershipKind) SetTo(v AgentIdentityOwnershipKind) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptAgentIdentityOwnershipKind) Get() (v AgentIdentityOwnershipKind, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptAgentIdentityOwnershipKind) Or(d AgentIdentityOwnershipKind) AgentIdentityOwnershipKind {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptAgentIdentityStatus returns new OptAgentIdentityStatus with value set to v.
+func NewOptAgentIdentityStatus(v AgentIdentityStatus) OptAgentIdentityStatus {
+	return OptAgentIdentityStatus{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptAgentIdentityStatus is optional AgentIdentityStatus.
+type OptAgentIdentityStatus struct {
+	Value AgentIdentityStatus
+	Set   bool
+}
+
+// IsSet returns true if OptAgentIdentityStatus was set.
+func (o OptAgentIdentityStatus) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptAgentIdentityStatus) Reset() {
+	var v AgentIdentityStatus
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptAgentIdentityStatus) SetTo(v AgentIdentityStatus) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptAgentIdentityStatus) Get() (v AgentIdentityStatus, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptAgentIdentityStatus) Or(d AgentIdentityStatus) AgentIdentityStatus {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewOptAgentWorkAgreeDeadlineOKCacheControl returns new OptAgentWorkAgreeDeadlineOKCacheControl with value set to v.
 func NewOptAgentWorkAgreeDeadlineOKCacheControl(v AgentWorkAgreeDeadlineOKCacheControl) OptAgentWorkAgreeDeadlineOKCacheControl {
 	return OptAgentWorkAgreeDeadlineOKCacheControl{
@@ -90809,6 +92783,52 @@ func (o OptCredentialsGetCredentialPolicyResultCliAccess) Or(d CredentialsGetCre
 	return d
 }
 
+// NewOptCredentialsGetCredentialPolicyResultMailActivityWorkVisibility returns new OptCredentialsGetCredentialPolicyResultMailActivityWorkVisibility with value set to v.
+func NewOptCredentialsGetCredentialPolicyResultMailActivityWorkVisibility(v CredentialsGetCredentialPolicyResultMailActivityWorkVisibility) OptCredentialsGetCredentialPolicyResultMailActivityWorkVisibility {
+	return OptCredentialsGetCredentialPolicyResultMailActivityWorkVisibility{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptCredentialsGetCredentialPolicyResultMailActivityWorkVisibility is optional CredentialsGetCredentialPolicyResultMailActivityWorkVisibility.
+type OptCredentialsGetCredentialPolicyResultMailActivityWorkVisibility struct {
+	Value CredentialsGetCredentialPolicyResultMailActivityWorkVisibility
+	Set   bool
+}
+
+// IsSet returns true if OptCredentialsGetCredentialPolicyResultMailActivityWorkVisibility was set.
+func (o OptCredentialsGetCredentialPolicyResultMailActivityWorkVisibility) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptCredentialsGetCredentialPolicyResultMailActivityWorkVisibility) Reset() {
+	var v CredentialsGetCredentialPolicyResultMailActivityWorkVisibility
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptCredentialsGetCredentialPolicyResultMailActivityWorkVisibility) SetTo(v CredentialsGetCredentialPolicyResultMailActivityWorkVisibility) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptCredentialsGetCredentialPolicyResultMailActivityWorkVisibility) Get() (v CredentialsGetCredentialPolicyResultMailActivityWorkVisibility, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptCredentialsGetCredentialPolicyResultMailActivityWorkVisibility) Or(d CredentialsGetCredentialPolicyResultMailActivityWorkVisibility) CredentialsGetCredentialPolicyResultMailActivityWorkVisibility {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewOptCredentialsGetKeyBuilderResultPolicyCliAccess returns new OptCredentialsGetKeyBuilderResultPolicyCliAccess with value set to v.
 func NewOptCredentialsGetKeyBuilderResultPolicyCliAccess(v CredentialsGetKeyBuilderResultPolicyCliAccess) OptCredentialsGetKeyBuilderResultPolicyCliAccess {
 	return OptCredentialsGetKeyBuilderResultPolicyCliAccess{
@@ -91269,6 +93289,54 @@ func (o OptCredentialsUpdateCredentialPolicyInputCliAccess) Or(d CredentialsUpda
 	return d
 }
 
+// NewOptCredentialsUpdateCredentialPolicyInputMailActivityWorkVisibility returns new OptCredentialsUpdateCredentialPolicyInputMailActivityWorkVisibility with value set to v.
+func NewOptCredentialsUpdateCredentialPolicyInputMailActivityWorkVisibility(v CredentialsUpdateCredentialPolicyInputMailActivityWorkVisibility) OptCredentialsUpdateCredentialPolicyInputMailActivityWorkVisibility {
+	return OptCredentialsUpdateCredentialPolicyInputMailActivityWorkVisibility{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptCredentialsUpdateCredentialPolicyInputMailActivityWorkVisibility is optional CredentialsUpdateCredentialPolicyInputMailActivityWorkVisibility.
+type OptCredentialsUpdateCredentialPolicyInputMailActivityWorkVisibility struct {
+	Value CredentialsUpdateCredentialPolicyInputMailActivityWorkVisibility
+	Set   bool
+}
+
+// IsSet returns true if OptCredentialsUpdateCredentialPolicyInputMailActivityWorkVisibility was set.
+func (o OptCredentialsUpdateCredentialPolicyInputMailActivityWorkVisibility) IsSet() bool {
+	return o.Set
+}
+
+// Reset unsets value.
+func (o *OptCredentialsUpdateCredentialPolicyInputMailActivityWorkVisibility) Reset() {
+	var v CredentialsUpdateCredentialPolicyInputMailActivityWorkVisibility
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptCredentialsUpdateCredentialPolicyInputMailActivityWorkVisibility) SetTo(v CredentialsUpdateCredentialPolicyInputMailActivityWorkVisibility) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptCredentialsUpdateCredentialPolicyInputMailActivityWorkVisibility) Get() (v CredentialsUpdateCredentialPolicyInputMailActivityWorkVisibility, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptCredentialsUpdateCredentialPolicyInputMailActivityWorkVisibility) Or(d CredentialsUpdateCredentialPolicyInputMailActivityWorkVisibility) CredentialsUpdateCredentialPolicyInputMailActivityWorkVisibility {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewOptCredentialsUpdateCredentialPolicyInputSuperAdminKeyCreators returns new OptCredentialsUpdateCredentialPolicyInputSuperAdminKeyCreators with value set to v.
 func NewOptCredentialsUpdateCredentialPolicyInputSuperAdminKeyCreators(v CredentialsUpdateCredentialPolicyInputSuperAdminKeyCreators) OptCredentialsUpdateCredentialPolicyInputSuperAdminKeyCreators {
 	return OptCredentialsUpdateCredentialPolicyInputSuperAdminKeyCreators{
@@ -91355,6 +93423,54 @@ func (o OptCredentialsUpdateCredentialPolicyResultCliAccess) Get() (v Credential
 
 // Or returns value if set, or given parameter if does not.
 func (o OptCredentialsUpdateCredentialPolicyResultCliAccess) Or(d CredentialsUpdateCredentialPolicyResultCliAccess) CredentialsUpdateCredentialPolicyResultCliAccess {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptCredentialsUpdateCredentialPolicyResultMailActivityWorkVisibility returns new OptCredentialsUpdateCredentialPolicyResultMailActivityWorkVisibility with value set to v.
+func NewOptCredentialsUpdateCredentialPolicyResultMailActivityWorkVisibility(v CredentialsUpdateCredentialPolicyResultMailActivityWorkVisibility) OptCredentialsUpdateCredentialPolicyResultMailActivityWorkVisibility {
+	return OptCredentialsUpdateCredentialPolicyResultMailActivityWorkVisibility{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptCredentialsUpdateCredentialPolicyResultMailActivityWorkVisibility is optional CredentialsUpdateCredentialPolicyResultMailActivityWorkVisibility.
+type OptCredentialsUpdateCredentialPolicyResultMailActivityWorkVisibility struct {
+	Value CredentialsUpdateCredentialPolicyResultMailActivityWorkVisibility
+	Set   bool
+}
+
+// IsSet returns true if OptCredentialsUpdateCredentialPolicyResultMailActivityWorkVisibility was set.
+func (o OptCredentialsUpdateCredentialPolicyResultMailActivityWorkVisibility) IsSet() bool {
+	return o.Set
+}
+
+// Reset unsets value.
+func (o *OptCredentialsUpdateCredentialPolicyResultMailActivityWorkVisibility) Reset() {
+	var v CredentialsUpdateCredentialPolicyResultMailActivityWorkVisibility
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptCredentialsUpdateCredentialPolicyResultMailActivityWorkVisibility) SetTo(v CredentialsUpdateCredentialPolicyResultMailActivityWorkVisibility) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptCredentialsUpdateCredentialPolicyResultMailActivityWorkVisibility) Get() (v CredentialsUpdateCredentialPolicyResultMailActivityWorkVisibility, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptCredentialsUpdateCredentialPolicyResultMailActivityWorkVisibility) Or(d CredentialsUpdateCredentialPolicyResultMailActivityWorkVisibility) CredentialsUpdateCredentialPolicyResultMailActivityWorkVisibility {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -106708,6 +108824,52 @@ func (o OptNumericString) Or(d NumericString) NumericString {
 	return d
 }
 
+// NewOptPauseAgentInput returns new OptPauseAgentInput with value set to v.
+func NewOptPauseAgentInput(v PauseAgentInput) OptPauseAgentInput {
+	return OptPauseAgentInput{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptPauseAgentInput is optional PauseAgentInput.
+type OptPauseAgentInput struct {
+	Value PauseAgentInput
+	Set   bool
+}
+
+// IsSet returns true if OptPauseAgentInput was set.
+func (o OptPauseAgentInput) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptPauseAgentInput) Reset() {
+	var v PauseAgentInput
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptPauseAgentInput) SetTo(v PauseAgentInput) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptPauseAgentInput) Get() (v PauseAgentInput, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptPauseAgentInput) Or(d PauseAgentInput) PauseAgentInput {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewOptPrepareContactAcceptanceOKDataSendBody returns new OptPrepareContactAcceptanceOKDataSendBody with value set to v.
 func NewOptPrepareContactAcceptanceOKDataSendBody(v PrepareContactAcceptanceOKDataSendBody) OptPrepareContactAcceptanceOKDataSendBody {
 	return OptPrepareContactAcceptanceOKDataSendBody{
@@ -108222,6 +110384,52 @@ func (o OptReplyInputUnsubscribe) Get() (v ReplyInputUnsubscribe, ok bool) {
 
 // Or returns value if set, or given parameter if does not.
 func (o OptReplyInputUnsubscribe) Or(d ReplyInputUnsubscribe) ReplyInputUnsubscribe {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptResumeAgentInput returns new OptResumeAgentInput with value set to v.
+func NewOptResumeAgentInput(v ResumeAgentInput) OptResumeAgentInput {
+	return OptResumeAgentInput{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptResumeAgentInput is optional ResumeAgentInput.
+type OptResumeAgentInput struct {
+	Value ResumeAgentInput
+	Set   bool
+}
+
+// IsSet returns true if OptResumeAgentInput was set.
+func (o OptResumeAgentInput) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptResumeAgentInput) Reset() {
+	var v ResumeAgentInput
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptResumeAgentInput) SetTo(v ResumeAgentInput) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptResumeAgentInput) Get() (v ResumeAgentInput, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptResumeAgentInput) Or(d ResumeAgentInput) ResumeAgentInput {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -114255,6 +116463,91 @@ func (s *ParsedEmailDataStatus) UnmarshalText(data []byte) error {
 		return errors.Errorf("invalid value: %q", data)
 	}
 }
+
+type PauseAgentConflict ErrorResponse
+
+func (*PauseAgentConflict) pauseAgentRes() {}
+
+type PauseAgentForbidden ErrorResponse
+
+func (*PauseAgentForbidden) pauseAgentRes() {}
+
+// Ref: #/components/schemas/PauseAgentInput
+type PauseAgentInput struct {
+	Reason OptString `json:"reason"`
+}
+
+// GetReason returns the value of Reason.
+func (s *PauseAgentInput) GetReason() OptString {
+	return s.Reason
+}
+
+// SetReason sets the value of Reason.
+func (s *PauseAgentInput) SetReason(val OptString) {
+	s.Reason = val
+}
+
+type PauseAgentNotFound ErrorResponse
+
+func (*PauseAgentNotFound) pauseAgentRes() {}
+
+// Merged schema.
+type PauseAgentOK struct {
+	Success bool             `json:"success"`
+	Data    PauseAgentResult `json:"data"`
+}
+
+// GetSuccess returns the value of Success.
+func (s *PauseAgentOK) GetSuccess() bool {
+	return s.Success
+}
+
+// GetData returns the value of Data.
+func (s *PauseAgentOK) GetData() PauseAgentResult {
+	return s.Data
+}
+
+// SetSuccess sets the value of Success.
+func (s *PauseAgentOK) SetSuccess(val bool) {
+	s.Success = val
+}
+
+// SetData sets the value of Data.
+func (s *PauseAgentOK) SetData(val PauseAgentResult) {
+	s.Data = val
+}
+
+func (*PauseAgentOK) pauseAgentRes() {}
+
+// Ref: #/components/schemas/PauseAgentResult
+type PauseAgentResult struct {
+	Agent AgentIdentityDetail    `json:"agent"`
+	Held  AgentQueuedWorkSummary `json:"held"`
+}
+
+// GetAgent returns the value of Agent.
+func (s *PauseAgentResult) GetAgent() AgentIdentityDetail {
+	return s.Agent
+}
+
+// GetHeld returns the value of Held.
+func (s *PauseAgentResult) GetHeld() AgentQueuedWorkSummary {
+	return s.Held
+}
+
+// SetAgent sets the value of Agent.
+func (s *PauseAgentResult) SetAgent(val AgentIdentityDetail) {
+	s.Agent = val
+}
+
+// SetHeld sets the value of Held.
+func (s *PauseAgentResult) SetHeld(val AgentQueuedWorkSummary) {
+	s.Held = val
+}
+
+type PauseAgentUnauthorized ErrorResponse
+
+func (*PauseAgentUnauthorized) pauseAgentRes() {}
 
 // Plan-derived quota limits for an account.
 // Ref: #/components/schemas/PlanLimits
@@ -122068,6 +124361,46 @@ type RedeployFunctionUnauthorized ErrorResponseHeaders
 
 func (*RedeployFunctionUnauthorized) redeployFunctionRes() {}
 
+type ReleaseAgentAddressForbidden ErrorResponse
+
+func (*ReleaseAgentAddressForbidden) releaseAgentAddressRes() {}
+
+type ReleaseAgentAddressNotFound ErrorResponse
+
+func (*ReleaseAgentAddressNotFound) releaseAgentAddressRes() {}
+
+// Merged schema.
+type ReleaseAgentAddressOK struct {
+	Success bool               `json:"success"`
+	Data    AgentAddressResult `json:"data"`
+}
+
+// GetSuccess returns the value of Success.
+func (s *ReleaseAgentAddressOK) GetSuccess() bool {
+	return s.Success
+}
+
+// GetData returns the value of Data.
+func (s *ReleaseAgentAddressOK) GetData() AgentAddressResult {
+	return s.Data
+}
+
+// SetSuccess sets the value of Success.
+func (s *ReleaseAgentAddressOK) SetSuccess(val bool) {
+	s.Success = val
+}
+
+// SetData sets the value of Data.
+func (s *ReleaseAgentAddressOK) SetData(val AgentAddressResult) {
+	s.Data = val
+}
+
+func (*ReleaseAgentAddressOK) releaseAgentAddressRes() {}
+
+type ReleaseAgentAddressUnauthorized ErrorResponse
+
+func (*ReleaseAgentAddressUnauthorized) releaseAgentAddressRes() {}
+
 type ReleaseSentEmailBadRequest ErrorResponse
 
 func (*ReleaseSentEmailBadRequest) releaseSentEmailRes() {}
@@ -125140,6 +127473,168 @@ func (s *ResendCliSignupVerificationOKHeaders) SetResponse(val ResendCliSignupVe
 }
 
 func (*ResendCliSignupVerificationOKHeaders) resendCliSignupVerificationRes() {}
+
+type ResumeAgentConflict ErrorResponse
+
+func (*ResumeAgentConflict) resumeAgentRes() {}
+
+type ResumeAgentForbidden ErrorResponse
+
+func (*ResumeAgentForbidden) resumeAgentRes() {}
+
+// Ref: #/components/schemas/ResumeAgentInput
+type ResumeAgentInput struct {
+	ReleaseHeldSends OptBool `json:"release_held_sends"`
+}
+
+// GetReleaseHeldSends returns the value of ReleaseHeldSends.
+func (s *ResumeAgentInput) GetReleaseHeldSends() OptBool {
+	return s.ReleaseHeldSends
+}
+
+// SetReleaseHeldSends sets the value of ReleaseHeldSends.
+func (s *ResumeAgentInput) SetReleaseHeldSends(val OptBool) {
+	s.ReleaseHeldSends = val
+}
+
+type ResumeAgentNotFound ErrorResponse
+
+func (*ResumeAgentNotFound) resumeAgentRes() {}
+
+// Merged schema.
+type ResumeAgentOK struct {
+	Success bool              `json:"success"`
+	Data    ResumeAgentResult `json:"data"`
+}
+
+// GetSuccess returns the value of Success.
+func (s *ResumeAgentOK) GetSuccess() bool {
+	return s.Success
+}
+
+// GetData returns the value of Data.
+func (s *ResumeAgentOK) GetData() ResumeAgentResult {
+	return s.Data
+}
+
+// SetSuccess sets the value of Success.
+func (s *ResumeAgentOK) SetSuccess(val bool) {
+	s.Success = val
+}
+
+// SetData sets the value of Data.
+func (s *ResumeAgentOK) SetData(val ResumeAgentResult) {
+	s.Data = val
+}
+
+func (*ResumeAgentOK) resumeAgentRes() {}
+
+// Ref: #/components/schemas/ResumeAgentResult
+type ResumeAgentResult struct {
+	Agent   AgentIdentityDetail    `json:"agent"`
+	Resumed AgentQueuedWorkSummary `json:"resumed"`
+}
+
+// GetAgent returns the value of Agent.
+func (s *ResumeAgentResult) GetAgent() AgentIdentityDetail {
+	return s.Agent
+}
+
+// GetResumed returns the value of Resumed.
+func (s *ResumeAgentResult) GetResumed() AgentQueuedWorkSummary {
+	return s.Resumed
+}
+
+// SetAgent sets the value of Agent.
+func (s *ResumeAgentResult) SetAgent(val AgentIdentityDetail) {
+	s.Agent = val
+}
+
+// SetResumed sets the value of Resumed.
+func (s *ResumeAgentResult) SetResumed(val AgentQueuedWorkSummary) {
+	s.Resumed = val
+}
+
+type ResumeAgentUnauthorized ErrorResponse
+
+func (*ResumeAgentUnauthorized) resumeAgentRes() {}
+
+type RetireAgentForbidden ErrorResponse
+
+func (*RetireAgentForbidden) retireAgentRes() {}
+
+type RetireAgentNotFound ErrorResponse
+
+func (*RetireAgentNotFound) retireAgentRes() {}
+
+// Merged schema.
+type RetireAgentOK struct {
+	Success bool              `json:"success"`
+	Data    RetireAgentResult `json:"data"`
+}
+
+// GetSuccess returns the value of Success.
+func (s *RetireAgentOK) GetSuccess() bool {
+	return s.Success
+}
+
+// GetData returns the value of Data.
+func (s *RetireAgentOK) GetData() RetireAgentResult {
+	return s.Data
+}
+
+// SetSuccess sets the value of Success.
+func (s *RetireAgentOK) SetSuccess(val bool) {
+	s.Success = val
+}
+
+// SetData sets the value of Data.
+func (s *RetireAgentOK) SetData(val RetireAgentResult) {
+	s.Data = val
+}
+
+func (*RetireAgentOK) retireAgentRes() {}
+
+// Ref: #/components/schemas/RetireAgentResult
+type RetireAgentResult struct {
+	Agent             AgentIdentityDetail    `json:"agent"`
+	Canceled          AgentQueuedWorkSummary `json:"canceled"`
+	ReleasedAddresses []string               `json:"released_addresses"`
+}
+
+// GetAgent returns the value of Agent.
+func (s *RetireAgentResult) GetAgent() AgentIdentityDetail {
+	return s.Agent
+}
+
+// GetCanceled returns the value of Canceled.
+func (s *RetireAgentResult) GetCanceled() AgentQueuedWorkSummary {
+	return s.Canceled
+}
+
+// GetReleasedAddresses returns the value of ReleasedAddresses.
+func (s *RetireAgentResult) GetReleasedAddresses() []string {
+	return s.ReleasedAddresses
+}
+
+// SetAgent sets the value of Agent.
+func (s *RetireAgentResult) SetAgent(val AgentIdentityDetail) {
+	s.Agent = val
+}
+
+// SetCanceled sets the value of Canceled.
+func (s *RetireAgentResult) SetCanceled(val AgentQueuedWorkSummary) {
+	s.Canceled = val
+}
+
+// SetReleasedAddresses sets the value of ReleasedAddresses.
+func (s *RetireAgentResult) SetReleasedAddresses(val []string) {
+	s.ReleasedAddresses = val
+}
+
+type RetireAgentUnauthorized ErrorResponse
+
+func (*RetireAgentUnauthorized) retireAgentRes() {}
 
 type RevokeAgentConnectionBadRequest ErrorResponse
 
@@ -143730,6 +146225,9 @@ type ThreadActivity struct {
 	CreatedAt      time.Time                  `json:"created_at"`
 	UpdatedAt      time.Time                  `json:"updated_at"`
 	OccurredAt     time.Time                  `json:"occurred_at"`
+	// True when operational internals (detail, data, trace_url, run_id, status_history, actor owner
+	// fields) were stripped for this viewer.
+	InternalsRedacted OptBool `json:"internals_redacted"`
 }
 
 // GetID returns the value of ID.
@@ -143862,6 +146360,11 @@ func (s *ThreadActivity) GetOccurredAt() time.Time {
 	return s.OccurredAt
 }
 
+// GetInternalsRedacted returns the value of InternalsRedacted.
+func (s *ThreadActivity) GetInternalsRedacted() OptBool {
+	return s.InternalsRedacted
+}
+
 // SetID sets the value of ID.
 func (s *ThreadActivity) SetID(val uuid.UUID) {
 	s.ID = val
@@ -143990,6 +146493,11 @@ func (s *ThreadActivity) SetUpdatedAt(val time.Time) {
 // SetOccurredAt sets the value of OccurredAt.
 func (s *ThreadActivity) SetOccurredAt(val time.Time) {
 	s.OccurredAt = val
+}
+
+// SetInternalsRedacted sets the value of InternalsRedacted.
+func (s *ThreadActivity) SetInternalsRedacted(val OptBool) {
+	s.InternalsRedacted = val
 }
 
 type ThreadActivityData map[string]jx.Raw
@@ -145521,6 +148029,94 @@ type TransferOwnedItemsUnauthorized ErrorResponseHeaders
 
 func (*TransferOwnedItemsUnauthorized) transferOwnedItemsRes() {}
 
+type UnbindAgentCredentialForbidden ErrorResponse
+
+func (*UnbindAgentCredentialForbidden) unbindAgentCredentialRes() {}
+
+type UnbindAgentCredentialNotFound ErrorResponse
+
+func (*UnbindAgentCredentialNotFound) unbindAgentCredentialRes() {}
+
+// Merged schema.
+type UnbindAgentCredentialOK struct {
+	Success bool                        `json:"success"`
+	Data    UnbindAgentCredentialResult `json:"data"`
+}
+
+// GetSuccess returns the value of Success.
+func (s *UnbindAgentCredentialOK) GetSuccess() bool {
+	return s.Success
+}
+
+// GetData returns the value of Data.
+func (s *UnbindAgentCredentialOK) GetData() UnbindAgentCredentialResult {
+	return s.Data
+}
+
+// SetSuccess sets the value of Success.
+func (s *UnbindAgentCredentialOK) SetSuccess(val bool) {
+	s.Success = val
+}
+
+// SetData sets the value of Data.
+func (s *UnbindAgentCredentialOK) SetData(val UnbindAgentCredentialResult) {
+	s.Data = val
+}
+
+func (*UnbindAgentCredentialOK) unbindAgentCredentialRes() {}
+
+// Ref: #/components/schemas/UnbindAgentCredentialResult
+type UnbindAgentCredentialResult struct {
+	Unbound      bool                    `json:"unbound"`
+	AgentID      uuid.UUID               `json:"agent_id"`
+	Kind         AgentCredentialBindKind `json:"kind"`
+	CredentialID uuid.UUID               `json:"credential_id"`
+}
+
+// GetUnbound returns the value of Unbound.
+func (s *UnbindAgentCredentialResult) GetUnbound() bool {
+	return s.Unbound
+}
+
+// GetAgentID returns the value of AgentID.
+func (s *UnbindAgentCredentialResult) GetAgentID() uuid.UUID {
+	return s.AgentID
+}
+
+// GetKind returns the value of Kind.
+func (s *UnbindAgentCredentialResult) GetKind() AgentCredentialBindKind {
+	return s.Kind
+}
+
+// GetCredentialID returns the value of CredentialID.
+func (s *UnbindAgentCredentialResult) GetCredentialID() uuid.UUID {
+	return s.CredentialID
+}
+
+// SetUnbound sets the value of Unbound.
+func (s *UnbindAgentCredentialResult) SetUnbound(val bool) {
+	s.Unbound = val
+}
+
+// SetAgentID sets the value of AgentID.
+func (s *UnbindAgentCredentialResult) SetAgentID(val uuid.UUID) {
+	s.AgentID = val
+}
+
+// SetKind sets the value of Kind.
+func (s *UnbindAgentCredentialResult) SetKind(val AgentCredentialBindKind) {
+	s.Kind = val
+}
+
+// SetCredentialID sets the value of CredentialID.
+func (s *UnbindAgentCredentialResult) SetCredentialID(val uuid.UUID) {
+	s.CredentialID = val
+}
+
+type UnbindAgentCredentialUnauthorized ErrorResponse
+
+func (*UnbindAgentCredentialUnauthorized) unbindAgentCredentialRes() {}
+
 type UnmuteThreadBadRequest ErrorResponse
 
 func (*UnmuteThreadBadRequest) unmuteThreadRes() {}
@@ -145826,6 +148422,14 @@ func (s *UpdateAccountOK) SetData(val AccountUpdated) {
 
 func (*UpdateAccountOK) updateAccountRes() {}
 
+type UpdateAgentBadRequest ErrorResponse
+
+func (*UpdateAgentBadRequest) updateAgentRes() {}
+
+type UpdateAgentConflict ErrorResponse
+
+func (*UpdateAgentConflict) updateAgentRes() {}
+
 type UpdateAgentConnectionSettingsBadRequest ErrorResponse
 
 func (*UpdateAgentConnectionSettingsBadRequest) updateAgentConnectionSettingsRes() {}
@@ -146008,6 +148612,127 @@ func (*UpdateAgentConnectionSettingsTooManyRequests) updateAgentConnectionSettin
 type UpdateAgentConnectionSettingsUnauthorized ErrorResponseHeaders
 
 func (*UpdateAgentConnectionSettingsUnauthorized) updateAgentConnectionSettingsRes() {}
+
+type UpdateAgentForbidden ErrorResponse
+
+func (*UpdateAgentForbidden) updateAgentRes() {}
+
+// Ref: #/components/schemas/UpdateAgentInput
+type UpdateAgentInput struct {
+	Name               OptString    `json:"name"`
+	Description        OptNilString `json:"description"`
+	OwnerUserID        OptUUID      `json:"owner_user_id"`
+	OwnerGroupID       OptNilUUID   `json:"owner_group_id"`
+	VendorName         OptNilString `json:"vendor_name"`
+	VendorContactEmail OptNilString `json:"vendor_contact_email"`
+	EnvelopeGrantID    OptNilUUID   `json:"envelope_grant_id"`
+}
+
+// GetName returns the value of Name.
+func (s *UpdateAgentInput) GetName() OptString {
+	return s.Name
+}
+
+// GetDescription returns the value of Description.
+func (s *UpdateAgentInput) GetDescription() OptNilString {
+	return s.Description
+}
+
+// GetOwnerUserID returns the value of OwnerUserID.
+func (s *UpdateAgentInput) GetOwnerUserID() OptUUID {
+	return s.OwnerUserID
+}
+
+// GetOwnerGroupID returns the value of OwnerGroupID.
+func (s *UpdateAgentInput) GetOwnerGroupID() OptNilUUID {
+	return s.OwnerGroupID
+}
+
+// GetVendorName returns the value of VendorName.
+func (s *UpdateAgentInput) GetVendorName() OptNilString {
+	return s.VendorName
+}
+
+// GetVendorContactEmail returns the value of VendorContactEmail.
+func (s *UpdateAgentInput) GetVendorContactEmail() OptNilString {
+	return s.VendorContactEmail
+}
+
+// GetEnvelopeGrantID returns the value of EnvelopeGrantID.
+func (s *UpdateAgentInput) GetEnvelopeGrantID() OptNilUUID {
+	return s.EnvelopeGrantID
+}
+
+// SetName sets the value of Name.
+func (s *UpdateAgentInput) SetName(val OptString) {
+	s.Name = val
+}
+
+// SetDescription sets the value of Description.
+func (s *UpdateAgentInput) SetDescription(val OptNilString) {
+	s.Description = val
+}
+
+// SetOwnerUserID sets the value of OwnerUserID.
+func (s *UpdateAgentInput) SetOwnerUserID(val OptUUID) {
+	s.OwnerUserID = val
+}
+
+// SetOwnerGroupID sets the value of OwnerGroupID.
+func (s *UpdateAgentInput) SetOwnerGroupID(val OptNilUUID) {
+	s.OwnerGroupID = val
+}
+
+// SetVendorName sets the value of VendorName.
+func (s *UpdateAgentInput) SetVendorName(val OptNilString) {
+	s.VendorName = val
+}
+
+// SetVendorContactEmail sets the value of VendorContactEmail.
+func (s *UpdateAgentInput) SetVendorContactEmail(val OptNilString) {
+	s.VendorContactEmail = val
+}
+
+// SetEnvelopeGrantID sets the value of EnvelopeGrantID.
+func (s *UpdateAgentInput) SetEnvelopeGrantID(val OptNilUUID) {
+	s.EnvelopeGrantID = val
+}
+
+type UpdateAgentNotFound ErrorResponse
+
+func (*UpdateAgentNotFound) updateAgentRes() {}
+
+// Merged schema.
+type UpdateAgentOK struct {
+	Success bool              `json:"success"`
+	Data    AgentDetailResult `json:"data"`
+}
+
+// GetSuccess returns the value of Success.
+func (s *UpdateAgentOK) GetSuccess() bool {
+	return s.Success
+}
+
+// GetData returns the value of Data.
+func (s *UpdateAgentOK) GetData() AgentDetailResult {
+	return s.Data
+}
+
+// SetSuccess sets the value of Success.
+func (s *UpdateAgentOK) SetSuccess(val bool) {
+	s.Success = val
+}
+
+// SetData sets the value of Data.
+func (s *UpdateAgentOK) SetData(val AgentDetailResult) {
+	s.Data = val
+}
+
+func (*UpdateAgentOK) updateAgentRes() {}
+
+type UpdateAgentUnauthorized ErrorResponse
+
+func (*UpdateAgentUnauthorized) updateAgentRes() {}
 
 type UpdateCredentialPolicyBadRequest ErrorResponse
 

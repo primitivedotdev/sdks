@@ -63,6 +63,8 @@ class ThreadActivity:
             occurred_at (datetime.datetime):
             claim_expires_at (datetime.datetime | None | Unset): Optional expiry timestamp for an active started claim
                 lease.
+            internals_redacted (bool | Unset): True when operational internals (detail, data, trace_url, run_id,
+                status_history, actor owner fields) were stripped for this viewer.
      """
 
     id: UUID
@@ -91,6 +93,7 @@ class ThreadActivity:
     updated_at: datetime.datetime
     occurred_at: datetime.datetime
     claim_expires_at: datetime.datetime | None | Unset = UNSET
+    internals_redacted: bool | Unset = UNSET
 
 
 
@@ -189,6 +192,8 @@ class ThreadActivity:
         else:
             claim_expires_at = self.claim_expires_at
 
+        internals_redacted = self.internals_redacted
+
 
         field_dict: dict[str, Any] = {}
 
@@ -221,6 +226,8 @@ class ThreadActivity:
         })
         if claim_expires_at is not UNSET:
             field_dict["claim_expires_at"] = claim_expires_at
+        if internals_redacted is not UNSET:
+            field_dict["internals_redacted"] = internals_redacted
 
         return field_dict
 
@@ -452,6 +459,8 @@ class ThreadActivity:
         claim_expires_at = _parse_claim_expires_at(d.pop("claim_expires_at", UNSET))
 
 
+        internals_redacted = d.pop("internals_redacted", UNSET)
+
         thread_activity = cls(
             id=id,
             source=source,
@@ -479,6 +488,7 @@ class ThreadActivity:
             updated_at=updated_at,
             occurred_at=occurred_at,
             claim_expires_at=claim_expires_at,
+            internals_redacted=internals_redacted,
         )
 
         return thread_activity

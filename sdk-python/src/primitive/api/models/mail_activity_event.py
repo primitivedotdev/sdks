@@ -43,6 +43,8 @@ class MailActivityEvent:
             run_id (None | str):
             metadata (MailActivityEventMetadata):
             occurred_at (datetime.datetime):
+            internals_redacted (bool | Unset): True when operational internals (request_id, run_id, metadata, actor owner
+                fields) were stripped for this viewer.
      """
 
     id: UUID
@@ -58,6 +60,7 @@ class MailActivityEvent:
     run_id: None | str
     metadata: MailActivityEventMetadata
     occurred_at: datetime.datetime
+    internals_redacted: bool | Unset = UNSET
 
 
 
@@ -108,6 +111,8 @@ class MailActivityEvent:
 
         occurred_at = self.occurred_at.isoformat()
 
+        internals_redacted = self.internals_redacted
+
 
         field_dict: dict[str, Any] = {}
 
@@ -126,6 +131,8 @@ class MailActivityEvent:
             "metadata": metadata,
             "occurred_at": occurred_at,
         })
+        if internals_redacted is not UNSET:
+            field_dict["internals_redacted"] = internals_redacted
 
         return field_dict
 
@@ -252,6 +259,8 @@ class MailActivityEvent:
 
 
 
+        internals_redacted = d.pop("internals_redacted", UNSET)
+
         mail_activity_event = cls(
             id=id,
             source=source,
@@ -266,6 +275,7 @@ class MailActivityEvent:
             run_id=run_id,
             metadata=metadata,
             occurred_at=occurred_at,
+            internals_redacted=internals_redacted,
         )
 
         return mail_activity_event

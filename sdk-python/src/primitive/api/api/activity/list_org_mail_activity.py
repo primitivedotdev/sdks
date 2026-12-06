@@ -36,6 +36,7 @@ def _get_kwargs(
     actor_kind: str | Unset = UNSET,
     actor_ownership: ActivityActorOwnership | Unset = UNSET,
     actor_id: UUID | Unset = UNSET,
+    agent_id: UUID | Unset = UNSET,
     owner_user_id: UUID | Unset = UNSET,
     oauth_client_id: str | Unset = UNSET,
     run_id: str | Unset = UNSET,
@@ -102,6 +103,11 @@ def _get_kwargs(
     if not isinstance(actor_id, Unset):
         json_actor_id = str(actor_id)
     params["actor_id"] = json_actor_id
+
+    json_agent_id: str | Unset = UNSET
+    if not isinstance(agent_id, Unset):
+        json_agent_id = str(agent_id)
+    params["agent_id"] = json_agent_id
 
     json_owner_user_id: str | Unset = UNSET
     if not isinstance(owner_user_id, Unset):
@@ -232,6 +238,7 @@ def sync_detailed(
     actor_kind: str | Unset = UNSET,
     actor_ownership: ActivityActorOwnership | Unset = UNSET,
     actor_id: UUID | Unset = UNSET,
+    agent_id: UUID | Unset = UNSET,
     owner_user_id: UUID | Unset = UNSET,
     oauth_client_id: str | Unset = UNSET,
     run_id: str | Unset = UNSET,
@@ -264,6 +271,7 @@ def sync_detailed(
         actor_ownership (ActivityActorOwnership | Unset): Ownership classification for an actor
             that read, acted on, or annotated mail.
         actor_id (UUID | Unset):
+        agent_id (UUID | Unset):
         owner_user_id (UUID | Unset):
         oauth_client_id (str | Unset):
         run_id (str | Unset):
@@ -295,6 +303,7 @@ action=action,
 actor_kind=actor_kind,
 actor_ownership=actor_ownership,
 actor_id=actor_id,
+agent_id=agent_id,
 owner_user_id=owner_user_id,
 oauth_client_id=oauth_client_id,
 run_id=run_id,
@@ -327,6 +336,7 @@ def sync(
     actor_kind: str | Unset = UNSET,
     actor_ownership: ActivityActorOwnership | Unset = UNSET,
     actor_id: UUID | Unset = UNSET,
+    agent_id: UUID | Unset = UNSET,
     owner_user_id: UUID | Unset = UNSET,
     oauth_client_id: str | Unset = UNSET,
     run_id: str | Unset = UNSET,
@@ -359,6 +369,7 @@ def sync(
         actor_ownership (ActivityActorOwnership | Unset): Ownership classification for an actor
             that read, acted on, or annotated mail.
         actor_id (UUID | Unset):
+        agent_id (UUID | Unset):
         owner_user_id (UUID | Unset):
         oauth_client_id (str | Unset):
         run_id (str | Unset):
@@ -391,6 +402,7 @@ action=action,
 actor_kind=actor_kind,
 actor_ownership=actor_ownership,
 actor_id=actor_id,
+agent_id=agent_id,
 owner_user_id=owner_user_id,
 oauth_client_id=oauth_client_id,
 run_id=run_id,
@@ -417,6 +429,7 @@ async def asyncio_detailed(
     actor_kind: str | Unset = UNSET,
     actor_ownership: ActivityActorOwnership | Unset = UNSET,
     actor_id: UUID | Unset = UNSET,
+    agent_id: UUID | Unset = UNSET,
     owner_user_id: UUID | Unset = UNSET,
     oauth_client_id: str | Unset = UNSET,
     run_id: str | Unset = UNSET,
@@ -449,6 +462,7 @@ async def asyncio_detailed(
         actor_ownership (ActivityActorOwnership | Unset): Ownership classification for an actor
             that read, acted on, or annotated mail.
         actor_id (UUID | Unset):
+        agent_id (UUID | Unset):
         owner_user_id (UUID | Unset):
         oauth_client_id (str | Unset):
         run_id (str | Unset):
@@ -480,6 +494,7 @@ action=action,
 actor_kind=actor_kind,
 actor_ownership=actor_ownership,
 actor_id=actor_id,
+agent_id=agent_id,
 owner_user_id=owner_user_id,
 oauth_client_id=oauth_client_id,
 run_id=run_id,
@@ -512,6 +527,7 @@ async def asyncio(
     actor_kind: str | Unset = UNSET,
     actor_ownership: ActivityActorOwnership | Unset = UNSET,
     actor_id: UUID | Unset = UNSET,
+    agent_id: UUID | Unset = UNSET,
     owner_user_id: UUID | Unset = UNSET,
     oauth_client_id: str | Unset = UNSET,
     run_id: str | Unset = UNSET,
@@ -544,6 +560,7 @@ async def asyncio(
         actor_ownership (ActivityActorOwnership | Unset): Ownership classification for an actor
             that read, acted on, or annotated mail.
         actor_id (UUID | Unset):
+        agent_id (UUID | Unset):
         owner_user_id (UUID | Unset):
         oauth_client_id (str | Unset):
         run_id (str | Unset):
@@ -576,6 +593,7 @@ action=action,
 actor_kind=actor_kind,
 actor_ownership=actor_ownership,
 actor_id=actor_id,
+agent_id=agent_id,
 owner_user_id=owner_user_id,
 oauth_client_id=oauth_client_id,
 run_id=run_id,

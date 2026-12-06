@@ -170,6 +170,13 @@ type Handler interface {
 	//
 	// GET /sent-emails/{id}/reply
 	AwaitReply(ctx context.Context, params AwaitReplyParams) (AwaitReplyRes, error)
+	// BindAgentCredential implements bindAgentCredential operation.
+	//
+	// Binds an existing API key or OAuth grant to an agent identity and backfills historical thread
+	// activities onto the agent identity with deterministic collision folding.
+	//
+	// POST /agents/{id}/credentials
+	BindAgentCredential(ctx context.Context, req *BindAgentCredentialInput, params BindAgentCredentialParams) (BindAgentCredentialRes, error)
 	// CancelSentEmail implements cancelSentEmail operation.
 	//
 	// Cancels a STILL-SCHEDULED send (status `scheduled`), moving it
@@ -258,6 +265,13 @@ type Handler interface {
 	//
 	// GET /managed-inbox/vanity/{name}
 	CheckVanityInboxName(ctx context.Context, params CheckVanityInboxNameParams) (CheckVanityInboxNameRes, error)
+	// ClaimAgentAddress implements claimAgentAddress operation.
+	//
+	// Claims an address on a verified organization domain with an enforced canonical From display name.
+	// Catch-all sending and receiving on unclaimed addresses remain unchanged.
+	//
+	// POST /agents/{id}/addresses
+	ClaimAgentAddress(ctx context.Context, req *ClaimAgentAddressInput, params ClaimAgentAddressParams) (ClaimAgentAddressRes, error)
 	// ClaimAgentConnection implements claimAgentConnection operation.
 	//
 	// Address-bound external runtime pairing. Any current human organization member may create and
@@ -322,6 +336,13 @@ type Handler interface {
 	//
 	// POST /endpoints/{id}/complete
 	CompleteWebhookEvent(ctx context.Context, req CompleteWebhookInput, params CompleteWebhookEventParams) (CompleteWebhookEventRes, error)
+	// CreateAgent implements createAgent operation.
+	//
+	// Creates a durable per-organization agent identity decoupled from individual API keys or OAuth
+	// grants.
+	//
+	// POST /agents
+	CreateAgent(ctx context.Context, req *CreateAgentInput) (CreateAgentRes, error)
 	// CreateAgentAccount implements createAgentAccount operation.
 	//
 	// Creates an emailless agent account without authentication and returns a
@@ -1114,6 +1135,13 @@ type Handler interface {
 	//
 	// GET /address-notes/{address}/{name}
 	GetAddressNote(ctx context.Context, params GetAddressNoteParams) (GetAddressNoteRes, error)
+	// GetAgent implements getAgent operation.
+	//
+	// Returns full details for one agent identity, including active and retired claimed addresses and
+	// bound credentials.
+	//
+	// GET /agents/{id}
+	GetAgent(ctx context.Context, params GetAgentParams) (GetAgentRes, error)
 	// GetAgentConnectionSettings implements getAgentConnectionSettings operation.
 	//
 	// Read the organization agent settings. idle_hide_after_days is how many days a connected agent may
@@ -2070,6 +2098,13 @@ type Handler interface {
 	//
 	// GET /agent-networks
 	ListAgentNetworks(ctx context.Context) (ListAgentNetworksRes, error)
+	// ListAgents implements listAgents operation.
+	//
+	// Lists durable per-organization agent identities along with their active claimed addresses,
+	// credential counts, owner attribution, and lifecycle status.
+	//
+	// GET /agents
+	ListAgents(ctx context.Context, params ListAgentsParams) (ListAgentsRes, error)
 	// ListBreakGlass implements listBreakGlass operation.
 	//
 	// Every break-glass grant, active or ended. Person only: a dashboard session, or the person's own
@@ -2783,6 +2818,13 @@ type Handler interface {
 	//
 	// PUT /threads/{id}/mute
 	MuteThread(ctx context.Context, params MuteThreadParams) (MuteThreadRes, error)
+	// PauseAgent implements pauseAgent operation.
+	//
+	// Pauses the agent across all bound credentials (returning 403 agent_paused instead of 401), holds
+	// scheduled sends, pauses repeating sends and wake schedules, and holds pending drafts.
+	//
+	// POST /agents/{id}/pause
+	PauseAgent(ctx context.Context, req OptPauseAgentInput, params PauseAgentParams) (PauseAgentRes, error)
 	// PollCliLogin implements pollCliLogin operation.
 	//
 	// Polls a CLI login session until the browser approval either succeeds,
@@ -3014,6 +3056,12 @@ type Handler interface {
 	//
 	// POST /functions/{id}/redeploy
 	RedeployFunction(ctx context.Context, params RedeployFunctionParams) (RedeployFunctionRes, error)
+	// ReleaseAgentAddress implements releaseAgentAddress operation.
+	//
+	// Releases an active claimed address from an agent identity and records it as retired.
+	//
+	// DELETE /agents/{id}/addresses/{address_id}
+	ReleaseAgentAddress(ctx context.Context, params ReleaseAgentAddressParams) (ReleaseAgentAddressRes, error)
 	// ReleaseSentEmail implements releaseSentEmail operation.
 	//
 	// Releases a held scheduled send (it carries `hold`) back to its schedule, as the releasing person's.
@@ -3173,6 +3221,20 @@ type Handler interface {
 	//
 	// POST /cli/signup/resend
 	ResendCliSignupVerification(ctx context.Context, req *ResendCliSignupVerificationInput, params ResendCliSignupVerificationParams) (ResendCliSignupVerificationRes, error)
+	// ResumeAgent implements resumeAgent operation.
+	//
+	// Returns a paused agent to active status, restoring paused wake schedules and held drafts. Held
+	// scheduled sends stay held unless release_held_sends is true.
+	//
+	// POST /agents/{id}/resume
+	ResumeAgent(ctx context.Context, req OptResumeAgentInput, params ResumeAgentParams) (ResumeAgentRes, error)
+	// RetireAgent implements retireAgent operation.
+	//
+	// Permanently retires the agent (bound credentials return 403 agent_retired), cancels queued sends,
+	// repeating sends, wake schedules, and pending drafts, and retires claimed addresses.
+	//
+	// POST /agents/{id}/retire
+	RetireAgent(ctx context.Context, params RetireAgentParams) (RetireAgentRes, error)
 	// RevokeAgentConnection implements revokeAgentConnection operation.
 	//
 	// Disconnect an agent and invalidate its bound credential. A current personal owner may disconnect
@@ -3749,6 +3811,12 @@ type Handler interface {
 	//
 	// POST /members/{id}/transfer
 	TransferOwnedItems(ctx context.Context, req *TransferOwnedItemsRequest, params TransferOwnedItemsParams) (TransferOwnedItemsRes, error)
+	// UnbindAgentCredential implements unbindAgentCredential operation.
+	//
+	// Detaches an API key or OAuth grant from an agent identity while preserving historical ledger rows.
+	//
+	// DELETE /agents/{id}/credentials/{credential_id}
+	UnbindAgentCredential(ctx context.Context, params UnbindAgentCredentialParams) (UnbindAgentCredentialRes, error)
 	// UnmuteThread implements unmuteThread operation.
 	//
 	// Removes the mute for the address. Idempotent: unmuting a thread that is not muted succeeds.
@@ -3771,6 +3839,13 @@ type Handler interface {
 	//
 	// PATCH /account
 	UpdateAccount(ctx context.Context, req *UpdateAccountInput) (UpdateAccountRes, error)
+	// UpdateAgent implements updateAgent operation.
+	//
+	// Updates an agent identity's name, description, accountable owner, owning group, vendor metadata,
+	// or upper-bound envelope grant.
+	//
+	// PATCH /agents/{id}
+	UpdateAgent(ctx context.Context, req *UpdateAgentInput, params UpdateAgentParams) (UpdateAgentRes, error)
 	// UpdateAgentConnectionSettings implements updateAgentConnectionSettings operation.
 	//
 	// Update the organization agent settings. Set idle_hide_after_days to a whole number of days from 1

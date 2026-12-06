@@ -61,6 +61,10 @@ type AwaitReplyRes interface {
 	awaitReplyRes()
 }
 
+type BindAgentCredentialRes interface {
+	bindAgentCredentialRes()
+}
+
 type CancelSentEmailByIdempotencyKeyRes interface {
 	cancelSentEmailByIdempotencyKeyRes()
 }
@@ -87,6 +91,10 @@ type CheckSendabilityRes interface {
 
 type CheckVanityInboxNameRes interface {
 	checkVanityInboxNameRes()
+}
+
+type ClaimAgentAddressRes interface {
+	claimAgentAddressRes()
 }
 
 type ClaimAgentConnectionRes interface {
@@ -119,6 +127,10 @@ type CreateAgentClaimLinkRes interface {
 
 type CreateAgentConnectionRes interface {
 	createAgentConnectionRes()
+}
+
+type CreateAgentRes interface {
+	createAgentRes()
 }
 
 type CreateEmailActivityRes interface {
@@ -363,6 +375,10 @@ type GetAgentConnectionSettingsRes interface {
 
 type GetAgentContactPolicyRes interface {
 	getAgentContactPolicyRes()
+}
+
+type GetAgentRes interface {
+	getAgentRes()
 }
 
 type GetContactPolicyRes interface {
@@ -665,6 +681,10 @@ type ListAgentNetworksRes interface {
 	listAgentNetworksRes()
 }
 
+type ListAgentsRes interface {
+	listAgentsRes()
+}
+
 type ListBreakGlassRes interface {
 	listBreakGlassRes()
 }
@@ -933,6 +953,10 @@ type MuteThreadRes interface {
 	muteThreadRes()
 }
 
+type PauseAgentRes interface {
+	pauseAgentRes()
+}
+
 type PollCliLoginRes interface {
 	pollCliLoginRes()
 }
@@ -987,6 +1011,10 @@ type RedeemCreditCodeRes interface {
 
 type RedeployFunctionRes interface {
 	redeployFunctionRes()
+}
+
+type ReleaseAgentAddressRes interface {
+	releaseAgentAddressRes()
 }
 
 type ReleaseSentEmailRes interface {
@@ -1047,6 +1075,14 @@ type ResendAgentSignupVerificationRes interface {
 
 type ResendCliSignupVerificationRes interface {
 	resendCliSignupVerificationRes()
+}
+
+type ResumeAgentRes interface {
+	resumeAgentRes()
+}
+
+type RetireAgentRes interface {
+	retireAgentRes()
 }
 
 type RevokeAgentConnectionRes interface {
@@ -1225,6 +1261,10 @@ type TransferOwnedItemsRes interface {
 	transferOwnedItemsRes()
 }
 
+type UnbindAgentCredentialRes interface {
+	unbindAgentCredentialRes()
+}
+
 type UnmuteThreadRes interface {
 	unmuteThreadRes()
 }
@@ -1239,6 +1279,10 @@ type UpdateAccountRes interface {
 
 type UpdateAgentConnectionSettingsRes interface {
 	updateAgentConnectionSettingsRes()
+}
+
+type UpdateAgentRes interface {
+	updateAgentRes()
 }
 
 type UpdateCredentialPolicyRes interface {

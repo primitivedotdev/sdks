@@ -82,6 +82,17 @@ export const COMMAND_RENAMES: Readonly<Record<string, string>> = {
     "agent-connections:set-visibility",
   "agent-connections:update-agent-connection-settings":
     "agent-connections:update-settings",
+  "agents:bind-agent-credential": "agents:bind-credential",
+  "agents:claim-agent-address": "agents:claim-address",
+  "agents:create-agent": "agents:create",
+  "agents:get-agent": "agents:get",
+  "agents:list-agents": "agents:list",
+  "agents:pause-agent": "agents:pause",
+  "agents:release-agent-address": "agents:release-address",
+  "agents:resume-agent": "agents:resume",
+  "agents:retire-agent": "agents:retire",
+  "agents:unbind-agent-credential": "agents:unbind-credential",
+  "agents:update-agent": "agents:update",
   "agent-networks:add-default-network-member": "agent-networks:add-member",
   "agent-networks:check-default-network-contact-admission":
     "agent-networks:check-contact-admission",

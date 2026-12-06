@@ -279,6 +279,8 @@ tags:
   - name: Activity
     description: "What the calling credential itself did: the objects it created, by id, name and state."
     x-openapi-spec: https://api.primitive.dev/v1/openapi/tags/activity
+  - name: Agents
+    description: "Durable per-organization agent identities, credential binding, pause/retire kill switch, and optional claimed agent mailbox addresses."
   - name: Email Rules
     description: "Rules a member writes in plain English to pick out received mail. Rules apply only to mail received on the organization's mail relay domains: other mail is never classified or decided, and a scope names only mailboxes and domains there. The organization needs the email rules feature, and the caller must be a member (their own session, or an OAuth or CLI token that is not narrowed) with mail:read."
     x-openapi-spec: https://api.primitive.dev/v1/openapi/tags/email-rules
@@ -43916,6 +43918,13 @@ paths:
           schema:
             type: string
             format: uuid
+        - name: agent_id
+          in: query
+          required: false
+          description: Filter to events or activities attributed to a durable Agent identity UUID.
+          schema:
+            type: string
+            format: uuid
         - name: run_id
           in: query
           required: false
@@ -44133,6 +44142,13 @@ paths:
           in: query
           required: false
           description: Filter by specific actor UUID.
+          schema:
+            type: string
+            format: uuid
+        - name: agent_id
+          in: query
+          required: false
+          description: Filter to events or activities attributed to a durable Agent identity UUID.
           schema:
             type: string
             format: uuid
@@ -44422,6 +44438,660 @@ paths:
                 error:
                   code: service_unavailable
                   message: Service temporarily unavailable
+  /agents:
+    get:
+      operationId: listAgents
+      x-primitive-permission:
+        - org:read
+      summary: List durable agent identities in the organization
+      description: Lists durable per-organization agent identities along with their active claimed addresses, credential counts, owner attribution, and lifecycle status.
+      tags:
+        - Agents
+      parameters:
+        - name: status
+          in: query
+          required: false
+          description: Filter by lifecycle status (active, paused, or retired).
+          schema:
+            $ref: "#/components/schemas/AgentIdentityStatus"
+        - name: ownership_kind
+          in: query
+          required: false
+          description: Filter by ownership kind (org, personal, or external).
+          schema:
+            $ref: "#/components/schemas/AgentIdentityOwnershipKind"
+        - name: owner_user_id
+          in: query
+          required: false
+          description: Filter by accountable owner user UUID.
+          schema:
+            type: string
+            format: uuid
+        - name: limit
+          in: query
+          required: false
+          description: Maximum agent identities to return (1 to 200; default 100).
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 200
+            default: 100
+      responses:
+        "200":
+          description: List of organization agent identities
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/SuccessEnvelope"
+                  - type: object
+                    required:
+                      - data
+                    properties:
+                      data:
+                        $ref: "#/components/schemas/ListAgentsResult"
+        "401":
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: Forbidden
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+    post:
+      operationId: createAgent
+      x-primitive-permission:
+        - agent_connections:manage
+      summary: Create a durable agent identity
+      description: Creates a durable per-organization agent identity decoupled from individual API keys or OAuth grants.
+      tags:
+        - Agents
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateAgentInput"
+      responses:
+        "201":
+          description: Agent identity created
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/SuccessEnvelope"
+                  - type: object
+                    required:
+                      - data
+                    properties:
+                      data:
+                        $ref: "#/components/schemas/AgentDetailResult"
+        "400":
+          description: Validation error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: Forbidden
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "409":
+          description: Conflict
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /agents/{id}:
+    get:
+      operationId: getAgent
+      x-primitive-permission:
+        - org:read
+      summary: Get a durable agent identity with credentials and claimed addresses
+      description: Returns full details for one agent identity, including active and retired claimed addresses and bound credentials.
+      tags:
+        - Agents
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Agent identity UUID.
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Agent identity detail
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/SuccessEnvelope"
+                  - type: object
+                    required:
+                      - data
+                    properties:
+                      data:
+                        $ref: "#/components/schemas/AgentDetailResult"
+        "401":
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: Forbidden
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+    patch:
+      operationId: updateAgent
+      x-primitive-permission:
+        - agent_connections:manage
+      summary: Update a durable agent identity
+      description: Updates an agent identity's name, description, accountable owner, owning group, vendor metadata, or upper-bound envelope grant.
+      tags:
+        - Agents
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Agent identity UUID.
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateAgentInput"
+      responses:
+        "200":
+          description: Updated agent identity
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/SuccessEnvelope"
+                  - type: object
+                    required:
+                      - data
+                    properties:
+                      data:
+                        $ref: "#/components/schemas/AgentDetailResult"
+        "400":
+          description: Validation error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: Forbidden
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "409":
+          description: Conflict
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /agents/{id}/pause:
+    post:
+      operationId: pauseAgent
+      x-primitive-permission:
+        - agent_connections:manage
+      summary: Pause an agent identity and hold queued outbound work
+      description: Pauses the agent across all bound credentials (returning 403 agent_paused instead of 401), holds scheduled sends, pauses repeating sends and wake schedules, and holds pending drafts.
+      tags:
+        - Agents
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Agent identity UUID.
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PauseAgentInput"
+      responses:
+        "200":
+          description: Agent paused
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/SuccessEnvelope"
+                  - type: object
+                    required:
+                      - data
+                    properties:
+                      data:
+                        $ref: "#/components/schemas/PauseAgentResult"
+        "401":
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: Forbidden
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "409":
+          description: Conflict
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /agents/{id}/resume:
+    post:
+      operationId: resumeAgent
+      x-primitive-permission:
+        - agent_connections:manage
+      summary: Resume a paused agent identity
+      description: Returns a paused agent to active status, restoring paused wake schedules and held drafts. Held scheduled sends stay held unless release_held_sends is true.
+      tags:
+        - Agents
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Agent identity UUID.
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ResumeAgentInput"
+      responses:
+        "200":
+          description: Agent resumed
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/SuccessEnvelope"
+                  - type: object
+                    required:
+                      - data
+                    properties:
+                      data:
+                        $ref: "#/components/schemas/ResumeAgentResult"
+        "401":
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: Forbidden
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "409":
+          description: Conflict
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /agents/{id}/retire:
+    post:
+      operationId: retireAgent
+      x-primitive-permission:
+        - agent_connections:manage
+      summary: Permanently retire an agent identity
+      description: Permanently retires the agent (bound credentials return 403 agent_retired), cancels queued sends, repeating sends, wake schedules, and pending drafts, and retires claimed addresses.
+      tags:
+        - Agents
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Agent identity UUID.
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Agent retired
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/SuccessEnvelope"
+                  - type: object
+                    required:
+                      - data
+                    properties:
+                      data:
+                        $ref: "#/components/schemas/RetireAgentResult"
+        "401":
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: Forbidden
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /agents/{id}/credentials:
+    post:
+      operationId: bindAgentCredential
+      x-primitive-permission:
+        - agent_connections:manage
+      summary: Bind an API key or OAuth grant to an agent identity
+      description: Binds an existing API key or OAuth grant to an agent identity and backfills historical thread activities onto the agent identity with deterministic collision folding.
+      tags:
+        - Agents
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Agent identity UUID.
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BindAgentCredentialInput"
+      responses:
+        "200":
+          description: Credential bound
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/SuccessEnvelope"
+                  - type: object
+                    required:
+                      - data
+                    properties:
+                      data:
+                        $ref: "#/components/schemas/BindAgentCredentialResult"
+        "400":
+          description: Validation error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: Forbidden
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "409":
+          description: Conflict
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /agents/{id}/credentials/{credential_id}:
+    delete:
+      operationId: unbindAgentCredential
+      x-primitive-permission:
+        - agent_connections:manage
+      summary: Unbind a credential from an agent identity
+      description: Detaches an API key or OAuth grant from an agent identity while preserving historical ledger rows.
+      tags:
+        - Agents
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Agent identity UUID.
+          schema:
+            type: string
+            format: uuid
+        - name: credential_id
+          in: path
+          required: true
+          description: Bound API key or OAuth grant UUID.
+          schema:
+            type: string
+            format: uuid
+        - name: kind
+          in: query
+          required: false
+          description: Credential kind being unbound (api_key or oauth_grant).
+          schema:
+            $ref: "#/components/schemas/AgentCredentialBindKind"
+      responses:
+        "200":
+          description: Credential unbound
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/SuccessEnvelope"
+                  - type: object
+                    required:
+                      - data
+                    properties:
+                      data:
+                        $ref: "#/components/schemas/UnbindAgentCredentialResult"
+        "401":
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: Forbidden
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /agents/{id}/addresses:
+    post:
+      operationId: claimAgentAddress
+      x-primitive-permission:
+        - agent_connections:manage
+      summary: Claim an optional mailbox address for an agent identity
+      description: Claims an address on a verified organization domain with an enforced canonical From display name. Catch-all sending and receiving on unclaimed addresses remain unchanged.
+      tags:
+        - Agents
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Agent identity UUID.
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ClaimAgentAddressInput"
+      responses:
+        "201":
+          description: Address claimed
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/SuccessEnvelope"
+                  - type: object
+                    required:
+                      - data
+                    properties:
+                      data:
+                        $ref: "#/components/schemas/AgentAddressResult"
+        "400":
+          description: Validation error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: Forbidden
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "409":
+          description: Conflict
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /agents/{id}/addresses/{address_id}:
+    delete:
+      operationId: releaseAgentAddress
+      x-primitive-permission:
+        - agent_connections:manage
+      summary: Release a claimed mailbox address from an agent identity
+      description: Releases an active claimed address from an agent identity and records it as retired.
+      tags:
+        - Agents
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Agent identity UUID.
+          schema:
+            type: string
+            format: uuid
+        - name: address_id
+          in: path
+          required: true
+          description: Agent address claim UUID.
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Address released
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/SuccessEnvelope"
+                  - type: object
+                    required:
+                      - data
+                    properties:
+                      data:
+                        $ref: "#/components/schemas/AgentAddressResult"
+        "401":
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: Forbidden
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
 components:
   securitySchemes:
     BearerAuth:
@@ -44915,6 +45585,9 @@ components:
                 - github_binding_paused
                 - access_reason_required
                 - activity_header_invalid
+                - agent_paused
+                - agent_retired
+                - display_name_mismatch
                 - grant_forbidden
                 - grant_not_available
                 - hash_mismatch
@@ -64932,6 +65605,13 @@ components:
             - owners_and_admins
             - all_members
             - "off"
+        mail_activity_work_visibility:
+          type: string
+          enum:
+            - everyone_on_thread
+            - mailbox_and_admins
+            - admins_only
+          description: Controls who can view agent-logged work summaries on threads.
       required:
         - max_key_lifetime_days
         - require_key_expiry
@@ -64977,6 +65657,13 @@ components:
             - owners_and_admins
             - all_members
             - "off"
+        mail_activity_work_visibility:
+          type: string
+          enum:
+            - everyone_on_thread
+            - mailbox_and_admins
+            - admins_only
+          description: Controls who can view agent-logged work summaries on threads.
       required:
         - max_key_lifetime_days
         - require_key_expiry
@@ -65022,6 +65709,13 @@ components:
             - owners_and_admins
             - all_members
             - "off"
+        mail_activity_work_visibility:
+          type: string
+          enum:
+            - everyone_on_thread
+            - mailbox_and_admins
+            - admins_only
+          description: Controls who can view agent-logged work summaries on threads.
       additionalProperties: false
     Credentials_getKeyBuilder_Result:
       type: object
@@ -69545,6 +70239,12 @@ components:
             - string
             - "null"
           format: uuid
+        agent_id:
+          type:
+            - string
+            - "null"
+          format: uuid
+          description: Durable Agent identity UUID when this actor is bound to an agent identity.
         oauth_client_id:
           type:
             - string
@@ -69716,6 +70416,9 @@ components:
         occurred_at:
           type: string
           format: date-time
+        internals_redacted:
+          type: boolean
+          description: True when operational internals (detail, data, trace_url, run_id, status_history, actor owner fields) were stripped for this viewer.
     MailActivityEvent:
       type: object
       additionalProperties: false
@@ -69782,6 +70485,9 @@ components:
         occurred_at:
           type: string
           format: date-time
+        internals_redacted:
+          type: boolean
+          description: True when operational internals (request_id, run_id, metadata, actor owner fields) were stripped for this viewer.
     ThreadTimelineItem:
       description: A single entry in a thread or org activity timeline. `source` `"primitive"` is a verified Primitive mail event; `"agent"` is an agent-reported work record.
       oneOf:
@@ -70085,6 +70791,639 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/MailActivityActorSummary"
+    AgentIdentityOwnershipKind:
+      type: string
+      enum:
+        - org
+        - personal
+        - external
+    AgentIdentityOperatorKind:
+      type: string
+      enum:
+        - internal
+        - external_oauth
+    AgentIdentityStatus:
+      type: string
+      enum:
+        - active
+        - paused
+        - retired
+    AgentCredentialBindKind:
+      type: string
+      enum:
+        - api_key
+        - oauth_grant
+    AgentAddress:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - agent_id
+        - address
+        - display_name
+        - claimed_at
+        - claimed_by_user_id
+        - history_access_from
+        - released_at
+        - released_by_user_id
+        - created_at
+        - updated_at
+      properties:
+        id:
+          type: string
+          format: uuid
+        agent_id:
+          type: string
+          format: uuid
+        address:
+          type: string
+        display_name:
+          type: string
+        claimed_at:
+          type: string
+          format: date-time
+        claimed_by_user_id:
+          type:
+            - string
+            - "null"
+          format: uuid
+        history_access_from:
+          type: string
+          format: date-time
+        released_at:
+          type:
+            - string
+            - "null"
+          format: date-time
+        released_by_user_id:
+          type:
+            - string
+            - "null"
+          format: uuid
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+    AgentBoundCredentialSummary:
+      type: object
+      additionalProperties: false
+      required:
+        - kind
+        - id
+        - label
+        - prefix
+        - revoked_at
+        - created_at
+      properties:
+        kind:
+          $ref: "#/components/schemas/AgentCredentialBindKind"
+        id:
+          type: string
+          format: uuid
+        label:
+          type:
+            - string
+            - "null"
+        prefix:
+          type:
+            - string
+            - "null"
+        revoked_at:
+          type:
+            - string
+            - "null"
+          format: date-time
+        created_at:
+          type: string
+          format: date-time
+    AgentCredentialCounts:
+      type: object
+      additionalProperties: false
+      required:
+        - api_keys
+        - oauth_grants
+        - connections
+      properties:
+        api_keys:
+          type: integer
+          minimum: 0
+        oauth_grants:
+          type: integer
+          minimum: 0
+        connections:
+          type: integer
+          minimum: 0
+    AgentIdentity:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - org_id
+        - slug
+        - name
+        - description
+        - ownership_kind
+        - owner_user_id
+        - owner_label
+        - owner_group_id
+        - owner_group_name
+        - operator_kind
+        - vendor_name
+        - vendor_contact_email
+        - status
+        - paused_at
+        - paused_by_user_id
+        - paused_reason
+        - retired_at
+        - retired_by_user_id
+        - envelope_grant_id
+        - addresses
+        - credential_counts
+        - created_by_user_id
+        - created_at
+        - updated_at
+      properties:
+        id:
+          type: string
+          format: uuid
+        org_id:
+          type: string
+          format: uuid
+        slug:
+          type: string
+        name:
+          type: string
+        description:
+          type:
+            - string
+            - "null"
+        ownership_kind:
+          $ref: "#/components/schemas/AgentIdentityOwnershipKind"
+        owner_user_id:
+          type: string
+          format: uuid
+        owner_label:
+          type:
+            - string
+            - "null"
+        owner_group_id:
+          type:
+            - string
+            - "null"
+          format: uuid
+        owner_group_name:
+          type:
+            - string
+            - "null"
+        operator_kind:
+          $ref: "#/components/schemas/AgentIdentityOperatorKind"
+        vendor_name:
+          type:
+            - string
+            - "null"
+        vendor_contact_email:
+          type:
+            - string
+            - "null"
+        status:
+          $ref: "#/components/schemas/AgentIdentityStatus"
+        paused_at:
+          type:
+            - string
+            - "null"
+          format: date-time
+        paused_by_user_id:
+          type:
+            - string
+            - "null"
+          format: uuid
+        paused_reason:
+          type:
+            - string
+            - "null"
+        retired_at:
+          type:
+            - string
+            - "null"
+          format: date-time
+        retired_by_user_id:
+          type:
+            - string
+            - "null"
+          format: uuid
+        envelope_grant_id:
+          type:
+            - string
+            - "null"
+          format: uuid
+        addresses:
+          type: array
+          items:
+            $ref: "#/components/schemas/AgentAddress"
+        credential_counts:
+          $ref: "#/components/schemas/AgentCredentialCounts"
+        created_by_user_id:
+          type:
+            - string
+            - "null"
+          format: uuid
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+    AgentIdentityDetail:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - org_id
+        - slug
+        - name
+        - description
+        - ownership_kind
+        - owner_user_id
+        - owner_label
+        - owner_group_id
+        - owner_group_name
+        - operator_kind
+        - vendor_name
+        - vendor_contact_email
+        - status
+        - paused_at
+        - paused_by_user_id
+        - paused_reason
+        - retired_at
+        - retired_by_user_id
+        - envelope_grant_id
+        - addresses
+        - credential_counts
+        - created_by_user_id
+        - created_at
+        - updated_at
+        - credentials
+        - retired_addresses
+      properties:
+        id:
+          type: string
+          format: uuid
+        org_id:
+          type: string
+          format: uuid
+        slug:
+          type: string
+        name:
+          type: string
+        description:
+          type:
+            - string
+            - "null"
+        ownership_kind:
+          $ref: "#/components/schemas/AgentIdentityOwnershipKind"
+        owner_user_id:
+          type: string
+          format: uuid
+        owner_label:
+          type:
+            - string
+            - "null"
+        owner_group_id:
+          type:
+            - string
+            - "null"
+          format: uuid
+        owner_group_name:
+          type:
+            - string
+            - "null"
+        operator_kind:
+          $ref: "#/components/schemas/AgentIdentityOperatorKind"
+        vendor_name:
+          type:
+            - string
+            - "null"
+        vendor_contact_email:
+          type:
+            - string
+            - "null"
+        status:
+          $ref: "#/components/schemas/AgentIdentityStatus"
+        paused_at:
+          type:
+            - string
+            - "null"
+          format: date-time
+        paused_by_user_id:
+          type:
+            - string
+            - "null"
+          format: uuid
+        paused_reason:
+          type:
+            - string
+            - "null"
+        retired_at:
+          type:
+            - string
+            - "null"
+          format: date-time
+        retired_by_user_id:
+          type:
+            - string
+            - "null"
+          format: uuid
+        envelope_grant_id:
+          type:
+            - string
+            - "null"
+          format: uuid
+        addresses:
+          type: array
+          items:
+            $ref: "#/components/schemas/AgentAddress"
+        credential_counts:
+          $ref: "#/components/schemas/AgentCredentialCounts"
+        created_by_user_id:
+          type:
+            - string
+            - "null"
+          format: uuid
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+        credentials:
+          type: array
+          items:
+            $ref: "#/components/schemas/AgentBoundCredentialSummary"
+        retired_addresses:
+          type: array
+          items:
+            $ref: "#/components/schemas/AgentAddress"
+    AgentQueuedWorkSummary:
+      type: object
+      additionalProperties: false
+      required:
+        - scheduled_sends
+        - repeating_sends
+        - wake_schedules
+        - drafts
+      properties:
+        scheduled_sends:
+          type: integer
+          minimum: 0
+        repeating_sends:
+          type: integer
+          minimum: 0
+        wake_schedules:
+          type: integer
+          minimum: 0
+        drafts:
+          type: integer
+          minimum: 0
+    CreateAgentInput:
+      type: object
+      additionalProperties: false
+      required:
+        - name
+      properties:
+        slug:
+          type: string
+          minLength: 1
+          maxLength: 64
+        name:
+          type: string
+          minLength: 1
+          maxLength: 120
+        description:
+          type:
+            - string
+            - "null"
+          maxLength: 500
+        ownership_kind:
+          $ref: "#/components/schemas/AgentIdentityOwnershipKind"
+        owner_user_id:
+          type: string
+          format: uuid
+        owner_group_id:
+          type:
+            - string
+            - "null"
+          format: uuid
+        operator_kind:
+          $ref: "#/components/schemas/AgentIdentityOperatorKind"
+        vendor_name:
+          type:
+            - string
+            - "null"
+          maxLength: 120
+        vendor_contact_email:
+          type:
+            - string
+            - "null"
+          maxLength: 320
+        envelope_grant_id:
+          type:
+            - string
+            - "null"
+          format: uuid
+    UpdateAgentInput:
+      type: object
+      additionalProperties: false
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 120
+        description:
+          type:
+            - string
+            - "null"
+          maxLength: 500
+        owner_user_id:
+          type: string
+          format: uuid
+        owner_group_id:
+          type:
+            - string
+            - "null"
+          format: uuid
+        vendor_name:
+          type:
+            - string
+            - "null"
+          maxLength: 120
+        vendor_contact_email:
+          type:
+            - string
+            - "null"
+          maxLength: 320
+        envelope_grant_id:
+          type:
+            - string
+            - "null"
+          format: uuid
+    PauseAgentInput:
+      type: object
+      additionalProperties: false
+      properties:
+        reason:
+          type: string
+          minLength: 1
+          maxLength: 500
+    ResumeAgentInput:
+      type: object
+      additionalProperties: false
+      properties:
+        release_held_sends:
+          type: boolean
+          default: false
+    BindAgentCredentialInput:
+      type: object
+      additionalProperties: false
+      required:
+        - credential_id
+      properties:
+        kind:
+          $ref: "#/components/schemas/AgentCredentialBindKind"
+        credential_id:
+          type: string
+          format: uuid
+    ClaimAgentAddressInput:
+      type: object
+      additionalProperties: false
+      required:
+        - address
+        - display_name
+      properties:
+        address:
+          type: string
+          maxLength: 320
+        display_name:
+          type: string
+          minLength: 1
+          maxLength: 120
+        include_prior_history:
+          type: boolean
+        reclaim_retired:
+          type: boolean
+    ListAgentsResult:
+      type: object
+      additionalProperties: false
+      required:
+        - agents
+      properties:
+        agents:
+          type: array
+          items:
+            $ref: "#/components/schemas/AgentIdentity"
+    AgentDetailResult:
+      type: object
+      additionalProperties: false
+      required:
+        - agent
+      properties:
+        agent:
+          $ref: "#/components/schemas/AgentIdentityDetail"
+    PauseAgentResult:
+      type: object
+      additionalProperties: false
+      required:
+        - agent
+        - held
+      properties:
+        agent:
+          $ref: "#/components/schemas/AgentIdentityDetail"
+        held:
+          $ref: "#/components/schemas/AgentQueuedWorkSummary"
+    ResumeAgentResult:
+      type: object
+      additionalProperties: false
+      required:
+        - agent
+        - resumed
+      properties:
+        agent:
+          $ref: "#/components/schemas/AgentIdentityDetail"
+        resumed:
+          $ref: "#/components/schemas/AgentQueuedWorkSummary"
+    RetireAgentResult:
+      type: object
+      additionalProperties: false
+      required:
+        - agent
+        - canceled
+        - released_addresses
+      properties:
+        agent:
+          $ref: "#/components/schemas/AgentIdentityDetail"
+        canceled:
+          $ref: "#/components/schemas/AgentQueuedWorkSummary"
+        released_addresses:
+          type: array
+          items:
+            type: string
+    BindAgentCredentialResult:
+      type: object
+      additionalProperties: false
+      required:
+        - bound
+        - agent_id
+        - kind
+        - credential_id
+        - backfilled_activities
+        - folded_collisions
+      properties:
+        bound:
+          type: boolean
+          const: true
+        agent_id:
+          type: string
+          format: uuid
+        kind:
+          $ref: "#/components/schemas/AgentCredentialBindKind"
+        credential_id:
+          type: string
+          format: uuid
+        backfilled_activities:
+          type: integer
+          minimum: 0
+        folded_collisions:
+          type: integer
+          minimum: 0
+    UnbindAgentCredentialResult:
+      type: object
+      additionalProperties: false
+      required:
+        - unbound
+        - agent_id
+        - kind
+        - credential_id
+      properties:
+        unbound:
+          type: boolean
+          const: true
+        agent_id:
+          type: string
+          format: uuid
+        kind:
+          $ref: "#/components/schemas/AgentCredentialBindKind"
+        credential_id:
+          type: string
+          format: uuid
+    AgentAddressResult:
+      type: object
+      additionalProperties: false
+      required:
+        - address
+      properties:
+        address:
+          $ref: "#/components/schemas/AgentAddress"
   headers:
     IdempotentReplayed:
       description: Set to `true` when the request was answered with an existing send instead of making a new one. Absent on a request that sent. On a batch it means at least one message replayed; see `Idempotent-Replayed-Count`.

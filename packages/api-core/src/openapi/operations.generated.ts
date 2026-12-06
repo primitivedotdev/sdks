@@ -1364,6 +1364,14 @@ export const operationManifest: PrimitiveOperationManifest[] = [
                   ],
                   "format": "uuid"
                 },
+                "agent_id": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "format": "uuid",
+                  "description": "Durable Agent identity UUID when this actor is bound to an agent identity."
+                },
                 "oauth_client_id": {
                   "type": [
                     "string",
@@ -1592,6 +1600,10 @@ export const operationManifest: PrimitiveOperationManifest[] = [
             "occurred_at": {
               "type": "string",
               "format": "date-time"
+            },
+            "internals_redacted": {
+              "type": "boolean",
+              "description": "True when operational internals (detail, data, trace_url, run_id, status_history, actor owner fields) were stripped for this viewer."
             }
           }
         },
@@ -1906,6 +1918,14 @@ export const operationManifest: PrimitiveOperationManifest[] = [
                   ],
                   "format": "uuid"
                 },
+                "agent_id": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "format": "uuid",
+                  "description": "Durable Agent identity UUID when this actor is bound to an agent identity."
+                },
                 "oauth_client_id": {
                   "type": [
                     "string",
@@ -2134,6 +2154,10 @@ export const operationManifest: PrimitiveOperationManifest[] = [
             "occurred_at": {
               "type": "string",
               "format": "date-time"
+            },
+            "internals_redacted": {
+              "type": "boolean",
+              "description": "True when operational internals (detail, data, trace_url, run_id, status_history, actor owner fields) were stripped for this viewer."
             }
           }
         },
@@ -2215,6 +2239,13 @@ export const operationManifest: PrimitiveOperationManifest[] = [
         "description": "Filter to events or activities recorded by a specific actor UUID.",
         "enum": null,
         "name": "actor_id",
+        "required": false,
+        "type": "string"
+      },
+      {
+        "description": "Filter to events or activities attributed to a durable Agent identity UUID.",
+        "enum": null,
+        "name": "agent_id",
         "required": false,
         "type": "string"
       },
@@ -2421,6 +2452,14 @@ export const operationManifest: PrimitiveOperationManifest[] = [
                         ],
                         "format": "uuid"
                       },
+                      "agent_id": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "format": "uuid",
+                        "description": "Durable Agent identity UUID when this actor is bound to an agent identity."
+                      },
                       "oauth_client_id": {
                         "type": [
                           "string",
@@ -2454,6 +2493,10 @@ export const operationManifest: PrimitiveOperationManifest[] = [
                   "occurred_at": {
                     "type": "string",
                     "format": "date-time"
+                  },
+                  "internals_redacted": {
+                    "type": "boolean",
+                    "description": "True when operational internals (request_id, run_id, metadata, actor owner fields) were stripped for this viewer."
                   }
                 }
               },
@@ -2577,6 +2620,14 @@ export const operationManifest: PrimitiveOperationManifest[] = [
                           "null"
                         ],
                         "format": "uuid"
+                      },
+                      "agent_id": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "format": "uuid",
+                        "description": "Durable Agent identity UUID when this actor is bound to an agent identity."
                       },
                       "oauth_client_id": {
                         "type": [
@@ -2806,6 +2857,10 @@ export const operationManifest: PrimitiveOperationManifest[] = [
                   "occurred_at": {
                     "type": "string",
                     "format": "date-time"
+                  },
+                  "internals_redacted": {
+                    "type": "boolean",
+                    "description": "True when operational internals (detail, data, trace_url, run_id, status_history, actor owner fields) were stripped for this viewer."
                   }
                 }
               }
@@ -3210,6 +3265,14 @@ export const operationManifest: PrimitiveOperationManifest[] = [
                     ],
                     "format": "uuid"
                   },
+                  "agent_id": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "uuid",
+                    "description": "Durable Agent identity UUID when this actor is bound to an agent identity."
+                  },
                   "oauth_client_id": {
                     "type": [
                       "string",
@@ -3362,6 +3425,13 @@ export const operationManifest: PrimitiveOperationManifest[] = [
         "description": "Filter by specific actor UUID.",
         "enum": null,
         "name": "actor_id",
+        "required": false,
+        "type": "string"
+      },
+      {
+        "description": "Filter to events or activities attributed to a durable Agent identity UUID.",
+        "enum": null,
+        "name": "agent_id",
         "required": false,
         "type": "string"
       },
@@ -3591,6 +3661,14 @@ export const operationManifest: PrimitiveOperationManifest[] = [
                         ],
                         "format": "uuid"
                       },
+                      "agent_id": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "format": "uuid",
+                        "description": "Durable Agent identity UUID when this actor is bound to an agent identity."
+                      },
                       "oauth_client_id": {
                         "type": [
                           "string",
@@ -3624,6 +3702,10 @@ export const operationManifest: PrimitiveOperationManifest[] = [
                   "occurred_at": {
                     "type": "string",
                     "format": "date-time"
+                  },
+                  "internals_redacted": {
+                    "type": "boolean",
+                    "description": "True when operational internals (request_id, run_id, metadata, actor owner fields) were stripped for this viewer."
                   }
                 }
               },
@@ -3747,6 +3829,14 @@ export const operationManifest: PrimitiveOperationManifest[] = [
                           "null"
                         ],
                         "format": "uuid"
+                      },
+                      "agent_id": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "format": "uuid",
+                        "description": "Durable Agent identity UUID when this actor is bound to an agent identity."
                       },
                       "oauth_client_id": {
                         "type": [
@@ -3976,6 +4066,10 @@ export const operationManifest: PrimitiveOperationManifest[] = [
                   "occurred_at": {
                     "type": "string",
                     "format": "date-time"
+                  },
+                  "internals_redacted": {
+                    "type": "boolean",
+                    "description": "True when operational internals (detail, data, trace_url, run_id, status_history, actor owner fields) were stripped for this viewer."
                   }
                 }
               }
@@ -4272,6 +4366,14 @@ export const operationManifest: PrimitiveOperationManifest[] = [
                   ],
                   "format": "uuid"
                 },
+                "agent_id": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "format": "uuid",
+                  "description": "Durable Agent identity UUID when this actor is bound to an agent identity."
+                },
                 "oauth_client_id": {
                   "type": [
                     "string",
@@ -4500,6 +4602,10 @@ export const operationManifest: PrimitiveOperationManifest[] = [
             "occurred_at": {
               "type": "string",
               "format": "date-time"
+            },
+            "internals_redacted": {
+              "type": "boolean",
+              "description": "True when operational internals (detail, data, trace_url, run_id, status_history, actor owner fields) were stripped for this viewer."
             }
           }
         }
@@ -11033,6 +11139,3544 @@ export const operationManifest: PrimitiveOperationManifest[] = [
   },
   {
     "binaryResponse": false,
+    "bodyRequired": true,
+    "command": "bind-agent-credential",
+    "description": "Binds an existing API key or OAuth grant to an agent identity and backfills historical thread activities onto the agent identity with deterministic collision folding.",
+    "hasJsonBody": true,
+    "method": "POST",
+    "operationId": "bindAgentCredential",
+    "path": "/agents/{id}/credentials",
+    "pathParams": [
+      {
+        "description": "Agent identity UUID.",
+        "enum": null,
+        "name": "id",
+        "required": true,
+        "type": "string"
+      }
+    ],
+    "queryParams": [],
+    "headerParams": [],
+    "permissions": [
+      "agent_connections:manage"
+    ],
+    "access": null,
+    "requestSchema": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "credential_id"
+      ],
+      "properties": {
+        "kind": {
+          "type": "string",
+          "enum": [
+            "api_key",
+            "oauth_grant"
+          ]
+        },
+        "credential_id": {
+          "type": "string",
+          "format": "uuid"
+        }
+      }
+    },
+    "responseSchema": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "bound",
+        "agent_id",
+        "kind",
+        "credential_id",
+        "backfilled_activities",
+        "folded_collisions"
+      ],
+      "properties": {
+        "bound": {
+          "type": "boolean",
+          "const": true
+        },
+        "agent_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "kind": {
+          "type": "string",
+          "enum": [
+            "api_key",
+            "oauth_grant"
+          ]
+        },
+        "credential_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "backfilled_activities": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "folded_collisions": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "sdkName": "bindAgentCredential",
+    "summary": "Bind an API key or OAuth grant to an agent identity",
+    "tag": "Agents",
+    "tagCommand": "agents"
+  },
+  {
+    "binaryResponse": false,
+    "bodyRequired": true,
+    "command": "claim-agent-address",
+    "description": "Claims an address on a verified organization domain with an enforced canonical From display name. Catch-all sending and receiving on unclaimed addresses remain unchanged.",
+    "hasJsonBody": true,
+    "method": "POST",
+    "operationId": "claimAgentAddress",
+    "path": "/agents/{id}/addresses",
+    "pathParams": [
+      {
+        "description": "Agent identity UUID.",
+        "enum": null,
+        "name": "id",
+        "required": true,
+        "type": "string"
+      }
+    ],
+    "queryParams": [],
+    "headerParams": [],
+    "permissions": [
+      "agent_connections:manage"
+    ],
+    "access": null,
+    "requestSchema": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "address",
+        "display_name"
+      ],
+      "properties": {
+        "address": {
+          "type": "string",
+          "maxLength": 320
+        },
+        "display_name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "include_prior_history": {
+          "type": "boolean"
+        },
+        "reclaim_retired": {
+          "type": "boolean"
+        }
+      }
+    },
+    "responseSchema": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "address"
+      ],
+      "properties": {
+        "address": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "id",
+            "agent_id",
+            "address",
+            "display_name",
+            "claimed_at",
+            "claimed_by_user_id",
+            "history_access_from",
+            "released_at",
+            "released_by_user_id",
+            "created_at",
+            "updated_at"
+          ],
+          "properties": {
+            "id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "agent_id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "address": {
+              "type": "string"
+            },
+            "display_name": {
+              "type": "string"
+            },
+            "claimed_at": {
+              "type": "string",
+              "format": "date-time"
+            },
+            "claimed_by_user_id": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "uuid"
+            },
+            "history_access_from": {
+              "type": "string",
+              "format": "date-time"
+            },
+            "released_at": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "date-time"
+            },
+            "released_by_user_id": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "uuid"
+            },
+            "created_at": {
+              "type": "string",
+              "format": "date-time"
+            },
+            "updated_at": {
+              "type": "string",
+              "format": "date-time"
+            }
+          }
+        }
+      }
+    },
+    "sdkName": "claimAgentAddress",
+    "summary": "Claim an optional mailbox address for an agent identity",
+    "tag": "Agents",
+    "tagCommand": "agents"
+  },
+  {
+    "binaryResponse": false,
+    "bodyRequired": true,
+    "command": "create-agent",
+    "description": "Creates a durable per-organization agent identity decoupled from individual API keys or OAuth grants.",
+    "hasJsonBody": true,
+    "method": "POST",
+    "operationId": "createAgent",
+    "path": "/agents",
+    "pathParams": [],
+    "queryParams": [],
+    "headerParams": [],
+    "permissions": [
+      "agent_connections:manage"
+    ],
+    "access": null,
+    "requestSchema": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "name"
+      ],
+      "properties": {
+        "slug": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "description": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 500
+        },
+        "ownership_kind": {
+          "type": "string",
+          "enum": [
+            "org",
+            "personal",
+            "external"
+          ]
+        },
+        "owner_user_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "owner_group_id": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "uuid"
+        },
+        "operator_kind": {
+          "type": "string",
+          "enum": [
+            "internal",
+            "external_oauth"
+          ]
+        },
+        "vendor_name": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 120
+        },
+        "vendor_contact_email": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 320
+        },
+        "envelope_grant_id": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "uuid"
+        }
+      }
+    },
+    "responseSchema": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "agent"
+      ],
+      "properties": {
+        "agent": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "id",
+            "org_id",
+            "slug",
+            "name",
+            "description",
+            "ownership_kind",
+            "owner_user_id",
+            "owner_label",
+            "owner_group_id",
+            "owner_group_name",
+            "operator_kind",
+            "vendor_name",
+            "vendor_contact_email",
+            "status",
+            "paused_at",
+            "paused_by_user_id",
+            "paused_reason",
+            "retired_at",
+            "retired_by_user_id",
+            "envelope_grant_id",
+            "addresses",
+            "credential_counts",
+            "created_by_user_id",
+            "created_at",
+            "updated_at",
+            "credentials",
+            "retired_addresses"
+          ],
+          "properties": {
+            "id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "org_id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "slug": {
+              "type": "string"
+            },
+            "name": {
+              "type": "string"
+            },
+            "description": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "ownership_kind": {
+              "type": "string",
+              "enum": [
+                "org",
+                "personal",
+                "external"
+              ]
+            },
+            "owner_user_id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "owner_label": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "owner_group_id": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "uuid"
+            },
+            "owner_group_name": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "operator_kind": {
+              "type": "string",
+              "enum": [
+                "internal",
+                "external_oauth"
+              ]
+            },
+            "vendor_name": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "vendor_contact_email": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "status": {
+              "type": "string",
+              "enum": [
+                "active",
+                "paused",
+                "retired"
+              ]
+            },
+            "paused_at": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "date-time"
+            },
+            "paused_by_user_id": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "uuid"
+            },
+            "paused_reason": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "retired_at": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "date-time"
+            },
+            "retired_by_user_id": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "uuid"
+            },
+            "envelope_grant_id": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "uuid"
+            },
+            "addresses": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "id",
+                  "agent_id",
+                  "address",
+                  "display_name",
+                  "claimed_at",
+                  "claimed_by_user_id",
+                  "history_access_from",
+                  "released_at",
+                  "released_by_user_id",
+                  "created_at",
+                  "updated_at"
+                ],
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "agent_id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "address": {
+                    "type": "string"
+                  },
+                  "display_name": {
+                    "type": "string"
+                  },
+                  "claimed_at": {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  "claimed_by_user_id": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "uuid"
+                  },
+                  "history_access_from": {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  "released_at": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "date-time"
+                  },
+                  "released_by_user_id": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "uuid"
+                  },
+                  "created_at": {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  "updated_at": {
+                    "type": "string",
+                    "format": "date-time"
+                  }
+                }
+              }
+            },
+            "credential_counts": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "api_keys",
+                "oauth_grants",
+                "connections"
+              ],
+              "properties": {
+                "api_keys": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "oauth_grants": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "connections": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              }
+            },
+            "created_by_user_id": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "uuid"
+            },
+            "created_at": {
+              "type": "string",
+              "format": "date-time"
+            },
+            "updated_at": {
+              "type": "string",
+              "format": "date-time"
+            },
+            "credentials": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "kind",
+                  "id",
+                  "label",
+                  "prefix",
+                  "revoked_at",
+                  "created_at"
+                ],
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "api_key",
+                      "oauth_grant"
+                    ]
+                  },
+                  "id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "label": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "prefix": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "revoked_at": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "date-time"
+                  },
+                  "created_at": {
+                    "type": "string",
+                    "format": "date-time"
+                  }
+                }
+              }
+            },
+            "retired_addresses": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "id",
+                  "agent_id",
+                  "address",
+                  "display_name",
+                  "claimed_at",
+                  "claimed_by_user_id",
+                  "history_access_from",
+                  "released_at",
+                  "released_by_user_id",
+                  "created_at",
+                  "updated_at"
+                ],
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "agent_id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "address": {
+                    "type": "string"
+                  },
+                  "display_name": {
+                    "type": "string"
+                  },
+                  "claimed_at": {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  "claimed_by_user_id": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "uuid"
+                  },
+                  "history_access_from": {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  "released_at": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "date-time"
+                  },
+                  "released_by_user_id": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "uuid"
+                  },
+                  "created_at": {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  "updated_at": {
+                    "type": "string",
+                    "format": "date-time"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "sdkName": "createAgent",
+    "summary": "Create a durable agent identity",
+    "tag": "Agents",
+    "tagCommand": "agents"
+  },
+  {
+    "binaryResponse": false,
+    "bodyRequired": false,
+    "command": "get-agent",
+    "description": "Returns full details for one agent identity, including active and retired claimed addresses and bound credentials.",
+    "hasJsonBody": false,
+    "method": "GET",
+    "operationId": "getAgent",
+    "path": "/agents/{id}",
+    "pathParams": [
+      {
+        "description": "Agent identity UUID.",
+        "enum": null,
+        "name": "id",
+        "required": true,
+        "type": "string"
+      }
+    ],
+    "queryParams": [],
+    "headerParams": [],
+    "permissions": [
+      "org:read"
+    ],
+    "access": null,
+    "requestSchema": null,
+    "responseSchema": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "agent"
+      ],
+      "properties": {
+        "agent": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "id",
+            "org_id",
+            "slug",
+            "name",
+            "description",
+            "ownership_kind",
+            "owner_user_id",
+            "owner_label",
+            "owner_group_id",
+            "owner_group_name",
+            "operator_kind",
+            "vendor_name",
+            "vendor_contact_email",
+            "status",
+            "paused_at",
+            "paused_by_user_id",
+            "paused_reason",
+            "retired_at",
+            "retired_by_user_id",
+            "envelope_grant_id",
+            "addresses",
+            "credential_counts",
+            "created_by_user_id",
+            "created_at",
+            "updated_at",
+            "credentials",
+            "retired_addresses"
+          ],
+          "properties": {
+            "id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "org_id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "slug": {
+              "type": "string"
+            },
+            "name": {
+              "type": "string"
+            },
+            "description": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "ownership_kind": {
+              "type": "string",
+              "enum": [
+                "org",
+                "personal",
+                "external"
+              ]
+            },
+            "owner_user_id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "owner_label": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "owner_group_id": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "uuid"
+            },
+            "owner_group_name": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "operator_kind": {
+              "type": "string",
+              "enum": [
+                "internal",
+                "external_oauth"
+              ]
+            },
+            "vendor_name": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "vendor_contact_email": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "status": {
+              "type": "string",
+              "enum": [
+                "active",
+                "paused",
+                "retired"
+              ]
+            },
+            "paused_at": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "date-time"
+            },
+            "paused_by_user_id": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "uuid"
+            },
+            "paused_reason": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "retired_at": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "date-time"
+            },
+            "retired_by_user_id": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "uuid"
+            },
+            "envelope_grant_id": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "uuid"
+            },
+            "addresses": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "id",
+                  "agent_id",
+                  "address",
+                  "display_name",
+                  "claimed_at",
+                  "claimed_by_user_id",
+                  "history_access_from",
+                  "released_at",
+                  "released_by_user_id",
+                  "created_at",
+                  "updated_at"
+                ],
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "agent_id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "address": {
+                    "type": "string"
+                  },
+                  "display_name": {
+                    "type": "string"
+                  },
+                  "claimed_at": {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  "claimed_by_user_id": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "uuid"
+                  },
+                  "history_access_from": {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  "released_at": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "date-time"
+                  },
+                  "released_by_user_id": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "uuid"
+                  },
+                  "created_at": {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  "updated_at": {
+                    "type": "string",
+                    "format": "date-time"
+                  }
+                }
+              }
+            },
+            "credential_counts": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "api_keys",
+                "oauth_grants",
+                "connections"
+              ],
+              "properties": {
+                "api_keys": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "oauth_grants": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "connections": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              }
+            },
+            "created_by_user_id": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "uuid"
+            },
+            "created_at": {
+              "type": "string",
+              "format": "date-time"
+            },
+            "updated_at": {
+              "type": "string",
+              "format": "date-time"
+            },
+            "credentials": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "kind",
+                  "id",
+                  "label",
+                  "prefix",
+                  "revoked_at",
+                  "created_at"
+                ],
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "api_key",
+                      "oauth_grant"
+                    ]
+                  },
+                  "id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "label": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "prefix": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "revoked_at": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "date-time"
+                  },
+                  "created_at": {
+                    "type": "string",
+                    "format": "date-time"
+                  }
+                }
+              }
+            },
+            "retired_addresses": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "id",
+                  "agent_id",
+                  "address",
+                  "display_name",
+                  "claimed_at",
+                  "claimed_by_user_id",
+                  "history_access_from",
+                  "released_at",
+                  "released_by_user_id",
+                  "created_at",
+                  "updated_at"
+                ],
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "agent_id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "address": {
+                    "type": "string"
+                  },
+                  "display_name": {
+                    "type": "string"
+                  },
+                  "claimed_at": {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  "claimed_by_user_id": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "uuid"
+                  },
+                  "history_access_from": {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  "released_at": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "date-time"
+                  },
+                  "released_by_user_id": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "uuid"
+                  },
+                  "created_at": {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  "updated_at": {
+                    "type": "string",
+                    "format": "date-time"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "sdkName": "getAgent",
+    "summary": "Get a durable agent identity with credentials and claimed addresses",
+    "tag": "Agents",
+    "tagCommand": "agents"
+  },
+  {
+    "binaryResponse": false,
+    "bodyRequired": false,
+    "command": "list-agents",
+    "description": "Lists durable per-organization agent identities along with their active claimed addresses, credential counts, owner attribution, and lifecycle status.",
+    "hasJsonBody": false,
+    "method": "GET",
+    "operationId": "listAgents",
+    "path": "/agents",
+    "pathParams": [],
+    "queryParams": [
+      {
+        "description": "Filter by lifecycle status (active, paused, or retired).",
+        "enum": null,
+        "name": "status",
+        "required": false,
+        "type": "string"
+      },
+      {
+        "description": "Filter by ownership kind (org, personal, or external).",
+        "enum": null,
+        "name": "ownership_kind",
+        "required": false,
+        "type": "string"
+      },
+      {
+        "description": "Filter by accountable owner user UUID.",
+        "enum": null,
+        "name": "owner_user_id",
+        "required": false,
+        "type": "string"
+      },
+      {
+        "default": 100,
+        "description": "Maximum agent identities to return (1 to 200; default 100).",
+        "enum": null,
+        "maximum": 200,
+        "minimum": 1,
+        "name": "limit",
+        "required": false,
+        "type": "integer"
+      }
+    ],
+    "headerParams": [],
+    "permissions": [
+      "org:read"
+    ],
+    "access": null,
+    "requestSchema": null,
+    "responseSchema": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "agents"
+      ],
+      "properties": {
+        "agents": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "id",
+              "org_id",
+              "slug",
+              "name",
+              "description",
+              "ownership_kind",
+              "owner_user_id",
+              "owner_label",
+              "owner_group_id",
+              "owner_group_name",
+              "operator_kind",
+              "vendor_name",
+              "vendor_contact_email",
+              "status",
+              "paused_at",
+              "paused_by_user_id",
+              "paused_reason",
+              "retired_at",
+              "retired_by_user_id",
+              "envelope_grant_id",
+              "addresses",
+              "credential_counts",
+              "created_by_user_id",
+              "created_at",
+              "updated_at"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "org_id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "slug": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              },
+              "description": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "ownership_kind": {
+                "type": "string",
+                "enum": [
+                  "org",
+                  "personal",
+                  "external"
+                ]
+              },
+              "owner_user_id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "owner_label": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "owner_group_id": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "format": "uuid"
+              },
+              "owner_group_name": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "operator_kind": {
+                "type": "string",
+                "enum": [
+                  "internal",
+                  "external_oauth"
+                ]
+              },
+              "vendor_name": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "vendor_contact_email": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "status": {
+                "type": "string",
+                "enum": [
+                  "active",
+                  "paused",
+                  "retired"
+                ]
+              },
+              "paused_at": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "format": "date-time"
+              },
+              "paused_by_user_id": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "format": "uuid"
+              },
+              "paused_reason": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "retired_at": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "format": "date-time"
+              },
+              "retired_by_user_id": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "format": "uuid"
+              },
+              "envelope_grant_id": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "format": "uuid"
+              },
+              "addresses": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "id",
+                    "agent_id",
+                    "address",
+                    "display_name",
+                    "claimed_at",
+                    "claimed_by_user_id",
+                    "history_access_from",
+                    "released_at",
+                    "released_by_user_id",
+                    "created_at",
+                    "updated_at"
+                  ],
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "agent_id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "address": {
+                      "type": "string"
+                    },
+                    "display_name": {
+                      "type": "string"
+                    },
+                    "claimed_at": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "claimed_by_user_id": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "format": "uuid"
+                    },
+                    "history_access_from": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "released_at": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "format": "date-time"
+                    },
+                    "released_by_user_id": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "format": "uuid"
+                    },
+                    "created_at": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "updated_at": {
+                      "type": "string",
+                      "format": "date-time"
+                    }
+                  }
+                }
+              },
+              "credential_counts": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "api_keys",
+                  "oauth_grants",
+                  "connections"
+                ],
+                "properties": {
+                  "api_keys": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "oauth_grants": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "connections": {
+                    "type": "integer",
+                    "minimum": 0
+                  }
+                }
+              },
+              "created_by_user_id": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "format": "uuid"
+              },
+              "created_at": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "updated_at": {
+                "type": "string",
+                "format": "date-time"
+              }
+            }
+          }
+        }
+      }
+    },
+    "sdkName": "listAgents",
+    "summary": "List durable agent identities in the organization",
+    "tag": "Agents",
+    "tagCommand": "agents"
+  },
+  {
+    "binaryResponse": false,
+    "bodyRequired": false,
+    "command": "pause-agent",
+    "description": "Pauses the agent across all bound credentials (returning 403 agent_paused instead of 401), holds scheduled sends, pauses repeating sends and wake schedules, and holds pending drafts.",
+    "hasJsonBody": true,
+    "method": "POST",
+    "operationId": "pauseAgent",
+    "path": "/agents/{id}/pause",
+    "pathParams": [
+      {
+        "description": "Agent identity UUID.",
+        "enum": null,
+        "name": "id",
+        "required": true,
+        "type": "string"
+      }
+    ],
+    "queryParams": [],
+    "headerParams": [],
+    "permissions": [
+      "agent_connections:manage"
+    ],
+    "access": null,
+    "requestSchema": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "reason": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 500
+        }
+      }
+    },
+    "responseSchema": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "agent",
+        "held"
+      ],
+      "properties": {
+        "agent": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "id",
+            "org_id",
+            "slug",
+            "name",
+            "description",
+            "ownership_kind",
+            "owner_user_id",
+            "owner_label",
+            "owner_group_id",
+            "owner_group_name",
+            "operator_kind",
+            "vendor_name",
+            "vendor_contact_email",
+            "status",
+            "paused_at",
+            "paused_by_user_id",
+            "paused_reason",
+            "retired_at",
+            "retired_by_user_id",
+            "envelope_grant_id",
+            "addresses",
+            "credential_counts",
+            "created_by_user_id",
+            "created_at",
+            "updated_at",
+            "credentials",
+            "retired_addresses"
+          ],
+          "properties": {
+            "id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "org_id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "slug": {
+              "type": "string"
+            },
+            "name": {
+              "type": "string"
+            },
+            "description": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "ownership_kind": {
+              "type": "string",
+              "enum": [
+                "org",
+                "personal",
+                "external"
+              ]
+            },
+            "owner_user_id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "owner_label": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "owner_group_id": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "uuid"
+            },
+            "owner_group_name": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "operator_kind": {
+              "type": "string",
+              "enum": [
+                "internal",
+                "external_oauth"
+              ]
+            },
+            "vendor_name": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "vendor_contact_email": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "status": {
+              "type": "string",
+              "enum": [
+                "active",
+                "paused",
+                "retired"
+              ]
+            },
+            "paused_at": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "date-time"
+            },
+            "paused_by_user_id": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "uuid"
+            },
+            "paused_reason": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "retired_at": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "date-time"
+            },
+            "retired_by_user_id": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "uuid"
+            },
+            "envelope_grant_id": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "uuid"
+            },
+            "addresses": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "id",
+                  "agent_id",
+                  "address",
+                  "display_name",
+                  "claimed_at",
+                  "claimed_by_user_id",
+                  "history_access_from",
+                  "released_at",
+                  "released_by_user_id",
+                  "created_at",
+                  "updated_at"
+                ],
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "agent_id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "address": {
+                    "type": "string"
+                  },
+                  "display_name": {
+                    "type": "string"
+                  },
+                  "claimed_at": {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  "claimed_by_user_id": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "uuid"
+                  },
+                  "history_access_from": {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  "released_at": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "date-time"
+                  },
+                  "released_by_user_id": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "uuid"
+                  },
+                  "created_at": {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  "updated_at": {
+                    "type": "string",
+                    "format": "date-time"
+                  }
+                }
+              }
+            },
+            "credential_counts": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "api_keys",
+                "oauth_grants",
+                "connections"
+              ],
+              "properties": {
+                "api_keys": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "oauth_grants": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "connections": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              }
+            },
+            "created_by_user_id": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "uuid"
+            },
+            "created_at": {
+              "type": "string",
+              "format": "date-time"
+            },
+            "updated_at": {
+              "type": "string",
+              "format": "date-time"
+            },
+            "credentials": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "kind",
+                  "id",
+                  "label",
+                  "prefix",
+                  "revoked_at",
+                  "created_at"
+                ],
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "api_key",
+                      "oauth_grant"
+                    ]
+                  },
+                  "id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "label": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "prefix": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "revoked_at": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "date-time"
+                  },
+                  "created_at": {
+                    "type": "string",
+                    "format": "date-time"
+                  }
+                }
+              }
+            },
+            "retired_addresses": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "id",
+                  "agent_id",
+                  "address",
+                  "display_name",
+                  "claimed_at",
+                  "claimed_by_user_id",
+                  "history_access_from",
+                  "released_at",
+                  "released_by_user_id",
+                  "created_at",
+                  "updated_at"
+                ],
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "agent_id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "address": {
+                    "type": "string"
+                  },
+                  "display_name": {
+                    "type": "string"
+                  },
+                  "claimed_at": {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  "claimed_by_user_id": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "uuid"
+                  },
+                  "history_access_from": {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  "released_at": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "date-time"
+                  },
+                  "released_by_user_id": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "uuid"
+                  },
+                  "created_at": {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  "updated_at": {
+                    "type": "string",
+                    "format": "date-time"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "held": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "scheduled_sends",
+            "repeating_sends",
+            "wake_schedules",
+            "drafts"
+          ],
+          "properties": {
+            "scheduled_sends": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "repeating_sends": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "wake_schedules": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "drafts": {
+              "type": "integer",
+              "minimum": 0
+            }
+          }
+        }
+      }
+    },
+    "sdkName": "pauseAgent",
+    "summary": "Pause an agent identity and hold queued outbound work",
+    "tag": "Agents",
+    "tagCommand": "agents"
+  },
+  {
+    "binaryResponse": false,
+    "bodyRequired": false,
+    "command": "release-agent-address",
+    "description": "Releases an active claimed address from an agent identity and records it as retired.",
+    "hasJsonBody": false,
+    "method": "DELETE",
+    "operationId": "releaseAgentAddress",
+    "path": "/agents/{id}/addresses/{address_id}",
+    "pathParams": [
+      {
+        "description": "Agent identity UUID.",
+        "enum": null,
+        "name": "id",
+        "required": true,
+        "type": "string"
+      },
+      {
+        "description": "Agent address claim UUID.",
+        "enum": null,
+        "name": "address_id",
+        "required": true,
+        "type": "string"
+      }
+    ],
+    "queryParams": [],
+    "headerParams": [],
+    "permissions": [
+      "agent_connections:manage"
+    ],
+    "access": null,
+    "requestSchema": null,
+    "responseSchema": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "address"
+      ],
+      "properties": {
+        "address": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "id",
+            "agent_id",
+            "address",
+            "display_name",
+            "claimed_at",
+            "claimed_by_user_id",
+            "history_access_from",
+            "released_at",
+            "released_by_user_id",
+            "created_at",
+            "updated_at"
+          ],
+          "properties": {
+            "id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "agent_id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "address": {
+              "type": "string"
+            },
+            "display_name": {
+              "type": "string"
+            },
+            "claimed_at": {
+              "type": "string",
+              "format": "date-time"
+            },
+            "claimed_by_user_id": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "uuid"
+            },
+            "history_access_from": {
+              "type": "string",
+              "format": "date-time"
+            },
+            "released_at": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "date-time"
+            },
+            "released_by_user_id": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "uuid"
+            },
+            "created_at": {
+              "type": "string",
+              "format": "date-time"
+            },
+            "updated_at": {
+              "type": "string",
+              "format": "date-time"
+            }
+          }
+        }
+      }
+    },
+    "sdkName": "releaseAgentAddress",
+    "summary": "Release a claimed mailbox address from an agent identity",
+    "tag": "Agents",
+    "tagCommand": "agents"
+  },
+  {
+    "binaryResponse": false,
+    "bodyRequired": false,
+    "command": "resume-agent",
+    "description": "Returns a paused agent to active status, restoring paused wake schedules and held drafts. Held scheduled sends stay held unless release_held_sends is true.",
+    "hasJsonBody": true,
+    "method": "POST",
+    "operationId": "resumeAgent",
+    "path": "/agents/{id}/resume",
+    "pathParams": [
+      {
+        "description": "Agent identity UUID.",
+        "enum": null,
+        "name": "id",
+        "required": true,
+        "type": "string"
+      }
+    ],
+    "queryParams": [],
+    "headerParams": [],
+    "permissions": [
+      "agent_connections:manage"
+    ],
+    "access": null,
+    "requestSchema": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "release_held_sends": {
+          "type": "boolean",
+          "default": false
+        }
+      }
+    },
+    "responseSchema": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "agent",
+        "resumed"
+      ],
+      "properties": {
+        "agent": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "id",
+            "org_id",
+            "slug",
+            "name",
+            "description",
+            "ownership_kind",
+            "owner_user_id",
+            "owner_label",
+            "owner_group_id",
+            "owner_group_name",
+            "operator_kind",
+            "vendor_name",
+            "vendor_contact_email",
+            "status",
+            "paused_at",
+            "paused_by_user_id",
+            "paused_reason",
+            "retired_at",
+            "retired_by_user_id",
+            "envelope_grant_id",
+            "addresses",
+            "credential_counts",
+            "created_by_user_id",
+            "created_at",
+            "updated_at",
+            "credentials",
+            "retired_addresses"
+          ],
+          "properties": {
+            "id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "org_id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "slug": {
+              "type": "string"
+            },
+            "name": {
+              "type": "string"
+            },
+            "description": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "ownership_kind": {
+              "type": "string",
+              "enum": [
+                "org",
+                "personal",
+                "external"
+              ]
+            },
+            "owner_user_id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "owner_label": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "owner_group_id": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "uuid"
+            },
+            "owner_group_name": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "operator_kind": {
+              "type": "string",
+              "enum": [
+                "internal",
+                "external_oauth"
+              ]
+            },
+            "vendor_name": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "vendor_contact_email": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "status": {
+              "type": "string",
+              "enum": [
+                "active",
+                "paused",
+                "retired"
+              ]
+            },
+            "paused_at": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "date-time"
+            },
+            "paused_by_user_id": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "uuid"
+            },
+            "paused_reason": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "retired_at": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "date-time"
+            },
+            "retired_by_user_id": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "uuid"
+            },
+            "envelope_grant_id": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "uuid"
+            },
+            "addresses": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "id",
+                  "agent_id",
+                  "address",
+                  "display_name",
+                  "claimed_at",
+                  "claimed_by_user_id",
+                  "history_access_from",
+                  "released_at",
+                  "released_by_user_id",
+                  "created_at",
+                  "updated_at"
+                ],
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "agent_id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "address": {
+                    "type": "string"
+                  },
+                  "display_name": {
+                    "type": "string"
+                  },
+                  "claimed_at": {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  "claimed_by_user_id": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "uuid"
+                  },
+                  "history_access_from": {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  "released_at": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "date-time"
+                  },
+                  "released_by_user_id": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "uuid"
+                  },
+                  "created_at": {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  "updated_at": {
+                    "type": "string",
+                    "format": "date-time"
+                  }
+                }
+              }
+            },
+            "credential_counts": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "api_keys",
+                "oauth_grants",
+                "connections"
+              ],
+              "properties": {
+                "api_keys": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "oauth_grants": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "connections": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              }
+            },
+            "created_by_user_id": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "uuid"
+            },
+            "created_at": {
+              "type": "string",
+              "format": "date-time"
+            },
+            "updated_at": {
+              "type": "string",
+              "format": "date-time"
+            },
+            "credentials": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "kind",
+                  "id",
+                  "label",
+                  "prefix",
+                  "revoked_at",
+                  "created_at"
+                ],
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "api_key",
+                      "oauth_grant"
+                    ]
+                  },
+                  "id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "label": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "prefix": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "revoked_at": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "date-time"
+                  },
+                  "created_at": {
+                    "type": "string",
+                    "format": "date-time"
+                  }
+                }
+              }
+            },
+            "retired_addresses": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "id",
+                  "agent_id",
+                  "address",
+                  "display_name",
+                  "claimed_at",
+                  "claimed_by_user_id",
+                  "history_access_from",
+                  "released_at",
+                  "released_by_user_id",
+                  "created_at",
+                  "updated_at"
+                ],
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "agent_id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "address": {
+                    "type": "string"
+                  },
+                  "display_name": {
+                    "type": "string"
+                  },
+                  "claimed_at": {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  "claimed_by_user_id": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "uuid"
+                  },
+                  "history_access_from": {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  "released_at": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "date-time"
+                  },
+                  "released_by_user_id": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "uuid"
+                  },
+                  "created_at": {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  "updated_at": {
+                    "type": "string",
+                    "format": "date-time"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "resumed": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "scheduled_sends",
+            "repeating_sends",
+            "wake_schedules",
+            "drafts"
+          ],
+          "properties": {
+            "scheduled_sends": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "repeating_sends": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "wake_schedules": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "drafts": {
+              "type": "integer",
+              "minimum": 0
+            }
+          }
+        }
+      }
+    },
+    "sdkName": "resumeAgent",
+    "summary": "Resume a paused agent identity",
+    "tag": "Agents",
+    "tagCommand": "agents"
+  },
+  {
+    "binaryResponse": false,
+    "bodyRequired": false,
+    "command": "retire-agent",
+    "description": "Permanently retires the agent (bound credentials return 403 agent_retired), cancels queued sends, repeating sends, wake schedules, and pending drafts, and retires claimed addresses.",
+    "hasJsonBody": false,
+    "method": "POST",
+    "operationId": "retireAgent",
+    "path": "/agents/{id}/retire",
+    "pathParams": [
+      {
+        "description": "Agent identity UUID.",
+        "enum": null,
+        "name": "id",
+        "required": true,
+        "type": "string"
+      }
+    ],
+    "queryParams": [],
+    "headerParams": [],
+    "permissions": [
+      "agent_connections:manage"
+    ],
+    "access": null,
+    "requestSchema": null,
+    "responseSchema": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "agent",
+        "canceled",
+        "released_addresses"
+      ],
+      "properties": {
+        "agent": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "id",
+            "org_id",
+            "slug",
+            "name",
+            "description",
+            "ownership_kind",
+            "owner_user_id",
+            "owner_label",
+            "owner_group_id",
+            "owner_group_name",
+            "operator_kind",
+            "vendor_name",
+            "vendor_contact_email",
+            "status",
+            "paused_at",
+            "paused_by_user_id",
+            "paused_reason",
+            "retired_at",
+            "retired_by_user_id",
+            "envelope_grant_id",
+            "addresses",
+            "credential_counts",
+            "created_by_user_id",
+            "created_at",
+            "updated_at",
+            "credentials",
+            "retired_addresses"
+          ],
+          "properties": {
+            "id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "org_id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "slug": {
+              "type": "string"
+            },
+            "name": {
+              "type": "string"
+            },
+            "description": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "ownership_kind": {
+              "type": "string",
+              "enum": [
+                "org",
+                "personal",
+                "external"
+              ]
+            },
+            "owner_user_id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "owner_label": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "owner_group_id": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "uuid"
+            },
+            "owner_group_name": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "operator_kind": {
+              "type": "string",
+              "enum": [
+                "internal",
+                "external_oauth"
+              ]
+            },
+            "vendor_name": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "vendor_contact_email": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "status": {
+              "type": "string",
+              "enum": [
+                "active",
+                "paused",
+                "retired"
+              ]
+            },
+            "paused_at": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "date-time"
+            },
+            "paused_by_user_id": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "uuid"
+            },
+            "paused_reason": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "retired_at": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "date-time"
+            },
+            "retired_by_user_id": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "uuid"
+            },
+            "envelope_grant_id": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "uuid"
+            },
+            "addresses": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "id",
+                  "agent_id",
+                  "address",
+                  "display_name",
+                  "claimed_at",
+                  "claimed_by_user_id",
+                  "history_access_from",
+                  "released_at",
+                  "released_by_user_id",
+                  "created_at",
+                  "updated_at"
+                ],
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "agent_id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "address": {
+                    "type": "string"
+                  },
+                  "display_name": {
+                    "type": "string"
+                  },
+                  "claimed_at": {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  "claimed_by_user_id": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "uuid"
+                  },
+                  "history_access_from": {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  "released_at": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "date-time"
+                  },
+                  "released_by_user_id": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "uuid"
+                  },
+                  "created_at": {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  "updated_at": {
+                    "type": "string",
+                    "format": "date-time"
+                  }
+                }
+              }
+            },
+            "credential_counts": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "api_keys",
+                "oauth_grants",
+                "connections"
+              ],
+              "properties": {
+                "api_keys": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "oauth_grants": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "connections": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              }
+            },
+            "created_by_user_id": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "uuid"
+            },
+            "created_at": {
+              "type": "string",
+              "format": "date-time"
+            },
+            "updated_at": {
+              "type": "string",
+              "format": "date-time"
+            },
+            "credentials": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "kind",
+                  "id",
+                  "label",
+                  "prefix",
+                  "revoked_at",
+                  "created_at"
+                ],
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "api_key",
+                      "oauth_grant"
+                    ]
+                  },
+                  "id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "label": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "prefix": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "revoked_at": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "date-time"
+                  },
+                  "created_at": {
+                    "type": "string",
+                    "format": "date-time"
+                  }
+                }
+              }
+            },
+            "retired_addresses": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "id",
+                  "agent_id",
+                  "address",
+                  "display_name",
+                  "claimed_at",
+                  "claimed_by_user_id",
+                  "history_access_from",
+                  "released_at",
+                  "released_by_user_id",
+                  "created_at",
+                  "updated_at"
+                ],
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "agent_id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "address": {
+                    "type": "string"
+                  },
+                  "display_name": {
+                    "type": "string"
+                  },
+                  "claimed_at": {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  "claimed_by_user_id": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "uuid"
+                  },
+                  "history_access_from": {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  "released_at": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "date-time"
+                  },
+                  "released_by_user_id": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "uuid"
+                  },
+                  "created_at": {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  "updated_at": {
+                    "type": "string",
+                    "format": "date-time"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "canceled": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "scheduled_sends",
+            "repeating_sends",
+            "wake_schedules",
+            "drafts"
+          ],
+          "properties": {
+            "scheduled_sends": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "repeating_sends": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "wake_schedules": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "drafts": {
+              "type": "integer",
+              "minimum": 0
+            }
+          }
+        },
+        "released_addresses": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "sdkName": "retireAgent",
+    "summary": "Permanently retire an agent identity",
+    "tag": "Agents",
+    "tagCommand": "agents"
+  },
+  {
+    "binaryResponse": false,
+    "bodyRequired": false,
+    "command": "unbind-agent-credential",
+    "description": "Detaches an API key or OAuth grant from an agent identity while preserving historical ledger rows.",
+    "hasJsonBody": false,
+    "method": "DELETE",
+    "operationId": "unbindAgentCredential",
+    "path": "/agents/{id}/credentials/{credential_id}",
+    "pathParams": [
+      {
+        "description": "Agent identity UUID.",
+        "enum": null,
+        "name": "id",
+        "required": true,
+        "type": "string"
+      },
+      {
+        "description": "Bound API key or OAuth grant UUID.",
+        "enum": null,
+        "name": "credential_id",
+        "required": true,
+        "type": "string"
+      }
+    ],
+    "queryParams": [
+      {
+        "description": "Credential kind being unbound (api_key or oauth_grant).",
+        "enum": null,
+        "name": "kind",
+        "required": false,
+        "type": "string"
+      }
+    ],
+    "headerParams": [],
+    "permissions": [
+      "agent_connections:manage"
+    ],
+    "access": null,
+    "requestSchema": null,
+    "responseSchema": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "unbound",
+        "agent_id",
+        "kind",
+        "credential_id"
+      ],
+      "properties": {
+        "unbound": {
+          "type": "boolean",
+          "const": true
+        },
+        "agent_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "kind": {
+          "type": "string",
+          "enum": [
+            "api_key",
+            "oauth_grant"
+          ]
+        },
+        "credential_id": {
+          "type": "string",
+          "format": "uuid"
+        }
+      }
+    },
+    "sdkName": "unbindAgentCredential",
+    "summary": "Unbind a credential from an agent identity",
+    "tag": "Agents",
+    "tagCommand": "agents"
+  },
+  {
+    "binaryResponse": false,
+    "bodyRequired": true,
+    "command": "update-agent",
+    "description": "Updates an agent identity's name, description, accountable owner, owning group, vendor metadata, or upper-bound envelope grant.",
+    "hasJsonBody": true,
+    "method": "PATCH",
+    "operationId": "updateAgent",
+    "path": "/agents/{id}",
+    "pathParams": [
+      {
+        "description": "Agent identity UUID.",
+        "enum": null,
+        "name": "id",
+        "required": true,
+        "type": "string"
+      }
+    ],
+    "queryParams": [],
+    "headerParams": [],
+    "permissions": [
+      "agent_connections:manage"
+    ],
+    "access": null,
+    "requestSchema": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "description": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 500
+        },
+        "owner_user_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "owner_group_id": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "uuid"
+        },
+        "vendor_name": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 120
+        },
+        "vendor_contact_email": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 320
+        },
+        "envelope_grant_id": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "uuid"
+        }
+      }
+    },
+    "responseSchema": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "agent"
+      ],
+      "properties": {
+        "agent": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "id",
+            "org_id",
+            "slug",
+            "name",
+            "description",
+            "ownership_kind",
+            "owner_user_id",
+            "owner_label",
+            "owner_group_id",
+            "owner_group_name",
+            "operator_kind",
+            "vendor_name",
+            "vendor_contact_email",
+            "status",
+            "paused_at",
+            "paused_by_user_id",
+            "paused_reason",
+            "retired_at",
+            "retired_by_user_id",
+            "envelope_grant_id",
+            "addresses",
+            "credential_counts",
+            "created_by_user_id",
+            "created_at",
+            "updated_at",
+            "credentials",
+            "retired_addresses"
+          ],
+          "properties": {
+            "id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "org_id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "slug": {
+              "type": "string"
+            },
+            "name": {
+              "type": "string"
+            },
+            "description": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "ownership_kind": {
+              "type": "string",
+              "enum": [
+                "org",
+                "personal",
+                "external"
+              ]
+            },
+            "owner_user_id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "owner_label": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "owner_group_id": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "uuid"
+            },
+            "owner_group_name": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "operator_kind": {
+              "type": "string",
+              "enum": [
+                "internal",
+                "external_oauth"
+              ]
+            },
+            "vendor_name": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "vendor_contact_email": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "status": {
+              "type": "string",
+              "enum": [
+                "active",
+                "paused",
+                "retired"
+              ]
+            },
+            "paused_at": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "date-time"
+            },
+            "paused_by_user_id": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "uuid"
+            },
+            "paused_reason": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "retired_at": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "date-time"
+            },
+            "retired_by_user_id": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "uuid"
+            },
+            "envelope_grant_id": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "uuid"
+            },
+            "addresses": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "id",
+                  "agent_id",
+                  "address",
+                  "display_name",
+                  "claimed_at",
+                  "claimed_by_user_id",
+                  "history_access_from",
+                  "released_at",
+                  "released_by_user_id",
+                  "created_at",
+                  "updated_at"
+                ],
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "agent_id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "address": {
+                    "type": "string"
+                  },
+                  "display_name": {
+                    "type": "string"
+                  },
+                  "claimed_at": {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  "claimed_by_user_id": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "uuid"
+                  },
+                  "history_access_from": {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  "released_at": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "date-time"
+                  },
+                  "released_by_user_id": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "uuid"
+                  },
+                  "created_at": {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  "updated_at": {
+                    "type": "string",
+                    "format": "date-time"
+                  }
+                }
+              }
+            },
+            "credential_counts": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "api_keys",
+                "oauth_grants",
+                "connections"
+              ],
+              "properties": {
+                "api_keys": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "oauth_grants": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "connections": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              }
+            },
+            "created_by_user_id": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "uuid"
+            },
+            "created_at": {
+              "type": "string",
+              "format": "date-time"
+            },
+            "updated_at": {
+              "type": "string",
+              "format": "date-time"
+            },
+            "credentials": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "kind",
+                  "id",
+                  "label",
+                  "prefix",
+                  "revoked_at",
+                  "created_at"
+                ],
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "api_key",
+                      "oauth_grant"
+                    ]
+                  },
+                  "id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "label": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "prefix": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "revoked_at": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "date-time"
+                  },
+                  "created_at": {
+                    "type": "string",
+                    "format": "date-time"
+                  }
+                }
+              }
+            },
+            "retired_addresses": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "id",
+                  "agent_id",
+                  "address",
+                  "display_name",
+                  "claimed_at",
+                  "claimed_by_user_id",
+                  "history_access_from",
+                  "released_at",
+                  "released_by_user_id",
+                  "created_at",
+                  "updated_at"
+                ],
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "agent_id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "address": {
+                    "type": "string"
+                  },
+                  "display_name": {
+                    "type": "string"
+                  },
+                  "claimed_at": {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  "claimed_by_user_id": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "uuid"
+                  },
+                  "history_access_from": {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  "released_at": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "date-time"
+                  },
+                  "released_by_user_id": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "uuid"
+                  },
+                  "created_at": {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  "updated_at": {
+                    "type": "string",
+                    "format": "date-time"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "sdkName": "updateAgent",
+    "summary": "Update a durable agent identity",
+    "tag": "Agents",
+    "tagCommand": "agents"
+  },
+  {
+    "binaryResponse": false,
     "bodyRequired": false,
     "command": "list-changes",
     "description": "One feed of small invalidations (ids and kinds) for everything an app keeps a snapshot of: inbound mail, sent mail, the member's conversation read state, the agent directory and presence, and the credential's own access. Non-consumptive and replayable: any number of devices can read the same cursor independently.\n\nStart with `since=start` (or no `since`): it returns an empty page whose `next_cursor` is a baseline. Take it BEFORE the initial list reads; every change that commits after it is delivered, including ones those reads already reflect. Then call with `since=<next_cursor>&wait=20` in a loop. Changes come oldest first in commit order, at least once: a write that commits late is never skipped, because positions are assigned at commit.\n\nEvery change is scoped to what this credential's full reads would show: a connected agent sees only its own mail, its own sends and sends it provably received; mail held for sender authentication is announced only when released; read state reaches only the member it belongs to; agent changes reach members and agents allowed to view the network; organization API keys receive no agent changes. Function credentials cannot call this.\n\nChanges are kept 7 days. A cursor answers 410 `cursor_expired` only when changes after it were pruned (an idle cursor stays valid); rebuild the snapshots from `since=start`.",
@@ -15484,6 +19128,15 @@ export const operationManifest: PrimitiveOperationManifest[] = [
             "all_members",
             "off"
           ]
+        },
+        "mail_activity_work_visibility": {
+          "type": "string",
+          "enum": [
+            "everyone_on_thread",
+            "mailbox_and_admins",
+            "admins_only"
+          ],
+          "description": "Controls who can view agent-logged work summaries on threads."
         }
       },
       "required": [
@@ -17710,6 +21363,15 @@ export const operationManifest: PrimitiveOperationManifest[] = [
             "all_members",
             "off"
           ]
+        },
+        "mail_activity_work_visibility": {
+          "type": "string",
+          "enum": [
+            "everyone_on_thread",
+            "mailbox_and_admins",
+            "admins_only"
+          ],
+          "description": "Controls who can view agent-logged work summaries on threads."
         }
       },
       "additionalProperties": false
@@ -17761,6 +21423,15 @@ export const operationManifest: PrimitiveOperationManifest[] = [
             "all_members",
             "off"
           ]
+        },
+        "mail_activity_work_visibility": {
+          "type": "string",
+          "enum": [
+            "everyone_on_thread",
+            "mailbox_and_admins",
+            "admins_only"
+          ],
+          "description": "Controls who can view agent-logged work summaries on threads."
         }
       },
       "required": [
@@ -35520,6 +39191,14 @@ export const operationManifest: PrimitiveOperationManifest[] = [
                         ],
                         "format": "uuid"
                       },
+                      "agent_id": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "format": "uuid",
+                        "description": "Durable Agent identity UUID when this actor is bound to an agent identity."
+                      },
                       "oauth_client_id": {
                         "type": [
                           "string",
@@ -35748,6 +39427,10 @@ export const operationManifest: PrimitiveOperationManifest[] = [
                   "occurred_at": {
                     "type": "string",
                     "format": "date-time"
+                  },
+                  "internals_redacted": {
+                    "type": "boolean",
+                    "description": "True when operational internals (detail, data, trace_url, run_id, status_history, actor owner fields) were stripped for this viewer."
                   }
                 }
               }

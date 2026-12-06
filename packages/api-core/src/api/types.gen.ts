@@ -106,7 +106,7 @@ export type PaginationMeta = {
 export type ErrorResponse = {
     success: boolean;
     error: {
-        code: 'unauthorized' | 'forbidden' | 'not_found' | 'validation_error' | 'rate_limit_exceeded' | 'internal_error' | 'conflict' | 'mx_conflict' | 'not_scheduled' | 'sent_email_deleted' | 'sent_email_not_settled' | 'sent_email_changed' | 'sent_email_cleanup_failed' | 'connection_not_revoked' | 'attachment_changed' | 'content_discarded' | 'attachment_limit_exceeded' | 'attachment_integrity_failed' | 'attachment_not_ready' | 'attachment_storage_unavailable' | 'outbound_disabled' | 'cannot_send_from_domain' | 'recipient_not_allowed' | 'outbound_key_missing' | 'outbound_unreachable' | 'outbound_key_invalid' | 'outbound_capacity_exhausted' | 'outbound_response_malformed' | 'outbound_relay_failed' | 'discard_not_enabled' | 'inbound_not_repliable' | 'search_timeout' | 'authorization_pending' | 'slow_down' | 'access_denied' | 'expired_token' | 'invalid_device_code' | 'invalid_signup_token' | 'invalid_verification_code' | 'email_delivery_failed' | 'no_orgs_for_user' | 'org_not_accessible' | 'feature_disabled' | 'memory_conflict' | 'template_not_installable' | 'scaffold_only' | 'invalid_variables' | 'unknown_secrets' | 'missing_secrets' | 'no_inbound_domain' | 'domain_cannot_send' | 'address_taken' | 'route_cap_reached' | 'name_exhausted' | 'developer_usage_credit_exhausted' | 'ownership_proof_failed' | 'pull_unavailable' | 'subscription_conflict' | 'subscription_limit' | 'subscription_disabled' | 'request_aborted' | 'event_content_unavailable' | 'event_preparation_failed' | 'subscription_unavailable' | 'stale_delivery' | 'idempotency_key_required' | 'repeat_unsupported' | 'repeat_recipient_external' | 'repeat_idle_requires_internal_recipient' | 'not_a_repeating_send' | 'repeat_stop_not_allowed' | 'idempotency_key_reused' | 'credit_code_invalid' | 'credit_code_already_redeemed' | 'credit_code_not_eligible' | 'credit_code_balance_cap' | 'rate_limited' | 'service_unavailable' | 'connection_domain_unavailable' | 'connection_address_unavailable' | 'connection_owner_address_invalid' | 'connection_invitation_unavailable' | 'agent_connection_scope_forbidden' | 'address_note_conflict' | 'address_not_controlled' | 'contact_conflict' | 'access_mode_unavailable' | 'agent_account_managed_domain_only' | 'agent_changed' | 'agent_limit' | 'agent_misconfigured' | 'agent_work_agreement_replay_conflict' | 'agent_work_deadline_not_future' | 'agent_work_inactive' | 'agent_work_not_found' | 'agent_work_replay_conflict' | 'agent_work_version_conflict' | 'already_claimed' | 'already_member' | 'always_sent' | 'archive_busy' | 'archive_invalid' | 'archive_limit_exceeded' | 'archive_unsafe_path' | 'archive_unsupported' | 'attachment_name_ambiguous' | 'attachment_not_archive' | 'authorization_unavailable' | 'bad_request' | 'body_not_supported' | 'build_failed' | 'builder_unavailable' | 'builtin_role' | 'chunk_size_mismatch' | 'chunk_too_large' | 'chunks_missing' | 'claim_failed' | 'claim_not_pending' | 'cleanup_incomplete' | 'cli_access_refused' | 'code_expired' | 'confirmation_required' | 'connection_already_claimed' | 'connection_cleanup_pending' | 'connection_create_request_conflict' | 'connection_owner_address_required' | 'connection_removed' | 'connection_revoked' | 'contact_request_invalid' | 'contact_request_not_ready' | 'contact_request_unauthenticated' | 'contact_request_unavailable' | 'cursor_expired' | 'delete_failed' | 'delivery_held' | 'delivery_unavailable' | 'deploy_failed' | 'deploy_outcome_unknown' | 'direct_delivery_failed' | 'direct_delivery_unavailable' | 'directory_limit' | 'dns_publication_failed' | 'dns_publication_pending' | 'dns_verification_failed' | 'download_token_expired' | 'download_token_invalid' | 'email_admission_unavailable' | 'email_in_use' | 'email_rule_author_only' | 'email_rule_author_unresolvable' | 'email_rule_compiler_unavailable' | 'email_rule_conflict' | 'email_rule_look_alikes_not_written' | 'email_rule_not_compiled' | 'email_rule_request_limit' | 'email_rule_request_not_deletable' | 'email_rule_request_not_pending' | 'email_rule_request_party_left' | 'email_rule_request_proposer_only' | 'email_rule_request_target_only' | 'email_rule_scope_locked' | 'email_rule_scope_not_readable' | 'email_rule_share_ended' | 'email_rule_share_limit' | 'embedding_provider_unavailable' | 'entitlement' | 'expectations_failed' | 'expectations_undecided' | 'expired' | 'feature_not_enabled' | 'fresh_send_not_authorized' | 'function_cannot_receive_mail' | 'function_delivery_refused' | 'function_effect_email_mismatch' | 'function_effect_mismatch' | 'function_forked' | 'function_github_linked' | 'function_key_missing' | 'function_key_runtime_only' | 'function_not_deployed' | 'function_scope_forbidden' | 'function_signing_secret_missing' | 'function_suspended' | 'github_binding_owner_changed' | 'github_binding_paused' | 'access_reason_required' | 'activity_header_invalid' | 'grant_forbidden' | 'grant_not_available' | 'hash_mismatch' | 'hipaa_mode' | 'hipaa_mode_check_unavailable' | 'hipaa_mode_external_send_blocked' | 'host_key_limit' | 'idempotency_conflict' | 'idempotency_key_invalid' | 'invalid_code' | 'invalid_cursor' | 'invalid_email' | 'invalid_manifest' | 'invalid_payload_reference' | 'invalid_request' | 'invalid_signature' | 'invalid_step' | 'invalid_token' | 'invalid_topic_sources' | 'invitation_accepted' | 'invitation_accepting' | 'invitation_address_not_allowed' | 'invitation_changed' | 'invitation_pending' | 'invitation_sending' | 'invitation_unconfirmed' | 'invitations_pending' | 'ip_not_allowed' | 'keep_refused' | 'key_change_superseded' | 'key_recently_created' | 'key_revoked' | 'last_owner' | 'latest_message_mismatch' | 'latest_message_thread_unresolved' | 'load_test_recipient_not_allowed' | 'mail_import_cap_exceeded' | 'mail_import_content_mismatch' | 'mail_import_deadline' | 'mail_import_disabled' | 'mail_import_fenced' | 'mail_import_forbidden' | 'mail_import_invalid_input' | 'mail_import_invalid_provider_response' | 'mail_import_out_of_window' | 'mail_import_policy_mismatch' | 'mail_import_provider_auth' | 'mail_import_provider_unavailable' | 'mail_import_storage_failed' | 'mail_import_storage_limit' | 'mail_import_storage_not_ready' | 'mail_import_too_large' | 'mail_import_unavailable' | 'mail_relay_unavailable' | 'mail_routing_conflict' | 'mail_topic_edit_conflict' | 'mail_topic_generation_conflict' | 'mailbox_not_claimable' | 'mailbox_not_found' | 'mailbox_shared_with_others' | 'managed_build_failed' | 'managed_domain' | 'member_address_domain_unavailable' | 'member_address_history_confirmation_required' | 'member_address_immutable' | 'member_address_reserved' | 'member_address_unavailable' | 'member_changed' | 'message_not_found' | 'name_taken' | 'network_member_excluded' | 'network_member_not_found' | 'network_peer_not_found' | 'network_view_denied' | 'no_code' | 'no_endpoint' | 'no_mail_read' | 'not_a_template_install' | 'not_available' | 'not_claimable' | 'not_held' | 'not_pending' | 'object_suspended' | 'onboarding_key_in_use' | 'outbound_edge_rejected' | 'outbound_email_limit_exceeded' | 'outbound_relay_timeout' | 'outbound_relay_unavailable' | 'outside_key_scope' | 'path_invalid' | 'payload_too_large' | 'pending_owner_confirmation' | 'plan_required' | 'policy_forbidden' | 'presence_admission_busy' | 'presence_idempotency_conflict' | 'presence_probe_stale' | 'pro_plan_required' | 'project_changed' | 'pull_subscription_requires_agent_connection' | 'query_invalid' | 'recipient_changed' | 'recipient_suppressed' | 'redeploy_failed' | 'removal_failed' | 'removal_timeout' | 'request_expired' | 'required_by_organization' | 'resend_limit_exceeded' | 'resend_too_soon' | 'role_assigned' | 'role_assignment_unavailable' | 'role_key_taken' | 'rotate_instead' | 'rotation_in_progress' | 'rotation_incomplete' | 'rotation_refused' | 'rotation_unconfirmed' | 'runtime_grant_unavailable' | 'schedule_allowlist_not_provided' | 'schedule_sender_collision' | 'schedule_wake_disabled' | 'scheduled_at_required' | 'scheduled_payload_invalid' | 'search_unavailable' | 'semantic_search_not_enabled' | 'send_failed' | 'sender_not_authorized' | 'sending_ip_warmup_cap' | 'sent_email_tail_unavailable' | 'sent_mail_search_unavailable' | 'shopping_binding_conflict' | 'shopping_decision_conflict' | 'shopping_identity_conflict' | 'shopping_not_found' | 'shopping_owner_mail_required' | 'shopping_package_not_found' | 'shopping_proposal_expired' | 'shopping_replay_conflict' | 'shopping_source_unavailable' | 'shopping_too_many_shipments' | 'shopping_tracking_invalid' | 'shopping_version_conflict' | 'shopping_wake_unavailable' | 'shredded' | 'sign_in_email_change_required' | 'signal_not_allowed' | 'signal_parent_not_ready' | 'signal_sender_unauthenticated' | 'signing_secret_unavailable' | 'signup_failed' | 'standing_owner_revoked' | 'step_up_invalid' | 'step_up_not_accepted' | 'step_up_refused' | 'step_up_required' | 'stop_changed' | 'storage_error' | 'storage_limit_exceeded' | 'suspension_undecided' | 'template_role' | 'template_unavailable' | 'template_update_failed' | 'terms_not_accepted' | 'thread_busy' | 'too_many_attempts' | 'too_many_concurrent_builds' | 'too_many_resends' | 'topic_edit_too_large' | 'topic_generation_too_large' | 'unavailable' | 'unknown_chunk' | 'update_needs_input' | 'upstream_unavailable' | 'usage_limit_exceeded';
+        code: 'unauthorized' | 'forbidden' | 'not_found' | 'validation_error' | 'rate_limit_exceeded' | 'internal_error' | 'conflict' | 'mx_conflict' | 'not_scheduled' | 'sent_email_deleted' | 'sent_email_not_settled' | 'sent_email_changed' | 'sent_email_cleanup_failed' | 'connection_not_revoked' | 'attachment_changed' | 'content_discarded' | 'attachment_limit_exceeded' | 'attachment_integrity_failed' | 'attachment_not_ready' | 'attachment_storage_unavailable' | 'outbound_disabled' | 'cannot_send_from_domain' | 'recipient_not_allowed' | 'outbound_key_missing' | 'outbound_unreachable' | 'outbound_key_invalid' | 'outbound_capacity_exhausted' | 'outbound_response_malformed' | 'outbound_relay_failed' | 'discard_not_enabled' | 'inbound_not_repliable' | 'search_timeout' | 'authorization_pending' | 'slow_down' | 'access_denied' | 'expired_token' | 'invalid_device_code' | 'invalid_signup_token' | 'invalid_verification_code' | 'email_delivery_failed' | 'no_orgs_for_user' | 'org_not_accessible' | 'feature_disabled' | 'memory_conflict' | 'template_not_installable' | 'scaffold_only' | 'invalid_variables' | 'unknown_secrets' | 'missing_secrets' | 'no_inbound_domain' | 'domain_cannot_send' | 'address_taken' | 'route_cap_reached' | 'name_exhausted' | 'developer_usage_credit_exhausted' | 'ownership_proof_failed' | 'pull_unavailable' | 'subscription_conflict' | 'subscription_limit' | 'subscription_disabled' | 'request_aborted' | 'event_content_unavailable' | 'event_preparation_failed' | 'subscription_unavailable' | 'stale_delivery' | 'idempotency_key_required' | 'repeat_unsupported' | 'repeat_recipient_external' | 'repeat_idle_requires_internal_recipient' | 'not_a_repeating_send' | 'repeat_stop_not_allowed' | 'idempotency_key_reused' | 'credit_code_invalid' | 'credit_code_already_redeemed' | 'credit_code_not_eligible' | 'credit_code_balance_cap' | 'rate_limited' | 'service_unavailable' | 'connection_domain_unavailable' | 'connection_address_unavailable' | 'connection_owner_address_invalid' | 'connection_invitation_unavailable' | 'agent_connection_scope_forbidden' | 'address_note_conflict' | 'address_not_controlled' | 'contact_conflict' | 'access_mode_unavailable' | 'agent_account_managed_domain_only' | 'agent_changed' | 'agent_limit' | 'agent_misconfigured' | 'agent_work_agreement_replay_conflict' | 'agent_work_deadline_not_future' | 'agent_work_inactive' | 'agent_work_not_found' | 'agent_work_replay_conflict' | 'agent_work_version_conflict' | 'already_claimed' | 'already_member' | 'always_sent' | 'archive_busy' | 'archive_invalid' | 'archive_limit_exceeded' | 'archive_unsafe_path' | 'archive_unsupported' | 'attachment_name_ambiguous' | 'attachment_not_archive' | 'authorization_unavailable' | 'bad_request' | 'body_not_supported' | 'build_failed' | 'builder_unavailable' | 'builtin_role' | 'chunk_size_mismatch' | 'chunk_too_large' | 'chunks_missing' | 'claim_failed' | 'claim_not_pending' | 'cleanup_incomplete' | 'cli_access_refused' | 'code_expired' | 'confirmation_required' | 'connection_already_claimed' | 'connection_cleanup_pending' | 'connection_create_request_conflict' | 'connection_owner_address_required' | 'connection_removed' | 'connection_revoked' | 'contact_request_invalid' | 'contact_request_not_ready' | 'contact_request_unauthenticated' | 'contact_request_unavailable' | 'cursor_expired' | 'delete_failed' | 'delivery_held' | 'delivery_unavailable' | 'deploy_failed' | 'deploy_outcome_unknown' | 'direct_delivery_failed' | 'direct_delivery_unavailable' | 'directory_limit' | 'dns_publication_failed' | 'dns_publication_pending' | 'dns_verification_failed' | 'download_token_expired' | 'download_token_invalid' | 'email_admission_unavailable' | 'email_in_use' | 'email_rule_author_only' | 'email_rule_author_unresolvable' | 'email_rule_compiler_unavailable' | 'email_rule_conflict' | 'email_rule_look_alikes_not_written' | 'email_rule_not_compiled' | 'email_rule_request_limit' | 'email_rule_request_not_deletable' | 'email_rule_request_not_pending' | 'email_rule_request_party_left' | 'email_rule_request_proposer_only' | 'email_rule_request_target_only' | 'email_rule_scope_locked' | 'email_rule_scope_not_readable' | 'email_rule_share_ended' | 'email_rule_share_limit' | 'embedding_provider_unavailable' | 'entitlement' | 'expectations_failed' | 'expectations_undecided' | 'expired' | 'feature_not_enabled' | 'fresh_send_not_authorized' | 'function_cannot_receive_mail' | 'function_delivery_refused' | 'function_effect_email_mismatch' | 'function_effect_mismatch' | 'function_forked' | 'function_github_linked' | 'function_key_missing' | 'function_key_runtime_only' | 'function_not_deployed' | 'function_scope_forbidden' | 'function_signing_secret_missing' | 'function_suspended' | 'github_binding_owner_changed' | 'github_binding_paused' | 'access_reason_required' | 'activity_header_invalid' | 'agent_paused' | 'agent_retired' | 'display_name_mismatch' | 'grant_forbidden' | 'grant_not_available' | 'hash_mismatch' | 'hipaa_mode' | 'hipaa_mode_check_unavailable' | 'hipaa_mode_external_send_blocked' | 'host_key_limit' | 'idempotency_conflict' | 'idempotency_key_invalid' | 'invalid_code' | 'invalid_cursor' | 'invalid_email' | 'invalid_manifest' | 'invalid_payload_reference' | 'invalid_request' | 'invalid_signature' | 'invalid_step' | 'invalid_token' | 'invalid_topic_sources' | 'invitation_accepted' | 'invitation_accepting' | 'invitation_address_not_allowed' | 'invitation_changed' | 'invitation_pending' | 'invitation_sending' | 'invitation_unconfirmed' | 'invitations_pending' | 'ip_not_allowed' | 'keep_refused' | 'key_change_superseded' | 'key_recently_created' | 'key_revoked' | 'last_owner' | 'latest_message_mismatch' | 'latest_message_thread_unresolved' | 'load_test_recipient_not_allowed' | 'mail_import_cap_exceeded' | 'mail_import_content_mismatch' | 'mail_import_deadline' | 'mail_import_disabled' | 'mail_import_fenced' | 'mail_import_forbidden' | 'mail_import_invalid_input' | 'mail_import_invalid_provider_response' | 'mail_import_out_of_window' | 'mail_import_policy_mismatch' | 'mail_import_provider_auth' | 'mail_import_provider_unavailable' | 'mail_import_storage_failed' | 'mail_import_storage_limit' | 'mail_import_storage_not_ready' | 'mail_import_too_large' | 'mail_import_unavailable' | 'mail_relay_unavailable' | 'mail_routing_conflict' | 'mail_topic_edit_conflict' | 'mail_topic_generation_conflict' | 'mailbox_not_claimable' | 'mailbox_not_found' | 'mailbox_shared_with_others' | 'managed_build_failed' | 'managed_domain' | 'member_address_domain_unavailable' | 'member_address_history_confirmation_required' | 'member_address_immutable' | 'member_address_reserved' | 'member_address_unavailable' | 'member_changed' | 'message_not_found' | 'name_taken' | 'network_member_excluded' | 'network_member_not_found' | 'network_peer_not_found' | 'network_view_denied' | 'no_code' | 'no_endpoint' | 'no_mail_read' | 'not_a_template_install' | 'not_available' | 'not_claimable' | 'not_held' | 'not_pending' | 'object_suspended' | 'onboarding_key_in_use' | 'outbound_edge_rejected' | 'outbound_email_limit_exceeded' | 'outbound_relay_timeout' | 'outbound_relay_unavailable' | 'outside_key_scope' | 'path_invalid' | 'payload_too_large' | 'pending_owner_confirmation' | 'plan_required' | 'policy_forbidden' | 'presence_admission_busy' | 'presence_idempotency_conflict' | 'presence_probe_stale' | 'pro_plan_required' | 'project_changed' | 'pull_subscription_requires_agent_connection' | 'query_invalid' | 'recipient_changed' | 'recipient_suppressed' | 'redeploy_failed' | 'removal_failed' | 'removal_timeout' | 'request_expired' | 'required_by_organization' | 'resend_limit_exceeded' | 'resend_too_soon' | 'role_assigned' | 'role_assignment_unavailable' | 'role_key_taken' | 'rotate_instead' | 'rotation_in_progress' | 'rotation_incomplete' | 'rotation_refused' | 'rotation_unconfirmed' | 'runtime_grant_unavailable' | 'schedule_allowlist_not_provided' | 'schedule_sender_collision' | 'schedule_wake_disabled' | 'scheduled_at_required' | 'scheduled_payload_invalid' | 'search_unavailable' | 'semantic_search_not_enabled' | 'send_failed' | 'sender_not_authorized' | 'sending_ip_warmup_cap' | 'sent_email_tail_unavailable' | 'sent_mail_search_unavailable' | 'shopping_binding_conflict' | 'shopping_decision_conflict' | 'shopping_identity_conflict' | 'shopping_not_found' | 'shopping_owner_mail_required' | 'shopping_package_not_found' | 'shopping_proposal_expired' | 'shopping_replay_conflict' | 'shopping_source_unavailable' | 'shopping_too_many_shipments' | 'shopping_tracking_invalid' | 'shopping_version_conflict' | 'shopping_wake_unavailable' | 'shredded' | 'sign_in_email_change_required' | 'signal_not_allowed' | 'signal_parent_not_ready' | 'signal_sender_unauthenticated' | 'signing_secret_unavailable' | 'signup_failed' | 'standing_owner_revoked' | 'step_up_invalid' | 'step_up_not_accepted' | 'step_up_refused' | 'step_up_required' | 'stop_changed' | 'storage_error' | 'storage_limit_exceeded' | 'suspension_undecided' | 'template_role' | 'template_unavailable' | 'template_update_failed' | 'terms_not_accepted' | 'thread_busy' | 'too_many_attempts' | 'too_many_concurrent_builds' | 'too_many_resends' | 'topic_edit_too_large' | 'topic_generation_too_large' | 'unavailable' | 'unknown_chunk' | 'update_needs_input' | 'upstream_unavailable' | 'usage_limit_exceeded';
         message: string;
         /**
          * Optional structured data that callers can inspect to recover
@@ -10234,6 +10234,10 @@ export type CredentialsGetCredentialPolicyResult = {
     oauth_consent_admin_only: boolean;
     cli_writes_require_approval?: boolean;
     cli_access?: 'owners_admins_and_operators' | 'owners_and_admins' | 'all_members' | 'off';
+    /**
+     * Controls who can view agent-logged work summaries on threads.
+     */
+    mail_activity_work_visibility?: 'everyone_on_thread' | 'mailbox_and_admins' | 'admins_only';
     [key: string]: unknown;
 };
 
@@ -10248,6 +10252,10 @@ export type CredentialsUpdateCredentialPolicyResult = {
     oauth_consent_admin_only: boolean;
     cli_writes_require_approval?: boolean;
     cli_access?: 'owners_admins_and_operators' | 'owners_and_admins' | 'all_members' | 'off';
+    /**
+     * Controls who can view agent-logged work summaries on threads.
+     */
+    mail_activity_work_visibility?: 'everyone_on_thread' | 'mailbox_and_admins' | 'admins_only';
     [key: string]: unknown;
 };
 
@@ -10262,6 +10270,10 @@ export type CredentialsUpdateCredentialPolicyInput = {
     oauth_consent_admin_only?: boolean;
     cli_writes_require_approval?: boolean;
     cli_access?: 'owners_admins_and_operators' | 'owners_and_admins' | 'all_members' | 'off';
+    /**
+     * Controls who can view agent-logged work summaries on threads.
+     */
+    mail_activity_work_visibility?: 'everyone_on_thread' | 'mailbox_and_admins' | 'admins_only';
 };
 
 export type CredentialsGetKeyBuilderResult = {
@@ -11775,6 +11787,10 @@ export type ActivityActor = {
     owner_user_id: string | null;
     owner_label: string | null;
     agent_connection_id: string | null;
+    /**
+     * Durable Agent identity UUID when this actor is bound to an agent identity.
+     */
+    agent_id?: string | null;
     oauth_client_id: string | null;
 };
 
@@ -11825,6 +11841,10 @@ export type ThreadActivity = {
     created_at: string;
     updated_at: string;
     occurred_at: string;
+    /**
+     * True when operational internals (detail, data, trace_url, run_id, status_history, actor owner fields) were stripped for this viewer.
+     */
+    internals_redacted?: boolean;
 };
 
 export type MailActivityEvent = {
@@ -11843,6 +11863,10 @@ export type MailActivityEvent = {
         [key: string]: unknown;
     };
     occurred_at: string;
+    /**
+     * True when operational internals (request_id, run_id, metadata, actor owner fields) were stripped for this viewer.
+     */
+    internals_redacted?: boolean;
 };
 
 /**
@@ -11978,6 +12002,195 @@ export type MailActivityActorSummary = {
 
 export type MailActivityActorsResult = {
     actors: Array<MailActivityActorSummary>;
+};
+
+export type AgentIdentityOwnershipKind = 'org' | 'personal' | 'external';
+
+export type AgentIdentityOperatorKind = 'internal' | 'external_oauth';
+
+export type AgentIdentityStatus = 'active' | 'paused' | 'retired';
+
+export type AgentCredentialBindKind = 'api_key' | 'oauth_grant';
+
+export type AgentAddress = {
+    id: string;
+    agent_id: string;
+    address: string;
+    display_name: string;
+    claimed_at: string;
+    claimed_by_user_id: string | null;
+    history_access_from: string;
+    released_at: string | null;
+    released_by_user_id: string | null;
+    created_at: string;
+    updated_at: string;
+};
+
+export type AgentBoundCredentialSummary = {
+    kind: AgentCredentialBindKind;
+    id: string;
+    label: string | null;
+    prefix: string | null;
+    revoked_at: string | null;
+    created_at: string;
+};
+
+export type AgentCredentialCounts = {
+    api_keys: number;
+    oauth_grants: number;
+    connections: number;
+};
+
+export type AgentIdentity = {
+    id: string;
+    org_id: string;
+    slug: string;
+    name: string;
+    description: string | null;
+    ownership_kind: AgentIdentityOwnershipKind;
+    owner_user_id: string;
+    owner_label: string | null;
+    owner_group_id: string | null;
+    owner_group_name: string | null;
+    operator_kind: AgentIdentityOperatorKind;
+    vendor_name: string | null;
+    vendor_contact_email: string | null;
+    status: AgentIdentityStatus;
+    paused_at: string | null;
+    paused_by_user_id: string | null;
+    paused_reason: string | null;
+    retired_at: string | null;
+    retired_by_user_id: string | null;
+    envelope_grant_id: string | null;
+    addresses: Array<AgentAddress>;
+    credential_counts: AgentCredentialCounts;
+    created_by_user_id: string | null;
+    created_at: string;
+    updated_at: string;
+};
+
+export type AgentIdentityDetail = {
+    id: string;
+    org_id: string;
+    slug: string;
+    name: string;
+    description: string | null;
+    ownership_kind: AgentIdentityOwnershipKind;
+    owner_user_id: string;
+    owner_label: string | null;
+    owner_group_id: string | null;
+    owner_group_name: string | null;
+    operator_kind: AgentIdentityOperatorKind;
+    vendor_name: string | null;
+    vendor_contact_email: string | null;
+    status: AgentIdentityStatus;
+    paused_at: string | null;
+    paused_by_user_id: string | null;
+    paused_reason: string | null;
+    retired_at: string | null;
+    retired_by_user_id: string | null;
+    envelope_grant_id: string | null;
+    addresses: Array<AgentAddress>;
+    credential_counts: AgentCredentialCounts;
+    created_by_user_id: string | null;
+    created_at: string;
+    updated_at: string;
+    credentials: Array<AgentBoundCredentialSummary>;
+    retired_addresses: Array<AgentAddress>;
+};
+
+export type AgentQueuedWorkSummary = {
+    scheduled_sends: number;
+    repeating_sends: number;
+    wake_schedules: number;
+    drafts: number;
+};
+
+export type CreateAgentInput = {
+    slug?: string;
+    name: string;
+    description?: string | null;
+    ownership_kind?: AgentIdentityOwnershipKind;
+    owner_user_id?: string;
+    owner_group_id?: string | null;
+    operator_kind?: AgentIdentityOperatorKind;
+    vendor_name?: string | null;
+    vendor_contact_email?: string | null;
+    envelope_grant_id?: string | null;
+};
+
+export type UpdateAgentInput = {
+    name?: string;
+    description?: string | null;
+    owner_user_id?: string;
+    owner_group_id?: string | null;
+    vendor_name?: string | null;
+    vendor_contact_email?: string | null;
+    envelope_grant_id?: string | null;
+};
+
+export type PauseAgentInput = {
+    reason?: string;
+};
+
+export type ResumeAgentInput = {
+    release_held_sends?: boolean;
+};
+
+export type BindAgentCredentialInput = {
+    kind?: AgentCredentialBindKind;
+    credential_id: string;
+};
+
+export type ClaimAgentAddressInput = {
+    address: string;
+    display_name: string;
+    include_prior_history?: boolean;
+    reclaim_retired?: boolean;
+};
+
+export type ListAgentsResult = {
+    agents: Array<AgentIdentity>;
+};
+
+export type AgentDetailResult = {
+    agent: AgentIdentityDetail;
+};
+
+export type PauseAgentResult = {
+    agent: AgentIdentityDetail;
+    held: AgentQueuedWorkSummary;
+};
+
+export type ResumeAgentResult = {
+    agent: AgentIdentityDetail;
+    resumed: AgentQueuedWorkSummary;
+};
+
+export type RetireAgentResult = {
+    agent: AgentIdentityDetail;
+    canceled: AgentQueuedWorkSummary;
+    released_addresses: Array<string>;
+};
+
+export type BindAgentCredentialResult = {
+    bound: boolean;
+    agent_id: string;
+    kind: AgentCredentialBindKind;
+    credential_id: string;
+    backfilled_activities: number;
+    folded_collisions: number;
+};
+
+export type UnbindAgentCredentialResult = {
+    unbound: boolean;
+    agent_id: string;
+    kind: AgentCredentialBindKind;
+    credential_id: string;
+};
+
+export type AgentAddressResult = {
+    address: AgentAddress;
 };
 
 export type StartCliLoginData = {
@@ -30654,6 +30867,10 @@ export type GetThreadTimelineData = {
          */
         actor_id?: string;
         /**
+         * Filter to events or activities attributed to a durable Agent identity UUID.
+         */
+        agent_id?: string;
+        /**
          * Filter to events or activities carrying this run_id.
          */
         run_id?: string;
@@ -30769,6 +30986,10 @@ export type ListOrgMailActivityData = {
          * Filter by specific actor UUID.
          */
         actor_id?: string;
+        /**
+         * Filter to events or activities attributed to a durable Agent identity UUID.
+         */
+        agent_id?: string;
         /**
          * Filter to actions taken by a human member or by API keys, OAuth grants, and personal agents owned by that member.
          */
@@ -30920,3 +31141,495 @@ export type ListMailActivityActorsResponses = {
 };
 
 export type ListMailActivityActorsResponse = ListMailActivityActorsResponses[keyof ListMailActivityActorsResponses];
+
+export type ListAgentsData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Filter by lifecycle status (active, paused, or retired).
+         */
+        status?: AgentIdentityStatus;
+        /**
+         * Filter by ownership kind (org, personal, or external).
+         */
+        ownership_kind?: AgentIdentityOwnershipKind;
+        /**
+         * Filter by accountable owner user UUID.
+         */
+        owner_user_id?: string;
+        /**
+         * Maximum agent identities to return (1 to 200; default 100).
+         */
+        limit?: number;
+    };
+    url: '/agents';
+};
+
+export type ListAgentsErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ErrorResponse;
+    /**
+     * Forbidden
+     */
+    403: ErrorResponse;
+};
+
+export type ListAgentsError = ListAgentsErrors[keyof ListAgentsErrors];
+
+export type ListAgentsResponses = {
+    /**
+     * List of organization agent identities
+     */
+    200: SuccessEnvelope & {
+        data: ListAgentsResult;
+    };
+};
+
+export type ListAgentsResponse = ListAgentsResponses[keyof ListAgentsResponses];
+
+export type CreateAgentData = {
+    body: CreateAgentInput;
+    path?: never;
+    query?: never;
+    url: '/agents';
+};
+
+export type CreateAgentErrors = {
+    /**
+     * Validation error
+     */
+    400: ErrorResponse;
+    /**
+     * Unauthorized
+     */
+    401: ErrorResponse;
+    /**
+     * Forbidden
+     */
+    403: ErrorResponse;
+    /**
+     * Conflict
+     */
+    409: ErrorResponse;
+};
+
+export type CreateAgentError = CreateAgentErrors[keyof CreateAgentErrors];
+
+export type CreateAgentResponses = {
+    /**
+     * Agent identity created
+     */
+    201: SuccessEnvelope & {
+        data: AgentDetailResult;
+    };
+};
+
+export type CreateAgentResponse = CreateAgentResponses[keyof CreateAgentResponses];
+
+export type GetAgentData = {
+    body?: never;
+    path: {
+        /**
+         * Agent identity UUID.
+         */
+        id: string;
+    };
+    query?: never;
+    url: '/agents/{id}';
+};
+
+export type GetAgentErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ErrorResponse;
+    /**
+     * Forbidden
+     */
+    403: ErrorResponse;
+    /**
+     * Not found
+     */
+    404: ErrorResponse;
+};
+
+export type GetAgentError = GetAgentErrors[keyof GetAgentErrors];
+
+export type GetAgentResponses = {
+    /**
+     * Agent identity detail
+     */
+    200: SuccessEnvelope & {
+        data: AgentDetailResult;
+    };
+};
+
+export type GetAgentResponse = GetAgentResponses[keyof GetAgentResponses];
+
+export type UpdateAgentData = {
+    body: UpdateAgentInput;
+    path: {
+        /**
+         * Agent identity UUID.
+         */
+        id: string;
+    };
+    query?: never;
+    url: '/agents/{id}';
+};
+
+export type UpdateAgentErrors = {
+    /**
+     * Validation error
+     */
+    400: ErrorResponse;
+    /**
+     * Unauthorized
+     */
+    401: ErrorResponse;
+    /**
+     * Forbidden
+     */
+    403: ErrorResponse;
+    /**
+     * Not found
+     */
+    404: ErrorResponse;
+    /**
+     * Conflict
+     */
+    409: ErrorResponse;
+};
+
+export type UpdateAgentError = UpdateAgentErrors[keyof UpdateAgentErrors];
+
+export type UpdateAgentResponses = {
+    /**
+     * Updated agent identity
+     */
+    200: SuccessEnvelope & {
+        data: AgentDetailResult;
+    };
+};
+
+export type UpdateAgentResponse = UpdateAgentResponses[keyof UpdateAgentResponses];
+
+export type PauseAgentData = {
+    body?: PauseAgentInput;
+    path: {
+        /**
+         * Agent identity UUID.
+         */
+        id: string;
+    };
+    query?: never;
+    url: '/agents/{id}/pause';
+};
+
+export type PauseAgentErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ErrorResponse;
+    /**
+     * Forbidden
+     */
+    403: ErrorResponse;
+    /**
+     * Not found
+     */
+    404: ErrorResponse;
+    /**
+     * Conflict
+     */
+    409: ErrorResponse;
+};
+
+export type PauseAgentError = PauseAgentErrors[keyof PauseAgentErrors];
+
+export type PauseAgentResponses = {
+    /**
+     * Agent paused
+     */
+    200: SuccessEnvelope & {
+        data: PauseAgentResult;
+    };
+};
+
+export type PauseAgentResponse = PauseAgentResponses[keyof PauseAgentResponses];
+
+export type ResumeAgentData = {
+    body?: ResumeAgentInput;
+    path: {
+        /**
+         * Agent identity UUID.
+         */
+        id: string;
+    };
+    query?: never;
+    url: '/agents/{id}/resume';
+};
+
+export type ResumeAgentErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ErrorResponse;
+    /**
+     * Forbidden
+     */
+    403: ErrorResponse;
+    /**
+     * Not found
+     */
+    404: ErrorResponse;
+    /**
+     * Conflict
+     */
+    409: ErrorResponse;
+};
+
+export type ResumeAgentError = ResumeAgentErrors[keyof ResumeAgentErrors];
+
+export type ResumeAgentResponses = {
+    /**
+     * Agent resumed
+     */
+    200: SuccessEnvelope & {
+        data: ResumeAgentResult;
+    };
+};
+
+export type ResumeAgentResponse = ResumeAgentResponses[keyof ResumeAgentResponses];
+
+export type RetireAgentData = {
+    body?: never;
+    path: {
+        /**
+         * Agent identity UUID.
+         */
+        id: string;
+    };
+    query?: never;
+    url: '/agents/{id}/retire';
+};
+
+export type RetireAgentErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ErrorResponse;
+    /**
+     * Forbidden
+     */
+    403: ErrorResponse;
+    /**
+     * Not found
+     */
+    404: ErrorResponse;
+};
+
+export type RetireAgentError = RetireAgentErrors[keyof RetireAgentErrors];
+
+export type RetireAgentResponses = {
+    /**
+     * Agent retired
+     */
+    200: SuccessEnvelope & {
+        data: RetireAgentResult;
+    };
+};
+
+export type RetireAgentResponse = RetireAgentResponses[keyof RetireAgentResponses];
+
+export type BindAgentCredentialData = {
+    body: BindAgentCredentialInput;
+    path: {
+        /**
+         * Agent identity UUID.
+         */
+        id: string;
+    };
+    query?: never;
+    url: '/agents/{id}/credentials';
+};
+
+export type BindAgentCredentialErrors = {
+    /**
+     * Validation error
+     */
+    400: ErrorResponse;
+    /**
+     * Unauthorized
+     */
+    401: ErrorResponse;
+    /**
+     * Forbidden
+     */
+    403: ErrorResponse;
+    /**
+     * Not found
+     */
+    404: ErrorResponse;
+    /**
+     * Conflict
+     */
+    409: ErrorResponse;
+};
+
+export type BindAgentCredentialError = BindAgentCredentialErrors[keyof BindAgentCredentialErrors];
+
+export type BindAgentCredentialResponses = {
+    /**
+     * Credential bound
+     */
+    200: SuccessEnvelope & {
+        data: BindAgentCredentialResult;
+    };
+};
+
+export type BindAgentCredentialResponse = BindAgentCredentialResponses[keyof BindAgentCredentialResponses];
+
+export type UnbindAgentCredentialData = {
+    body?: never;
+    path: {
+        /**
+         * Agent identity UUID.
+         */
+        id: string;
+        /**
+         * Bound API key or OAuth grant UUID.
+         */
+        credential_id: string;
+    };
+    query?: {
+        /**
+         * Credential kind being unbound (api_key or oauth_grant).
+         */
+        kind?: AgentCredentialBindKind;
+    };
+    url: '/agents/{id}/credentials/{credential_id}';
+};
+
+export type UnbindAgentCredentialErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ErrorResponse;
+    /**
+     * Forbidden
+     */
+    403: ErrorResponse;
+    /**
+     * Not found
+     */
+    404: ErrorResponse;
+};
+
+export type UnbindAgentCredentialError = UnbindAgentCredentialErrors[keyof UnbindAgentCredentialErrors];
+
+export type UnbindAgentCredentialResponses = {
+    /**
+     * Credential unbound
+     */
+    200: SuccessEnvelope & {
+        data: UnbindAgentCredentialResult;
+    };
+};
+
+export type UnbindAgentCredentialResponse = UnbindAgentCredentialResponses[keyof UnbindAgentCredentialResponses];
+
+export type ClaimAgentAddressData = {
+    body: ClaimAgentAddressInput;
+    path: {
+        /**
+         * Agent identity UUID.
+         */
+        id: string;
+    };
+    query?: never;
+    url: '/agents/{id}/addresses';
+};
+
+export type ClaimAgentAddressErrors = {
+    /**
+     * Validation error
+     */
+    400: ErrorResponse;
+    /**
+     * Unauthorized
+     */
+    401: ErrorResponse;
+    /**
+     * Forbidden
+     */
+    403: ErrorResponse;
+    /**
+     * Not found
+     */
+    404: ErrorResponse;
+    /**
+     * Conflict
+     */
+    409: ErrorResponse;
+};
+
+export type ClaimAgentAddressError = ClaimAgentAddressErrors[keyof ClaimAgentAddressErrors];
+
+export type ClaimAgentAddressResponses = {
+    /**
+     * Address claimed
+     */
+    201: SuccessEnvelope & {
+        data: AgentAddressResult;
+    };
+};
+
+export type ClaimAgentAddressResponse = ClaimAgentAddressResponses[keyof ClaimAgentAddressResponses];
+
+export type ReleaseAgentAddressData = {
+    body?: never;
+    path: {
+        /**
+         * Agent identity UUID.
+         */
+        id: string;
+        /**
+         * Agent address claim UUID.
+         */
+        address_id: string;
+    };
+    query?: never;
+    url: '/agents/{id}/addresses/{address_id}';
+};
+
+export type ReleaseAgentAddressErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ErrorResponse;
+    /**
+     * Forbidden
+     */
+    403: ErrorResponse;
+    /**
+     * Not found
+     */
+    404: ErrorResponse;
+};
+
+export type ReleaseAgentAddressError = ReleaseAgentAddressErrors[keyof ReleaseAgentAddressErrors];
+
+export type ReleaseAgentAddressResponses = {
+    /**
+     * Address released
+     */
+    200: SuccessEnvelope & {
+        data: AgentAddressResult;
+    };
+};
+
+export type ReleaseAgentAddressResponse = ReleaseAgentAddressResponses[keyof ReleaseAgentAddressResponses];

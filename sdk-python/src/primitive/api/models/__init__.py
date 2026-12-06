@@ -28,6 +28,9 @@ from .agent_account_result import AgentAccountResult
 from .agent_account_result_plan import AgentAccountResultPlan
 from .agent_account_upgrade_hint import AgentAccountUpgradeHint
 from .agent_account_upgrade_hint_plan import AgentAccountUpgradeHintPlan
+from .agent_address import AgentAddress
+from .agent_address_result import AgentAddressResult
+from .agent_bound_credential_summary import AgentBoundCredentialSummary
 from .agent_claim_link_result import AgentClaimLinkResult
 from .agent_claim_result import AgentClaimResult
 from .agent_claim_result_plan import AgentClaimResultPlan
@@ -45,7 +48,16 @@ from .agent_connection_trusted_origins_response_200_data import AgentConnectionT
 from .agent_contact import AgentContact
 from .agent_contact_policy import AgentContactPolicy
 from .agent_contact_policy_override import AgentContactPolicyOverride
+from .agent_credential_bind_kind import AgentCredentialBindKind
+from .agent_credential_counts import AgentCredentialCounts
+from .agent_detail_result import AgentDetailResult
+from .agent_identity import AgentIdentity
+from .agent_identity_detail import AgentIdentityDetail
+from .agent_identity_operator_kind import AgentIdentityOperatorKind
+from .agent_identity_ownership_kind import AgentIdentityOwnershipKind
+from .agent_identity_status import AgentIdentityStatus
 from .agent_org_ref import AgentOrgRef
+from .agent_queued_work_summary import AgentQueuedWorkSummary
 from .agent_signup_resend_result import AgentSignupResendResult
 from .agent_signup_start_result import AgentSignupStartResult
 from .agent_signup_verify_result import AgentSignupVerifyResult
@@ -85,6 +97,9 @@ from .archive_members import ArchiveMembers
 from .archive_members_format import ArchiveMembersFormat
 from .await_reply_response_200 import AwaitReplyResponse200
 from .await_reply_result import AwaitReplyResult
+from .bind_agent_credential_input import BindAgentCredentialInput
+from .bind_agent_credential_response_200 import BindAgentCredentialResponse200
+from .bind_agent_credential_result import BindAgentCredentialResult
 from .builtin_role_key import BuiltinRoleKey
 from .cancel_sent_email_by_idempotency_key_body import CancelSentEmailByIdempotencyKeyBody
 from .cancel_sent_email_by_idempotency_key_response_200 import CancelSentEmailByIdempotencyKeyResponse200
@@ -114,6 +129,8 @@ from .check_sendability_result import CheckSendabilityResult
 from .check_vanity_inbox_name_response_200 import CheckVanityInboxNameResponse200
 from .check_vanity_inbox_name_result import CheckVanityInboxNameResult
 from .check_vanity_inbox_name_result_status import CheckVanityInboxNameResultStatus
+from .claim_agent_address_input import ClaimAgentAddressInput
+from .claim_agent_address_response_201 import ClaimAgentAddressResponse201
 from .claim_agent_connection_body import ClaimAgentConnectionBody
 from .claim_agent_connection_body_capabilities_item import ClaimAgentConnectionBodyCapabilitiesItem
 from .claim_agent_connection_response_200 import ClaimAgentConnectionResponse200
@@ -196,6 +213,8 @@ from .create_agent_connection_body_ownership_kind import CreateAgentConnectionBo
 from .create_agent_connection_response_200 import CreateAgentConnectionResponse200
 from .create_agent_connection_response_200_data import CreateAgentConnectionResponse200Data
 from .create_agent_connection_response_200_data_invitation_type_0 import CreateAgentConnectionResponse200DataInvitationType0
+from .create_agent_input import CreateAgentInput
+from .create_agent_response_201 import CreateAgentResponse201
 from .create_email_activity_input import CreateEmailActivityInput
 from .create_email_activity_input_data import CreateEmailActivityInputData
 from .create_email_activity_response_200 import CreateEmailActivityResponse200
@@ -289,6 +308,7 @@ from .credentials_create_key_result_grant import CredentialsCreateKeyResultGrant
 from .credentials_create_key_result_warnings_item import CredentialsCreateKeyResultWarningsItem
 from .credentials_get_credential_policy_result import CredentialsGetCredentialPolicyResult
 from .credentials_get_credential_policy_result_cli_access import CredentialsGetCredentialPolicyResultCliAccess
+from .credentials_get_credential_policy_result_mail_activity_work_visibility import CredentialsGetCredentialPolicyResultMailActivityWorkVisibility
 from .credentials_get_credential_policy_result_super_admin_key_creators import CredentialsGetCredentialPolicyResultSuperAdminKeyCreators
 from .credentials_get_key_builder_result import CredentialsGetKeyBuilderResult
 from .credentials_get_key_builder_result_matrix_item import CredentialsGetKeyBuilderResultMatrixItem
@@ -360,9 +380,11 @@ from .credentials_rotate_key_result import CredentialsRotateKeyResult
 from .credentials_rotate_key_result_grant import CredentialsRotateKeyResultGrant
 from .credentials_update_credential_policy_input import CredentialsUpdateCredentialPolicyInput
 from .credentials_update_credential_policy_input_cli_access import CredentialsUpdateCredentialPolicyInputCliAccess
+from .credentials_update_credential_policy_input_mail_activity_work_visibility import CredentialsUpdateCredentialPolicyInputMailActivityWorkVisibility
 from .credentials_update_credential_policy_input_super_admin_key_creators import CredentialsUpdateCredentialPolicyInputSuperAdminKeyCreators
 from .credentials_update_credential_policy_result import CredentialsUpdateCredentialPolicyResult
 from .credentials_update_credential_policy_result_cli_access import CredentialsUpdateCredentialPolicyResultCliAccess
+from .credentials_update_credential_policy_result_mail_activity_work_visibility import CredentialsUpdateCredentialPolicyResultMailActivityWorkVisibility
 from .credentials_update_credential_policy_result_super_admin_key_creators import CredentialsUpdateCredentialPolicyResultSuperAdminKeyCreators
 from .credentials_update_key_input import CredentialsUpdateKeyInput
 from .credentials_update_key_input_conditions_type_0 import CredentialsUpdateKeyInputConditionsType0
@@ -791,6 +813,7 @@ from .get_address_note_response_200 import GetAddressNoteResponse200
 from .get_agent_connection_settings_response_200 import GetAgentConnectionSettingsResponse200
 from .get_agent_connection_settings_response_200_data import GetAgentConnectionSettingsResponse200Data
 from .get_agent_contact_policy_response_200 import GetAgentContactPolicyResponse200
+from .get_agent_response_200 import GetAgentResponse200
 from .get_contact_policy_response_200 import GetContactPolicyResponse200
 from .get_contact_response_200 import GetContactResponse200
 from .get_conversation_include_activity import GetConversationIncludeActivity
@@ -1024,6 +1047,8 @@ from .list_agent_contacts_response_200_meta import ListAgentContactsResponse200M
 from .list_agent_networks_response_200 import ListAgentNetworksResponse200
 from .list_agent_networks_response_200_data_item import ListAgentNetworksResponse200DataItem
 from .list_agent_networks_response_200_data_item_kind import ListAgentNetworksResponse200DataItemKind
+from .list_agents_response_200 import ListAgentsResponse200
+from .list_agents_result import ListAgentsResult
 from .list_break_glass_response_200 import ListBreakGlassResponse200
 from .list_break_glass_result import ListBreakGlassResult
 from .list_break_glass_result_grants_item import ListBreakGlassResultGrantsItem
@@ -1323,6 +1348,9 @@ from .pagination_meta import PaginationMeta
 from .parsed_email_data import ParsedEmailData
 from .parsed_email_data_error_type_0 import ParsedEmailDataErrorType0
 from .parsed_email_data_status import ParsedEmailDataStatus
+from .pause_agent_input import PauseAgentInput
+from .pause_agent_response_200 import PauseAgentResponse200
+from .pause_agent_result import PauseAgentResult
 from .plan_limits import PlanLimits
 from .poll_cli_login_input import PollCliLoginInput
 from .poll_cli_login_response_200 import PollCliLoginResponse200
@@ -1484,6 +1512,7 @@ from .redeem_credit_code_input import RedeemCreditCodeInput
 from .redeem_credit_code_response_200 import RedeemCreditCodeResponse200
 from .redeploy_function_response_200 import RedeployFunctionResponse200
 from .redeploy_function_result import RedeployFunctionResult
+from .release_agent_address_response_200 import ReleaseAgentAddressResponse200
 from .release_sent_email_body import ReleaseSentEmailBody
 from .release_sent_email_response_200 import ReleaseSentEmailResponse200
 from .release_sent_email_response_200_meta import ReleaseSentEmailResponse200Meta
@@ -1538,6 +1567,11 @@ from .resend_agent_signup_verification_input import ResendAgentSignupVerificatio
 from .resend_agent_signup_verification_response_200 import ResendAgentSignupVerificationResponse200
 from .resend_cli_signup_verification_input import ResendCliSignupVerificationInput
 from .resend_cli_signup_verification_response_200 import ResendCliSignupVerificationResponse200
+from .resume_agent_input import ResumeAgentInput
+from .resume_agent_response_200 import ResumeAgentResponse200
+from .resume_agent_result import ResumeAgentResult
+from .retire_agent_response_200 import RetireAgentResponse200
+from .retire_agent_result import RetireAgentResult
 from .revoke_agent_connection_response_200 import RevokeAgentConnectionResponse200
 from .revoke_agent_connection_response_200_data import RevokeAgentConnectionResponse200Data
 from .revoke_all_credentials_response_200 import RevokeAllCredentialsResponse200
@@ -1884,6 +1918,8 @@ from .transfer_owned_items_result_redeploy_failed_item import TransferOwnedItems
 from .transfer_owned_items_result_refused_item import TransferOwnedItemsResultRefusedItem
 from .transfer_owned_items_result_rotated_item import TransferOwnedItemsResultRotatedItem
 from .transfer_owned_items_result_transferred_item import TransferOwnedItemsResultTransferredItem
+from .unbind_agent_credential_response_200 import UnbindAgentCredentialResponse200
+from .unbind_agent_credential_result import UnbindAgentCredentialResult
 from .unmute_thread_response_200 import UnmuteThreadResponse200
 from .unset_function_route_response_200 import UnsetFunctionRouteResponse200
 from .unset_function_route_response_200_data import UnsetFunctionRouteResponse200Data
@@ -1894,6 +1930,8 @@ from .update_account_response_200 import UpdateAccountResponse200
 from .update_agent_connection_settings_body import UpdateAgentConnectionSettingsBody
 from .update_agent_connection_settings_response_200 import UpdateAgentConnectionSettingsResponse200
 from .update_agent_connection_settings_response_200_data import UpdateAgentConnectionSettingsResponse200Data
+from .update_agent_input import UpdateAgentInput
+from .update_agent_response_200 import UpdateAgentResponse200
 from .update_credential_policy_response_200 import UpdateCredentialPolicyResponse200
 from .update_default_network_member_body import UpdateDefaultNetworkMemberBody
 from .update_default_network_member_response_200 import UpdateDefaultNetworkMemberResponse200
@@ -2032,6 +2070,9 @@ __all__ = (
     "AgentAccountResultPlan",
     "AgentAccountUpgradeHint",
     "AgentAccountUpgradeHintPlan",
+    "AgentAddress",
+    "AgentAddressResult",
+    "AgentBoundCredentialSummary",
     "AgentClaimLinkResult",
     "AgentClaimResult",
     "AgentClaimResultPlan",
@@ -2049,7 +2090,16 @@ __all__ = (
     "AgentContact",
     "AgentContactPolicy",
     "AgentContactPolicyOverride",
+    "AgentCredentialBindKind",
+    "AgentCredentialCounts",
+    "AgentDetailResult",
+    "AgentIdentity",
+    "AgentIdentityDetail",
+    "AgentIdentityOperatorKind",
+    "AgentIdentityOwnershipKind",
+    "AgentIdentityStatus",
     "AgentOrgRef",
+    "AgentQueuedWorkSummary",
     "AgentSignupResendResult",
     "AgentSignupStartResult",
     "AgentSignupVerifyResult",
@@ -2089,6 +2139,9 @@ __all__ = (
     "ArchiveMembersFormat",
     "AwaitReplyResponse200",
     "AwaitReplyResult",
+    "BindAgentCredentialInput",
+    "BindAgentCredentialResponse200",
+    "BindAgentCredentialResult",
     "BuiltinRoleKey",
     "CancelSentEmailByIdempotencyKeyBody",
     "CancelSentEmailByIdempotencyKeyResponse200",
@@ -2118,6 +2171,8 @@ __all__ = (
     "CheckVanityInboxNameResponse200",
     "CheckVanityInboxNameResult",
     "CheckVanityInboxNameResultStatus",
+    "ClaimAgentAddressInput",
+    "ClaimAgentAddressResponse201",
     "ClaimAgentConnectionBody",
     "ClaimAgentConnectionBodyCapabilitiesItem",
     "ClaimAgentConnectionResponse200",
@@ -2200,6 +2255,8 @@ __all__ = (
     "CreateAgentConnectionResponse200",
     "CreateAgentConnectionResponse200Data",
     "CreateAgentConnectionResponse200DataInvitationType0",
+    "CreateAgentInput",
+    "CreateAgentResponse201",
     "CreatedEndpoint",
     "CreateEmailActivityInput",
     "CreateEmailActivityInputData",
@@ -2293,6 +2350,7 @@ __all__ = (
     "CredentialsCreateKeyResultWarningsItem",
     "CredentialsGetCredentialPolicyResult",
     "CredentialsGetCredentialPolicyResultCliAccess",
+    "CredentialsGetCredentialPolicyResultMailActivityWorkVisibility",
     "CredentialsGetCredentialPolicyResultSuperAdminKeyCreators",
     "CredentialsGetKeyBuilderResult",
     "CredentialsGetKeyBuilderResultMatrixItem",
@@ -2364,9 +2422,11 @@ __all__ = (
     "CredentialsRotateKeyResultGrant",
     "CredentialsUpdateCredentialPolicyInput",
     "CredentialsUpdateCredentialPolicyInputCliAccess",
+    "CredentialsUpdateCredentialPolicyInputMailActivityWorkVisibility",
     "CredentialsUpdateCredentialPolicyInputSuperAdminKeyCreators",
     "CredentialsUpdateCredentialPolicyResult",
     "CredentialsUpdateCredentialPolicyResultCliAccess",
+    "CredentialsUpdateCredentialPolicyResultMailActivityWorkVisibility",
     "CredentialsUpdateCredentialPolicyResultSuperAdminKeyCreators",
     "CredentialsUpdateKeyInput",
     "CredentialsUpdateKeyInputConditionsType0",
@@ -2795,6 +2855,7 @@ __all__ = (
     "GetAgentConnectionSettingsResponse200",
     "GetAgentConnectionSettingsResponse200Data",
     "GetAgentContactPolicyResponse200",
+    "GetAgentResponse200",
     "GetContactPolicyResponse200",
     "GetContactResponse200",
     "GetConversationIncludeActivity",
@@ -3028,6 +3089,8 @@ __all__ = (
     "ListAgentNetworksResponse200",
     "ListAgentNetworksResponse200DataItem",
     "ListAgentNetworksResponse200DataItemKind",
+    "ListAgentsResponse200",
+    "ListAgentsResult",
     "ListBreakGlassResponse200",
     "ListBreakGlassResult",
     "ListBreakGlassResultGrantsItem",
@@ -3327,6 +3390,9 @@ __all__ = (
     "ParsedEmailData",
     "ParsedEmailDataErrorType0",
     "ParsedEmailDataStatus",
+    "PauseAgentInput",
+    "PauseAgentResponse200",
+    "PauseAgentResult",
     "PlanLimits",
     "PollCliLoginInput",
     "PollCliLoginResponse200",
@@ -3488,6 +3554,7 @@ __all__ = (
     "RedeemCreditCodeResponse200",
     "RedeployFunctionResponse200",
     "RedeployFunctionResult",
+    "ReleaseAgentAddressResponse200",
     "ReleaseSentEmailBody",
     "ReleaseSentEmailResponse200",
     "ReleaseSentEmailResponse200Meta",
@@ -3542,6 +3609,11 @@ __all__ = (
     "ResendAgentSignupVerificationResponse200",
     "ResendCliSignupVerificationInput",
     "ResendCliSignupVerificationResponse200",
+    "ResumeAgentInput",
+    "ResumeAgentResponse200",
+    "ResumeAgentResult",
+    "RetireAgentResponse200",
+    "RetireAgentResult",
     "RevokeAgentConnectionResponse200",
     "RevokeAgentConnectionResponse200Data",
     "RevokeAllCredentialsResponse200",
@@ -3888,6 +3960,8 @@ __all__ = (
     "TransferOwnedItemsResultRefusedItem",
     "TransferOwnedItemsResultRotatedItem",
     "TransferOwnedItemsResultTransferredItem",
+    "UnbindAgentCredentialResponse200",
+    "UnbindAgentCredentialResult",
     "UnmuteThreadResponse200",
     "UnsetFunctionRouteResponse200",
     "UnsetFunctionRouteResponse200Data",
@@ -3898,6 +3972,8 @@ __all__ = (
     "UpdateAgentConnectionSettingsBody",
     "UpdateAgentConnectionSettingsResponse200",
     "UpdateAgentConnectionSettingsResponse200Data",
+    "UpdateAgentInput",
+    "UpdateAgentResponse200",
     "UpdateCredentialPolicyResponse200",
     "UpdatedDomain",
     "UpdatedDomainDnsHealth",

@@ -1,6 +1,6 @@
 {
   "name": "primitive",
-  "version": "3.0.0-preview.28",
+  "version": "3.0.0-preview.29",
   "publishConfig": {
     "tag": "preview"
   },
@@ -191,6 +191,9 @@
       },
       "activity": {
         "description": "Where you learn what others asked of you and did to your mail (`primitive activity asked`, `primitive activity concerning`, `primitive activity created`), and record or inspect verified mail activity events and shared agent work logs (`primitive activity log`, `update`, `timeline`, `list`, `agents`)."
+      },
+      "agents": {
+        "description": "Manage durable per-organization agent identities, bind credentials, pause/resume/retire agents, and claim optional agent addresses (`primitive agents list|create|get|update|pause|resume|retire|bind-credential|unbind-credential|claim-address|release-address`)."
       },
       "email-rules": {
         "description": "Rules written in plain English that pick out received mail"

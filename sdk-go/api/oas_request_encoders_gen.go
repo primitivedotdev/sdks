@@ -148,6 +148,20 @@ func encodeAmendEmailRuleObjectionRequest(
 	return nil
 }
 
+func encodeBindAgentCredentialRequest(
+	req *BindAgentCredentialInput,
+	r *http.Request,
+) error {
+	const contentType = "application/json"
+	e := new(jx.Encoder)
+	{
+		req.Encode(e)
+	}
+	encoded := e.Bytes()
+	ht.SetBody(r, bytes.NewReader(encoded), contentType)
+	return nil
+}
+
 func encodeCancelSentEmailByIdempotencyKeyRequest(
 	req *CancelSentEmailByIdempotencyKeyReq,
 	r *http.Request,
@@ -192,6 +206,20 @@ func encodeCheckEmailRuleRequestTargetRequest(
 
 func encodeCheckSendabilityRequest(
 	req *CheckSendabilityRequest,
+	r *http.Request,
+) error {
+	const contentType = "application/json"
+	e := new(jx.Encoder)
+	{
+		req.Encode(e)
+	}
+	encoded := e.Bytes()
+	ht.SetBody(r, bytes.NewReader(encoded), contentType)
+	return nil
+}
+
+func encodeClaimAgentAddressRequest(
+	req *ClaimAgentAddressInput,
 	r *http.Request,
 ) error {
 	const contentType = "application/json"
@@ -268,6 +296,20 @@ func encodeCompileEmailRuleRequest(
 
 func encodeCompleteWebhookEventRequest(
 	req CompleteWebhookInput,
+	r *http.Request,
+) error {
+	const contentType = "application/json"
+	e := new(jx.Encoder)
+	{
+		req.Encode(e)
+	}
+	encoded := e.Bytes()
+	ht.SetBody(r, bytes.NewReader(encoded), contentType)
+	return nil
+}
+
+func encodeCreateAgentRequest(
+	req *CreateAgentInput,
 	r *http.Request,
 ) error {
 	const contentType = "application/json"
@@ -728,6 +770,26 @@ func encodeMarkThreadReadRequest(
 	return nil
 }
 
+func encodePauseAgentRequest(
+	req OptPauseAgentInput,
+	r *http.Request,
+) error {
+	const contentType = "application/json"
+	if !req.Set {
+		// Keep request with empty body if value is not set.
+		return nil
+	}
+	e := new(jx.Encoder)
+	{
+		if req.Set {
+			req.Encode(e)
+		}
+	}
+	encoded := e.Bytes()
+	ht.SetBody(r, bytes.NewReader(encoded), contentType)
+	return nil
+}
+
 func encodePollCliLoginRequest(
 	req *PollCliLoginInput,
 	r *http.Request,
@@ -1028,6 +1090,26 @@ func encodeResendCliSignupVerificationRequest(
 	e := new(jx.Encoder)
 	{
 		req.Encode(e)
+	}
+	encoded := e.Bytes()
+	ht.SetBody(r, bytes.NewReader(encoded), contentType)
+	return nil
+}
+
+func encodeResumeAgentRequest(
+	req OptResumeAgentInput,
+	r *http.Request,
+) error {
+	const contentType = "application/json"
+	if !req.Set {
+		// Keep request with empty body if value is not set.
+		return nil
+	}
+	e := new(jx.Encoder)
+	{
+		if req.Set {
+			req.Encode(e)
+		}
 	}
 	encoded := e.Bytes()
 	ht.SetBody(r, bytes.NewReader(encoded), contentType)
@@ -1530,6 +1612,20 @@ func encodeTransferOwnedItemsRequest(
 
 func encodeUpdateAccountRequest(
 	req *UpdateAccountInput,
+	r *http.Request,
+) error {
+	const contentType = "application/json"
+	e := new(jx.Encoder)
+	{
+		req.Encode(e)
+	}
+	encoded := e.Bytes()
+	ht.SetBody(r, bytes.NewReader(encoded), contentType)
+	return nil
+}
+
+func encodeUpdateAgentRequest(
+	req *UpdateAgentInput,
 	r *http.Request,
 ) error {
 	const contentType = "application/json"

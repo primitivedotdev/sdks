@@ -34,6 +34,7 @@ class ActivityActor:
             owner_label (None | str):
             agent_connection_id (None | UUID):
             oauth_client_id (None | str):
+            agent_id (None | Unset | UUID): Durable Agent identity UUID when this actor is bound to an agent identity.
      """
 
     kind: str
@@ -44,6 +45,7 @@ class ActivityActor:
     owner_label: None | str
     agent_connection_id: None | UUID
     oauth_client_id: None | str
+    agent_id: None | Unset | UUID = UNSET
 
 
 
@@ -81,6 +83,14 @@ class ActivityActor:
         oauth_client_id: None | str
         oauth_client_id = self.oauth_client_id
 
+        agent_id: None | str | Unset
+        if isinstance(self.agent_id, Unset):
+            agent_id = UNSET
+        elif isinstance(self.agent_id, UUID):
+            agent_id = str(self.agent_id)
+        else:
+            agent_id = self.agent_id
+
 
         field_dict: dict[str, Any] = {}
 
@@ -94,6 +104,8 @@ class ActivityActor:
             "agent_connection_id": agent_connection_id,
             "oauth_client_id": oauth_client_id,
         })
+        if agent_id is not UNSET:
+            field_dict["agent_id"] = agent_id
 
         return field_dict
 
@@ -187,6 +199,26 @@ class ActivityActor:
         oauth_client_id = _parse_oauth_client_id(d.pop("oauth_client_id"))
 
 
+        def _parse_agent_id(data: object) -> None | Unset | UUID:
+            if data is None:
+                return data
+            if isinstance(data, Unset):
+                return data
+            try:
+                if not isinstance(data, str):
+                    raise TypeError()
+                agent_id_type_0 = UUID(data)
+
+
+
+                return agent_id_type_0
+            except (TypeError, ValueError, AttributeError, KeyError):
+                pass
+            return cast(None | Unset | UUID, data)
+
+        agent_id = _parse_agent_id(d.pop("agent_id", UNSET))
+
+
         activity_actor = cls(
             kind=kind,
             id=id,
@@ -196,6 +228,7 @@ class ActivityActor:
             owner_label=owner_label,
             agent_connection_id=agent_connection_id,
             oauth_client_id=oauth_client_id,
+            agent_id=agent_id,
         )
 
         return activity_actor
