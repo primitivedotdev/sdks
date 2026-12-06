@@ -20586,13 +20586,12 @@
             "nullable": true
           },
           "spam_state": {
-            "type": "string",
-            "enum": [
-              "clean",
-              "spam",
-              null
-            ],
             "description": "Effective spam classification state (`clean`, `spam`, or `null` when unflagged).",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/EmailSpamState"
+              }
+            ],
             "nullable": true
           },
           "spam_reason": {
@@ -21065,13 +21064,12 @@
             "nullable": true
           },
           "spam_state": {
-            "type": "string",
-            "enum": [
-              "clean",
-              "spam",
-              null
-            ],
             "description": "Effective spam classification state (`clean`, `spam`, or `null` when unflagged).",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/EmailSpamState"
+              }
+            ],
             "nullable": true
           },
           "spam_reason": {
@@ -22220,6 +22218,14 @@
           "to",
           "subject"
         ]
+      },
+      "EmailSpamState": {
+        "type": "string",
+        "enum": [
+          "clean",
+          "spam"
+        ],
+        "description": "Effective spam classification state (`clean` or `spam`)."
       },
       "EmailStatus": {
         "type": "string",

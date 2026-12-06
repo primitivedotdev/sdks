@@ -16326,13 +16326,9 @@ components:
             - number
             - "null"
         spam_state:
-          type:
-            - string
-            - "null"
-          enum:
-            - clean
-            - spam
-            - null
+          anyOf:
+            - $ref: "#/components/schemas/EmailSpamState"
+            - type: "null"
           description: Effective spam classification state (`clean`, `spam`, or `null` when unflagged).
         spam_reason:
           type:
@@ -16921,13 +16917,9 @@ components:
             - number
             - "null"
         spam_state:
-          type:
-            - string
-            - "null"
-          enum:
-            - clean
-            - spam
-            - null
+          anyOf:
+            - $ref: "#/components/schemas/EmailSpamState"
+            - type: "null"
           description: Effective spam classification state (`clean`, `spam`, or `null` when unflagged).
         spam_reason:
           type:
@@ -18279,6 +18271,12 @@ components:
         - from
         - to
         - subject
+    EmailSpamState:
+      type: string
+      enum:
+        - clean
+        - spam
+      description: Effective spam classification state (`clean` or `spam`).
     EmailStatus:
       type: string
       description: |

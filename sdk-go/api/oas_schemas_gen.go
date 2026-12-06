@@ -2927,7 +2927,7 @@ type ChangeInboundMessage struct {
 	Domain    string        `json:"domain"`
 	SpamScore OptNilFloat64 `json:"spam_score"`
 	// Effective spam classification state (`clean`, `spam`, or `null` when unflagged).
-	SpamState OptNilChangeInboundMessageSpamState `json:"spam_state"`
+	SpamState OptNilEmailSpamState `json:"spam_state"`
 	// Machine-readable reason for the spam classification (for example a mailbox provider verdict or
 	// manual override), or `null`.
 	SpamReason          OptNilString             `json:"spam_reason"`
@@ -3127,7 +3127,7 @@ func (s *ChangeInboundMessage) GetSpamScore() OptNilFloat64 {
 }
 
 // GetSpamState returns the value of SpamState.
-func (s *ChangeInboundMessage) GetSpamState() OptNilChangeInboundMessageSpamState {
+func (s *ChangeInboundMessage) GetSpamState() OptNilEmailSpamState {
 	return s.SpamState
 }
 
@@ -3337,7 +3337,7 @@ func (s *ChangeInboundMessage) SetSpamScore(val OptNilFloat64) {
 }
 
 // SetSpamState sets the value of SpamState.
-func (s *ChangeInboundMessage) SetSpamState(val OptNilChangeInboundMessageSpamState) {
+func (s *ChangeInboundMessage) SetSpamState(val OptNilEmailSpamState) {
 	s.SpamState = val
 }
 
@@ -3839,48 +3839,6 @@ func (s *ChangeInboundMessageSenderMember) SetUserID(val string) {
 // SetName sets the value of Name.
 func (s *ChangeInboundMessageSenderMember) SetName(val NilString) {
 	s.Name = val
-}
-
-// Effective spam classification state (`clean`, `spam`, or `null` when unflagged).
-type ChangeInboundMessageSpamState string
-
-const (
-	ChangeInboundMessageSpamStateClean ChangeInboundMessageSpamState = "clean"
-	ChangeInboundMessageSpamStateSpam  ChangeInboundMessageSpamState = "spam"
-)
-
-// AllValues returns all ChangeInboundMessageSpamState values.
-func (ChangeInboundMessageSpamState) AllValues() []ChangeInboundMessageSpamState {
-	return []ChangeInboundMessageSpamState{
-		ChangeInboundMessageSpamStateClean,
-		ChangeInboundMessageSpamStateSpam,
-	}
-}
-
-// MarshalText implements encoding.TextMarshaler.
-func (s ChangeInboundMessageSpamState) MarshalText() ([]byte, error) {
-	switch s {
-	case ChangeInboundMessageSpamStateClean:
-		return []byte(s), nil
-	case ChangeInboundMessageSpamStateSpam:
-		return []byte(s), nil
-	default:
-		return nil, errors.Errorf("invalid value: %q", s)
-	}
-}
-
-// UnmarshalText implements encoding.TextUnmarshaler.
-func (s *ChangeInboundMessageSpamState) UnmarshalText(data []byte) error {
-	switch ChangeInboundMessageSpamState(data) {
-	case ChangeInboundMessageSpamStateClean:
-		*s = ChangeInboundMessageSpamStateClean
-		return nil
-	case ChangeInboundMessageSpamStateSpam:
-		*s = ChangeInboundMessageSpamStateSpam
-		return nil
-	default:
-		return errors.Errorf("invalid value: %q", data)
-	}
 }
 
 type ChangeInboundMessageTruncatedFieldsItem string
@@ -14649,7 +14607,7 @@ type EmailDetail struct {
 	Domain    string        `json:"domain"`
 	SpamScore OptNilFloat64 `json:"spam_score"`
 	// Effective spam classification state (`clean`, `spam`, or `null` when unflagged).
-	SpamState OptNilEmailDetailSpamState `json:"spam_state"`
+	SpamState OptNilEmailSpamState `json:"spam_state"`
 	// Machine-readable reason for the spam classification (for example a mailbox provider verdict or
 	// manual override), or `null`.
 	SpamReason            OptNilString             `json:"spam_reason"`
@@ -14925,7 +14883,7 @@ func (s *EmailDetail) GetSpamScore() OptNilFloat64 {
 }
 
 // GetSpamState returns the value of SpamState.
-func (s *EmailDetail) GetSpamState() OptNilEmailDetailSpamState {
+func (s *EmailDetail) GetSpamState() OptNilEmailSpamState {
 	return s.SpamState
 }
 
@@ -15210,7 +15168,7 @@ func (s *EmailDetail) SetSpamScore(val OptNilFloat64) {
 }
 
 // SetSpamState sets the value of SpamState.
-func (s *EmailDetail) SetSpamState(val OptNilEmailDetailSpamState) {
+func (s *EmailDetail) SetSpamState(val OptNilEmailSpamState) {
 	s.SpamState = val
 }
 
@@ -15896,48 +15854,6 @@ func (s *EmailDetailSenderMember) SetName(val NilString) {
 	s.Name = val
 }
 
-// Effective spam classification state (`clean`, `spam`, or `null` when unflagged).
-type EmailDetailSpamState string
-
-const (
-	EmailDetailSpamStateClean EmailDetailSpamState = "clean"
-	EmailDetailSpamStateSpam  EmailDetailSpamState = "spam"
-)
-
-// AllValues returns all EmailDetailSpamState values.
-func (EmailDetailSpamState) AllValues() []EmailDetailSpamState {
-	return []EmailDetailSpamState{
-		EmailDetailSpamStateClean,
-		EmailDetailSpamStateSpam,
-	}
-}
-
-// MarshalText implements encoding.TextMarshaler.
-func (s EmailDetailSpamState) MarshalText() ([]byte, error) {
-	switch s {
-	case EmailDetailSpamStateClean:
-		return []byte(s), nil
-	case EmailDetailSpamStateSpam:
-		return []byte(s), nil
-	default:
-		return nil, errors.Errorf("invalid value: %q", s)
-	}
-}
-
-// UnmarshalText implements encoding.TextUnmarshaler.
-func (s *EmailDetailSpamState) UnmarshalText(data []byte) error {
-	switch EmailDetailSpamState(data) {
-	case EmailDetailSpamStateClean:
-		*s = EmailDetailSpamStateClean
-		return nil
-	case EmailDetailSpamStateSpam:
-		*s = EmailDetailSpamStateSpam
-		return nil
-	default:
-		return errors.Errorf("invalid value: %q", data)
-	}
-}
-
 // Ref: #/components/schemas/EmailSearchFacetBucket
 type EmailSearchFacetBucket struct {
 	Value NilString `json:"value"`
@@ -16239,7 +16155,7 @@ type EmailSearchResult struct {
 	Domain    string        `json:"domain"`
 	SpamScore OptNilFloat64 `json:"spam_score"`
 	// Effective spam classification state (`clean`, `spam`, or `null` when unflagged).
-	SpamState OptNilEmailSearchResultSpamState `json:"spam_state"`
+	SpamState OptNilEmailSpamState `json:"spam_state"`
 	// Machine-readable reason for the spam classification (for example a mailbox provider verdict or
 	// manual override), or `null`.
 	SpamReason          OptNilString             `json:"spam_reason"`
@@ -16449,7 +16365,7 @@ func (s *EmailSearchResult) GetSpamScore() OptNilFloat64 {
 }
 
 // GetSpamState returns the value of SpamState.
-func (s *EmailSearchResult) GetSpamState() OptNilEmailSearchResultSpamState {
+func (s *EmailSearchResult) GetSpamState() OptNilEmailSpamState {
 	return s.SpamState
 }
 
@@ -16684,7 +16600,7 @@ func (s *EmailSearchResult) SetSpamScore(val OptNilFloat64) {
 }
 
 // SetSpamState sets the value of SpamState.
-func (s *EmailSearchResult) SetSpamState(val OptNilEmailSearchResultSpamState) {
+func (s *EmailSearchResult) SetSpamState(val OptNilEmailSpamState) {
 	s.SpamState = val
 }
 
@@ -17224,48 +17140,6 @@ func (s *EmailSearchResultSenderMember) SetName(val NilString) {
 	s.Name = val
 }
 
-// Effective spam classification state (`clean`, `spam`, or `null` when unflagged).
-type EmailSearchResultSpamState string
-
-const (
-	EmailSearchResultSpamStateClean EmailSearchResultSpamState = "clean"
-	EmailSearchResultSpamStateSpam  EmailSearchResultSpamState = "spam"
-)
-
-// AllValues returns all EmailSearchResultSpamState values.
-func (EmailSearchResultSpamState) AllValues() []EmailSearchResultSpamState {
-	return []EmailSearchResultSpamState{
-		EmailSearchResultSpamStateClean,
-		EmailSearchResultSpamStateSpam,
-	}
-}
-
-// MarshalText implements encoding.TextMarshaler.
-func (s EmailSearchResultSpamState) MarshalText() ([]byte, error) {
-	switch s {
-	case EmailSearchResultSpamStateClean:
-		return []byte(s), nil
-	case EmailSearchResultSpamStateSpam:
-		return []byte(s), nil
-	default:
-		return nil, errors.Errorf("invalid value: %q", s)
-	}
-}
-
-// UnmarshalText implements encoding.TextUnmarshaler.
-func (s *EmailSearchResultSpamState) UnmarshalText(data []byte) error {
-	switch EmailSearchResultSpamState(data) {
-	case EmailSearchResultSpamStateClean:
-		*s = EmailSearchResultSpamStateClean
-		return nil
-	case EmailSearchResultSpamStateSpam:
-		*s = EmailSearchResultSpamStateSpam
-		return nil
-	default:
-		return errors.Errorf("invalid value: %q", data)
-	}
-}
-
 type EmailSearchResultTruncatedFieldsItem string
 
 const (
@@ -17301,6 +17175,49 @@ func (s *EmailSearchResultTruncatedFieldsItem) UnmarshalText(data []byte) error 
 		return nil
 	case EmailSearchResultTruncatedFieldsItemBodyHTML:
 		*s = EmailSearchResultTruncatedFieldsItemBodyHTML
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// Effective spam classification state (`clean` or `spam`).
+// Ref: #/components/schemas/EmailSpamState
+type EmailSpamState string
+
+const (
+	EmailSpamStateClean EmailSpamState = "clean"
+	EmailSpamStateSpam  EmailSpamState = "spam"
+)
+
+// AllValues returns all EmailSpamState values.
+func (EmailSpamState) AllValues() []EmailSpamState {
+	return []EmailSpamState{
+		EmailSpamStateClean,
+		EmailSpamStateSpam,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s EmailSpamState) MarshalText() ([]byte, error) {
+	switch s {
+	case EmailSpamStateClean:
+		return []byte(s), nil
+	case EmailSpamStateSpam:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *EmailSpamState) UnmarshalText(data []byte) error {
+	switch EmailSpamState(data) {
+	case EmailSpamStateClean:
+		*s = EmailSpamStateClean
+		return nil
+	case EmailSpamStateSpam:
+		*s = EmailSpamStateSpam
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -17409,7 +17326,7 @@ type EmailSummary struct {
 	Domain    string        `json:"domain"`
 	SpamScore OptNilFloat64 `json:"spam_score"`
 	// Effective spam classification state (`clean`, `spam`, or `null` when unflagged).
-	SpamState OptNilEmailSummarySpamState `json:"spam_state"`
+	SpamState OptNilEmailSpamState `json:"spam_state"`
 	// Machine-readable reason for the spam classification (for example a mailbox provider verdict or
 	// manual override), or `null`.
 	SpamReason          OptNilString             `json:"spam_reason"`
@@ -17608,7 +17525,7 @@ func (s *EmailSummary) GetSpamScore() OptNilFloat64 {
 }
 
 // GetSpamState returns the value of SpamState.
-func (s *EmailSummary) GetSpamState() OptNilEmailSummarySpamState {
+func (s *EmailSummary) GetSpamState() OptNilEmailSpamState {
 	return s.SpamState
 }
 
@@ -17813,7 +17730,7 @@ func (s *EmailSummary) SetSpamScore(val OptNilFloat64) {
 }
 
 // SetSpamState sets the value of SpamState.
-func (s *EmailSummary) SetSpamState(val OptNilEmailSummarySpamState) {
+func (s *EmailSummary) SetSpamState(val OptNilEmailSpamState) {
 	s.SpamState = val
 }
 
@@ -18276,48 +18193,6 @@ func (s *EmailSummarySenderMember) SetUserID(val string) {
 // SetName sets the value of Name.
 func (s *EmailSummarySenderMember) SetName(val NilString) {
 	s.Name = val
-}
-
-// Effective spam classification state (`clean`, `spam`, or `null` when unflagged).
-type EmailSummarySpamState string
-
-const (
-	EmailSummarySpamStateClean EmailSummarySpamState = "clean"
-	EmailSummarySpamStateSpam  EmailSummarySpamState = "spam"
-)
-
-// AllValues returns all EmailSummarySpamState values.
-func (EmailSummarySpamState) AllValues() []EmailSummarySpamState {
-	return []EmailSummarySpamState{
-		EmailSummarySpamStateClean,
-		EmailSummarySpamStateSpam,
-	}
-}
-
-// MarshalText implements encoding.TextMarshaler.
-func (s EmailSummarySpamState) MarshalText() ([]byte, error) {
-	switch s {
-	case EmailSummarySpamStateClean:
-		return []byte(s), nil
-	case EmailSummarySpamStateSpam:
-		return []byte(s), nil
-	default:
-		return nil, errors.Errorf("invalid value: %q", s)
-	}
-}
-
-// UnmarshalText implements encoding.TextUnmarshaler.
-func (s *EmailSummarySpamState) UnmarshalText(data []byte) error {
-	switch EmailSummarySpamState(data) {
-	case EmailSummarySpamStateClean:
-		*s = EmailSummarySpamStateClean
-		return nil
-	case EmailSummarySpamStateSpam:
-		*s = EmailSummarySpamStateSpam
-		return nil
-	default:
-		return errors.Errorf("invalid value: %q", data)
-	}
 }
 
 type EmailSummaryTruncatedFieldsItem string
@@ -34279,69 +34154,6 @@ func (o OptNilChangeInboundMessageSenderMember) Or(d ChangeInboundMessageSenderM
 	return d
 }
 
-// NewOptNilChangeInboundMessageSpamState returns new OptNilChangeInboundMessageSpamState with value set to v.
-func NewOptNilChangeInboundMessageSpamState(v ChangeInboundMessageSpamState) OptNilChangeInboundMessageSpamState {
-	return OptNilChangeInboundMessageSpamState{
-		Value: v,
-		Set:   true,
-	}
-}
-
-// OptNilChangeInboundMessageSpamState is optional nullable ChangeInboundMessageSpamState.
-type OptNilChangeInboundMessageSpamState struct {
-	Value ChangeInboundMessageSpamState
-	Set   bool
-	Null  bool
-}
-
-// IsSet returns true if OptNilChangeInboundMessageSpamState was set.
-func (o OptNilChangeInboundMessageSpamState) IsSet() bool { return o.Set }
-
-// Reset unsets value.
-func (o *OptNilChangeInboundMessageSpamState) Reset() {
-	var v ChangeInboundMessageSpamState
-	o.Value = v
-	o.Set = false
-	o.Null = false
-}
-
-// SetTo sets value to v.
-func (o *OptNilChangeInboundMessageSpamState) SetTo(v ChangeInboundMessageSpamState) {
-	o.Set = true
-	o.Null = false
-	o.Value = v
-}
-
-// IsNull returns true if value is Null.
-func (o OptNilChangeInboundMessageSpamState) IsNull() bool { return o.Null }
-
-// SetToNull sets value to null.
-func (o *OptNilChangeInboundMessageSpamState) SetToNull() {
-	o.Set = true
-	o.Null = true
-	var v ChangeInboundMessageSpamState
-	o.Value = v
-}
-
-// Get returns value and boolean that denotes whether value was set.
-func (o OptNilChangeInboundMessageSpamState) Get() (v ChangeInboundMessageSpamState, ok bool) {
-	if o.Null {
-		return v, false
-	}
-	if !o.Set {
-		return v, false
-	}
-	return o.Value, true
-}
-
-// Or returns value if set, or given parameter if does not.
-func (o OptNilChangeInboundMessageSpamState) Or(d ChangeInboundMessageSpamState) ChangeInboundMessageSpamState {
-	if v, ok := o.Get(); ok {
-		return v
-	}
-	return d
-}
-
 // NewOptNilChangeMessage returns new OptNilChangeMessage with value set to v.
 func NewOptNilChangeMessage(v ChangeMessage) OptNilChangeMessage {
 	return OptNilChangeMessage{
@@ -35539,69 +35351,6 @@ func (o OptNilEmailDetailSenderMember) Or(d EmailDetailSenderMember) EmailDetail
 	return d
 }
 
-// NewOptNilEmailDetailSpamState returns new OptNilEmailDetailSpamState with value set to v.
-func NewOptNilEmailDetailSpamState(v EmailDetailSpamState) OptNilEmailDetailSpamState {
-	return OptNilEmailDetailSpamState{
-		Value: v,
-		Set:   true,
-	}
-}
-
-// OptNilEmailDetailSpamState is optional nullable EmailDetailSpamState.
-type OptNilEmailDetailSpamState struct {
-	Value EmailDetailSpamState
-	Set   bool
-	Null  bool
-}
-
-// IsSet returns true if OptNilEmailDetailSpamState was set.
-func (o OptNilEmailDetailSpamState) IsSet() bool { return o.Set }
-
-// Reset unsets value.
-func (o *OptNilEmailDetailSpamState) Reset() {
-	var v EmailDetailSpamState
-	o.Value = v
-	o.Set = false
-	o.Null = false
-}
-
-// SetTo sets value to v.
-func (o *OptNilEmailDetailSpamState) SetTo(v EmailDetailSpamState) {
-	o.Set = true
-	o.Null = false
-	o.Value = v
-}
-
-// IsNull returns true if value is Null.
-func (o OptNilEmailDetailSpamState) IsNull() bool { return o.Null }
-
-// SetToNull sets value to null.
-func (o *OptNilEmailDetailSpamState) SetToNull() {
-	o.Set = true
-	o.Null = true
-	var v EmailDetailSpamState
-	o.Value = v
-}
-
-// Get returns value and boolean that denotes whether value was set.
-func (o OptNilEmailDetailSpamState) Get() (v EmailDetailSpamState, ok bool) {
-	if o.Null {
-		return v, false
-	}
-	if !o.Set {
-		return v, false
-	}
-	return o.Value, true
-}
-
-// Or returns value if set, or given parameter if does not.
-func (o OptNilEmailDetailSpamState) Or(d EmailDetailSpamState) EmailDetailSpamState {
-	if v, ok := o.Get(); ok {
-		return v
-	}
-	return d
-}
-
 // NewOptNilEmailSearchResultAutomationHeaders returns new OptNilEmailSearchResultAutomationHeaders with value set to v.
 func NewOptNilEmailSearchResultAutomationHeaders(v EmailSearchResultAutomationHeaders) OptNilEmailSearchResultAutomationHeaders {
 	return OptNilEmailSearchResultAutomationHeaders{
@@ -35917,52 +35666,52 @@ func (o OptNilEmailSearchResultSenderMember) Or(d EmailSearchResultSenderMember)
 	return d
 }
 
-// NewOptNilEmailSearchResultSpamState returns new OptNilEmailSearchResultSpamState with value set to v.
-func NewOptNilEmailSearchResultSpamState(v EmailSearchResultSpamState) OptNilEmailSearchResultSpamState {
-	return OptNilEmailSearchResultSpamState{
+// NewOptNilEmailSpamState returns new OptNilEmailSpamState with value set to v.
+func NewOptNilEmailSpamState(v EmailSpamState) OptNilEmailSpamState {
+	return OptNilEmailSpamState{
 		Value: v,
 		Set:   true,
 	}
 }
 
-// OptNilEmailSearchResultSpamState is optional nullable EmailSearchResultSpamState.
-type OptNilEmailSearchResultSpamState struct {
-	Value EmailSearchResultSpamState
+// OptNilEmailSpamState is optional nullable EmailSpamState.
+type OptNilEmailSpamState struct {
+	Value EmailSpamState
 	Set   bool
 	Null  bool
 }
 
-// IsSet returns true if OptNilEmailSearchResultSpamState was set.
-func (o OptNilEmailSearchResultSpamState) IsSet() bool { return o.Set }
+// IsSet returns true if OptNilEmailSpamState was set.
+func (o OptNilEmailSpamState) IsSet() bool { return o.Set }
 
 // Reset unsets value.
-func (o *OptNilEmailSearchResultSpamState) Reset() {
-	var v EmailSearchResultSpamState
+func (o *OptNilEmailSpamState) Reset() {
+	var v EmailSpamState
 	o.Value = v
 	o.Set = false
 	o.Null = false
 }
 
 // SetTo sets value to v.
-func (o *OptNilEmailSearchResultSpamState) SetTo(v EmailSearchResultSpamState) {
+func (o *OptNilEmailSpamState) SetTo(v EmailSpamState) {
 	o.Set = true
 	o.Null = false
 	o.Value = v
 }
 
 // IsNull returns true if value is Null.
-func (o OptNilEmailSearchResultSpamState) IsNull() bool { return o.Null }
+func (o OptNilEmailSpamState) IsNull() bool { return o.Null }
 
 // SetToNull sets value to null.
-func (o *OptNilEmailSearchResultSpamState) SetToNull() {
+func (o *OptNilEmailSpamState) SetToNull() {
 	o.Set = true
 	o.Null = true
-	var v EmailSearchResultSpamState
+	var v EmailSpamState
 	o.Value = v
 }
 
 // Get returns value and boolean that denotes whether value was set.
-func (o OptNilEmailSearchResultSpamState) Get() (v EmailSearchResultSpamState, ok bool) {
+func (o OptNilEmailSpamState) Get() (v EmailSpamState, ok bool) {
 	if o.Null {
 		return v, false
 	}
@@ -35973,7 +35722,7 @@ func (o OptNilEmailSearchResultSpamState) Get() (v EmailSearchResultSpamState, o
 }
 
 // Or returns value if set, or given parameter if does not.
-func (o OptNilEmailSearchResultSpamState) Or(d EmailSearchResultSpamState) EmailSearchResultSpamState {
+func (o OptNilEmailSpamState) Or(d EmailSpamState) EmailSpamState {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -36289,69 +36038,6 @@ func (o OptNilEmailSummarySenderMember) Get() (v EmailSummarySenderMember, ok bo
 
 // Or returns value if set, or given parameter if does not.
 func (o OptNilEmailSummarySenderMember) Or(d EmailSummarySenderMember) EmailSummarySenderMember {
-	if v, ok := o.Get(); ok {
-		return v
-	}
-	return d
-}
-
-// NewOptNilEmailSummarySpamState returns new OptNilEmailSummarySpamState with value set to v.
-func NewOptNilEmailSummarySpamState(v EmailSummarySpamState) OptNilEmailSummarySpamState {
-	return OptNilEmailSummarySpamState{
-		Value: v,
-		Set:   true,
-	}
-}
-
-// OptNilEmailSummarySpamState is optional nullable EmailSummarySpamState.
-type OptNilEmailSummarySpamState struct {
-	Value EmailSummarySpamState
-	Set   bool
-	Null  bool
-}
-
-// IsSet returns true if OptNilEmailSummarySpamState was set.
-func (o OptNilEmailSummarySpamState) IsSet() bool { return o.Set }
-
-// Reset unsets value.
-func (o *OptNilEmailSummarySpamState) Reset() {
-	var v EmailSummarySpamState
-	o.Value = v
-	o.Set = false
-	o.Null = false
-}
-
-// SetTo sets value to v.
-func (o *OptNilEmailSummarySpamState) SetTo(v EmailSummarySpamState) {
-	o.Set = true
-	o.Null = false
-	o.Value = v
-}
-
-// IsNull returns true if value is Null.
-func (o OptNilEmailSummarySpamState) IsNull() bool { return o.Null }
-
-// SetToNull sets value to null.
-func (o *OptNilEmailSummarySpamState) SetToNull() {
-	o.Set = true
-	o.Null = true
-	var v EmailSummarySpamState
-	o.Value = v
-}
-
-// Get returns value and boolean that denotes whether value was set.
-func (o OptNilEmailSummarySpamState) Get() (v EmailSummarySpamState, ok bool) {
-	if o.Null {
-		return v, false
-	}
-	if !o.Set {
-		return v, false
-	}
-	return o.Value, true
-}
-
-// Or returns value if set, or given parameter if does not.
-func (o OptNilEmailSummarySpamState) Or(d EmailSummarySpamState) EmailSummarySpamState {
 	if v, ok := o.Get(); ok {
 		return v
 	}

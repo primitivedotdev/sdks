@@ -1,6 +1,6 @@
 from enum import StrEnum
 
-class EmailSummarySpamStateType1(StrEnum):
+class EmailSpamState(StrEnum):
     CLEAN = "clean"
     SPAM = "spam"
 

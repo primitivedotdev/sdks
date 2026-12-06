@@ -234,9 +234,6 @@ from .email_detail_relay_type_0_delivery_item import EmailDetailRelayType0Delive
 from .email_detail_repeat_type_0 import EmailDetailRepeatType0
 from .email_detail_reply import EmailDetailReply
 from .email_detail_sender_member_type_0 import EmailDetailSenderMemberType0
-from .email_detail_spam_state_type_1 import EmailDetailSpamStateType1
-from .email_detail_spam_state_type_2_type_1 import EmailDetailSpamStateType2Type1
-from .email_detail_spam_state_type_3_type_1 import EmailDetailSpamStateType3Type1
 from .email_search_facet_bucket import EmailSearchFacetBucket
 from .email_search_facets import EmailSearchFacets
 from .email_search_facets_has_attachment import EmailSearchFacetsHasAttachment
@@ -245,6 +242,7 @@ from .email_search_meta import EmailSearchMeta
 from .email_search_meta_sort import EmailSearchMetaSort
 from .email_search_result import EmailSearchResult
 from .email_search_result_direction import EmailSearchResultDirection
+from .email_spam_state import EmailSpamState
 from .email_status import EmailStatus
 from .email_summary import EmailSummary
 from .email_summary_attachments_item import EmailSummaryAttachmentsItem
@@ -253,9 +251,6 @@ from .email_summary_awaiting import EmailSummaryAwaiting
 from .email_summary_relay_type_0 import EmailSummaryRelayType0
 from .email_summary_repeat_type_0 import EmailSummaryRepeatType0
 from .email_summary_sender_member_type_0 import EmailSummarySenderMemberType0
-from .email_summary_spam_state_type_1 import EmailSummarySpamStateType1
-from .email_summary_spam_state_type_2_type_1 import EmailSummarySpamStateType2Type1
-from .email_summary_spam_state_type_3_type_1 import EmailSummarySpamStateType3Type1
 from .email_summary_truncated_fields_item import EmailSummaryTruncatedFieldsItem
 from .email_webhook_status_type_1 import EmailWebhookStatusType1
 from .email_webhook_status_type_2_type_1 import EmailWebhookStatusType2Type1
@@ -979,9 +974,6 @@ __all__ = (
     "EmailDetailRepeatType0",
     "EmailDetailReply",
     "EmailDetailSenderMemberType0",
-    "EmailDetailSpamStateType1",
-    "EmailDetailSpamStateType2Type1",
-    "EmailDetailSpamStateType3Type1",
     "EmailSearchFacetBucket",
     "EmailSearchFacets",
     "EmailSearchFacetsHasAttachment",
@@ -990,6 +982,7 @@ __all__ = (
     "EmailSearchMetaSort",
     "EmailSearchResult",
     "EmailSearchResultDirection",
+    "EmailSpamState",
     "EmailStatus",
     "EmailSummary",
     "EmailSummaryAttachmentsItem",
@@ -998,9 +991,6 @@ __all__ = (
     "EmailSummaryRelayType0",
     "EmailSummaryRepeatType0",
     "EmailSummarySenderMemberType0",
-    "EmailSummarySpamStateType1",
-    "EmailSummarySpamStateType2Type1",
-    "EmailSummarySpamStateType3Type1",
     "EmailSummaryTruncatedFieldsItem",
     "EmailWebhookStatusType1",
     "EmailWebhookStatusType2Type1",

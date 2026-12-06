@@ -6773,14 +6773,18 @@ export const operationManifest: PrimitiveOperationManifest[] = [
                                 ]
                               },
                               "spam_state": {
-                                "type": [
-                                  "string",
-                                  "null"
-                                ],
-                                "enum": [
-                                  "clean",
-                                  "spam",
-                                  null
+                                "anyOf": [
+                                  {
+                                    "type": "string",
+                                    "enum": [
+                                      "clean",
+                                      "spam"
+                                    ],
+                                    "description": "Effective spam classification state (`clean` or `spam`)."
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
                                 ],
                                 "description": "Effective spam classification state (`clean`, `spam`, or `null` when unflagged)."
                               },
@@ -12272,14 +12276,18 @@ export const operationManifest: PrimitiveOperationManifest[] = [
           ]
         },
         "spam_state": {
-          "type": [
-            "string",
-            "null"
-          ],
-          "enum": [
-            "clean",
-            "spam",
-            null
+          "anyOf": [
+            {
+              "type": "string",
+              "enum": [
+                "clean",
+                "spam"
+              ],
+              "description": "Effective spam classification state (`clean` or `spam`)."
+            },
+            {
+              "type": "null"
+            }
           ],
           "description": "Effective spam classification state (`clean`, `spam`, or `null` when unflagged)."
         },
@@ -13383,14 +13391,18 @@ export const operationManifest: PrimitiveOperationManifest[] = [
             ]
           },
           "spam_state": {
-            "type": [
-              "string",
-              "null"
-            ],
-            "enum": [
-              "clean",
-              "spam",
-              null
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "clean",
+                  "spam"
+                ],
+                "description": "Effective spam classification state (`clean` or `spam`)."
+              },
+              {
+                "type": "null"
+              }
             ],
             "description": "Effective spam classification state (`clean`, `spam`, or `null` when unflagged)."
           },
@@ -14131,14 +14143,18 @@ export const operationManifest: PrimitiveOperationManifest[] = [
                 ]
               },
               "spam_state": {
-                "type": [
-                  "string",
-                  "null"
-                ],
-                "enum": [
-                  "clean",
-                  "spam",
-                  null
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "enum": [
+                      "clean",
+                      "spam"
+                    ],
+                    "description": "Effective spam classification state (`clean` or `spam`)."
+                  },
+                  {
+                    "type": "null"
+                  }
                 ],
                 "description": "Effective spam classification state (`clean`, `spam`, or `null` when unflagged)."
               },

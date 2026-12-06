@@ -9,11 +9,9 @@ from attrs import field as _attrs_field
 from ..types import UNSET, Unset
 
 from ..models.email_search_result_direction import EmailSearchResultDirection
+from ..models.email_spam_state import EmailSpamState
 from ..models.email_status import EmailStatus
 from ..models.email_summary_awaiting import EmailSummaryAwaiting
-from ..models.email_summary_spam_state_type_1 import EmailSummarySpamStateType1
-from ..models.email_summary_spam_state_type_2_type_1 import EmailSummarySpamStateType2Type1
-from ..models.email_summary_spam_state_type_3_type_1 import EmailSummarySpamStateType3Type1
 from ..models.email_summary_truncated_fields_item import EmailSummaryTruncatedFieldsItem
 from ..models.email_webhook_status_type_1 import EmailWebhookStatusType1
 from ..models.email_webhook_status_type_2_type_1 import EmailWebhookStatusType2Type1
@@ -152,8 +150,8 @@ class EmailSearchResult:
             org_id (None | Unset | UUID):
             subject (None | str | Unset):
             spam_score (float | None | Unset):
-            spam_state (EmailSummarySpamStateType1 | EmailSummarySpamStateType2Type1 | EmailSummarySpamStateType3Type1 |
-                None | Unset): Effective spam classification state (`clean`, `spam`, or `null` when unflagged).
+            spam_state (EmailSpamState | None | Unset): Effective spam classification state (`clean`, `spam`, or `null` when
+                unflagged).
             spam_reason (None | str | Unset): Machine-readable reason for the spam classification (for example a mailbox
                 provider verdict or manual override), or `null`.
             raw_size_bytes (int | None | Unset):
@@ -295,7 +293,7 @@ class EmailSearchResult:
     org_id: None | Unset | UUID = UNSET
     subject: None | str | Unset = UNSET
     spam_score: float | None | Unset = UNSET
-    spam_state: EmailSummarySpamStateType1 | EmailSummarySpamStateType2Type1 | EmailSummarySpamStateType3Type1 | None | Unset = UNSET
+    spam_state: EmailSpamState | None | Unset = UNSET
     spam_reason: None | str | Unset = UNSET
     raw_size_bytes: int | None | Unset = UNSET
     webhook_status: EmailWebhookStatusType1 | EmailWebhookStatusType2Type1 | EmailWebhookStatusType3Type1 | None | Unset = UNSET
@@ -416,11 +414,7 @@ class EmailSearchResult:
         spam_state: None | str | Unset
         if isinstance(self.spam_state, Unset):
             spam_state = UNSET
-        elif isinstance(self.spam_state, EmailSummarySpamStateType1):
-            spam_state = self.spam_state.value
-        elif isinstance(self.spam_state, EmailSummarySpamStateType2Type1):
-            spam_state = self.spam_state.value
-        elif isinstance(self.spam_state, EmailSummarySpamStateType3Type1):
+        elif isinstance(self.spam_state, EmailSpamState):
             spam_state = self.spam_state.value
         else:
             spam_state = self.spam_state
@@ -823,7 +817,7 @@ class EmailSearchResult:
         spam_score = _parse_spam_score(d.pop("spam_score", UNSET))
 
 
-        def _parse_spam_state(data: object) -> EmailSummarySpamStateType1 | EmailSummarySpamStateType2Type1 | EmailSummarySpamStateType3Type1 | None | Unset:
+        def _parse_spam_state(data: object) -> EmailSpamState | None | Unset:
             if data is None:
                 return data
             if isinstance(data, Unset):
@@ -831,34 +825,14 @@ class EmailSearchResult:
             try:
                 if not isinstance(data, str):
                     raise TypeError()
-                spam_state_type_1 = EmailSummarySpamStateType1(data)
+                spam_state_type_1 = EmailSpamState(data)
 
 
 
                 return spam_state_type_1
             except (TypeError, ValueError, AttributeError, KeyError):
                 pass
-            try:
-                if not isinstance(data, str):
-                    raise TypeError()
-                spam_state_type_2_type_1 = EmailSummarySpamStateType2Type1(data)
-
-
-
-                return spam_state_type_2_type_1
-            except (TypeError, ValueError, AttributeError, KeyError):
-                pass
-            try:
-                if not isinstance(data, str):
-                    raise TypeError()
-                spam_state_type_3_type_1 = EmailSummarySpamStateType3Type1(data)
-
-
-
-                return spam_state_type_3_type_1
-            except (TypeError, ValueError, AttributeError, KeyError):
-                pass
-            return cast(EmailSummarySpamStateType1 | EmailSummarySpamStateType2Type1 | EmailSummarySpamStateType3Type1 | None | Unset, data)
+            return cast(EmailSpamState | None | Unset, data)
 
         spam_state = _parse_spam_state(d.pop("spam_state", UNSET))
 

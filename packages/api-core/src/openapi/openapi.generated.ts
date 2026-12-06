@@ -20899,14 +20899,13 @@ export const openapiDocument: Record<string, unknown> = {
             ]
           },
           "spam_state": {
-            "type": [
-              "string",
-              "null"
-            ],
-            "enum": [
-              "clean",
-              "spam",
-              null
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EmailSpamState"
+              },
+              {
+                "type": "null"
+              }
             ],
             "description": "Effective spam classification state (`clean`, `spam`, or `null` when unflagged)."
           },
@@ -21434,14 +21433,13 @@ export const openapiDocument: Record<string, unknown> = {
             ]
           },
           "spam_state": {
-            "type": [
-              "string",
-              "null"
-            ],
-            "enum": [
-              "clean",
-              "spam",
-              null
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EmailSpamState"
+              },
+              {
+                "type": "null"
+              }
             ],
             "description": "Effective spam classification state (`clean`, `spam`, or `null` when unflagged)."
           },
@@ -22737,6 +22735,14 @@ export const openapiDocument: Record<string, unknown> = {
           "to",
           "subject"
         ]
+      },
+      "EmailSpamState": {
+        "type": "string",
+        "enum": [
+          "clean",
+          "spam"
+        ],
+        "description": "Effective spam classification state (`clean` or `spam`)."
       },
       "EmailStatus": {
         "type": "string",

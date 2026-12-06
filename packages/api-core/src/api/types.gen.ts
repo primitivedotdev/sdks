@@ -1859,7 +1859,7 @@ export type EmailSummary = {
     /**
      * Effective spam classification state (`clean`, `spam`, or `null` when unflagged).
      */
-    spam_state?: 'clean' | 'spam' | null;
+    spam_state?: EmailSpamState | null;
     /**
      * Machine-readable reason for the spam classification (for example a mailbox provider verdict or manual override), or `null`.
      */
@@ -2188,7 +2188,7 @@ export type EmailDetail = {
     /**
      * Effective spam classification state (`clean`, `spam`, or `null` when unflagged).
      */
-    spam_state?: 'clean' | 'spam' | null;
+    spam_state?: EmailSpamState | null;
     /**
      * Machine-readable reason for the spam classification (for example a mailbox provider verdict or manual override), or `null`.
      */
@@ -3000,6 +3000,11 @@ export type SendMailInput = {
      */
     if_latest_message_id?: string;
 };
+
+/**
+ * Effective spam classification state (`clean` or `spam`).
+ */
+export type EmailSpamState = 'clean' | 'spam';
 
 /**
  * Lifecycle status of an INBOUND email (a row in the `emails`

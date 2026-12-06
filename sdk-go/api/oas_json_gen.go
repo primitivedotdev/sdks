@@ -8857,46 +8857,6 @@ func (s *ChangeInboundMessageSenderMember) UnmarshalJSON(data []byte) error {
 	return s.Decode(d)
 }
 
-// Encode encodes ChangeInboundMessageSpamState as json.
-func (s ChangeInboundMessageSpamState) Encode(e *jx.Encoder) {
-	e.Str(string(s))
-}
-
-// Decode decodes ChangeInboundMessageSpamState from json.
-func (s *ChangeInboundMessageSpamState) Decode(d *jx.Decoder) error {
-	if s == nil {
-		return errors.New("invalid: unable to decode ChangeInboundMessageSpamState to nil")
-	}
-	v, err := d.StrBytes()
-	if err != nil {
-		return err
-	}
-	// Try to use constant string.
-	switch ChangeInboundMessageSpamState(v) {
-	case ChangeInboundMessageSpamStateClean:
-		*s = ChangeInboundMessageSpamStateClean
-	case ChangeInboundMessageSpamStateSpam:
-		*s = ChangeInboundMessageSpamStateSpam
-	default:
-		*s = ChangeInboundMessageSpamState(v)
-	}
-
-	return nil
-}
-
-// MarshalJSON implements stdjson.Marshaler.
-func (s ChangeInboundMessageSpamState) MarshalJSON() ([]byte, error) {
-	e := jx.Encoder{}
-	s.Encode(&e)
-	return e.Bytes(), nil
-}
-
-// UnmarshalJSON implements stdjson.Unmarshaler.
-func (s *ChangeInboundMessageSpamState) UnmarshalJSON(data []byte) error {
-	d := jx.DecodeBytes(data)
-	return s.Decode(d)
-}
-
 // Encode encodes ChangeInboundMessageTruncatedFieldsItem as json.
 func (s ChangeInboundMessageTruncatedFieldsItem) Encode(e *jx.Encoder) {
 	e.Str(string(s))
@@ -40624,46 +40584,6 @@ func (s *EmailDetailSenderMember) UnmarshalJSON(data []byte) error {
 	return s.Decode(d)
 }
 
-// Encode encodes EmailDetailSpamState as json.
-func (s EmailDetailSpamState) Encode(e *jx.Encoder) {
-	e.Str(string(s))
-}
-
-// Decode decodes EmailDetailSpamState from json.
-func (s *EmailDetailSpamState) Decode(d *jx.Decoder) error {
-	if s == nil {
-		return errors.New("invalid: unable to decode EmailDetailSpamState to nil")
-	}
-	v, err := d.StrBytes()
-	if err != nil {
-		return err
-	}
-	// Try to use constant string.
-	switch EmailDetailSpamState(v) {
-	case EmailDetailSpamStateClean:
-		*s = EmailDetailSpamStateClean
-	case EmailDetailSpamStateSpam:
-		*s = EmailDetailSpamStateSpam
-	default:
-		*s = EmailDetailSpamState(v)
-	}
-
-	return nil
-}
-
-// MarshalJSON implements stdjson.Marshaler.
-func (s EmailDetailSpamState) MarshalJSON() ([]byte, error) {
-	e := jx.Encoder{}
-	s.Encode(&e)
-	return e.Bytes(), nil
-}
-
-// UnmarshalJSON implements stdjson.Unmarshaler.
-func (s *EmailDetailSpamState) UnmarshalJSON(data []byte) error {
-	d := jx.DecodeBytes(data)
-	return s.Decode(d)
-}
-
 // Encode implements json.Marshaler.
 func (s *EmailSearchFacetBucket) Encode(e *jx.Encoder) {
 	e.ObjStart()
@@ -43177,46 +43097,6 @@ func (s *EmailSearchResultSenderMember) UnmarshalJSON(data []byte) error {
 	return s.Decode(d)
 }
 
-// Encode encodes EmailSearchResultSpamState as json.
-func (s EmailSearchResultSpamState) Encode(e *jx.Encoder) {
-	e.Str(string(s))
-}
-
-// Decode decodes EmailSearchResultSpamState from json.
-func (s *EmailSearchResultSpamState) Decode(d *jx.Decoder) error {
-	if s == nil {
-		return errors.New("invalid: unable to decode EmailSearchResultSpamState to nil")
-	}
-	v, err := d.StrBytes()
-	if err != nil {
-		return err
-	}
-	// Try to use constant string.
-	switch EmailSearchResultSpamState(v) {
-	case EmailSearchResultSpamStateClean:
-		*s = EmailSearchResultSpamStateClean
-	case EmailSearchResultSpamStateSpam:
-		*s = EmailSearchResultSpamStateSpam
-	default:
-		*s = EmailSearchResultSpamState(v)
-	}
-
-	return nil
-}
-
-// MarshalJSON implements stdjson.Marshaler.
-func (s EmailSearchResultSpamState) MarshalJSON() ([]byte, error) {
-	e := jx.Encoder{}
-	s.Encode(&e)
-	return e.Bytes(), nil
-}
-
-// UnmarshalJSON implements stdjson.Unmarshaler.
-func (s *EmailSearchResultSpamState) UnmarshalJSON(data []byte) error {
-	d := jx.DecodeBytes(data)
-	return s.Decode(d)
-}
-
 // Encode encodes EmailSearchResultTruncatedFieldsItem as json.
 func (s EmailSearchResultTruncatedFieldsItem) Encode(e *jx.Encoder) {
 	e.Str(string(s))
@@ -43253,6 +43133,46 @@ func (s EmailSearchResultTruncatedFieldsItem) MarshalJSON() ([]byte, error) {
 
 // UnmarshalJSON implements stdjson.Unmarshaler.
 func (s *EmailSearchResultTruncatedFieldsItem) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes EmailSpamState as json.
+func (s EmailSpamState) Encode(e *jx.Encoder) {
+	e.Str(string(s))
+}
+
+// Decode decodes EmailSpamState from json.
+func (s *EmailSpamState) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode EmailSpamState to nil")
+	}
+	v, err := d.StrBytes()
+	if err != nil {
+		return err
+	}
+	// Try to use constant string.
+	switch EmailSpamState(v) {
+	case EmailSpamStateClean:
+		*s = EmailSpamStateClean
+	case EmailSpamStateSpam:
+		*s = EmailSpamStateSpam
+	default:
+		*s = EmailSpamState(v)
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s EmailSpamState) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *EmailSpamState) UnmarshalJSON(data []byte) error {
 	d := jx.DecodeBytes(data)
 	return s.Decode(d)
 }
@@ -44902,46 +44822,6 @@ func (s *EmailSummarySenderMember) MarshalJSON() ([]byte, error) {
 
 // UnmarshalJSON implements stdjson.Unmarshaler.
 func (s *EmailSummarySenderMember) UnmarshalJSON(data []byte) error {
-	d := jx.DecodeBytes(data)
-	return s.Decode(d)
-}
-
-// Encode encodes EmailSummarySpamState as json.
-func (s EmailSummarySpamState) Encode(e *jx.Encoder) {
-	e.Str(string(s))
-}
-
-// Decode decodes EmailSummarySpamState from json.
-func (s *EmailSummarySpamState) Decode(d *jx.Decoder) error {
-	if s == nil {
-		return errors.New("invalid: unable to decode EmailSummarySpamState to nil")
-	}
-	v, err := d.StrBytes()
-	if err != nil {
-		return err
-	}
-	// Try to use constant string.
-	switch EmailSummarySpamState(v) {
-	case EmailSummarySpamStateClean:
-		*s = EmailSummarySpamStateClean
-	case EmailSummarySpamStateSpam:
-		*s = EmailSummarySpamStateSpam
-	default:
-		*s = EmailSummarySpamState(v)
-	}
-
-	return nil
-}
-
-// MarshalJSON implements stdjson.Marshaler.
-func (s EmailSummarySpamState) MarshalJSON() ([]byte, error) {
-	e := jx.Encoder{}
-	s.Encode(&e)
-	return e.Bytes(), nil
-}
-
-// UnmarshalJSON implements stdjson.Unmarshaler.
-func (s *EmailSummarySpamState) UnmarshalJSON(data []byte) error {
 	d := jx.DecodeBytes(data)
 	return s.Decode(d)
 }
@@ -74833,55 +74713,6 @@ func (s *OptNilChangeInboundMessageSenderMember) UnmarshalJSON(data []byte) erro
 	return s.Decode(d)
 }
 
-// Encode encodes ChangeInboundMessageSpamState as json.
-func (o OptNilChangeInboundMessageSpamState) Encode(e *jx.Encoder) {
-	if !o.Set {
-		return
-	}
-	if o.Null {
-		e.Null()
-		return
-	}
-	e.Str(string(o.Value))
-}
-
-// Decode decodes ChangeInboundMessageSpamState from json.
-func (o *OptNilChangeInboundMessageSpamState) Decode(d *jx.Decoder) error {
-	if o == nil {
-		return errors.New("invalid: unable to decode OptNilChangeInboundMessageSpamState to nil")
-	}
-	if d.Next() == jx.Null {
-		if err := d.Null(); err != nil {
-			return err
-		}
-
-		var v ChangeInboundMessageSpamState
-		o.Value = v
-		o.Set = true
-		o.Null = true
-		return nil
-	}
-	o.Set = true
-	o.Null = false
-	if err := o.Value.Decode(d); err != nil {
-		return err
-	}
-	return nil
-}
-
-// MarshalJSON implements stdjson.Marshaler.
-func (s OptNilChangeInboundMessageSpamState) MarshalJSON() ([]byte, error) {
-	e := jx.Encoder{}
-	s.Encode(&e)
-	return e.Bytes(), nil
-}
-
-// UnmarshalJSON implements stdjson.Unmarshaler.
-func (s *OptNilChangeInboundMessageSpamState) UnmarshalJSON(data []byte) error {
-	d := jx.DecodeBytes(data)
-	return s.Decode(d)
-}
-
 // Encode encodes ChangeMessage as json.
 func (o OptNilChangeMessage) Encode(e *jx.Encoder) {
 	if !o.Set {
@@ -75827,55 +75658,6 @@ func (s *OptNilEmailDetailSenderMember) UnmarshalJSON(data []byte) error {
 	return s.Decode(d)
 }
 
-// Encode encodes EmailDetailSpamState as json.
-func (o OptNilEmailDetailSpamState) Encode(e *jx.Encoder) {
-	if !o.Set {
-		return
-	}
-	if o.Null {
-		e.Null()
-		return
-	}
-	e.Str(string(o.Value))
-}
-
-// Decode decodes EmailDetailSpamState from json.
-func (o *OptNilEmailDetailSpamState) Decode(d *jx.Decoder) error {
-	if o == nil {
-		return errors.New("invalid: unable to decode OptNilEmailDetailSpamState to nil")
-	}
-	if d.Next() == jx.Null {
-		if err := d.Null(); err != nil {
-			return err
-		}
-
-		var v EmailDetailSpamState
-		o.Value = v
-		o.Set = true
-		o.Null = true
-		return nil
-	}
-	o.Set = true
-	o.Null = false
-	if err := o.Value.Decode(d); err != nil {
-		return err
-	}
-	return nil
-}
-
-// MarshalJSON implements stdjson.Marshaler.
-func (s OptNilEmailDetailSpamState) MarshalJSON() ([]byte, error) {
-	e := jx.Encoder{}
-	s.Encode(&e)
-	return e.Bytes(), nil
-}
-
-// UnmarshalJSON implements stdjson.Unmarshaler.
-func (s *OptNilEmailDetailSpamState) UnmarshalJSON(data []byte) error {
-	d := jx.DecodeBytes(data)
-	return s.Decode(d)
-}
-
 // Encode encodes EmailSearchResultAutomationHeaders as json.
 func (o OptNilEmailSearchResultAutomationHeaders) Encode(e *jx.Encoder) {
 	if !o.Set {
@@ -76121,8 +75903,8 @@ func (s *OptNilEmailSearchResultSenderMember) UnmarshalJSON(data []byte) error {
 	return s.Decode(d)
 }
 
-// Encode encodes EmailSearchResultSpamState as json.
-func (o OptNilEmailSearchResultSpamState) Encode(e *jx.Encoder) {
+// Encode encodes EmailSpamState as json.
+func (o OptNilEmailSpamState) Encode(e *jx.Encoder) {
 	if !o.Set {
 		return
 	}
@@ -76133,17 +75915,17 @@ func (o OptNilEmailSearchResultSpamState) Encode(e *jx.Encoder) {
 	e.Str(string(o.Value))
 }
 
-// Decode decodes EmailSearchResultSpamState from json.
-func (o *OptNilEmailSearchResultSpamState) Decode(d *jx.Decoder) error {
+// Decode decodes EmailSpamState from json.
+func (o *OptNilEmailSpamState) Decode(d *jx.Decoder) error {
 	if o == nil {
-		return errors.New("invalid: unable to decode OptNilEmailSearchResultSpamState to nil")
+		return errors.New("invalid: unable to decode OptNilEmailSpamState to nil")
 	}
 	if d.Next() == jx.Null {
 		if err := d.Null(); err != nil {
 			return err
 		}
 
-		var v EmailSearchResultSpamState
+		var v EmailSpamState
 		o.Value = v
 		o.Set = true
 		o.Null = true
@@ -76158,14 +75940,14 @@ func (o *OptNilEmailSearchResultSpamState) Decode(d *jx.Decoder) error {
 }
 
 // MarshalJSON implements stdjson.Marshaler.
-func (s OptNilEmailSearchResultSpamState) MarshalJSON() ([]byte, error) {
+func (s OptNilEmailSpamState) MarshalJSON() ([]byte, error) {
 	e := jx.Encoder{}
 	s.Encode(&e)
 	return e.Bytes(), nil
 }
 
 // UnmarshalJSON implements stdjson.Unmarshaler.
-func (s *OptNilEmailSearchResultSpamState) UnmarshalJSON(data []byte) error {
+func (s *OptNilEmailSpamState) UnmarshalJSON(data []byte) error {
 	d := jx.DecodeBytes(data)
 	return s.Decode(d)
 }
@@ -76411,55 +76193,6 @@ func (s OptNilEmailSummarySenderMember) MarshalJSON() ([]byte, error) {
 
 // UnmarshalJSON implements stdjson.Unmarshaler.
 func (s *OptNilEmailSummarySenderMember) UnmarshalJSON(data []byte) error {
-	d := jx.DecodeBytes(data)
-	return s.Decode(d)
-}
-
-// Encode encodes EmailSummarySpamState as json.
-func (o OptNilEmailSummarySpamState) Encode(e *jx.Encoder) {
-	if !o.Set {
-		return
-	}
-	if o.Null {
-		e.Null()
-		return
-	}
-	e.Str(string(o.Value))
-}
-
-// Decode decodes EmailSummarySpamState from json.
-func (o *OptNilEmailSummarySpamState) Decode(d *jx.Decoder) error {
-	if o == nil {
-		return errors.New("invalid: unable to decode OptNilEmailSummarySpamState to nil")
-	}
-	if d.Next() == jx.Null {
-		if err := d.Null(); err != nil {
-			return err
-		}
-
-		var v EmailSummarySpamState
-		o.Value = v
-		o.Set = true
-		o.Null = true
-		return nil
-	}
-	o.Set = true
-	o.Null = false
-	if err := o.Value.Decode(d); err != nil {
-		return err
-	}
-	return nil
-}
-
-// MarshalJSON implements stdjson.Marshaler.
-func (s OptNilEmailSummarySpamState) MarshalJSON() ([]byte, error) {
-	e := jx.Encoder{}
-	s.Encode(&e)
-	return e.Bytes(), nil
-}
-
-// UnmarshalJSON implements stdjson.Unmarshaler.
-func (s *OptNilEmailSummarySpamState) UnmarshalJSON(data []byte) error {
 	d := jx.DecodeBytes(data)
 	return s.Decode(d)
 }

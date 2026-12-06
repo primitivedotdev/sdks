@@ -2078,17 +2078,6 @@ func (s *ChangeInboundMessageSenderMember) Validate() error {
 	return nil
 }
 
-func (s ChangeInboundMessageSpamState) Validate() error {
-	switch s {
-	case "clean":
-		return nil
-	case "spam":
-		return nil
-	default:
-		return errors.Errorf("invalid value: %v", s)
-	}
-}
-
 func (s ChangeInboundMessageTruncatedFieldsItem) Validate() error {
 	switch s {
 	case "body_text":
@@ -10325,17 +10314,6 @@ func (s *EmailDetailSenderMember) Validate() error {
 	return nil
 }
 
-func (s EmailDetailSpamState) Validate() error {
-	switch s {
-	case "clean":
-		return nil
-	case "spam":
-		return nil
-	default:
-		return errors.Errorf("invalid value: %v", s)
-	}
-}
-
 func (s *EmailSearchFacets) Validate() error {
 	if s == nil {
 		return validate.ErrNilPointer
@@ -10862,22 +10840,22 @@ func (s *EmailSearchResultSenderMember) Validate() error {
 	return nil
 }
 
-func (s EmailSearchResultSpamState) Validate() error {
+func (s EmailSearchResultTruncatedFieldsItem) Validate() error {
 	switch s {
-	case "clean":
+	case "body_text":
 		return nil
-	case "spam":
+	case "body_html":
 		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
 	}
 }
 
-func (s EmailSearchResultTruncatedFieldsItem) Validate() error {
+func (s EmailSpamState) Validate() error {
 	switch s {
-	case "body_text":
+	case "clean":
 		return nil
-	case "body_html":
+	case "spam":
 		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
@@ -11232,17 +11210,6 @@ func (s *EmailSummarySenderMember) Validate() error {
 		return &validate.Error{Fields: failures}
 	}
 	return nil
-}
-
-func (s EmailSummarySpamState) Validate() error {
-	switch s {
-	case "clean":
-		return nil
-	case "spam":
-		return nil
-	default:
-		return errors.Errorf("invalid value: %v", s)
-	}
 }
 
 func (s EmailSummaryTruncatedFieldsItem) Validate() error {
