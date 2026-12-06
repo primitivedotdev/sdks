@@ -1,5 +1,5 @@
 {
-  "$comment": "Shared cross-SDK subject builder cases. The reply/forward subject builders must produce identical output across all three SDKs for every input here.",
+  "$comment": "Shared subject builder conformance cases for reply and forward subject formatting.",
   "reply": [
     { "input": null, "expected": "Re:" },
     { "input": "", "expected": "Re:" },

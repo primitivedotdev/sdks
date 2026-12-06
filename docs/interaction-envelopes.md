@@ -32,16 +32,9 @@ cannot establish original transport bytes. Decoded envelopes are independent of
 the retained source. Reserializing or editing an envelope does not preserve the
 original bytes or establish authenticity.
 
-Python has `parse_interaction_envelope(str | bytes)` and
-`validate_interaction_envelope(object)` in `primitive.interactions`. Results have
-`status`, `envelope`, `version`, `reason`, `text`, and `source_bytes` attributes.
-Go has `ParseInteractionEnvelope([]byte)`, `ParseInteractionEnvelopeString(string)`
-and `ValidateInteractionEnvelope(any)` in the root package, with corresponding
-`Status`, `Envelope`, `Version`, `Reason`, and `Source` fields.
-
-All parsers return `valid`, `unsupported`, or `invalid`. Input is limited to
+The parser returns `valid`, `unsupported`, or `invalid`. Input is limited to
 65,536 UTF-8 bytes, including whitespace, and 64 nested objects/arrays, counting
-the root. They reject invalid UTF-8, a byte-order mark, lone Unicode surrogates,
+the root. It rejects invalid UTF-8, a byte-order mark, lone Unicode surrogates,
 duplicate decoded keys at any depth, non-JSON syntax, nonfinite numbers, integer
 values outside JavaScript's safe integer range, and number tokens longer than
 128 characters. Other JSON numbers use IEEE-754 binary64 and may be rounded;
@@ -54,10 +47,8 @@ work budget counts UTF-8 string/key bytes plus one unit per value and key; this
 is a work limit, not a measurement of serialized bytes. It cannot detect
 duplicate keys, number spellings or bytes already lost by an earlier decoder.
 JavaScript accessors, custom prototypes, symbols, sparse arrays and cycles are
-rejected. Python accepts builtin dict/list/scalars; Go accepts decoded
-`map[string]any`/`[]any`/scalars, plus `int`, `int64` and `json.Number`. Application
-objects must first be converted deliberately to JSON data. Validation does not
-invoke their serialization hooks.
+rejected. Application objects must first be converted deliberately to JSON data.
+Validation does not invoke their serialization hooks.
 
 For explicit optional status-email preparation, sending and pure content classification, see
 [Optional email signals](signal-emails.md). Parsing remains display-only and

@@ -70,17 +70,14 @@ authority and must not trigger actions.
 ## Preparation contract
 
 Node exports `prepareSignalEmail` and `sendPreparedSignal` from
-`@primitivedotdev/sdk/interactions`. Python exports `prepare_signal_email` and
-`send_prepared_signal` from `primitive.signals` (also re-exported by
-`primitive.interactions`). Go exports `PrepareSignalEmail` and
-`SendPreparedSignal` from the root package.
+`@primitivedotdev/sdk/interactions`.
 
 Preparation requires:
 
 - An explicit parent with account scope, authenticated original From, selected
   authorized recipient identity, Message-ID, subject and References.
 - Kind `ack`, `read`, `working`, or `typing`; ACK status/optional note, or an absolute
-  `expiresAtMs` for working or typing (Python uses `expires_at_ms`).
+  `expiresAtMs` for working or typing.
 - Injected UUID and clock functions. The clock returns integer Unix milliseconds.
   The UUID function must return a fresh UUID on each call; two distinct UUIDs
   are required per signal and normalized to lowercase.
@@ -118,15 +115,13 @@ after the original preparation clock and no more than 60,000 milliseconds later.
 ## Persistence, attempts and reconciliation
 
 Preparation returns a record containing `accountScope`, `preparedAtMs`,
-`expiresAtMs`, `idempotencyKey` and `requestJson` (idiomatic snake_case fields in
-Python). `requestJson` is the complete fixed ordinary send body, including base64
-attachment bytes. The key is `signal-` followed by the prepared step UUID. Store
-all fields in the caller's outbox **before** attempting HTTP. No credential is
-included. Treat this record as immutable: Node freezes it, Python uses a frozen
-dataclass, and Go uses a value snapshot whose fields must not be edited. Each
-attempt receives a fresh decoded request/copy so adapter mutation cannot change
-later retries. Keep persisted state private and trusted; this is not a signed
-or authenticated outbox format.
+`expiresAtMs`, `idempotencyKey` and `requestJson`. `requestJson` is the complete
+fixed ordinary send body, including base64 attachment bytes. The key is
+`signal-` followed by the prepared step UUID. Store all fields in the caller's
+outbox **before** attempting HTTP. No credential is included. Treat this record
+as immutable (Node freezes it). Each attempt receives a fresh decoded request
+copy so adapter mutation cannot change later retries. Keep persisted state
+private and trusted; this is not a signed or authenticated outbox format.
 
 The caller supplies its current account scope again at send time. A mismatch
 fails locally before invoking the send operation. This comparison prevents an
@@ -140,7 +135,6 @@ derived keys, so omitting the explicit header can suppress later signals on the
 same parent. The helper preserves threading and does not fall back to an
 unthreaded send. It returns `response` with the original operation result, even
 when that result is an HTTP error response. Operation exceptions propagate.
-Python's helper is async: scope and expiry are checked when it is awaited.
 Do not introduce delayed dispatch inside an adapter after this check.
 
 At or after a working or typing signal's fixed expiry, send returns `expired`
@@ -153,13 +147,11 @@ retry, replace an uncertain key, or extend an expired working or typing assertio
 
 ## Ordinary-operation adapters
 
-These adapters use the generated `sendEmail` / `send_email` / `SendEmail`
-operation, `POST /v1/send-mail`. Configure the existing generated client for the
-attachment-capable send host, `https://api.primitive.dev/v1`. Credentials remain
-in that client, not in the prepared record. Examples assume a prepared record
-already persisted by the caller and an existing configured client.
-
-Node:
+This adapter uses the generated `sendEmail` operation, `POST /v1/send-mail`.
+Configure the existing generated client for the attachment-capable send host,
+`https://api.primitive.dev/v1`. Credentials remain in that client, not in the
+prepared record. The example assumes a prepared record already persisted by the
+caller and an existing configured client.
 
 ```ts
 import { sendEmail } from "@primitivedotdev/sdk/api";
@@ -172,59 +164,16 @@ const outcome = await sendPreparedSignal(
 );
 ```
 
-Python:
-
-```python
-import time
-from primitive.api.api.sending.send_email import asyncio_detailed
-from primitive.api.models.send_mail_input import SendMailInput
-from primitive.signals import send_prepared_signal
-
-async def ordinary_send(body, key):
-    return await asyncio_detailed(
-        client=client, body=SendMailInput.from_dict(body), idempotency_key=key,
-    )
-
-outcome = await send_prepared_signal(
-    ordinary_send, prepared, account_scope=current_account_scope,
-    now=lambda: time.time_ns() // 1_000_000,
-)
-```
-
-Go:
-
-```go
-import (
-    "context"
-    "encoding/json"
-    "time"
-    primitive "github.com/primitivedotdev/sdks/sdk-go/v3"
-    primitiveapi "github.com/primitivedotdev/sdks/sdk-go/v3/api"
-)
-
-// Inside the caller's send function, using an existing generated client:
-outcome, err := primitive.SendPreparedSignal(ctx,
-    func(ctx context.Context, raw json.RawMessage, key string) (primitiveapi.SendEmailRes, error) {
-        var body primitiveapi.SendMailInput
-        if err := json.Unmarshal(raw, &body); err != nil { return nil, err }
-        return client.SendEmail(ctx, &body, primitiveapi.SendEmailParams{
-            IdempotencyKey: primitiveapi.NewOptString(key),
-        })
-    }, prepared, currentAccountScope, func() int64 { return time.Now().UnixMilli() },
-)
-```
-
 Shared fixtures exercise preparation byte parity, header bounds, body/key reuse,
-account mismatch and expiry. Mock HTTP tests invoke the generated operations in
-all three languages. These checks do not claim live email delivery or receiver
-interpretation of signals.
+account mismatch and expiry. Mock HTTP tests invoke the generated operation.
+These checks do not claim live email delivery or receiver interpretation of
+signals.
 
 ## Pure content classification
 
-`classifySignalContent` (Node), `classify_signal_content` (Python), and
-`ClassifySignalContent` (Go) share the same content-only rule. They perform no
-HTTP, authentication, persistence or emission. Classification does not complete
-work or establish that the actor in an attachment matches an authenticated sender.
+`classifySignalContent` applies a pure content-only rule. It performs no HTTP,
+authentication, persistence or emission. Classification does not complete work
+or establish that the actor in an attachment matches an authenticated sender.
 
 The input separates known absence from unavailable data:
 

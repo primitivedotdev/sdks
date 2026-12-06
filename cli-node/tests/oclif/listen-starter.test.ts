@@ -1,4 +1,4 @@
-import { spawnSync } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import {
   mkdtempSync,
@@ -7,6 +7,8 @@ import {
   statSync,
   writeFileSync,
 } from "node:fs";
+import { createServer } from "node:http";
+import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
@@ -126,13 +128,10 @@ describe("Python local receiver starter", () => {
         "interaction.ack.received",
       ).status,
     ).toBe(0);
-    // SDK behavior is checked separately; this exercises the actual generated
-    // processor's transaction/lock boundary with an application handler.
-    const program = `import sys,types,sqlite3
+    // Exercise the actual generated processor's transaction/lock boundary with an
+    // application handler (no external Python packages required).
+    const program = `import sys
 sys.path.insert(0,sys.argv[1])
-for name in ['primitive','primitive.api','primitive.api.api','primitive.api.api.emails']:
-    sys.modules[name]=types.ModuleType(name)
-sys.modules['primitive.api.api.emails'].get_conversation=None
 import process_events
 phase=sys.argv[2]
 def handle(*args):
@@ -165,31 +164,281 @@ process_events.main()
     expect(state()).toBe("1");
   });
 
-  it("binds both SDK clients to an explicit custom origin and refuses an isolated send override", () => {
+  it("uses the default API origin or an explicit custom origin and rejects invalid overrides and keys", () => {
     const dir = scaffold();
-    const program = `import sys,types,os,json
+    const program = `import sys,os
 sys.path.insert(0,sys.argv[1])
-for name in ['primitive','primitive.api','primitive.api.api','primitive.api.api.emails']:
-    sys.modules[name]=types.ModuleType(name)
-sys.modules['primitive.api.api.emails'].get_conversation=None
-sys.modules['primitive'].client=lambda **kwargs: kwargs
 import process_events
-os.environ['PRIMITIVE_API_KEY']='offline-key'
-os.environ['PRIMITIVE_API_BASE_URL']='https://custom.example.test/v1'
-os.environ.pop('PRIMITIVE_API_BASE_URL_2',None)
-first=process_events.create_client()
-assert first['api_base_url_1']==first['api_base_url_2']=='https://custom.example.test/v1'
-os.environ['PRIMITIVE_API_BASE_URL_2']='https://send.example.test/v1'
-assert process_events.create_client()['api_base_url_2']=='https://send.example.test/v1'
-del os.environ['PRIMITIVE_API_BASE_URL']
-try: process_events.create_client()
-except ValueError: pass
-else: raise AssertionError('custom send origin cannot silently select default read origin')
+os.environ.pop('PRIMITIVE_API_BASE_URL',None)
+assert process_events.api_base_url()=='https://api.primitive.dev/v1'
+os.environ['PRIMITIVE_API_BASE_URL']='  https://custom.example.test/v1/  '
+assert process_events.api_base_url()=='https://custom.example.test/v1'
+for bad in [
+    '   ',
+    'file:///etc/passwd',
+    'ftp://example.test/v1',
+    'https://:8080/v1',
+    'https://api.primitive.dev/v1?foo=bar',
+    'https://api.primitive.dev/v1#frag',
+]:
+    os.environ['PRIMITIVE_API_BASE_URL']=bad
+    try: process_events.api_base_url()
+    except ValueError: pass
+    else: raise AssertionError(f'expected ValueError for {bad!r}')
+
+os.environ.pop('PRIMITIVE_API_KEY',None)
+for bad_key in [None, '', '   ', 'prim_secret\\nX-Injected: 1', 'prim_secret\\r\\n']:
+    if bad_key is None:
+        os.environ.pop('PRIMITIVE_API_KEY',None)
+    else:
+        os.environ['PRIMITIVE_API_KEY']=bad_key
+    try: process_events.api_key()
+    except ValueError as err:
+        assert 'prim_secret' not in str(err)
+    else:
+        raise AssertionError(f'expected ValueError for key {bad_key!r}')
+os.environ['PRIMITIVE_API_KEY']='  prim_valid_key  '
+assert process_events.api_key()=='prim_valid_key'
 `;
     const result = spawnSync("python3", ["-c", program, dir], {
       encoding: "utf8",
       timeout: 10_000,
     });
     expect(result.status, result.stderr).toBe(0);
+  });
+
+  it("loads conversation, sends opt-in reply, skips non-email events, rejects redirects and bad payloads", async () => {
+    const dir = scaffold();
+    const seen: Array<{
+      method: string;
+      url: string;
+      auth: string | undefined;
+      accept: string | undefined;
+      contentType: string | undefined;
+      idempotencyKey: string | undefined;
+      userAgent: string | undefined;
+      body: string;
+    }> = [];
+    let nextMode: "ok" | "error_json" | "redirect" | "non_object" = "ok";
+
+    const server = createServer((req, res) => {
+      let body = "";
+      req.on("data", (chunk) => {
+        body += chunk;
+      });
+      req.on("end", () => {
+        seen.push({
+          method: req.method ?? "",
+          url: req.url ?? "",
+          auth: req.headers.authorization,
+          accept: req.headers.accept,
+          contentType: req.headers["content-type"],
+          idempotencyKey: req.headers["idempotency-key"] as string | undefined,
+          userAgent: req.headers["user-agent"],
+          body,
+        });
+        const mode = nextMode;
+        nextMode = "ok";
+        if (mode === "error_json") {
+          res.writeHead(503, { "content-type": "application/json" });
+          res.end(
+            JSON.stringify({
+              success: false,
+              error: { code: "service_unavailable", message: "try again" },
+            }),
+          );
+          return;
+        }
+        if (mode === "redirect") {
+          res.writeHead(302, { location: "/v1/should-not-be-followed" });
+          res.end();
+          return;
+        }
+        if (mode === "non_object") {
+          res.writeHead(200, { "content-type": "application/json" });
+          res.end(JSON.stringify(["unexpected", "array"]));
+          return;
+        }
+        res.writeHead(200, { "content-type": "application/json" });
+        res.end(JSON.stringify({ success: true, data: { messages: [] } }));
+      });
+    });
+
+    await new Promise<void>((resolve) => {
+      server.listen(0, "127.0.0.1", () => resolve());
+    });
+
+    try {
+      const { port } = server.address() as AddressInfo;
+      const baseUrl = `http://127.0.0.1:${port}/v1`;
+      const runProcessor = (extraArgs: string[]) =>
+        new Promise<{ status: number | null; stdout: string; stderr: string }>(
+          (resolve, reject) => {
+            const child = spawn(
+              "python3",
+              [join(dir, "process_events.py"), "--once", ...extraArgs],
+              {
+                env: {
+                  ...process.env,
+                  PRIMITIVE_API_KEY: "prim_test_key",
+                  PRIMITIVE_API_BASE_URL: baseUrl,
+                  PYTHONDONTWRITEBYTECODE: "1",
+                },
+              },
+            );
+            let stdout = "";
+            let stderr = "";
+            child.stdout.on("data", (chunk) => {
+              stdout += String(chunk);
+            });
+            child.stderr.on("data", (chunk) => {
+              stderr += String(chunk);
+            });
+            const timer = setTimeout(() => {
+              child.kill("SIGKILL");
+              reject(new Error("process_events.py timed out"));
+            }, 10_000);
+            child.on("error", (err) => {
+              clearTimeout(timer);
+              reject(err);
+            });
+            child.on("close", (status) => {
+              clearTimeout(timer);
+              resolve({ status, stdout, stderr });
+            });
+          },
+        );
+      const isProcessed = (eventId: string) =>
+        spawnSync(
+          "python3",
+          [
+            "-c",
+            "import sqlite3,sys; d=sqlite3.connect(sys.argv[1]); print(d.execute('SELECT processed_at IS NOT NULL FROM events WHERE event_id=?',(sys.argv[2],)).fetchone()[0])",
+            join(dir, ".primitive-inbox/events.sqlite3"),
+            eventId,
+          ],
+          { encoding: "utf8" },
+        ).stdout.trim();
+
+      // 1. Default email.received (no --reply-text) makes 1 GET, 0 POST, marks processed
+      const readOnlyEmailId = randomUUID();
+      const readOnlyEventId = randomUUID();
+      expect(
+        accept(
+          dir,
+          JSON.stringify({
+            event: "email.received",
+            email: { id: readOnlyEmailId },
+          }),
+          readOnlyEventId,
+          "email.received",
+        ).status,
+      ).toBe(0);
+      const readOnly = await runProcessor([]);
+      expect(readOnly.status, readOnly.stderr).toBe(0);
+      expect(isProcessed(readOnlyEventId)).toBe("1");
+      expect(seen).toHaveLength(1);
+      expect(seen[0]).toMatchObject({
+        method: "GET",
+        url: `/v1/emails/${readOnlyEmailId}/conversation`,
+        auth: "Bearer prim_test_key",
+      });
+
+      // 2. Real email.received with opt-in reply hits conversation GET + reply POST
+      const emailId = randomUUID();
+      const eventId = randomUUID();
+      expect(
+        accept(
+          dir,
+          JSON.stringify({
+            event: "email.received",
+            email: { id: emailId },
+          }),
+          eventId,
+          "email.received",
+        ).status,
+      ).toBe(0);
+
+      const ok = await runProcessor(["--reply-text", "Thanks"]);
+      expect(ok.status, ok.stderr).toBe(0);
+      expect(isProcessed(eventId)).toBe("1");
+      expect(seen).toHaveLength(3);
+      expect(seen[1]).toMatchObject({
+        method: "GET",
+        url: `/v1/emails/${emailId}/conversation`,
+        auth: "Bearer prim_test_key",
+        accept: "application/json",
+        userAgent: "primitive-listener-starter",
+      });
+      expect(seen[2]).toMatchObject({
+        method: "POST",
+        url: `/v1/emails/${emailId}/reply`,
+        auth: "Bearer prim_test_key",
+        contentType: "application/json",
+        idempotencyKey: `listener-reply-${eventId}`,
+        userAgent: "primitive-listener-starter",
+      });
+      expect(JSON.parse(seen[2]?.body ?? "{}")).toEqual({
+        body_text: "Thanks",
+      });
+
+      // 3. Non-email event makes zero HTTP calls and marks processed
+      const otherEventId = randomUUID();
+      expect(
+        accept(
+          dir,
+          JSON.stringify({ interaction: { id: "abc" } }),
+          otherEventId,
+          "interaction.ack.received",
+        ).status,
+      ).toBe(0);
+      const nonEmail = await runProcessor([]);
+      expect(nonEmail.status, nonEmail.stderr).toBe(0);
+      expect(isProcessed(otherEventId)).toBe("1");
+      expect(seen).toHaveLength(3);
+
+      // 4. Non-2xx JSON error surfaces code/message and leaves row pending
+      const failEmailId = randomUUID();
+      const failEventId = randomUUID();
+      expect(
+        accept(
+          dir,
+          JSON.stringify({
+            event: "email.received",
+            email: { id: failEmailId },
+          }),
+          failEventId,
+          "email.received",
+        ).status,
+      ).toBe(0);
+      nextMode = "error_json";
+      const failed = await runProcessor([]);
+      expect(failed.status).not.toBe(0);
+      expect(failed.stderr).toContain("HTTP 503");
+      expect(failed.stderr).toContain("service_unavailable");
+      expect(failed.stderr).toContain("try again");
+      expect(isProcessed(failEventId)).toBe("0");
+
+      // 5. 3xx redirect is rejected without following and leaves row pending
+      const countBeforeRedirect = seen.length;
+      nextMode = "redirect";
+      const redirected = await runProcessor([]);
+      expect(redirected.status).not.toBe(0);
+      expect(redirected.stderr).toContain("HTTP 302");
+      expect(seen).toHaveLength(countBeforeRedirect + 1);
+      expect(seen.some((r) => r.url.includes("should-not-be-followed"))).toBe(
+        false,
+      );
+      expect(isProcessed(failEventId)).toBe("0");
+
+      // 6. Non-object 200 JSON payload exits nonzero and leaves row pending
+      nextMode = "non_object";
+      const badJson = await runProcessor([]);
+      expect(badJson.status).not.toBe(0);
+      expect(badJson.stderr).toContain("Expected JSON object");
+      expect(isProcessed(failEventId)).toBe("0");
+    } finally {
+      await new Promise<void>((resolve) => server.close(() => resolve()));
+    }
   });
 });
