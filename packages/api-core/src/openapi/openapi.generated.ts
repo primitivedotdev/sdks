@@ -4468,6 +4468,20 @@ export const openapiDocument: Record<string, unknown> = {
             "description": "With `true`, leave out emails whose `fyi` is true. Combines with every other filter and with both `cursor` and `since`."
           },
           {
+            "name": "spam",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "exclude",
+                "only",
+                "include"
+              ]
+            },
+            "description": "Filter by spam status. Defaults to `exclude` so spam mail is omitted from normal inbox reads. Use `only` to list spam mail, or `include` to return both spam and non-spam mail."
+          },
+          {
             "name": "from_verified",
             "in": "query",
             "required": false,
@@ -73124,6 +73138,24 @@ export const openapiDocument: Record<string, unknown> = {
               "null"
             ]
           },
+          "spam_state": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EmailSpamState"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Effective spam classification state (`clean`, `spam`, or `null` when unflagged)."
+          },
+          "spam_reason": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Machine-readable reason for the spam classification (for example a mailbox provider verdict or manual override), or `null`."
+          },
           "created_at": {
             "type": "string",
             "format": "date-time"
@@ -73913,6 +73945,24 @@ export const openapiDocument: Record<string, unknown> = {
               "number",
               "null"
             ]
+          },
+          "spam_state": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EmailSpamState"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Effective spam classification state (`clean`, `spam`, or `null` when unflagged)."
+          },
+          "spam_reason": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Machine-readable reason for the spam classification (for example a mailbox provider verdict or manual override), or `null`."
           },
           "raw_size_bytes": {
             "type": [
@@ -76212,6 +76262,14 @@ export const openapiDocument: Record<string, unknown> = {
           "to",
           "subject"
         ]
+      },
+      "EmailSpamState": {
+        "type": "string",
+        "enum": [
+          "clean",
+          "spam"
+        ],
+        "description": "Effective spam classification state (`clean` or `spam`)."
       },
       "EmailStatus": {
         "type": "string",
