@@ -233,6 +233,9 @@ export function describeMailScope(grant: KeyGrantView): string {
   if (addresses.length > 0) parts.push(`addresses ${addresses.join(", ")}`);
   if (domains.length > 0) parts.push(`domains ${domains.join(", ")}`);
   if (rules.length > 0) parts.push(`rules ${rules.join(", ")}`);
+  if (record.include_agent_addresses === true) {
+    parts.push("agent's claimed addresses");
+  }
   const ended = endedRules(record);
   const reaches = parts.length > 0 ? parts.join("; ") : "no mailbox";
   return ended.length > 0
@@ -302,13 +305,37 @@ export function formatKeyRows(
     .join("\n");
 }
 
+export function describeScopeSlice(scope: unknown): string | null {
+  if (scope === undefined || scope === null) return null;
+  if (scope === "org") return "every mailbox";
+  if (typeof scope !== "object" || Array.isArray(scope)) return null;
+  const record = scope as Record<string, unknown>;
+  const parts: string[] = [];
+  const addresses = stringList(record.addresses) ?? [];
+  const domains = stringList(record.domains) ?? [];
+  if (addresses.length > 0) parts.push(`addresses ${addresses.join(", ")}`);
+  if (domains.length > 0) parts.push(`domains ${domains.join(", ")}`);
+  if (record.include_agent_addresses === true) {
+    parts.push("agent's claimed addresses");
+  }
+  return parts.length > 0 ? parts.join("; ") : "none";
+}
+
 export function formatKeyDetail(key: KeyView): string {
+  const sendScope = describeScopeSlice(
+    (key.grant as { send_scope?: unknown }).send_scope,
+  );
+  const replyScope = describeScopeSlice(
+    (key.grant as { reply_scope?: unknown }).reply_scope,
+  );
   const lines = [
     `Name:         ${keyName(key)}`,
     `Id:           ${key.id}`,
     `Prefix:       ${key.key_prefix}`,
     `Kind:         ${key.kind}`,
     `Mail:         ${describeMailScope(key.grant)}`,
+    ...(sendScope ? [`Send from:    ${sendScope}`] : []),
+    ...(replyScope ? [`Reply from:   ${replyScope}`] : []),
     `Created:      ${key.created_at ?? "unknown"}`,
     `Expires:      ${key.expires_at ?? "never"}`,
     `Last used:    ${key.last_used_at ?? "never"}`,
@@ -360,6 +387,11 @@ export type GrantChoice = {
   domains: string[];
   rules: string[];
   allMailboxes: boolean;
+  sendAddresses?: string[];
+  sendDomains?: string[];
+  replyAddresses?: string[];
+  replyDomains?: string[];
+  includeAgentAddresses?: boolean;
 };
 
 /**
@@ -373,11 +405,37 @@ export function buildCreateGrant(
   const listed =
     choice.addresses.length > 0 ||
     choice.domains.length > 0 ||
-    choice.rules.length > 0;
+    choice.rules.length > 0 ||
+    choice.includeAgentAddresses === true;
   const scope = {
     ...(choice.addresses.length > 0 ? { addresses: choice.addresses } : {}),
     ...(choice.domains.length > 0 ? { domains: choice.domains } : {}),
     ...(choice.rules.length > 0 ? { rules: choice.rules } : {}),
+  };
+  const sendAddresses = choice.sendAddresses ?? [];
+  const sendDomains = choice.sendDomains ?? [];
+  const replyAddresses = choice.replyAddresses ?? [];
+  const replyDomains = choice.replyDomains ?? [];
+  const hasSendScope = sendAddresses.length > 0 || sendDomains.length > 0;
+  const hasReplyScope = replyAddresses.length > 0 || replyDomains.length > 0;
+  const extraGrantFields = {
+    ...(choice.includeAgentAddresses ? { include_agent_addresses: true } : {}),
+    ...(hasSendScope
+      ? {
+          send_scope: {
+            ...(sendAddresses.length > 0 ? { addresses: sendAddresses } : {}),
+            ...(sendDomains.length > 0 ? { domains: sendDomains } : {}),
+          },
+        }
+      : {}),
+    ...(hasReplyScope
+      ? {
+          reply_scope: {
+            ...(replyAddresses.length > 0 ? { addresses: replyAddresses } : {}),
+            ...(replyDomains.length > 0 ? { domains: replyDomains } : {}),
+          },
+        }
+      : {}),
   };
   if (choice.permissions.length > 0) {
     if (choice.preset) {
@@ -390,8 +448,8 @@ export function buildCreateGrant(
       return {
         ok: false,
         message: choice.allMailboxes
-          ? "--all-mailboxes reaches every mailbox, so it cannot be combined with --address, --domain or --rule."
-          : "Say which mail the key reaches: --address, --domain or --rule (each repeatable), or --all-mailboxes.",
+          ? "--all-mailboxes reaches every mailbox, so it cannot be combined with --address, --domain, --rule or --include-agent-addresses."
+          : "Say which mail the key reaches: --address, --domain, --rule or --include-agent-addresses, or --all-mailboxes.",
       };
     }
     return {
@@ -400,6 +458,7 @@ export function buildCreateGrant(
         preset: "custom",
         permissions: choice.permissions,
         ...(choice.allMailboxes ? { mail_scope: "org" as const } : scope),
+        ...extraGrantFields,
       },
     };
   }
@@ -420,7 +479,25 @@ export function buildCreateGrant(
     if (listed) {
       return {
         ok: false,
-        message: `${choice.preset} reaches every mailbox, so it takes no --address, --domain or --rule.`,
+        message: `${choice.preset} reaches every mailbox, so it takes no --address, --domain, --rule or --include-agent-addresses.`,
+      };
+    }
+    if (
+      (choice.preset === "super_admin" || choice.preset === "read_only") &&
+      (hasSendScope || hasReplyScope)
+    ) {
+      return {
+        ok: false,
+        message: `${choice.preset} does not accept --send-address, --send-domain, --reply-address or --reply-domain.`,
+      };
+    }
+    if (Object.keys(extraGrantFields).length > 0) {
+      return {
+        ok: true,
+        grant: {
+          preset: choice.preset as "super_admin" | "read_only" | "send_only",
+          ...extraGrantFields,
+        },
       };
     }
     return { ok: true, grant: choice.preset as CreateGrant };
@@ -429,7 +506,16 @@ export function buildCreateGrant(
     if (!listed) {
       return {
         ok: false,
-        message: `${choice.preset} needs --address, --domain or --rule.`,
+        message: `${choice.preset} needs --address, --domain, --rule or --include-agent-addresses.`,
+      };
+    }
+    if (
+      choice.preset === "own_addresses_read_only" &&
+      (hasSendScope || hasReplyScope)
+    ) {
+      return {
+        ok: false,
+        message: `${choice.preset} is read-only, so it does not accept --send-address, --send-domain, --reply-address or --reply-domain.`,
       };
     }
     return {
@@ -437,6 +523,7 @@ export function buildCreateGrant(
       grant: {
         preset: choice.preset as "own_addresses" | "own_addresses_read_only",
         ...scope,
+        ...extraGrantFields,
       },
     };
   }
@@ -460,7 +547,18 @@ const RESTATABLE_SCOPE_FIELDS = new Set([
   "depth",
   "ended_rules",
   "rule_versions",
+  "include_agent_addresses",
 ]);
+
+const RESTATABLE_EXTRA_SCOPE_FIELDS = new Set([
+  "addresses",
+  "domains",
+  "depth",
+  "include_agent_addresses",
+]);
+
+const KEY_AGENT_UUID_RE =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export type GrantChange = {
   add: string[];
@@ -596,6 +694,70 @@ export function buildUpdatedGrant(
         "A key needs at least one permission. To stop it working, revoke it.",
     };
   }
+  const sendScope = (current as { send_scope?: unknown }).send_scope;
+  const replyScope = (current as { reply_scope?: unknown }).reply_scope;
+  const restatedExtraScopes: {
+    send_scope?:
+      | "org"
+      | {
+          addresses?: string[];
+          domains?: string[];
+          include_agent_addresses?: boolean;
+        };
+    reply_scope?:
+      | "org"
+      | {
+          addresses?: string[];
+          domains?: string[];
+          include_agent_addresses?: boolean;
+        };
+  } = {};
+  for (const [field, rawScope] of [
+    ["send_scope", sendScope],
+    ["reply_scope", replyScope],
+  ] as const) {
+    if (rawScope === undefined || rawScope === null) continue;
+    if (rawScope === "org") {
+      restatedExtraScopes[field] = "org";
+      continue;
+    }
+    if (typeof rawScope !== "object" || Array.isArray(rawScope)) {
+      return {
+        ok: false,
+        message: `This key's ${field} could not be read. Change the key in the dashboard, or create a key with what you need and revoke this one.`,
+      };
+    }
+    const r = rawScope as Record<string, unknown>;
+    const unknownExtraFields = Object.keys(r).filter(
+      (k) => !RESTATABLE_EXTRA_SCOPE_FIELDS.has(k),
+    );
+    if (unknownExtraFields.length > 0) {
+      const one = unknownExtraFields.length === 1;
+      return {
+        ok: false,
+        message: `This key's ${field} has ${one ? "a setting" : "settings"} the CLI cannot restate (${unknownExtraFields.join(", ")}), and a change here could drop ${one ? "it" : "them"}. Change the key in the dashboard, or create a key with what you need and revoke this one.`,
+      };
+    }
+    const sa = stringList(r.addresses ?? []);
+    const sd = stringList(r.domains ?? []);
+    if (
+      !sa ||
+      !sd ||
+      (sa.length === 0 && sd.length === 0 && r.include_agent_addresses !== true)
+    ) {
+      return {
+        ok: false,
+        message: `This key's ${field} could not be read. Change the key in the dashboard, or create a key with what you need and revoke this one.`,
+      };
+    }
+    restatedExtraScopes[field] = {
+      ...(sa.length > 0 ? { addresses: sa } : {}),
+      ...(sd.length > 0 ? { domains: sd } : {}),
+      ...(r.include_agent_addresses === true
+        ? { include_agent_addresses: true }
+        : {}),
+    };
+  }
   const scope = current.mail_scope;
   if (scope === "org") {
     if (changesRules(change)) {
@@ -607,7 +769,12 @@ export function buildUpdatedGrant(
     }
     return {
       ok: true,
-      grant: { preset: "custom", permissions, mail_scope: "org" },
+      grant: {
+        preset: "custom",
+        permissions,
+        mail_scope: "org",
+        ...restatedExtraScopes,
+      },
       permissions,
     };
   }
@@ -657,7 +824,12 @@ export function buildUpdatedGrant(
       message: `This key's mail scope has ${unreadable.join(" and ")} the CLI could not read. Change the key in the dashboard, or create a key with what you need and revoke this one.`,
     };
   }
-  if (addresses.length === 0 && domains.length === 0 && rules.length === 0) {
+  if (
+    addresses.length === 0 &&
+    domains.length === 0 &&
+    rules.length === 0 &&
+    record.include_agent_addresses !== true
+  ) {
     // A key whose only rules ended reaches no mail already.
     if ((heldRules?.length ?? 0) === 0 && ended.length > 0) {
       return {
@@ -680,6 +852,10 @@ export function buildUpdatedGrant(
       ...(addresses.length > 0 ? { addresses } : {}),
       ...(domains.length > 0 ? { domains } : {}),
       ...(rules.length > 0 ? { rules } : {}),
+      ...(record.include_agent_addresses === true
+        ? { include_agent_addresses: true }
+        : {}),
+      ...restatedExtraScopes,
     },
     permissions,
   };
@@ -936,6 +1112,46 @@ export class KeysCreateCommand extends Command {
     "all-mailboxes": Flags.boolean({
       description: "A key with --permission that reaches every mailbox.",
     }),
+    "send-address": Flags.string({
+      description:
+        "Independent From address this key may initiate new mail as (repeatable, or comma-separated).",
+      multiple: true,
+    }),
+    "send-domain": Flags.string({
+      description:
+        "Independent From domain this key may initiate new mail from (repeatable, or comma-separated).",
+      multiple: true,
+    }),
+    "reply-address": Flags.string({
+      description:
+        "Independent From address this key may reply as (repeatable, or comma-separated).",
+      multiple: true,
+    }),
+    "reply-domain": Flags.string({
+      description:
+        "Independent From domain this key may reply from (repeatable, or comma-separated).",
+      multiple: true,
+    }),
+    "allowed-recipient": Flags.string({
+      aliases: ["send-to"],
+      description:
+        "Restrict recipients across To, Cc, and Bcc to these exact email addresses (repeatable, or comma-separated).",
+      multiple: true,
+    }),
+    "allow-reply-to-sender": Flags.boolean({
+      description:
+        "Allow replying to the original sender in To only. When passed without --allowed-recipient, restricts outbound mail to reply-to-sender only (allowed_recipients: []).",
+      default: false,
+    }),
+    "agent-id": Flags.string({
+      description:
+        "Bind this key to an existing agent identity UUID at creation time.",
+    }),
+    "include-agent-addresses": Flags.boolean({
+      description:
+        "Opt-in for agent-bound keys (requires --agent-id) to include the bound agent's active claimed addresses automatically.",
+      default: false,
+    }),
     "expires-in-days": Flags.integer({
       description: "Expire the key after this many days.",
       min: 1,
@@ -952,6 +1168,18 @@ export class KeysCreateCommand extends Command {
 
   async run(): Promise<void> {
     const { flags } = await this.parse(KeysCreateCommand);
+    const agentId = flags["agent-id"]?.trim();
+    if (agentId && !KEY_AGENT_UUID_RE.test(agentId)) {
+      this.error("--agent-id expects a valid agent UUID.", { exit: 2 });
+    }
+    if (flags["include-agent-addresses"] && !agentId) {
+      this.error(
+        "--include-agent-addresses requires --agent-id to bind the key to an agent identity.",
+        { exit: 2 },
+      );
+    }
+    const allowedRecipients = listFlag(flags["allowed-recipient"]);
+    const allowReplyToSender = flags["allow-reply-to-sender"] === true;
     const grant = buildCreateGrant({
       preset: flags.preset,
       permissions: listFlag(flags.permission),
@@ -959,18 +1187,34 @@ export class KeysCreateCommand extends Command {
       domains: listFlag(flags.domain),
       rules: listFlag(flags.rule),
       allMailboxes: flags["all-mailboxes"],
+      sendAddresses: listFlag(flags["send-address"]),
+      sendDomains: listFlag(flags["send-domain"]),
+      replyAddresses: listFlag(flags["reply-address"]),
+      replyDomains: listFlag(flags["reply-domain"]),
+      includeAgentAddresses: flags["include-agent-addresses"],
     });
     if (!grant.ok) {
       this.error(grant.message, { exit: 2 });
     }
     const auth = await authenticate(this, flags);
+    const conditions =
+      allowedRecipients.length > 0 || allowReplyToSender
+        ? {
+            ...(allowedRecipients.length > 0
+              ? { allowed_recipients: allowedRecipients }
+              : { allowed_recipients: [] }),
+            ...(allowReplyToSender ? { allow_reply_to_sender: true } : {}),
+          }
+        : undefined;
     const body: CredentialsCreateKeyInput = {
       grant: grant.grant,
       ...(flags.name ? { name: flags.name } : {}),
+      ...(agentId ? { agent_id: agentId } : {}),
       ...(flags["expires-in-days"]
         ? { expires_in_days: flags["expires-in-days"] }
         : {}),
       ...(flags["expires-at"] ? { expires_at: flags["expires-at"] } : {}),
+      ...(conditions ? { conditions } : {}),
     };
     // One key per run, even if the approved request is sent twice.
     const idempotencyKey = `cli-${randomUUID()}`;

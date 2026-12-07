@@ -51,7 +51,9 @@ import {
   type AgentClaimWriteResult as GeneratedAgentClaimWriteResult,
   type AgentCredentialBindKind as GeneratedAgentCredentialBindKind,
   type AgentDetailResult as GeneratedAgentDetailResult,
+  type AgentDormantCapabilitiesResult as GeneratedAgentDormantCapabilitiesResult,
   type AgentSelfResult as GeneratedAgentSelfResult,
+  type AgentWorklogResult as GeneratedAgentWorklogResult,
   type BindAgentCredentialInput as GeneratedBindAgentCredentialInput,
   type BindAgentCredentialResult as GeneratedBindAgentCredentialResult,
   type ChangeMessage as GeneratedChangeMessage,
@@ -74,6 +76,7 @@ import {
   type GetConversationData as GeneratedGetConversationData,
   type GetEmailReadableData as GeneratedGetEmailReadableData,
   type GetMemoryData as GeneratedGetMemoryData,
+  type GetMyAgentWorklogData as GeneratedGetMyAgentWorklogData,
   type GetThreadTimelineData as GeneratedGetThreadTimelineData,
   type ListAgentClaimsResult as GeneratedListAgentClaimsResult,
   type ListAgentsData as GeneratedListAgentsData,
@@ -91,6 +94,8 @@ import {
   type PaginationMeta as GeneratedPaginationMeta,
   type PauseAgentInput as GeneratedPauseAgentInput,
   type PauseAgentResult as GeneratedPauseAgentResult,
+  type RenameAgentAddressInput as GeneratedRenameAgentAddressInput,
+  type RenameAgentAddressResult as GeneratedRenameAgentAddressResult,
   type RepeatInput as GeneratedRepeatInput,
   type RepeatingSend as GeneratedRepeatingSend,
   type RepeatingSendStatus as GeneratedRepeatingSendStatus,
@@ -114,6 +119,8 @@ import {
   type ThreadTimelineResult as GeneratedThreadTimelineResult,
   type UnbindAgentCredentialResult as GeneratedUnbindAgentCredentialResult,
   type UpdateAgentClaimInput as GeneratedUpdateAgentClaimInput,
+  type UpdateAgentDormantPinsInput as GeneratedUpdateAgentDormantPinsInput,
+  type UpdateAgentDormantPinsResult as GeneratedUpdateAgentDormantPinsResult,
   type UpdateAgentInput as GeneratedUpdateAgentInput,
   type UpdateRepeatingSendRequest as GeneratedUpdateRepeatingSendRequest,
   type UpdateThreadActivityInput as GeneratedUpdateThreadActivityInput,
@@ -2432,7 +2439,11 @@ export class AgentClaimsResource {
   }
 }
 
-/** Durable per-organization agent identities (`GET /v1/agents/me`, lifecycle, credentials, addresses, claims). */
+export type AgentWorklogQuery = NonNullable<
+  GeneratedGetMyAgentWorklogData["query"]
+>;
+
+/** Durable per-organization agent identities (`GET /v1/agents/me`, lifecycle, credentials, addresses, claims, worklog). */
 export class AgentsResource {
   /** Cross-thread agent-scoped atomic claims (`/v1/agents/me/claims*` and `/v1/agents/:id/claims*`). */
   readonly claims: AgentClaimsResource;
@@ -2623,6 +2634,97 @@ export class AgentsResource {
       responseStyle: "fields",
     });
     return unwrapData<GeneratedAgentAddressResult>(result, "released address");
+  }
+
+  /** Atomically release a claimed address (including a collision-blocked one) and claim a new address for the same agent. */
+  async renameAddress(
+    agentId: string,
+    addressId: string,
+    input: GeneratedRenameAgentAddressInput,
+    options?: RequestOptions,
+  ): Promise<GeneratedRenameAgentAddressResult> {
+    assertUuid(agentId, "agentId");
+    assertUuid(addressId, "addressId");
+    const result = await generatedOperations.renameAgentAddress({
+      path: { id: agentId, address_id: addressId },
+      body: input,
+      ...resolveRequestOptions(options),
+      client: this.client,
+      responseStyle: "fields",
+    });
+    return unwrapData<GeneratedRenameAgentAddressResult>(
+      result,
+      "renamed address",
+    );
+  }
+
+  /** Unified reverse-chronological worklog (claims, thread activities, and outbound sends) for the calling bound agent. */
+  async worklog(
+    query?: AgentWorklogQuery,
+    options?: RequestOptions,
+  ): Promise<GeneratedAgentWorklogResult> {
+    const result = await generatedOperations.getMyAgentWorklog({
+      ...(query ? { query } : {}),
+      ...resolveRequestOptions(options),
+      client: this.client,
+      responseStyle: "fields",
+    });
+    return unwrapData<GeneratedAgentWorklogResult>(result, "agent worklog");
+  }
+
+  /** Unified reverse-chronological worklog for a specific agent identity (requires agent management or read access). */
+  async worklogForAgent(
+    agentId: string,
+    query?: AgentWorklogQuery,
+    options?: RequestOptions,
+  ): Promise<GeneratedAgentWorklogResult> {
+    assertUuid(agentId, "agentId");
+    const result = await generatedOperations.getAgentWorklog({
+      path: { id: agentId },
+      ...(query ? { query } : {}),
+      ...resolveRequestOptions(options),
+      client: this.client,
+      responseStyle: "fields",
+    });
+    return unwrapData<GeneratedAgentWorklogResult>(result, "agent worklog");
+  }
+
+  /** On-demand 30-day review of unused permissions and idle credentials on an agent identity. */
+  async dormantCapabilities(
+    agentId: string,
+    options?: RequestOptions,
+  ): Promise<GeneratedAgentDormantCapabilitiesResult> {
+    assertUuid(agentId, "agentId");
+    const result = await generatedOperations.getAgentDormantCapabilities({
+      path: { id: agentId },
+      ...resolveRequestOptions(options),
+      client: this.client,
+      responseStyle: "fields",
+    });
+    return unwrapData<GeneratedAgentDormantCapabilitiesResult>(
+      result,
+      "dormant capabilities",
+    );
+  }
+
+  /** Persist expected-rare capability pins (permission -> reason) for an agent identity. */
+  async updateDormantPins(
+    agentId: string,
+    input: GeneratedUpdateAgentDormantPinsInput,
+    options?: RequestOptions,
+  ): Promise<GeneratedUpdateAgentDormantPinsResult> {
+    assertUuid(agentId, "agentId");
+    const result = await generatedOperations.updateAgentDormantPins({
+      path: { id: agentId },
+      body: input,
+      ...resolveRequestOptions(options),
+      client: this.client,
+      responseStyle: "fields",
+    });
+    return unwrapData<GeneratedUpdateAgentDormantPinsResult>(
+      result,
+      "dormant capability pins",
+    );
   }
 }
 

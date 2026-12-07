@@ -30,6 +30,8 @@ import type {
   AgentClaimWriteResult,
   AgentSelfAddress,
   AgentSelfSummary,
+  AgentWorklogItem,
+  AgentWorklogResult,
   Change,
   ChangeMessage,
   ChangePage,
@@ -47,6 +49,7 @@ import type {
   OrgMailActivityResult,
   ThreadActivity,
   ThreadActivityStatus,
+  ThreadActivitySummary,
   ThreadTimelineItem,
   ThreadTimelineResult,
   UpdateAgentClaimInput,
@@ -55,6 +58,7 @@ import type {
 } from "@primitivedotdev/api-core";
 import {
   type AgentClaimsListQuery,
+  type AgentWorklogQuery,
   type ChangesPollQuery,
   createPrimitiveApiError,
   type EmailConversationQuery,
@@ -96,6 +100,7 @@ export type FakeOperationName =
   | "send"
   | "reply"
   | "agents.me"
+  | "agents.worklog"
   | "agents.claims.claim"
   | "agents.claims.list"
   | "agents.claims.get"
@@ -431,6 +436,15 @@ function toStringArray(value: string | string[] | undefined): string[] {
 export interface FakePrimitiveClient {
   readonly agents: {
     me(options?: RequestOptions): Promise<AgentSelfSummary>;
+    worklog(
+      query?: AgentWorklogQuery,
+      options?: RequestOptions,
+    ): Promise<AgentWorklogResult>;
+    worklogForAgent(
+      agentId: string,
+      query?: AgentWorklogQuery,
+      options?: RequestOptions,
+    ): Promise<AgentWorklogResult>;
     readonly claims: {
       claim(
         input: CreateAgentClaimInput,
@@ -1455,12 +1469,188 @@ export function createFakePrimitiveClient(
     return null;
   };
 
+  const buildActivitySummary = (
+    threadId: string | null | undefined,
+  ): ThreadActivitySummary | null => {
+    if (!threadId) return null;
+    const rows = activitiesList.filter((a) => a.thread_id === threadId);
+    if (rows.length === 0) return null;
+    const ts = nowMs();
+    const isRowAttention = (row: ThreadActivity): boolean =>
+      row.status === "failed" ||
+      row.status === "needs_review" ||
+      (row.status === "started" &&
+        typeof row.claim_expires_at === "string" &&
+        Date.parse(row.claim_expires_at) <= ts);
+    const rank = (row: ThreadActivity): number => {
+      if (row.status === "failed") return 6;
+      if (row.status === "needs_review") return 5;
+      if (isRowAttention(row)) return 4;
+      if (row.status === "started") return 3;
+      if (row.status === "succeeded") return 2;
+      return 1;
+    };
+    const sorted = [...rows].sort((a, b) => {
+      const rDiff = rank(b) - rank(a);
+      if (rDiff !== 0) return rDiff;
+      return Date.parse(b.updated_at) - Date.parse(a.updated_at);
+    });
+    const top = sorted[0];
+    if (!top) return null;
+    const attentionCount = rows.filter(isRowAttention).length;
+    return {
+      status: top.status,
+      action: top.action,
+      summary: top.summary,
+      actor_label: top.actor.label ?? top.actor.kind,
+      actor_ownership: top.actor.ownership,
+      agent_id: top.actor.agent_id ?? null,
+      updated_at: top.updated_at,
+      needs_attention: attentionCount > 0,
+      count: rows.length,
+      attention_count: attentionCount,
+    };
+  };
+
+  const buildWorklogForAgent = (
+    agentId: string,
+    query?: AgentWorklogQuery,
+  ): AgentWorklogResult => {
+    const kindFilter = query?.kind ?? "all";
+    const statusFilter = query?.status;
+    const actionFilter = query?.action;
+    const sinceMs = query?.since ? Date.parse(query.since) : null;
+    const items: AgentWorklogItem[] = [];
+
+    if (kindFilter === "all" || kindFilter === "claim") {
+      for (const c of claimsList) {
+        if (c.agent_id !== agentId) continue;
+        items.push({
+          id: c.id,
+          kind: "claim",
+          created_at: c.created_at,
+          updated_at: c.updated_at,
+          status: c.status,
+          action: c.action,
+          summary: c.summary,
+          detail: c.detail,
+          thread_id: null,
+          email_id: null,
+          sent_email_id: c.sent_email_id,
+          claim_id: c.id,
+          external_ref: null,
+          run_id: c.run_id,
+          from_address: null,
+          to_addresses: null,
+          subject: null,
+        });
+      }
+    }
+
+    if (kindFilter === "all" || kindFilter === "activity") {
+      for (const a of activitiesList) {
+        if (a.actor.agent_id !== agentId) continue;
+        items.push({
+          id: a.id,
+          kind: "activity",
+          created_at: a.created_at,
+          updated_at: a.updated_at,
+          status: a.status,
+          action: a.action,
+          summary: a.summary,
+          detail: a.detail,
+          thread_id: a.thread_id,
+          email_id: a.email_id,
+          sent_email_id: a.sent_email_id,
+          claim_id: null,
+          external_ref: a.external_ref
+            ? {
+                system: a.external_ref.system,
+                id: a.external_ref.id ?? "",
+                url: a.external_ref.url ?? null,
+              }
+            : null,
+          run_id: a.run_id,
+          from_address: null,
+          to_addresses: null,
+          subject: null,
+        });
+      }
+    }
+
+    if (
+      (kindFilter === "all" || kindFilter === "sent") &&
+      !statusFilter &&
+      boundAgent?.id === agentId
+    ) {
+      for (const s of sentEmailsList) {
+        items.push({
+          id: s.id,
+          kind: "sent",
+          created_at: s.createdAt,
+          updated_at: s.createdAt,
+          status: "succeeded",
+          action: s.inReplyToEmailId ? "email.replied" : "email.sent",
+          summary: s.subject,
+          detail: null,
+          thread_id: s.threadId,
+          email_id: s.inReplyToEmailId,
+          sent_email_id: s.id,
+          claim_id: null,
+          external_ref: null,
+          run_id: null,
+          from_address: s.from,
+          to_addresses: [...s.to],
+          subject: s.subject,
+        });
+      }
+    }
+
+    const filtered = items
+      .filter((item) => (statusFilter ? item.status === statusFilter : true))
+      .filter((item) => (actionFilter ? item.action === actionFilter : true))
+      .filter((item) =>
+        sinceMs !== null ? Date.parse(item.created_at) >= sinceMs : true,
+      )
+      .sort((a, b) => {
+        const diff = Date.parse(b.created_at) - Date.parse(a.created_at);
+        return diff !== 0 ? diff : b.id.localeCompare(a.id);
+      });
+    const { page, nextCursor, hasMore } = paginateSlice(
+      filtered,
+      query?.limit ?? 50,
+      query?.cursor,
+    );
+    return {
+      items: page.map((item) => structuredClone(item)),
+      next_cursor: nextCursor,
+      has_more: hasMore,
+    };
+  };
+
   const fake: FakePrimitiveClient = {
     agents: {
       async me(options?: RequestOptions): Promise<AgentSelfSummary> {
         consumeFault("agents.me", { options }, false);
         const agent = requireBoundAgent();
         return agentSummary(agent);
+      },
+      async worklog(
+        query?: AgentWorklogQuery,
+        options?: RequestOptions,
+      ): Promise<AgentWorklogResult> {
+        consumeFault("agents.worklog", { query, options }, false);
+        const agent = requireBoundAgent();
+        return buildWorklogForAgent(agent.id, query);
+      },
+      async worklogForAgent(
+        agentId: string,
+        query?: AgentWorklogQuery,
+        options?: RequestOptions,
+      ): Promise<AgentWorklogResult> {
+        consumeFault("agents.worklog", { agentId, query, options }, false);
+        assertAgentActive(boundAgent);
+        return buildWorklogForAgent(agentId, query);
       },
       claims: {
         async claim(
@@ -1907,11 +2097,20 @@ export function createFakePrimitiveClient(
         consumeFault("emails.list", { query, options }, false);
         assertAgentActive(boundAgent);
         const sinceMs = query?.since ? Date.parse(query.since) : null;
-        const filtered = inboundList
-          .map((e) => e.summary)
+        const hydrated = inboundList.map((e) => ({
+          ...e.summary,
+          activity_summary: buildActivitySummary(e.summary.thread_id),
+        }));
+        const filtered = hydrated
           .filter((e) =>
             sinceMs !== null ? Date.parse(e.received_at) >= sinceMs : true,
-          );
+          )
+          .filter((e) => {
+            if (query?.needs_attention === "true") {
+              return e.activity_summary?.needs_attention === true;
+            }
+            return true;
+          });
         const limit = query?.limit ?? 50;
         const { page, nextCursor, hasMore } = paginateSlice(
           filtered,
@@ -1987,6 +2186,7 @@ export function createFakePrimitiveClient(
           automated_reasons: [...s.automated_reasons],
           parse_status: s.parse_status ?? "complete",
           imported: null,
+          activity_summary: buildActivitySummary(s.thread_id),
         };
         return structuredClone(detail);
       },
@@ -2104,6 +2304,7 @@ export function createFakePrimitiveClient(
           truncated: false,
           messages,
           latest_message_id: latestMessage?.id ?? null,
+          activity_summary: buildActivitySummary(threadId),
           ...(threadActs !== undefined ? { activities: threadActs } : {}),
         };
         return conversation;
