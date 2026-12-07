@@ -49,6 +49,11 @@ import {
   AgentWorkingGetCommand,
   AgentWorkingSetCommand,
 } from "./commands/agent-working.js";
+import { AgentsRequestCommand } from "./commands/agents-request.js";
+import {
+  AgentsMeWorklogCommand,
+  AgentsWorklogCommand,
+} from "./commands/agents-worklog.js";
 import ApiCommand from "./commands/api.js";
 import BillingCommand from "./commands/billing.js";
 import ChatCommand, { ChatReplyCommand } from "./commands/chat.js";
@@ -989,6 +994,11 @@ const rawCommands: Record<string, typeof Command> = {
   "activity:timeline": ActivityTimelineCommand,
   "activity:list": ActivityListCommand,
   "activity:agents": ActivityAgentsCommand,
+  // First-party agent enrollment (`primitive agents request`) and unified
+  // worklog (`primitive agents worklog [agent-id]`, `primitive agents me worklog`).
+  "agents:request": AgentsRequestCommand,
+  "agents:worklog": AgentsWorklogCommand,
+  "agents:me:worklog": AgentsMeWorklogCommand,
 };
 
 // Fold each task/API pair before rekeying: different implementations never

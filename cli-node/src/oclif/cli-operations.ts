@@ -36,11 +36,22 @@ export const NOT_YET_OFFERED_OPERATION_IDS: ReadonlySet<string> = new Set([
   "email-notifications:update-email-notification-settings",
 ]);
 
+// Agent enrollment and worklog operations go through hand-rolled CLI commands
+// (`primitive agents request`, `primitive agents worklog`, `primitive agents me worklog`)
+// that handle X25519 keygen/unsealing, secret sinks, and unified worklog formatting.
+export const AGENT_CUSTOM_COMMAND_OPERATION_IDS: ReadonlySet<string> = new Set([
+  "agents:create-agent-request",
+  "agents:poll-agent-request",
+  "agents:get-my-agent-worklog",
+  "agents:get-agent-worklog",
+]);
+
 /** Every operation id the CLI generates no command for. */
 export const CLI_OMITTED_OPERATION_IDS: ReadonlySet<string> = new Set([
   ...KEY_WRITE_OPERATION_IDS,
   ...CREDENTIAL_HEADER_OPERATION_IDS,
   ...NOT_YET_OFFERED_OPERATION_IDS,
+  ...AGENT_CUSTOM_COMMAND_OPERATION_IDS,
 ]);
 
 /** The operations the CLI generates commands for: the manifest without CLI_OMITTED_OPERATION_IDS. */

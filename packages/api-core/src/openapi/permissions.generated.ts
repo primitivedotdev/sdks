@@ -385,6 +385,12 @@ export const OPERATION_PERMISSIONS: Readonly<Record<string, readonly Permission[
   "getAgentContactPolicy": [
     "agent_contact_policy:read"
   ],
+  "getAgentDormantCapabilities": [
+    "agent_connections:manage"
+  ],
+  "getAgentWorklog": [
+    "mail.activity:read"
+  ],
   "getContact": [
     "contacts:read"
   ],
@@ -500,6 +506,9 @@ export const OPERATION_PERMISSIONS: Readonly<Record<string, readonly Permission[
     "memories:read"
   ],
   "getMyAgentClaim": [
+    "mail.activity:read"
+  ],
+  "getMyAgentWorklog": [
     "mail.activity:read"
   ],
   "getOrgFunctionFallback": [
@@ -851,6 +860,9 @@ export const OPERATION_PERMISSIONS: Readonly<Record<string, readonly Permission[
   "removeOwnAgentAccess": [
     "member_address:manage"
   ],
+  "renameAgentAddress": [
+    "agent_connections:manage"
+  ],
   "renameAgentConnection": [
     "agent_connections:update"
   ],
@@ -1019,6 +1031,9 @@ export const OPERATION_PERMISSIONS: Readonly<Record<string, readonly Permission[
     "agent_connections:manage"
   ],
   "updateAgentConnectionSettings": [
+    "agent_connections:manage"
+  ],
+  "updateAgentDormantPins": [
     "agent_connections:manage"
   ],
   "updateCredentialPolicy": [

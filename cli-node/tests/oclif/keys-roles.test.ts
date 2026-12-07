@@ -2932,3 +2932,188 @@ describe("roles commands", () => {
     expect(result.stderr).toContain("feature_disabled");
   });
 });
+
+describe("keys four-limit scoping and agent binding", () => {
+  it("buildCreateGrant supports includeAgentAddresses alone and rejects incompatible presets", () => {
+    const customAgentOnly = buildCreateGrant({
+      permissions: ["mail:read", "mail:send"],
+      addresses: [],
+      domains: [],
+      rules: [],
+      allMailboxes: false,
+      includeAgentAddresses: true,
+    });
+    expect(customAgentOnly).toEqual({
+      ok: true,
+      grant: {
+        preset: "custom",
+        permissions: ["mail:read", "mail:send"],
+        include_agent_addresses: true,
+      },
+    });
+
+    const allWithAgent = buildCreateGrant({
+      permissions: ["mail:read"],
+      addresses: [],
+      domains: [],
+      rules: [],
+      allMailboxes: true,
+      includeAgentAddresses: true,
+    });
+    expect(allWithAgent.ok).toBe(false);
+
+    const readOnlyWithSend = buildCreateGrant({
+      preset: "read_only",
+      permissions: [],
+      addresses: [],
+      domains: [],
+      rules: [],
+      allMailboxes: false,
+      sendAddresses: ["bot@acme.example"],
+    });
+    expect(readOnlyWithSend.ok).toBe(false);
+
+    const ownReadOnlyWithReply = buildCreateGrant({
+      preset: "own_addresses_read_only",
+      permissions: [],
+      addresses: ["bot@acme.example"],
+      domains: [],
+      rules: [],
+      allMailboxes: false,
+      replyAddresses: ["bot@acme.example"],
+    });
+    expect(ownReadOnlyWithReply.ok).toBe(false);
+
+    const sendOnlyWithSendScope = buildCreateGrant({
+      preset: "send_only",
+      permissions: [],
+      addresses: [],
+      domains: [],
+      rules: [],
+      allMailboxes: false,
+      sendAddresses: ["bot@acme.example"],
+    });
+    expect(sendOnlyWithSendScope).toEqual({
+      ok: true,
+      grant: {
+        preset: "send_only",
+        send_scope: { addresses: ["bot@acme.example"] },
+      },
+    });
+  });
+
+  it("buildUpdatedGrant preserves include_agent_addresses alone and rejects unknown extra scope keys", () => {
+    const agentOnlyUpdated = buildUpdatedGrant(
+      {
+        template: null,
+        permissions: ["mail:read"],
+        mail_scope: {
+          addresses: [],
+          domains: [],
+          rules: [],
+          include_agent_addresses: true,
+        },
+        resources: null,
+      } as never,
+      { add: ["mail:send"], remove: [] },
+    );
+    expect(agentOnlyUpdated.ok).toBe(true);
+    if (agentOnlyUpdated.ok) {
+      expect(agentOnlyUpdated.grant).toMatchObject({
+        preset: "custom",
+        permissions: ["mail:read", "mail:send"],
+        include_agent_addresses: true,
+      });
+    }
+
+    const unknownSendField = buildUpdatedGrant(
+      {
+        template: null,
+        permissions: ["mail:read", "mail:send"],
+        mail_scope: "org",
+        send_scope: {
+          addresses: ["bot@acme.example"],
+          future_constraint: true,
+        },
+        resources: null,
+      } as never,
+      { add: ["mail:reply"], remove: [] },
+    );
+    expect(unknownSendField.ok).toBe(false);
+    if (!unknownSendField.ok) {
+      expect(unknownSendField.message).toContain("future_constraint");
+    }
+  });
+
+  it("KeysCreateCommand handles --allow-reply-to-sender alone, --agent-id, and requires --agent-id for --include-agent-addresses", async () => {
+    const missingAgent = await run(KeysCreateCommand, [
+      "--name",
+      "orphan",
+      "--permission",
+      "mail:read",
+      "--include-agent-addresses",
+    ]);
+    expect(missingAgent.exitCode).toBe(2);
+    expect(String(missingAgent.error)).toContain("requires --agent-id");
+
+    const agentId = "11111111-1111-4111-8111-111111111111";
+    const requests = useServer(() =>
+      Response.json(
+        {
+          success: true,
+          data: {
+            id: KEY_ID,
+            name: "watcher",
+            key: `prim_${"c".repeat(64)}`,
+            key_prefix: "prim_cccccccc...",
+            grant: {
+              template: null,
+              credential_grant_id: "g",
+              permissions: ["mail:read", "mail:reply"],
+              mail_scope: {
+                addresses: [],
+                domains: [],
+                include_agent_addresses: true,
+              },
+              resources: null,
+            },
+            expires_at: null,
+            conditions: {
+              allowed_recipients: [],
+              allow_reply_to_sender: true,
+            },
+          },
+        },
+        { status: 201 },
+      ),
+    );
+    const created = await run(KeysCreateCommand, [
+      "--name",
+      "watcher",
+      "--permission",
+      "mail:read,mail:reply",
+      "--agent-id",
+      agentId,
+      "--include-agent-addresses",
+      "--allow-reply-to-sender",
+      "--step-up-token",
+      "pstep_agent",
+      "--json",
+    ]);
+    expect(created.exitCode).toBeUndefined();
+    expect(requests).toHaveLength(1);
+    const body = await requests[0]?.json();
+    expect(body).toMatchObject({
+      agent_id: agentId,
+      grant: {
+        preset: "custom",
+        permissions: ["mail:read", "mail:reply"],
+        include_agent_addresses: true,
+      },
+      conditions: {
+        allowed_recipients: [],
+        allow_reply_to_sender: true,
+      },
+    });
+  });
+});

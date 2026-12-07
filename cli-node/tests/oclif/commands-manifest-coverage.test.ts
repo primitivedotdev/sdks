@@ -9,6 +9,7 @@ import {
   operationCommandId,
 } from "../../src/oclif/cli-command-names.js";
 import {
+  AGENT_CUSTOM_COMMAND_OPERATION_IDS,
   CLI_OMITTED_OPERATION_IDS,
   CREDENTIAL_HEADER_OPERATION_IDS,
   cliOperationManifest,
@@ -708,10 +709,14 @@ describe("COMMANDS / manifest coverage", () => {
     expect([...CLI_OMITTED_OPERATION_IDS].sort()).toEqual(
       [
         ...KEY_WRITE_OPERATION_IDS,
+        ...AGENT_CUSTOM_COMMAND_OPERATION_IDS,
         ...CREDENTIAL_HEADER_OPERATION_IDS,
         ...NOT_YET_OFFERED_OPERATION_IDS,
       ].sort(),
     );
+    expect(COMMANDS["agents:request"]).toBeDefined();
+    expect(COMMANDS["agents:worklog"]).toBeDefined();
+    expect(COMMANDS["agents:me:worklog"]).toBeDefined();
   });
 
   it("offers no command yet for the email notification operations", () => {
