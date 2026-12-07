@@ -233,6 +233,9 @@ export function describeMailScope(grant: KeyGrantView): string {
   if (addresses.length > 0) parts.push(`addresses ${addresses.join(", ")}`);
   if (domains.length > 0) parts.push(`domains ${domains.join(", ")}`);
   if (rules.length > 0) parts.push(`rules ${rules.join(", ")}`);
+  if (record.include_agent_addresses === true) {
+    parts.push("agent's claimed addresses");
+  }
   const ended = endedRules(record);
   const reaches = parts.length > 0 ? parts.join("; ") : "no mailbox";
   return ended.length > 0
@@ -737,7 +740,11 @@ export function buildUpdatedGrant(
     }
     const sa = stringList(r.addresses ?? []);
     const sd = stringList(r.domains ?? []);
-    if (!sa || !sd) {
+    if (
+      !sa ||
+      !sd ||
+      (sa.length === 0 && sd.length === 0 && r.include_agent_addresses !== true)
+    ) {
       return {
         ok: false,
         message: `This key's ${field} could not be read. Change the key in the dashboard, or create a key with what you need and revoke this one.`,

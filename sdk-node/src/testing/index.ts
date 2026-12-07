@@ -1580,6 +1580,7 @@ export function createFakePrimitiveClient(
 
     if (
       (kindFilter === "all" || kindFilter === "sent") &&
+      !statusFilter &&
       boundAgent?.id === agentId
     ) {
       for (const s of sentEmailsList) {
@@ -2107,9 +2108,6 @@ export function createFakePrimitiveClient(
           .filter((e) => {
             if (query?.needs_attention === "true") {
               return e.activity_summary?.needs_attention === true;
-            }
-            if (query?.needs_attention === "false") {
-              return e.activity_summary?.needs_attention !== true;
             }
             return true;
           });

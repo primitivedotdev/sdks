@@ -303,8 +303,6 @@ function unwrapData<T>(raw: unknown): T {
 }
 
 export class AgentsRequestCommand extends Command {
-  static strict = false;
-
   static summary = "Request a new or upgraded first-party agent";
 
   static description =
@@ -387,8 +385,9 @@ Pass --no-wait to print the link and exit immediately; pick up the approved secr
     }),
     "include-agent-addresses": Flags.boolean({
       description:
-        "Automatically include this agent's active claimed addresses in its read and send scopes.",
-      default: false,
+        "Automatically include this agent's active claimed addresses in its read and send scopes (pass --no-include-agent-addresses to disable).",
+      allowNo: true,
+      default: true,
     }),
     can: Flags.string({
       description:
@@ -552,9 +551,7 @@ Pass --no-wait to print the link and exit immediately; pick up the approved secr
         ...(flags["allow-reply-to-sender"]
           ? { allow_reply_to_sender: true }
           : {}),
-        ...(flags["include-agent-addresses"]
-          ? { include_agent_addresses: true }
-          : {}),
+        include_agent_addresses: flags["include-agent-addresses"],
         capabilities: capsResult.capabilities,
         why,
         requester_pubkey: keyPair.publicKey,

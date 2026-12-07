@@ -386,7 +386,7 @@ export const OPERATION_PERMISSIONS: Readonly<Record<string, readonly Permission[
     "agent_contact_policy:read"
   ],
   "getAgentDormantCapabilities": [
-    "agent_connections:manage"
+    "org:read"
   ],
   "getAgentWorklog": [
     "mail.activity:read"

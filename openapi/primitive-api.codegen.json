@@ -69560,7 +69560,7 @@
       "get": {
         "operationId": "getAgentDormantCapabilities",
         "x-primitive-permission": [
-          "agent_connections:manage"
+          "org:read"
         ],
         "summary": "Review dormant capabilities on an agent identity",
         "description": "Compares the permissions held by an agent's active bound credentials against observed API usage over the last 30 days and lists unused permissions and idle credentials.",
@@ -93756,6 +93756,16 @@
                       "type": "string",
                       "format": "date-time",
                       "nullable": true
+                    },
+                    "allowed_recipients": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      },
+                      "nullable": true
+                    },
+                    "allow_reply_to_sender": {
+                      "type": "boolean"
                     }
                   },
                   "required": [
@@ -94700,6 +94710,8 @@
                 "nullable": true
               },
               "mail_scope": {},
+              "send_scope": {},
+              "reply_scope": {},
               "resources": {}
             },
             "required": [
@@ -94710,6 +94722,11 @@
               "resources"
             ],
             "additionalProperties": {}
+          },
+          "agent_id": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
           },
           "expires_at": {
             "type": "string",
@@ -95077,6 +95094,8 @@
                 "nullable": true
               },
               "mail_scope": {},
+              "send_scope": {},
+              "reply_scope": {},
               "resources": {}
             },
             "required": [
@@ -95087,6 +95106,11 @@
               "resources"
             ],
             "additionalProperties": {}
+          },
+          "agent_id": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
           },
           "rotated_from": {
             "description": "The rotated key: previous_key_id, under the name GET /v1/keys/{id} gives it.",

@@ -10171,6 +10171,8 @@ export type CredentialsListCredentialsResult = {
             ip_allowlist: Array<string> | null;
             rate_limit_per_minute: number | null;
             suspended_at: string | null;
+            allowed_recipients?: Array<string> | null;
+            allow_reply_to_sender?: boolean;
         } | null;
         flags: Array<string>;
         actions: Array<'revoke' | 'rotate' | 'edit' | 'transfer' | 'suggest'>;
@@ -10448,9 +10450,12 @@ export type CredentialsCreateKeyResult = {
         credential_grant_id: string | null;
         permissions: Array<string> | null;
         mail_scope: unknown;
+        send_scope?: unknown;
+        reply_scope?: unknown;
         resources: unknown;
         [key: string]: unknown;
     };
+    agent_id?: string | null;
     expires_at: string | null;
     conditions: unknown;
     warnings: Array<{
@@ -10552,9 +10557,12 @@ export type CredentialsRotateKeyResult = {
         credential_grant_id: string | null;
         permissions: Array<string> | null;
         mail_scope: unknown;
+        send_scope?: unknown;
+        reply_scope?: unknown;
         resources: unknown;
         [key: string]: unknown;
     };
+    agent_id?: string | null;
     /**
      * The rotated key: previous_key_id, under the name GET /v1/keys/{id} gives it.
      */

@@ -202,14 +202,23 @@ With no agent-id argument, reads the calling bound agent's own worklog (/v1/agen
 
   async run(): Promise<void> {
     const { args, flags } = await this.parse(AgentsWorklogCommand);
-    const targetId = args.agentId?.trim() || flags["agent-id"]?.trim();
-    if (
-      args.agentId &&
-      flags["agent-id"] &&
-      args.agentId !== flags["agent-id"]
-    ) {
+    const argId = args.agentId?.trim();
+    const flagId = flags["agent-id"]?.trim();
+    if (argId && flagId && argId !== flagId) {
       this.error(
         "Pass an agent id either positionally or with --agent-id, not two different values.",
+        { exit: 2 },
+      );
+    }
+    const targetId = argId || flagId;
+    if (
+      targetId &&
+      !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
+        targetId,
+      )
+    ) {
+      this.error(
+        "Agent id must be a valid UUID (or omit it to inspect the calling bound agent's own worklog).",
         { exit: 2 },
       );
     }
