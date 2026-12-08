@@ -44464,6 +44464,59 @@ export const operationManifest: PrimitiveOperationManifest[] = [
           ],
           "description": "Machine-readable reason for the spam classification (for example a mailbox provider verdict or manual override), or `null`."
         },
+        "spam_verdicts": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "source",
+              "verdict",
+              "reason",
+              "evaluated_at",
+              "updated_at"
+            ],
+            "properties": {
+              "source": {
+                "type": "string",
+                "description": "Spam verdict source identifier (for example a mailbox provider identifier, `manual`, or another configured detector)."
+              },
+              "verdict": {
+                "type": "string",
+                "enum": [
+                  "pending",
+                  "clean",
+                  "spam",
+                  "error",
+                  "skipped"
+                ],
+                "description": "Per-source verdict recorded for this email."
+              },
+              "reason": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "Machine-readable reason for this source verdict, or `null`."
+              },
+              "evaluated_at": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "format": "date-time",
+                "description": "ISO 8601 timestamp when this source settled its verdict, or `null` while pending."
+              },
+              "updated_at": {
+                "type": "string",
+                "format": "date-time",
+                "description": "ISO 8601 timestamp when this source verdict row was last updated."
+              }
+            },
+            "description": "One source-attributed spam verdict recorded for an email. Preserved independently across providers, manual overrides, and future detectors."
+          },
+          "description": "Per-source spam verdicts recorded for this email in chronological order. Preserves mailbox provider determinations independently of manual overrides and other configured detectors."
+        },
         "raw_size_bytes": {
           "type": [
             "integer",

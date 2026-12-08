@@ -43,6 +43,8 @@ import type {
   CreateThreadActivityResult,
   EmailDetail,
   EmailReadable,
+  EmailSpamState,
+  EmailSpamVerdict,
   EmailSummary,
   ListAgentClaimsResult,
   MailActivityEvent,
@@ -194,6 +196,12 @@ export interface SeedEmailInput {
   bodyHtml?: string | null;
   receivedAt?: string;
   automated?: boolean;
+  /** Optional effective spam state (`clean`, `spam`, or `null`). */
+  spamState?: EmailSpamState | null;
+  /** Optional machine-readable spam reason. */
+  spamReason?: string | null;
+  /** Optional per-source spam verdicts returned on `emails.get()`. */
+  spamVerdicts?: EmailSpamVerdict[];
   /** Append an `email.visible` entry to `changes.poll()` (default true). */
   emitChange?: boolean;
 }
@@ -628,6 +636,7 @@ export function createFakePrimitiveClient(
     summary: EmailSummary;
     text: string;
     html: string | null;
+    spamVerdicts: EmailSpamVerdict[];
   };
 
   type QueuedFault = {
@@ -2155,6 +2164,9 @@ export function createFakePrimitiveClient(
           status: s.status,
           domain: s.domain,
           spam_score: s.spam_score ?? null,
+          spam_state: s.spam_state ?? null,
+          spam_reason: s.spam_reason ?? null,
+          spam_verdicts: found.spamVerdicts.map((v) => ({ ...v })),
           raw_size_bytes: s.raw_size_bytes ?? null,
           raw_sha256: null,
           created_at: s.created_at,
@@ -2526,6 +2538,8 @@ export function createFakePrimitiveClient(
         snippet: bodyText ? bodyText.slice(0, 160) : null,
         domain,
         spam_score: 0,
+        spam_state: input.spamState ?? null,
+        spam_reason: input.spamReason ?? null,
         created_at: receivedAt,
         received_at: receivedAt,
         raw_size_bytes: bodyText.length,
@@ -2549,6 +2563,7 @@ export function createFakePrimitiveClient(
         summary,
         text: bodyText,
         html: bodyHtml,
+        spamVerdicts: (input.spamVerdicts ?? []).map((v) => ({ ...v })),
       });
 
       let change: Change | null = null;

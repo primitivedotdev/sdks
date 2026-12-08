@@ -1,5 +1,7 @@
 import {
   type EmailDetail,
+  type EmailSpamState,
+  type EmailSpamVerdict,
   getEmail,
   type PrimitiveApiClient,
 } from "@primitivedotdev/api-core";
@@ -56,6 +58,12 @@ export type PeerSignal = {
   active: boolean;
 };
 
+export type BriefSpam = {
+  state: EmailSpamState | null;
+  reason: string | null;
+  verdicts: EmailSpamVerdict[];
+};
+
 export type EmailBriefEnvelope = {
   email_id: string;
   received_at: string;
@@ -87,6 +95,11 @@ export type EmailBriefEnvelope = {
   peer_signal: PeerSignal | null;
   /** Set when the server marks this email as part of a repeating send. */
   repeat: RepeatedMessage | null;
+  /**
+   * Effective spam classification and independent per-source spam verdicts
+   * reported by the server. Null when no spam state or verdict is recorded.
+   */
+  spam: BriefSpam | null;
   /**
    * The server's interaction facts (`interaction_hint`, `interaction_kind`,
    * `fyi`), decided from a DKIM-authenticated part and never from headers or
@@ -382,6 +395,29 @@ function alsoAddressed(addresses: string[]): {
   };
 }
 
+/** Build the spam summary for the brief from server-reported fields. */
+function readBriefSpam(detail: EmailDetail): BriefSpam | null {
+  const state: EmailSpamState | null =
+    detail.spam_state === "clean" || detail.spam_state === "spam"
+      ? detail.spam_state
+      : null;
+  const reason =
+    typeof detail.spam_reason === "string" && detail.spam_reason.trim()
+      ? detail.spam_reason.trim()
+      : null;
+  const verdicts: EmailSpamVerdict[] = Array.isArray(detail.spam_verdicts)
+    ? detail.spam_verdicts.map((v) => ({
+        source: v.source,
+        verdict: v.verdict,
+        reason: v.reason ?? null,
+        evaluated_at: v.evaluated_at ?? null,
+        updated_at: v.updated_at,
+      }))
+    : [];
+  if (state === null && reason === null && verdicts.length === 0) return null;
+  return { state, reason, verdicts };
+}
+
 /** Build the brief for one already-fetched email. API failures leave fields empty, never throw. */
 export async function buildEmailBrief(input: {
   client: Client;
@@ -469,6 +505,7 @@ export async function buildEmailBrief(input: {
       work_claim: claim,
       peer_signal: peerSignal,
       repeat,
+      spam: readBriefSpam(detail),
       interaction,
       next_actions: nextActions,
     },
@@ -529,6 +566,20 @@ export function renderEmailBrief(brief: EmailBrief): string {
   if (e.attachments.download_all_command)
     lines.push(`    download all: ${e.attachments.download_all_command}`);
   if (e.repeat) lines.push(`  ${renderRepeatedMessage(e.repeat)}`);
+  if (e.spam) {
+    const verdictParts = e.spam.verdicts.map((v) => {
+      const source = singleLine(v.source, 64);
+      const verdict = singleLine(v.verdict, 32);
+      const reason = v.reason ? ` [${singleLine(v.reason, 80)}]` : "";
+      return `${source}=${verdict}${reason}`;
+    });
+    const details: string[] = [];
+    if (e.spam.reason) details.push(singleLine(e.spam.reason, 80));
+    if (verdictParts.length > 0)
+      details.push(`verdicts: ${verdictParts.join(", ")}`);
+    const suffix = details.length > 0 ? ` (${details.join("; ")})` : "";
+    lines.push(`  spam: ${e.spam.state ?? "unflagged"}${suffix}`);
+  }
   if (e.work_claim)
     lines.push(
       `  sender's work claim (written by the sender): ${JSON.stringify(e.work_claim.claim)}${e.work_claim.until ? ` until ${e.work_claim.until}` : e.work_claim.legacy ? " (no expiry)" : ""}`,
