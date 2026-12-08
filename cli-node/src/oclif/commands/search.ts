@@ -4,6 +4,8 @@ import type {
   EmailSearchResult,
   EmailStatus,
   SearchEmailsData,
+  SemanticSearchField,
+  SemanticSearchInput,
   SemanticSearchResult,
 } from "@primitivedotdev/api-core";
 import { searchEmails, semanticSearch } from "@primitivedotdev/api-core";
@@ -80,12 +82,17 @@ type SemanticEnvelope = {
 // request silently drop them.
 const LEXICAL_ONLY_FLAGS = [
   "awaiting",
-  "from",
-  "to",
   "subject",
   "body",
-  "domain-id",
   "has-attachment",
+  "attachment",
+  "doc-type",
+  "intent",
+  "sender-relationship",
+  "is-cold-outreach",
+  "scope",
+  "spam-score-gte",
+  "spam-score-lt",
   "status",
   "sort",
   "snippet",
@@ -94,6 +101,72 @@ const LEXICAL_ONLY_FLAGS = [
   "prefix",
   "count",
 ] as const;
+
+const SEMANTIC_ONLY_FLAGS = [
+  "corpus",
+  "min-score",
+  "rerank",
+  "dedupe",
+  "search-in",
+  "exclude",
+  "include",
+] as const;
+
+const SEMANTIC_SEARCH_FIELDS = [
+  "subject",
+  "headers",
+  "addresses",
+  "body",
+  "attachments",
+  "attachment_filenames",
+  "attachment_content",
+] as const;
+
+const SEMANTIC_INCLUDE_VALUES = [
+  "snippets",
+  "score_breakdown",
+  "matched_fields",
+  "attachment_matches",
+  "coverage",
+] as const;
+
+const DOC_TYPE_VALUES = [
+  "correspondence",
+  "invoice",
+  "receipt",
+  "contract",
+  "resume",
+  "calendar_invite",
+  "newsletter",
+  "notification",
+  "other",
+] as const;
+
+const INTENT_VALUES = [
+  "request",
+  "offer",
+  "scheduling",
+  "payment",
+  "recruiting",
+  "support",
+  "sales_outreach",
+  "informational",
+  "personal",
+  "other",
+] as const;
+
+const SENDER_RELATIONSHIP_VALUES = [
+  "vendor",
+  "customer",
+  "candidate",
+  "investor",
+  "advisor",
+  "internal",
+  "community",
+  "unknown",
+] as const;
+
+const SCOPE_VALUES = ["all", "mine", "shared"] as const;
 
 const UUID_PATTERN =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -169,11 +242,10 @@ class SearchCommand extends Command {
       options: [...AWAITING_VALUES],
     }),
     from: Flags.string({
-      description: "Lexical only. Filter by sender address or sender domain.",
+      description: "Filter by sender address or sender domain.",
     }),
     to: Flags.string({
-      description:
-        "Lexical only. Filter by recipient address or recipient domain.",
+      description: "Filter by recipient address or recipient domain.",
     }),
     subject: Flags.string({
       description: "Lexical only. Full-text search restricted to the subject.",
@@ -184,12 +256,44 @@ class SearchCommand extends Command {
     }),
     ...focusFlags(),
     "domain-id": Flags.string({
-      description: "Lexical only. Filter by domain ID.",
+      description: "Filter by domain ID. Repeatable for multiple domains.",
+      multiple: true,
     }),
     "has-attachment": Flags.string({
       description:
         "Lexical only. Filter by whether the email has one or more attachments.",
       options: ["true", "false"],
+    }),
+    attachment: Flags.string({
+      description: "Lexical only. Filter by attachment filename substring.",
+    }),
+    "doc-type": Flags.string({
+      description: "Lexical only. Filter by classified document type.",
+      options: [...DOC_TYPE_VALUES],
+    }),
+    intent: Flags.string({
+      description: "Lexical only. Filter by classified message intent.",
+      options: [...INTENT_VALUES],
+    }),
+    "sender-relationship": Flags.string({
+      description: "Lexical only. Filter by classified sender relationship.",
+      options: [...SENDER_RELATIONSHIP_VALUES],
+    }),
+    "is-cold-outreach": Flags.string({
+      description: "Lexical only. Filter by cold outreach classification.",
+      options: ["true", "false"],
+    }),
+    scope: Flags.string({
+      description: "Lexical only. Visibility slice (all, mine, or shared).",
+      options: [...SCOPE_VALUES],
+    }),
+    "spam-score-gte": Flags.integer({
+      description:
+        "Lexical only. Only match emails with spam score greater than or equal to this value.",
+    }),
+    "spam-score-lt": Flags.integer({
+      description:
+        "Lexical only. Only match emails with spam score below this value.",
     }),
     status: Flags.string({
       description: "Lexical only. Filter by parse status.",
@@ -222,11 +326,41 @@ class SearchCommand extends Command {
       description:
         "Lexical only. Pass --no-count to skip computing the total match count; meta.total is then null. Use meta.cursor to tell whether another page exists.",
     }),
-    // Semantic-only filter. Rejected when --mode is not set.
+    // Semantic-only filters. Rejected when --mode is not set.
     corpus: Flags.string({
       description:
         "Semantic only. Restrict to inbound or outbound mail. Pass twice to include both (the default).",
       options: ["inbound", "outbound"],
+      multiple: true,
+    }),
+    "min-score": Flags.string({
+      description: "Semantic only. Minimum relevance score threshold (0 to 1).",
+    }),
+    rerank: Flags.boolean({
+      allowNo: true,
+      description:
+        "Semantic only. Enable or disable neural reranking (--rerank / --no-rerank).",
+    }),
+    dedupe: Flags.string({
+      description: "Semantic only. Deduplication mode.",
+      options: ["message_id", "none"],
+    }),
+    "search-in": Flags.string({
+      description:
+        "Semantic only. Restrict matching to specific email fields. Repeatable.",
+      options: [...SEMANTIC_SEARCH_FIELDS],
+      multiple: true,
+    }),
+    exclude: Flags.string({
+      description:
+        "Semantic only. Exclude specific email fields from matching. Repeatable.",
+      options: [...SEMANTIC_SEARCH_FIELDS],
+      multiple: true,
+    }),
+    include: Flags.string({
+      description:
+        "Semantic only. Opt-in extras (for example coverage). Repeatable.",
+      options: [...SEMANTIC_INCLUDE_VALUES],
       multiple: true,
     }),
     // Shared filters.
@@ -300,8 +434,21 @@ class SearchCommand extends Command {
           return;
         }
 
+        let minScore: number | undefined;
+        if (flags["min-score"] !== undefined) {
+          minScore = Number(flags["min-score"]);
+          if (Number.isNaN(minScore) || minScore < 0 || minScore > 1) {
+            process.stderr.write(
+              `--min-score must be a number between 0 and 1, got "${flags["min-score"]}".\n`,
+            );
+            process.exitCode = 2;
+            return;
+          }
+        }
+
         // A focus narrows semantic search to received mail on those domains;
         // with sent mail in --corpus it is not applied (focusForCorpus).
+        const explicitDomainIds = flags["domain-id"];
         const focus = focusForCorpus(
           await resolveFocus({
             surface: "semantic",
@@ -309,24 +456,52 @@ class SearchCommand extends Command {
             auth,
             client: apiClient.client,
             flags: focusFlagValues(flags),
+            explicitScope: Boolean(explicitDomainIds?.length || flags.to),
+            conflictingFlag: explicitDomainIds?.length
+              ? "--domain-id"
+              : undefined,
           }),
           flags.corpus,
         );
         writeFocusLine(focus, flags.json);
+        const semanticBody: SemanticSearchInput = {
+          ...focus.params,
+          query: args.query,
+          mode: flags.mode as SemanticMode,
+          ...(flags.corpus
+            ? { corpus: flags.corpus as Array<"inbound" | "outbound"> }
+            : {}),
+          ...(flags.from ? { from: flags.from } : {}),
+          ...(flags.to ? { to: flags.to } : {}),
+          ...(explicitDomainIds?.length
+            ? { domain_ids: explicitDomainIds }
+            : {}),
+          ...(minScore !== undefined ? { min_score: minScore } : {}),
+          ...(flags.rerank !== undefined ? { rerank: flags.rerank } : {}),
+          ...(flags.dedupe
+            ? { dedupe: flags.dedupe as "message_id" | "none" }
+            : {}),
+          ...(flags["search-in"]?.length
+            ? { search_in: flags["search-in"] as SemanticSearchField[] }
+            : {}),
+          ...(flags.exclude?.length
+            ? { exclude: flags.exclude as SemanticSearchField[] }
+            : {}),
+          ...(flags.include?.length
+            ? {
+                include: flags.include as NonNullable<
+                  SemanticSearchInput["include"]
+                >,
+              }
+            : {}),
+          ...(flags["date-from"] ? { date_from: flags["date-from"] } : {}),
+          ...(flags["date-to"] ? { date_to: flags["date-to"] } : {}),
+          limit: flags.limit,
+          ...(flags.cursor ? { cursor: flags.cursor } : {}),
+        };
         const result = await semanticSearch({
           client: apiClient.client,
-          body: {
-            ...focus.params,
-            query: args.query,
-            mode: flags.mode as SemanticMode,
-            ...(flags.corpus
-              ? { corpus: flags.corpus as Array<"inbound" | "outbound"> }
-              : {}),
-            ...(flags["date-from"] ? { date_from: flags["date-from"] } : {}),
-            ...(flags["date-to"] ? { date_to: flags["date-to"] } : {}),
-            limit: flags.limit,
-            ...(flags.cursor ? { cursor: flags.cursor } : {}),
-          },
+          body: semanticBody,
           responseStyle: "fields",
         });
 
@@ -376,9 +551,14 @@ class SearchCommand extends Command {
         return;
       }
 
-      if (flags.corpus && flags.corpus.length > 0) {
+      const incompatibleSemantic = SEMANTIC_ONLY_FLAGS.filter((name) => {
+        const value = (flags as Record<string, unknown>)[name];
+        return Array.isArray(value) ? value.length > 0 : value !== undefined;
+      });
+      if (incompatibleSemantic.length > 0) {
+        const isOne = incompatibleSemantic.length === 1;
         process.stderr.write(
-          "--corpus only applies to semantic mode. Pass --mode keyword|semantic|hybrid to enable it.\n",
+          `--${incompatibleSemantic.join(", --")} only ${isOne ? "applies" : "apply"} to semantic mode. Pass --mode keyword|semantic|hybrid to enable ${isOne ? "it" : "them"}.\n`,
         );
         process.exitCode = 2;
         return;
@@ -386,6 +566,7 @@ class SearchCommand extends Command {
 
       // --domain and the saved focus filter by domain id. A search given
       // --domain-id, --to or a domain: or to: filter keeps its own scope.
+      const domainIds = flags["domain-id"];
       const focus = await resolveFocus({
         surface: "inbound",
         configDir: this.config.configDir,
@@ -393,9 +574,9 @@ class SearchCommand extends Command {
         client: apiClient.client,
         flags: focusFlagValues(flags),
         explicitScope:
-          Boolean(flags["domain-id"] || flags.to || threadId) ||
+          Boolean(domainIds?.length || flags.to || threadId) ||
           queryScopesItself(args.query),
-        conflictingFlag: flags["domain-id"] ? "--domain-id" : undefined,
+        conflictingFlag: domainIds?.length ? "--domain-id" : undefined,
       });
       const query: SearchQuery = {
         q: args.query,
@@ -409,9 +590,31 @@ class SearchCommand extends Command {
       if (flags.to) query.to = flags.to;
       if (flags.subject) query.subject = flags.subject;
       if (flags.body) query.body = flags.body;
-      if (flags["domain-id"]) query.domain_ids = flags["domain-id"];
+      if (domainIds?.length) {
+        query.domain_ids = domainIds.length === 1 ? domainIds[0] : domainIds;
+      }
       if (flags["has-attachment"]) {
         query.has_attachment = flags["has-attachment"] as "true" | "false";
+      }
+      if (flags.attachment) query.attachment = flags.attachment;
+      if (flags["doc-type"]) {
+        query.doc_type = flags["doc-type"] as SearchQuery["doc_type"];
+      }
+      if (flags.intent) query.intent = flags.intent as SearchQuery["intent"];
+      if (flags["sender-relationship"]) {
+        query.sender_relationship = flags[
+          "sender-relationship"
+        ] as SearchQuery["sender_relationship"];
+      }
+      if (flags["is-cold-outreach"]) {
+        query.is_cold_outreach = flags["is-cold-outreach"] as "true" | "false";
+      }
+      if (flags.scope) query.scope = flags.scope as SearchQuery["scope"];
+      if (flags["spam-score-gte"] !== undefined) {
+        query.spam_score_gte = flags["spam-score-gte"];
+      }
+      if (flags["spam-score-lt"] !== undefined) {
+        query.spam_score_lt = flags["spam-score-lt"];
       }
       if (flags.status) {
         query.status = flags.status as EmailStatus;

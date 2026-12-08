@@ -159,8 +159,10 @@ class SendCommand extends Command {
       hidden: true,
     }),
     to: Flags.string({
-      description: "Recipient address (e.g. alice@example.com).",
+      description:
+        "Recipient address (e.g. alice@example.com). Repeatable for multiple recipients.",
       required: true,
+      multiple: true,
     }),
     from: Flags.string({
       description:
@@ -210,9 +212,31 @@ class SendCommand extends Command {
         "Blind-carbon-copy recipient. Repeatable for multiple. Bcc recipients receive the message but are not disclosed to the other recipients.",
       multiple: true,
     }),
+    "reply-to": Flags.string({
+      description: "Reply-To address. Repeatable (up to 10 addresses).",
+      multiple: true,
+    }),
+    tag: Flags.string({
+      description:
+        "Key-value tag in key=value form (for example --tag campaign=q4). Repeatable.",
+      multiple: true,
+    }),
+    "unsubscribe-url": Flags.string({
+      description:
+        "HTTPS URL for List-Unsubscribe (supports one-click POST unsubscribe).",
+    }),
+    "unsubscribe-mailto": Flags.string({
+      description:
+        "Email address for mailto: List-Unsubscribe (without the mailto: prefix).",
+    }),
     "in-reply-to": Flags.string({
       description:
         "Message-Id of the parent email when threading a reply on the wire. For replying to an inbound message you received, prefer `primitive reply --id <inbound-id>`.",
+    }),
+    references: Flags.string({
+      description:
+        "Parent Message-Id values for the References header. Repeatable.",
+      multiple: true,
     }),
     "if-latest-message-id": Flags.string({
       description:
@@ -332,6 +356,44 @@ class SendCommand extends Command {
     if (flags["idempotency-key"] !== undefined) {
       this.idempotencyKey = assertValidIdempotencyKey(flags["idempotency-key"]);
     }
+    const toRecipients = flags.to;
+    if (flags.fyi && toRecipients.length > 1) {
+      throw new Errors.CLIError("--fyi supports only a single --to recipient.");
+    }
+    const toWire: string | string[] =
+      toRecipients.length === 1 ? toRecipients[0] : toRecipients;
+    const replyToWire: string | string[] | undefined =
+      flags["reply-to"] === undefined || flags["reply-to"].length === 0
+        ? undefined
+        : flags["reply-to"].length === 1
+          ? flags["reply-to"][0]
+          : flags["reply-to"];
+    const tags = flags.tag?.map((raw) => {
+      const sep = raw.indexOf("=");
+      if (sep <= 0) {
+        throw new Errors.CLIError(
+          `Invalid --tag "${raw}". Expected key=value.`,
+        );
+      }
+      return { name: raw.slice(0, sep), value: raw.slice(sep + 1) };
+    });
+    if (
+      flags["unsubscribe-mailto"] !== undefined &&
+      flags["unsubscribe-url"] === undefined
+    ) {
+      throw new Errors.CLIError(
+        "--unsubscribe-mailto requires --unsubscribe-url.",
+      );
+    }
+    const unsubscribe =
+      flags["unsubscribe-url"] !== undefined
+        ? {
+            url: flags["unsubscribe-url"],
+            ...(flags["unsubscribe-mailto"] !== undefined
+              ? { mailto: flags["unsubscribe-mailto"] }
+              : {}),
+          }
+        : undefined;
     const customHeaders = parseHeaderFlags(flags.header);
     const scheduledAt =
       flags["scheduled-at"] === undefined
@@ -387,11 +449,14 @@ class SendCommand extends Command {
       };
       const envelope = {
         from,
-        to: flags.to,
+        to: toWire,
         ...(flags.cc !== undefined ? { cc: flags.cc } : {}),
         ...(flags.bcc !== undefined ? { bcc: flags.bcc } : {}),
+        ...(replyToWire !== undefined ? { reply_to: replyToWire } : {}),
         subject,
         ...(customHeaders !== undefined ? { headers: customHeaders } : {}),
+        ...(tags !== undefined && tags.length > 0 ? { tags } : {}),
+        ...(unsubscribe !== undefined ? { unsubscribe } : {}),
       };
       // The server rejects a longer delivery wait outright, which would
       // cost a turn before anything is sent. Shorten it and say so.
@@ -412,6 +477,9 @@ class SendCommand extends Command {
       const threading = {
         ...(flags["in-reply-to"] !== undefined
           ? { in_reply_to: flags["in-reply-to"] }
+          : {}),
+        ...(flags.references !== undefined && flags.references.length > 0
+          ? { references: flags.references }
           : {}),
         ...(flags["if-latest-message-id"] !== undefined
           ? { if_latest_message_id: flags["if-latest-message-id"] }
@@ -449,7 +517,7 @@ class SendCommand extends Command {
           content = buildFyiMessageContent({
             parentMessageId: flags["in-reply-to"],
             senderAddress: from,
-            recipientAddress: flags.to,
+            recipientAddress: toRecipients[0],
             note: bodies.body,
             uuid: uuidsFromSeed(idempotencyKey),
           });
@@ -474,7 +542,7 @@ class SendCommand extends Command {
           ? await haltAutoWorking(
               this.config.configDir,
               {
-                peers: [flags.to],
+                peers: toRecipients,
                 profileName: auth.connectedAgent?.profileName,
               },
               flags.fyi ? "fyi" : "reply",

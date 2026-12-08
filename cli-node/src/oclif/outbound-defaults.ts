@@ -386,7 +386,7 @@ function unauthorizedRefusal(
 export async function resolveDefaultFrom(
   apiClient: PrimitiveApiClient,
   authFailureContext: AuthFailureContext,
-  options: { to?: string; purpose?: "send" | "reply" } = {},
+  options: { to?: string | string[]; purpose?: "send" | "reply" } = {},
 ): Promise<DefaultFrom> {
   if (authFailureContext.auth.connectedAgent) {
     return {
@@ -451,8 +451,20 @@ export async function resolveDefaultFrom(
         { example: false },
       );
     }
-    const to = options.to?.trim();
-    const refused = to ? await fromRefusal(apiClient, member, to) : null;
+    const toList = (
+      Array.isArray(options.to)
+        ? options.to
+        : options.to !== undefined
+          ? [options.to]
+          : []
+    )
+      .map((entry) => entry.trim())
+      .filter((entry) => entry.length > 0);
+    let refused: string | null = null;
+    for (const recipient of toList) {
+      refused = await fromRefusal(apiClient, member, recipient);
+      if (refused) break;
+    }
     if (refused) {
       throw await noDefaultFrom(
         apiClient,

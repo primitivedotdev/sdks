@@ -2320,7 +2320,7 @@ export function createFakePrimitiveClient(
         "send",
         {
           from: input.from,
-          to: [input.to],
+          to: toStringArray(input.to),
           cc: toStringArray(input.cc),
           bcc: toStringArray(input.bcc),
           subject: input.subject,

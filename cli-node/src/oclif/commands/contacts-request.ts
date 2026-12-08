@@ -20,7 +20,7 @@ export default class ContactsRequestCommand extends Command {
     reason: Flags.string({
       required: true,
       description:
-        "Reason for requesting communication (1-2000 characters, bounded encoded envelope)",
+        "Reason for requesting communication (1-8000 characters, bounded encoded envelope)",
     }),
     notify: Flags.boolean({
       description:

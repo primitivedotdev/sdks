@@ -40,6 +40,7 @@ export const PERMISSIONS = [
   "domains:manage",
   "domains:read",
   "email_rule_settings:manage",
+  "endpoints.pull:manage",
   "endpoints:manage",
   "endpoints:pull",
   "filters:manage",
@@ -141,6 +142,9 @@ export const OPERATION_PERMISSIONS: Readonly<Record<string, readonly Permission[
   "amendEmailRuleObjection": [
     "mail:read"
   ],
+  "applyEmailRuleRecommendation": [
+    "mail:read"
+  ],
   "awaitReply": [
     "mail:read"
   ],
@@ -158,6 +162,9 @@ export const OPERATION_PERMISSIONS: Readonly<Record<string, readonly Permission[
   ],
   "checkDomainDns": [
     "domains:read"
+  ],
+  "checkEmailRuleRecommendations": [
+    "mail:read"
   ],
   "checkEmailRuleRequestTarget": [
     "mail:read",
@@ -195,6 +202,10 @@ export const OPERATION_PERMISSIONS: Readonly<Record<string, readonly Permission[
   ],
   "createAgentConnection": [
     "agent_connections:manage"
+  ],
+  "createDirectEmailRuleShare": [
+    "mail:read",
+    "mail:share_own"
   ],
   "createEmailActivity": [
     "mail.activity:write"
@@ -331,6 +342,9 @@ export const OPERATION_PERMISSIONS: Readonly<Record<string, readonly Permission[
   "discardEmailContent": [
     "mail.state:write"
   ],
+  "dismissEmailRuleRecommendation": [
+    "mail:read"
+  ],
   "downloadAttachments": [
     "mail:read"
   ],
@@ -363,6 +377,9 @@ export const OPERATION_PERMISSIONS: Readonly<Record<string, readonly Permission[
   ],
   "endBreakGlass": [
     "access_mode:manage"
+  ],
+  "executeOffboarding": [
+    "members:manage"
   ],
   "generateLookAlikes": [
     "mail:read"
@@ -511,6 +528,9 @@ export const OPERATION_PERMISSIONS: Readonly<Record<string, readonly Permission[
   "getMyAgentWorklog": [
     "mail.activity:read"
   ],
+  "getOffboardingPlan": [
+    "members:manage"
+  ],
   "getOrgFunctionFallback": [
     "functions:read"
   ],
@@ -632,6 +652,9 @@ export const OPERATION_PERMISSIONS: Readonly<Record<string, readonly Permission[
   "listDeliveries": [
     "webhooks:read"
   ],
+  "listDirectoryMembers": [
+    "org:read"
+  ],
   "listDomains": [
     "domains:read"
   ],
@@ -645,6 +668,9 @@ export const OPERATION_PERMISSIONS: Readonly<Record<string, readonly Permission[
     "mail:read"
   ],
   "listEmailRuleObjections": [
+    "mail:read"
+  ],
+  "listEmailRuleRecommendations": [
     "mail:read"
   ],
   "listEmailRuleRequests": [
@@ -737,6 +763,9 @@ export const OPERATION_PERMISSIONS: Readonly<Record<string, readonly Permission[
   "listOAuthGrants": [
     "oauth_grants:manage"
   ],
+  "listOffboardingRuns": [
+    "members:manage"
+  ],
   "listOrganizationInvitations": [
     "invitations:manage"
   ],
@@ -793,6 +822,9 @@ export const OPERATION_PERMISSIONS: Readonly<Record<string, readonly Permission[
   ],
   "markThreadRead": [
     "threads:read"
+  ],
+  "muteEmailRuleRecommendations": [
+    "mail:read"
   ],
   "muteThread": [
     "threads:mute"
@@ -975,6 +1007,10 @@ export const OPERATION_PERMISSIONS: Readonly<Record<string, readonly Permission[
   "setRelayAutoJoin": [
     "members:manage"
   ],
+  "shareEmailRule": [
+    "mail:read",
+    "mail:share_own"
+  ],
   "signalEmail": [
     "mail:signal"
   ],
@@ -1015,6 +1051,12 @@ export const OPERATION_PERMISSIONS: Readonly<Record<string, readonly Permission[
   "transferOwnedItems": [
     "members:manage"
   ],
+  "transferSuspension": [
+    "members:manage"
+  ],
+  "triggerSearchBackfill": [
+    "search_settings:manage"
+  ],
   "unbindAgentCredential": [
     "agent_connections:manage"
   ],
@@ -1052,6 +1094,9 @@ export const OPERATION_PERMISSIONS: Readonly<Record<string, readonly Permission[
     "notification_policy:manage"
   ],
   "updateEmailRule": [
+    "mail:read"
+  ],
+  "updateEmailRuleOverrides": [
     "mail:read"
   ],
   "updateEmailRuleSettings": [

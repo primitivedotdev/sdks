@@ -28,11 +28,13 @@ export const DEFAULT_EMAIL_POLL_PAGE_SIZE = 50;
 export const MAX_EMAIL_POLL_PAGE_SIZE = 100;
 
 export type EmailPollFilters = {
+  attachment?: string;
   automated?: boolean;
   awaiting?: Awaiting;
   body?: string;
+  docType?: SearchQuery["doc_type"];
   domain?: string;
-  domainId?: string;
+  domainId?: string | string[];
   /**
    * The domain focus's own query fields (focus.ts). Set only by the listings
    * that follow the focus, never by waits or bookkeeping.
@@ -40,8 +42,12 @@ export type EmailPollFilters = {
   focus?: Record<string, unknown>;
   from?: string;
   hasAttachment?: boolean;
+  intent?: SearchQuery["intent"];
+  isColdOutreach?: boolean;
   q?: string;
   replyToSentEmailId?: string;
+  scope?: SearchQuery["scope"];
+  senderRelationship?: SearchQuery["sender_relationship"];
   spamScoreGte?: number;
   spamScoreLt?: number;
   subject?: string;
@@ -49,15 +55,21 @@ export type EmailPollFilters = {
 };
 
 export type EmailPollFilterFlags = {
+  attachment?: string;
   automated?: string;
   awaiting?: string;
   body?: string;
+  "doc-type"?: string;
   domain?: string;
-  "domain-id"?: string;
+  "domain-id"?: string | string[];
   from?: string;
   "has-attachment"?: boolean;
+  intent?: string;
+  "is-cold-outreach"?: string;
   q?: string;
   "reply-to-sent-email-id"?: string;
+  scope?: string;
+  "sender-relationship"?: string;
   "spam-score-gte"?: number;
   "spam-score-lt"?: number;
   subject?: string;
@@ -106,16 +118,27 @@ export function filtersFromFlags(
     throw new Error("--automated must be true or false.");
   }
   return {
+    attachment: flags.attachment,
     automated:
       flags.automated === undefined ? undefined : flags.automated === "true",
     awaiting: flags.awaiting as Awaiting | undefined,
     body: flags.body,
+    docType: flags["doc-type"] as SearchQuery["doc_type"] | undefined,
     domain: flags.domain,
     domainId: flags["domain-id"],
     from: flags.from,
     hasAttachment: flags["has-attachment"],
+    intent: flags.intent as SearchQuery["intent"] | undefined,
+    isColdOutreach:
+      flags["is-cold-outreach"] === undefined
+        ? undefined
+        : flags["is-cold-outreach"] === "true",
     q: flags.q,
     replyToSentEmailId: flags["reply-to-sent-email-id"],
+    scope: flags.scope as SearchQuery["scope"] | undefined,
+    senderRelationship: flags["sender-relationship"] as
+      | SearchQuery["sender_relationship"]
+      | undefined,
     spamScoreGte: flags["spam-score-gte"],
     spamScoreLt: flags["spam-score-lt"],
     subject: flags.subject,
@@ -195,11 +218,28 @@ export function buildEmailSearchQuery(params: {
   if (params.filters.automated !== undefined) {
     query.automated = params.filters.automated ? "true" : "false";
   }
+  if (params.filters.attachment) query.attachment = params.filters.attachment;
   if (params.filters.body) query.body = params.filters.body;
-  if (params.filters.domainId) query.domain_ids = params.filters.domainId;
+  if (params.filters.docType) query.doc_type = params.filters.docType;
+  if (params.filters.domainId) {
+    const ids = Array.isArray(params.filters.domainId)
+      ? params.filters.domainId
+      : [params.filters.domainId];
+    if (ids.length > 0) {
+      query.domain_ids = ids.length === 1 ? ids[0] : ids;
+    }
+  }
   if (params.filters.from) query.from = params.filters.from;
   if (params.filters.hasAttachment !== undefined) {
     query.has_attachment = params.filters.hasAttachment ? "true" : "false";
+  }
+  if (params.filters.intent) query.intent = params.filters.intent;
+  if (params.filters.isColdOutreach !== undefined) {
+    query.is_cold_outreach = params.filters.isColdOutreach ? "true" : "false";
+  }
+  if (params.filters.scope) query.scope = params.filters.scope;
+  if (params.filters.senderRelationship) {
+    query.sender_relationship = params.filters.senderRelationship;
   }
   if (params.filters.spamScoreGte !== undefined) {
     query.spam_score_gte = params.filters.spamScoreGte;

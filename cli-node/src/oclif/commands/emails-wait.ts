@@ -102,6 +102,9 @@ class EmailsWaitCommand extends Command {
       env: "PRIMITIVE_API_BASE_URL",
       hidden: true,
     }),
+    attachment: Flags.string({
+      description: "Filter by attachment filename substring",
+    }),
     automated: Flags.string({
       description: AUTOMATED_FLAG_DESCRIPTION,
       options: [...AUTOMATED_VALUES],
@@ -113,11 +116,26 @@ class EmailsWaitCommand extends Command {
     body: Flags.string({
       description: "Full-text body filter",
     }),
+    "doc-type": Flags.string({
+      description: "Filter by classified document type",
+      options: [
+        "correspondence",
+        "invoice",
+        "receipt",
+        "contract",
+        "resume",
+        "calendar_invite",
+        "newsletter",
+        "notification",
+        "other",
+      ],
+    }),
     domain: Flags.string({
       description: "Filter by inbound email domain",
     }),
     "domain-id": Flags.string({
-      description: "Filter by domain UUID",
+      description: "Filter by domain UUID. Repeatable for multiple domains.",
+      multiple: true,
     }),
     from: Flags.string({
       description:
@@ -125,6 +143,42 @@ class EmailsWaitCommand extends Command {
     }),
     "has-attachment": Flags.boolean({
       description: "Only match emails with one or more attachments",
+    }),
+    intent: Flags.string({
+      description: "Filter by classified message intent",
+      options: [
+        "request",
+        "offer",
+        "scheduling",
+        "payment",
+        "recruiting",
+        "support",
+        "sales_outreach",
+        "informational",
+        "personal",
+        "other",
+      ],
+    }),
+    "is-cold-outreach": Flags.string({
+      description: "Filter by cold outreach classification",
+      options: ["true", "false"],
+    }),
+    scope: Flags.string({
+      description: "Visibility slice (all, mine, or shared)",
+      options: ["all", "mine", "shared"],
+    }),
+    "sender-relationship": Flags.string({
+      description: "Filter by classified sender relationship",
+      options: [
+        "vendor",
+        "customer",
+        "candidate",
+        "investor",
+        "advisor",
+        "internal",
+        "community",
+        "unknown",
+      ],
     }),
     "include-existing": Flags.boolean({
       description:

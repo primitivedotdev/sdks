@@ -52,7 +52,6 @@ export const PREVIEW_ONLY: ReadonlyArray<{
       "CLI user login: the preview CLI signs a person in and lists their orgs; the served document does not describe it yet.",
     paths: [
       "/paths/~1cli~1orgs",
-      "/paths/~1cli~1login~1poll/post/description",
       "/paths/~1cli~1login~1poll/post/x-primitive-user-login-result",
       "/components/schemas/StartCliLoginInput/properties/login_kind",
       "/components/schemas/StartCliLoginInput/properties/requested_grant",
@@ -63,23 +62,6 @@ export const PREVIEW_ONLY: ReadonlyArray<{
       "/components/schemas/CliOrg",
       "/components/schemas/CliOrgList",
     ],
-  },
-  {
-    reason:
-      "Error details for grant_forbidden and step_up_required, which the preview CLI reads; the served document does not declare them yet.",
-    paths: [
-      "permission",
-      "credential_kind",
-      "grant_template_key",
-      "credential_grant_id",
-      "catalog_version",
-      "reason",
-      "purpose",
-      "step_up_url",
-    ].map(
-      (name) =>
-        `/components/schemas/ErrorResponse/properties/error/properties/details/properties/${name}`,
-    ),
   },
 ];
 

@@ -460,7 +460,13 @@ interface BodyFieldDescriptor {
   // Either a CLI flag-able scalar kind or "complex" (array, object,
   // mixed-non-nullable, unknown). Complex fields cannot be
   // expressed as a single CLI flag and must go through --raw-body.
-  kind: "string" | "integer" | "number" | "boolean" | "complex";
+  kind:
+    | "string"
+    | "string-or-list"
+    | "integer"
+    | "number"
+    | "boolean"
+    | "complex";
   maximum?: number;
   minimum?: number;
   // The most characters a free-text field takes, when the schema says (not
@@ -528,6 +534,41 @@ function extractBodyFields(
       } else {
         displayType = nonNull.join("|");
         kind = "complex";
+      }
+    } else if (
+      Array.isArray(propSchema.oneOf) ||
+      Array.isArray(propSchema.anyOf)
+    ) {
+      const branches = (
+        Array.isArray(propSchema.oneOf) ? propSchema.oneOf : propSchema.anyOf
+      ) as unknown[];
+      const nonNull = branches.filter(
+        (b) =>
+          !(
+            b &&
+            typeof b === "object" &&
+            (b as Record<string, unknown>).type === "null"
+          ),
+      );
+      const hasString = nonNull.some(
+        (b) =>
+          b &&
+          typeof b === "object" &&
+          (b as Record<string, unknown>).type === "string",
+      );
+      const hasStringArray = nonNull.some((b) => {
+        if (!b || typeof b !== "object") return false;
+        const obj = b as Record<string, unknown>;
+        return (
+          obj.type === "array" &&
+          obj.items !== null &&
+          typeof obj.items === "object" &&
+          (obj.items as Record<string, unknown>).type === "string"
+        );
+      });
+      if (nonNull.length === 2 && hasString && hasStringArray) {
+        displayType = "string|array<string>";
+        kind = "string-or-list";
       }
     }
 
@@ -658,21 +699,29 @@ export function flagForParameter(
   }
 
   if (parameter.enum && parameter.enum.length > 0) {
-    return Flags.string({
-      ...common,
-      options: [...(override?.options ?? parameter.enum)],
-    });
+    const options = [...(override?.options ?? parameter.enum)];
+    return parameter.multiple
+      ? Flags.string({ ...common, options, multiple: true })
+      : Flags.string({ ...common, options });
   }
 
-  return Flags.string(common);
+  return parameter.multiple
+    ? Flags.string({ ...common, multiple: true })
+    : Flags.string(common);
 }
 
 function coerceParameterValue(
   parameter: PrimitiveParameterManifest,
   value: unknown,
-): boolean | number | string | undefined {
+): boolean | number | string | string[] | undefined {
   if (value === undefined) {
     return undefined;
+  }
+
+  if (parameter.multiple && Array.isArray(value)) {
+    const items = value.map((item) => String(item));
+    if (items.length === 0) return undefined;
+    return items.length === 1 ? items[0] : items;
   }
 
   if (parameter.type === "number") {
@@ -1241,6 +1290,12 @@ function bodyFieldFlag(
   if (field.kind === "number") {
     return numberFlag({ ...common, ...numericFlagOptions(field) });
   }
+  if (field.kind === "string-or-list") {
+    return Flags.string({
+      ...common,
+      multiple: true,
+    });
+  }
   if (field.enumValues) {
     return Flags.string({ ...common, options: field.enumValues });
   }
@@ -1499,7 +1554,12 @@ function collectBodyFieldFlags(
   for (const [flag, property] of bodyFieldFlagToProperty) {
     const value = parsedFlags[flag];
     if (value === undefined) continue;
-    result[property] = value;
+    if (Array.isArray(value)) {
+      if (value.length === 0) continue;
+      result[property] = value.length === 1 ? value[0] : value;
+    } else {
+      result[property] = value;
+    }
   }
   return result;
 }
@@ -1573,8 +1633,8 @@ function collectValues(
   parameters: PrimitiveParameterManifest[],
   flags: Record<string, unknown>,
   sdkName?: string,
-): Record<string, boolean | number | string> {
-  const values: Record<string, boolean | number | string> = {};
+): Record<string, boolean | number | string | string[]> {
+  const values: Record<string, boolean | number | string | string[]> = {};
 
   for (const parameter of parameters) {
     const value = coerceParameterValue(

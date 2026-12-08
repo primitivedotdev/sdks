@@ -1,8 +1,8 @@
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 import Ajv from "ajv";
 import standaloneCode from "ajv/dist/standalone";
-import { fileURLToPath } from "node:url";
 import { addValidatorFormats, VALIDATOR_AJV_OPTIONS } from "./validator-ajv.js";
 
 const scriptDir = dirname(fileURLToPath(import.meta.url));
@@ -35,6 +35,7 @@ const targets: ValidatorTarget[] = [
       validateRecipientResult: "SentEmailRecipientResultEvent",
       validateRollupResult: "SentEmailRollupResultEvent",
       validateLegacyMessageResult: "SentEmailLegacyMessageResultEvent",
+      validateNotAccepted: "SentEmailNotAcceptedEvent",
       validateCompleted: "SentEmailCompletedEvent",
     },
   },
