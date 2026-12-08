@@ -1,5 +1,6 @@
-import type { EmailDetail } from "@primitivedotdev/api-core";
+import type { EmailDetail, EmailSpamVerdict } from "@primitivedotdev/api-core";
 import { describe, expect, it } from "vitest";
+import { createFakePrimitiveClient } from "../../src/testing/index.js";
 
 // Round-trip pin for the new fields on EmailDetail (replies,
 // from_known_address, sender_connected_agent_verified, body_text, body_html). TS types are erased at
@@ -263,5 +264,48 @@ describe("EmailDetail type contract", () => {
     };
     const parsed = JSON.parse(JSON.stringify(withPart)) as EmailDetail;
     expect(parsed.attachments).toEqual(withPart.attachments);
+  });
+
+  it("types spam_verdicts as per-source EmailSpamVerdict entries independent of effective spam_state", async () => {
+    const verdicts: EmailSpamVerdict[] = [
+      {
+        source: "google",
+        verdict: "spam",
+        reason: "google_spam",
+        evaluated_at: "2026-05-03T00:00:05.000Z",
+        updated_at: "2026-05-03T00:00:05.000Z",
+      },
+      {
+        source: "manual",
+        verdict: "clean",
+        reason: "manual_not_spam",
+        evaluated_at: "2026-05-03T00:05:00.000Z",
+        updated_at: "2026-05-03T00:05:00.000Z",
+      },
+    ];
+    const overridden: EmailDetail = {
+      ...SAMPLE,
+      spam_state: "clean",
+      spam_reason: null,
+      spam_verdicts: verdicts,
+    };
+    const parsed = JSON.parse(JSON.stringify(overridden)) as EmailDetail;
+    expect(parsed.spam_state).toBe("clean");
+    expect(parsed.spam_verdicts).toEqual(verdicts);
+
+    const fake = createFakePrimitiveClient();
+    const seeded = fake.seedEmail({
+      from: "sender@example.com",
+      to: "agent@example.com",
+      subject: "Overridden",
+      text: "Hello",
+      spamState: "clean",
+      spamReason: null,
+      spamVerdicts: verdicts,
+    });
+    expect(seeded.email.spam_state).toBe("clean");
+    const fetched = await fake.emails.get(seeded.id);
+    expect(fetched.spam_state).toBe("clean");
+    expect(fetched.spam_verdicts).toEqual(verdicts);
   });
 });

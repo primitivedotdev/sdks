@@ -1667,6 +1667,10 @@ export type EmailDetail = {
      * Machine-readable reason for the spam classification (for example a mailbox provider verdict or manual override), or `null`.
      */
     spam_reason?: string | null;
+    /**
+     * Per-source spam verdicts recorded for this email in chronological order. Preserves mailbox provider determinations independently of manual overrides and other configured detectors.
+     */
+    spam_verdicts?: Array<EmailSpamVerdict>;
     raw_size_bytes?: number | null;
     raw_sha256?: string | null;
     created_at: string;
@@ -2854,6 +2858,32 @@ export type SendMailInput = {
  * Effective spam classification state (`clean` or `spam`).
  */
 export type EmailSpamState = 'clean' | 'spam';
+
+/**
+ * One source-attributed spam verdict recorded for an email. Preserved independently across providers, manual overrides, and future detectors.
+ */
+export type EmailSpamVerdict = {
+    /**
+     * Spam verdict source identifier (for example a mailbox provider identifier, `manual`, or another configured detector).
+     */
+    source: string;
+    /**
+     * Per-source verdict recorded for this email.
+     */
+    verdict: 'pending' | 'clean' | 'spam' | 'error' | 'skipped';
+    /**
+     * Machine-readable reason for this source verdict, or `null`.
+     */
+    reason: string | null;
+    /**
+     * ISO 8601 timestamp when this source settled its verdict, or `null` while pending.
+     */
+    evaluated_at: string | null;
+    /**
+     * ISO 8601 timestamp when this source verdict row was last updated.
+     */
+    updated_at: string;
+};
 
 /**
  * Lifecycle status of an INBOUND email (a row in the `emails`

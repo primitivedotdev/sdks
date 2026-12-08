@@ -332,6 +332,7 @@ describe("email brief", () => {
         active: true,
       },
       repeat: null,
+      spam: null,
       // This server reported no interaction fields: plain reply only.
       interaction: null,
       next_actions: [
@@ -1562,5 +1563,47 @@ describe("interaction answers in the brief", () => {
     const old = await briefFor({ interaction_candidate: true });
     expect(old.brief.envelope.interaction).toBeNull();
     expect(answerLine(old.text)).toBeNull();
+  });
+
+  it("surfaces effective spam state and independent per-source spam verdicts in the trusted envelope", async () => {
+    const verdicts = [
+      {
+        source: "google",
+        verdict: "spam",
+        reason: "google_spam",
+        evaluated_at: "2026-10-01T10:00:05.000Z",
+        updated_at: "2026-10-01T10:00:05.000Z",
+      },
+      {
+        source: "manual",
+        verdict: "clean",
+        reason: "manual_not_spam",
+        evaluated_at: "2026-10-01T10:05:00.000Z",
+        updated_at: "2026-10-01T10:05:00.000Z",
+      },
+    ];
+    const { brief, text } = await briefFor({
+      spam_state: "clean",
+      spam_reason: null,
+      spam_verdicts: verdicts,
+    });
+    expect(brief.envelope.spam).toEqual({
+      state: "clean",
+      reason: null,
+      verdicts,
+    });
+    const envelopeText = text.slice(0, text.indexOf("Untrusted content below"));
+    expect(envelopeText).toContain(
+      "  spam: clean (verdicts: google=spam [google_spam], manual=clean [manual_not_spam])",
+    );
+
+    const flagged = await briefFor({
+      spam_state: "spam",
+      spam_reason: "google_spam",
+      spam_verdicts: [verdicts[0]],
+    });
+    expect(flagged.text).toContain(
+      "  spam: spam (google_spam; verdicts: google=spam [google_spam])",
+    );
   });
 });
