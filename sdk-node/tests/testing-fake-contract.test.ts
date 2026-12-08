@@ -669,4 +669,84 @@ describe("@primitivedotdev/sdk/testing controls, overloads, and EmailRowSummary"
       }),
     ).rejects.toMatchObject({ status: 400, code: "validation_error" });
   });
+
+  describe.each(["forward", "forwardSent"] as const)("%s bodies", (method) => {
+    const from = "alice@example.com";
+    const to = "watcher@example.com";
+    const subject = "Q&A <draft>";
+    const sourceText = "1 < 2 & 3\nsecond line";
+    const sourceHtml = "<p>Source <b>HTML</b></p>";
+    const noteText = "See <this> & reply\nthanks";
+    const noteHtml = "<p>Note <i>HTML</i></p>";
+    const headerText = [
+      "---------- Forwarded message ---------",
+      `From: ${from}`,
+      `Subject: ${subject}`,
+      `To: ${to}`,
+    ].join("\n");
+    const headerHtml = [
+      "<div>---------- Forwarded message ---------",
+      `From: ${from}`,
+      "Subject: Q&amp;A &lt;draft&gt;",
+      `To: ${to}</div>`,
+    ].join("<br>\n");
+    const escapedNote = "<div>See &lt;this&gt; &amp; reply<br>\nthanks</div>";
+    const escapedSource = "<div>1 &lt; 2 &amp; 3<br>\nsecond line</div>";
+
+    it.each([
+      {
+        name: "HTML source and plain note",
+        html: sourceHtml,
+        note: { text: noteText },
+        expectedText: `${noteText}\n\n${headerText}\n\n${sourceText}`,
+        expectedHtml: [escapedNote, headerHtml, sourceHtml],
+      },
+      {
+        name: "plain source and HTML note",
+        html: undefined,
+        note: { html: noteHtml },
+        expectedText: `${headerText}\n\n${sourceText}`,
+        expectedHtml: [noteHtml, headerHtml, escapedSource],
+      },
+      {
+        name: "HTML source and HTML note",
+        html: sourceHtml,
+        note: { bodyText: noteText, bodyHtml: noteHtml },
+        expectedText: `${noteText}\n\n${headerText}\n\n${sourceText}`,
+        expectedHtml: [noteHtml, headerHtml, sourceHtml],
+      },
+      {
+        name: "plain source and plain note",
+        html: undefined,
+        note: { text: noteText },
+        expectedText: `${noteText}\n\n${headerText}\n\n${sourceText}`,
+        expectedHtml: null,
+      },
+    ])("composes $name", async ({ html, note, expectedText, expectedHtml }) => {
+      const fake = createFakePrimitiveClient();
+      const input = { to: "ops@example.com", from: to, ...note };
+      if (method === "forward") {
+        const { id } = fake.seedEmail({
+          from,
+          to,
+          subject,
+          text: sourceText,
+          html,
+        });
+        await fake.forward(id, input);
+      } else {
+        const { id } = await fake.send({
+          from,
+          to,
+          subject,
+          bodyText: sourceText,
+          bodyHtml: html,
+        });
+        await fake.forwardSent(id, input);
+      }
+      const forwarded = fake.sentEmails.at(-1);
+      expect(forwarded?.bodyText).toBe(expectedText);
+      expect(forwarded?.bodyHtml).toBe(expectedHtml?.join("\n<br>\n") ?? null);
+    });
+  });
 });

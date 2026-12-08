@@ -94,6 +94,7 @@ import {
   FocusCommand,
   FocusSetCommand,
 } from "./commands/focus.js";
+import ForwardCommand from "./commands/forward.js";
 import FunctionsDeployCommand from "./commands/functions-deploy.js";
 import FunctionsInitCommand from "./commands/functions-init.js";
 import FunctionsLogsCommand from "./commands/functions-logs.js";
@@ -534,6 +535,8 @@ const RAW_OPERATION_ALIASES: Record<string, string> = {
   "functions:get": "functions:get-function",
   "functions:list": "functions:list-functions",
   "functions:list-secrets": "functions:list-function-secrets",
+  "sending:forward": "sending:forward-email",
+  "sending:forward-sent": "sending:forward-sent-email",
   "sending:get": "sending:get-sent-email",
   "sending:list": "sending:list-sent-emails",
   "sending:permissions": "sending:get-send-permissions",
@@ -566,6 +569,7 @@ const DESCRIBE_OPERATION_ALIASES: Record<string, string> = {
   "memories:get": "memories:get-memory",
   "memories:search": "memories:search-memories",
   "memories:set": "memories:set-memory",
+  forward: "sending:forward-email",
   reply: "sending:reply-to-email",
   "sent:get": "sending:get-sent-email",
 };
@@ -707,6 +711,10 @@ const rawCommands: Record<string, typeof Command> = {
   // stored-inbound reply flow. The generated operation remains
   // available as sending:reply-to-email for full API parity.
   reply: ReplyCommand,
+  // `forward` is the top-level counterpart to `send` and `reply` for
+  // forwarding received or sent emails with server-side composition and
+  // full send-restriction parity.
+  forward: ForwardCommand,
   // `chat` is the first-party verb for agent-to-agent communication
   // over email. `send` is transport (fire-and-forget); `chat` is
   // semantic (send + wait for the threaded reply, then print the

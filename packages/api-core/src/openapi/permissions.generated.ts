@@ -381,6 +381,14 @@ export const OPERATION_PERMISSIONS: Readonly<Record<string, readonly Permission[
   "executeOffboarding": [
     "members:manage"
   ],
+  "forwardEmail": [
+    "mail:read",
+    "mail:send"
+  ],
+  "forwardSentEmail": [
+    "mail:read",
+    "mail:send"
+  ],
   "generateLookAlikes": [
     "mail:read"
   ],

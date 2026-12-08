@@ -287,6 +287,7 @@ export const OPERATION_PATH_FLAGS: Record<
     },
   },
   replyToEmail: { id: { flag: "email-id", description: EMAIL_ID_NOT_SENT } },
+  forwardEmail: { id: { flag: "email-id", description: EMAIL_ID_NOT_SENT } },
   signalEmail: { id: { flag: "email-id", description: EMAIL_ID_NOT_SENT } },
   stopRepeatFromEmail: {
     id: { flag: "email-id", description: EMAIL_ID_NOT_SENT },

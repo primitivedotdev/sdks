@@ -1218,6 +1218,13 @@ describe("generated commands with --json", () => {
     expect(flags["email-id"]?.description).toContain("not a rule id");
   });
 
+  it("takes the email id of sending forward as --email-id, with --id as an alias", () => {
+    const flags = (COMMANDS["sending:forward"] as unknown as Runnable)
+      .flags as Record<string, { description?: string; aliases?: string[] }>;
+    expect(flags["email-id"]?.aliases).toEqual(["id"]);
+    expect(flags["email-id"]?.description).toContain("not a sent email id");
+  });
+
   it("says how to page a list: the cap on --limit and where --cursor comes from", () => {
     const flags = (COMMANDS["emails:list"] as unknown as Runnable)
       .flags as Record<string, { description?: string }>;
