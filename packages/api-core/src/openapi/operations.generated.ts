@@ -20968,6 +20968,61 @@ export const operationManifest: PrimitiveOperationManifest[] = [
   {
     "binaryResponse": false,
     "bodyRequired": false,
+    "command": "stream-changes",
+    "description": "Opens a Server-Sent Events (`text/event-stream`) stream of change feed invalidations in commit order. Scoping and retention match `GET /changes`: every change is filtered to what this credential can read, and changes are kept 7 days.\n\nStart from live commits with `since=now` (the default), request a baseline cursor with `since=start`, or resume from a prior cursor with `since=<cursor>` or the `Last-Event-ID` request header (`Last-Event-ID` takes precedence on reconnect).\n\nEvent types emitted on the stream:\n- `ready`: emitted immediately after the stream opens with `{ stream: 'changes', cursor, retention_seconds }` (the resolved starting cursor and feed retention window).\n- `change`: emitted for each visible change, carrying the event `id` cursor and JSON `Change` payload (with optional inlined `message` when `expand=message`).\n- `: keepalive`: SSE comment line emitted periodically while idle to keep connections alive through proxies.\n- `reconnect`: advisory event emitted before the server closes a long-lived stream (or drains during shutdown) so clients reconnect cleanly from the last `id`.\n- `error`: terminal event carrying `{ code, message, retryable }` (where `retryable` is a boolean) emitted if the stream must close after opening. Possible codes: `unauthorized`, `agent_paused`, `agent_retired`, `access_changed`, `cursor_expired`, `service_unavailable`, or `internal_error`.",
+    "hasJsonBody": false,
+    "method": "GET",
+    "operationId": "streamChanges",
+    "path": "/changes/stream",
+    "pathParams": [],
+    "queryParams": [
+      {
+        "description": "`now` (the default) to stream changes committing after connect, `start` for a baseline, or a previous cursor unchanged.",
+        "enum": null,
+        "name": "since",
+        "required": false,
+        "type": "string"
+      },
+      {
+        "description": "`message` adds `message` to every message change event: the current list row of the message, projected to this credential's mail depth.",
+        "enum": [
+          "message"
+        ],
+        "name": "expand",
+        "required": false,
+        "type": "string"
+      },
+      {
+        "description": "Up to 20 email addresses, comma-separated (or repeated). Keeps only message changes whose message is to or from one of them, matched case-insensitively. Deletions, thread, agent, and access changes pass through unchanged.",
+        "enum": null,
+        "name": "address",
+        "required": false,
+        "type": "string"
+      }
+    ],
+    "headerParams": [
+      {
+        "description": "Standard SSE reconnection header carrying the `id` cursor of the last `change` event processed. When present, overrides `since` so automatic EventSource reconnects resume without gaps.",
+        "enum": null,
+        "name": "Last-Event-ID",
+        "required": false,
+        "type": "string"
+      }
+    ],
+    "permissions": [
+      "changes:read"
+    ],
+    "access": null,
+    "requestSchema": null,
+    "responseSchema": null,
+    "sdkName": "streamChanges",
+    "summary": "Stream what changed over SSE",
+    "tag": "Changes",
+    "tagCommand": "changes"
+  },
+  {
+    "binaryResponse": false,
+    "bodyRequired": false,
     "command": "cli-logout",
     "description": "Revokes the OAuth grant used to authenticate the request. API-key\nauthenticated legacy logout requests succeed without deleting server API\nkeys so old local CLI state can be cleared safely.\n",
     "hasJsonBody": true,
@@ -53115,6 +53170,130 @@ export const operationManifest: PrimitiveOperationManifest[] = [
     },
     "sdkName": "searchEmails",
     "summary": "Search inbound emails",
+    "tag": "Emails",
+    "tagCommand": "emails"
+  },
+  {
+    "binaryResponse": false,
+    "bodyRequired": false,
+    "command": "stream-emails",
+    "description": "Opens a Server-Sent Events (`text/event-stream`) stream of inbound emails in visibility order. Every event is scoped to the calling credential and projected to its mail read depth.\n\nStart from live arrivals with `since=now` (the default), replay from the beginning with `since=start`, or resume from a cursor with `since=<cursor>` or the `Last-Event-ID` request header (`Last-Event-ID` takes precedence on reconnect).\n\nEvent types emitted on the stream:\n- `ready`: emitted immediately after the stream opens with `{ stream: 'emails', cursor, expand }` (the resolved starting cursor and effective `expand` mode).\n- `email.received`: emitted for each matching email, carrying the event `id` cursor and JSON email payload shaped by `expand`.\n- `: keepalive`: SSE comment line emitted periodically while idle to keep connections alive through proxies.\n- `reconnect`: advisory event emitted before the server closes a long-lived stream (or drains during shutdown) so clients reconnect cleanly from the last `id`.\n- `error`: terminal event carrying `{ code, message, retryable }` (where `retryable` is a boolean) emitted if the stream must close after opening. Possible codes: `unauthorized`, `agent_paused`, `agent_retired`, `access_changed`, `service_unavailable`, or `internal_error`.",
+    "hasJsonBody": false,
+    "method": "GET",
+    "operationId": "streamEmails",
+    "path": "/emails/stream",
+    "pathParams": [],
+    "queryParams": [
+      {
+        "description": "`now` (the default) to stream only mail becoming visible after connect, `start` to replay all visible mail oldest first, or an arrival cursor (`{ISO datetime}|{UUID}`) from a prior `email.received` event `id` or `GET /emails` tail.",
+        "enum": null,
+        "name": "since",
+        "required": false,
+        "type": "string"
+      },
+      {
+        "description": "Exact delivered mailbox address to filter to, matched case-insensitively.",
+        "enum": null,
+        "name": "recipient",
+        "required": false,
+        "type": "string"
+      },
+      {
+        "description": "Domain ids, comma-separated or repeated, at most 50: only mail received at one of them. Only narrows: an id the caller cannot read, or of another organization, matches no mail.",
+        "enum": null,
+        "multiple": true,
+        "name": "domain_ids",
+        "required": false,
+        "type": "string"
+      },
+      {
+        "description": "Only stream emails belonging to this thread.",
+        "enum": null,
+        "name": "thread_id",
+        "required": false,
+        "type": "string"
+      },
+      {
+        "description": "Controls the JSON payload shape of each `email.received` event. Defaults to `readable` for callers with `content` or `raw` mail depth, and `summary` for `metadata`-depth callers. `summary`: `EmailSummary` list row fields (headers/envelope/snippet; metadata-depth callers receive metadata-projected fields only). `readable`: `EmailSummary` plus a nested `readable` object (`{ text, preheader, body_source, body_chars, truncated, quoted_chars_removed, link_count, image_count }`), with `text` capped at `max_chars`. `full`: `EmailSummary` plus `body_text`, `body_html`, and `body_truncated`, with both bodies capped at `max_chars`.",
+        "enum": [
+          "summary",
+          "readable",
+          "full"
+        ],
+        "name": "expand",
+        "required": false,
+        "type": "string"
+      },
+      {
+        "default": 16000,
+        "description": "Character cap applied to both `readable` and `full` modes (500 to 65536, default 16000).",
+        "enum": null,
+        "maximum": 65536,
+        "minimum": 500,
+        "name": "max_chars",
+        "required": false,
+        "type": "integer"
+      },
+      {
+        "default": "exclude",
+        "description": "Spam filter: `exclude` (default) hides spam mail, `only` streams only spam mail, and `include` streams both. Held emails awaiting spam evaluation are never streamed.",
+        "enum": [
+          "exclude",
+          "include",
+          "only"
+        ],
+        "name": "spam",
+        "required": false,
+        "type": "string"
+      },
+      {
+        "description": "When `true`, omits informational (`fyi`) signal emails that require no reply.",
+        "enum": [
+          "true",
+          "false"
+        ],
+        "name": "exclude_fyi",
+        "required": false,
+        "type": "string"
+      },
+      {
+        "description": "When `true`, omits emails in threads muted by the reader.",
+        "enum": [
+          "true",
+          "false"
+        ],
+        "name": "exclude_muted",
+        "required": false,
+        "type": "string"
+      },
+      {
+        "description": "Receiver presence mail. Left out by default for a connected-agent credential and included by default for other credentials. `true` includes it, `false` leaves it out.",
+        "enum": [
+          "true",
+          "false"
+        ],
+        "name": "include_presence",
+        "required": false,
+        "type": "string"
+      }
+    ],
+    "headerParams": [
+      {
+        "description": "Standard SSE reconnection header carrying the `id` cursor of the last `email.received` event processed. When present, overrides `since` so automatic EventSource reconnects resume without gaps.",
+        "enum": null,
+        "name": "Last-Event-ID",
+        "required": false,
+        "type": "string"
+      }
+    ],
+    "permissions": [
+      "mail:read"
+    ],
+    "access": null,
+    "requestSchema": null,
+    "responseSchema": null,
+    "sdkName": "streamEmails",
+    "summary": "Stream received emails over SSE",
     "tag": "Emails",
     "tagCommand": "emails"
   },

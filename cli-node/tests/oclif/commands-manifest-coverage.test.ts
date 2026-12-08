@@ -16,6 +16,7 @@ import {
   KEY_WRITE_OPERATION_IDS,
   NOT_YET_OFFERED_OPERATION_IDS,
   rawCliOperationManifest,
+  SSE_STREAM_OPERATION_IDS,
 } from "../../src/oclif/cli-operations.js";
 import {
   CANONICAL_OPERATION_ALIASES,
@@ -712,6 +713,7 @@ describe("COMMANDS / manifest coverage", () => {
         ...AGENT_CUSTOM_COMMAND_OPERATION_IDS,
         ...CREDENTIAL_HEADER_OPERATION_IDS,
         ...NOT_YET_OFFERED_OPERATION_IDS,
+        ...SSE_STREAM_OPERATION_IDS,
       ].sort(),
     );
     expect(COMMANDS["agents:request"]).toBeDefined();

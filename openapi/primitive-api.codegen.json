@@ -49100,6 +49100,563 @@
         ]
       }
     },
+    "/emails/stream": {
+      "get": {
+        "operationId": "streamEmails",
+        "summary": "Stream received emails over SSE",
+        "description": "Opens a Server-Sent Events (`text/event-stream`) stream of inbound emails in visibility order. Every event is scoped to the calling credential and projected to its mail read depth.\n\nStart from live arrivals with `since=now` (the default), replay from the beginning with `since=start`, or resume from a cursor with `since=<cursor>` or the `Last-Event-ID` request header (`Last-Event-ID` takes precedence on reconnect).\n\nEvent types emitted on the stream:\n- `ready`: emitted immediately after the stream opens with `{ stream: 'emails', cursor, expand }` (the resolved starting cursor and effective `expand` mode).\n- `email.received`: emitted for each matching email, carrying the event `id` cursor and JSON email payload shaped by `expand`.\n- `: keepalive`: SSE comment line emitted periodically while idle to keep connections alive through proxies.\n- `reconnect`: advisory event emitted before the server closes a long-lived stream (or drains during shutdown) so clients reconnect cleanly from the last `id`.\n- `error`: terminal event carrying `{ code, message, retryable }` (where `retryable` is a boolean) emitted if the stream must close after opening. Possible codes: `unauthorized`, `agent_paused`, `agent_retired`, `access_changed`, `service_unavailable`, or `internal_error`.",
+        "tags": [
+          "Emails"
+        ],
+        "parameters": [
+          {
+            "name": "Last-Event-ID",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
+            },
+            "description": "Standard SSE reconnection header carrying the `id` cursor of the last `email.received` event processed. When present, overrides `since` so automatic EventSource reconnects resume without gaps."
+          },
+          {
+            "name": "since",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
+            },
+            "description": "`now` (the default) to stream only mail becoming visible after connect, `start` to replay all visible mail oldest first, or an arrival cursor (`{ISO datetime}|{UUID}`) from a prior `email.received` event `id` or `GET /emails` tail."
+          },
+          {
+            "name": "recipient",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Exact delivered mailbox address to filter to, matched case-insensitively."
+          },
+          {
+            "name": "domain_ids",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "oneOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "array",
+                  "minItems": 1,
+                  "maxItems": 50,
+                  "items": {
+                    "type": "string",
+                    "format": "uuid"
+                  }
+                }
+              ]
+            },
+            "description": "Domain ids, comma-separated or repeated, at most 50: only mail received at one of them. Only narrows: an id the caller cannot read, or of another organization, matches no mail."
+          },
+          {
+            "name": "thread_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Only stream emails belonging to this thread."
+          },
+          {
+            "name": "expand",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "summary",
+                "readable",
+                "full"
+              ]
+            },
+            "description": "Controls the JSON payload shape of each `email.received` event. Defaults to `readable` for callers with `content` or `raw` mail depth, and `summary` for `metadata`-depth callers. `summary`: `EmailSummary` list row fields (headers/envelope/snippet; metadata-depth callers receive metadata-projected fields only). `readable`: `EmailSummary` plus a nested `readable` object (`{ text, preheader, body_source, body_chars, truncated, quoted_chars_removed, link_count, image_count }`), with `text` capped at `max_chars`. `full`: `EmailSummary` plus `body_text`, `body_html`, and `body_truncated`, with both bodies capped at `max_chars`."
+          },
+          {
+            "name": "max_chars",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 500,
+              "maximum": 65536,
+              "default": 16000
+            },
+            "description": "Character cap applied to both `readable` and `full` modes (500 to 65536, default 16000)."
+          },
+          {
+            "name": "spam",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "exclude",
+                "include",
+                "only"
+              ],
+              "default": "exclude"
+            },
+            "description": "Spam filter: `exclude` (default) hides spam mail, `only` streams only spam mail, and `include` streams both. Held emails awaiting spam evaluation are never streamed."
+          },
+          {
+            "name": "exclude_fyi",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "true",
+                "false"
+              ]
+            },
+            "description": "When `true`, omits informational (`fyi`) signal emails that require no reply."
+          },
+          {
+            "name": "exclude_muted",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "true",
+                "false"
+              ]
+            },
+            "description": "When `true`, omits emails in threads muted by the reader."
+          },
+          {
+            "name": "include_presence",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "true",
+                "false"
+              ]
+            },
+            "description": "Receiver presence mail. Left out by default for a connected-agent credential and included by default for other credentials. `true` includes it, `false` leaves it out."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Server-Sent Events stream (`text/event-stream`). Emits `ready`, `email.received` (each with `id` set to the email arrival cursor), `: keepalive` comments while idle, `reconnect` before graceful server close, and `error` on mid-stream termination. Reconnect with `Last-Event-ID` or `since` set to the last received event `id`.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Set to `no-cache, no-store, no-transform` so intermediaries do not cache, buffer, or rewrite the event stream."
+              },
+              "Ratelimit-Limit": {
+                "$ref": "#/components/headers/ratelimit-limit"
+              },
+              "Ratelimit-Remaining": {
+                "$ref": "#/components/headers/ratelimit-remaining"
+              },
+              "Ratelimit-Reset": {
+                "$ref": "#/components/headers/ratelimit-reset"
+              },
+              "Ratelimit-Policy": {
+                "$ref": "#/components/headers/ratelimit-policy"
+              }
+            },
+            "content": {
+              "text/event-stream": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`validation_error` for bad filter parameters, or `invalid_cursor` for a malformed `since` or `Last-Event-ID` cursor.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Invalid or missing API key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "success": false,
+                  "error": {
+                    "code": "unauthorized",
+                    "message": "Invalid or missing API key"
+                  }
+                }
+              }
+            },
+            "headers": {
+              "Idempotent-Replayed": {
+                "$ref": "#/components/headers/IdempotentReplayed"
+              },
+              "Ratelimit-Limit": {
+                "$ref": "#/components/headers/ratelimit-limit-unauthenticated"
+              },
+              "Ratelimit-Policy": {
+                "$ref": "#/components/headers/ratelimit-policy-unauthenticated"
+              },
+              "Ratelimit-Remaining": {
+                "$ref": "#/components/headers/ratelimit-remaining-unauthenticated"
+              },
+              "Ratelimit-Reset": {
+                "$ref": "#/components/headers/ratelimit-reset"
+              },
+              "Retry-After": {
+                "schema": {
+                  "type": "integer"
+                },
+                "description": "Seconds to wait before retrying"
+              }
+            }
+          },
+          "403": {
+            "description": "`forbidden`, `grant_forbidden`, `agent_paused`, `agent_retired`, or `access_reason_required`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded. The `ratelimit-*` headers describe the limiter that rejected this request, with its own limit and window, not the API budget that successful responses report. A limiter that reports only a wait sends `Retry-After` alone.",
+            "headers": {
+              "Idempotent-Replayed": {
+                "$ref": "#/components/headers/IdempotentReplayed"
+              },
+              "Ratelimit-Limit": {
+                "$ref": "#/components/headers/ratelimit-limit-unauthenticated"
+              },
+              "Ratelimit-Policy": {
+                "$ref": "#/components/headers/ratelimit-policy-unauthenticated"
+              },
+              "Ratelimit-Remaining": {
+                "$ref": "#/components/headers/ratelimit-remaining-unauthenticated"
+              },
+              "Ratelimit-Reset": {
+                "$ref": "#/components/headers/ratelimit-reset"
+              },
+              "Retry-After": {
+                "schema": {
+                  "type": "integer"
+                },
+                "description": "Seconds to wait before retrying"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "success": false,
+                  "error": {
+                    "code": "rate_limit_exceeded",
+                    "message": "Rate limit exceeded"
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`stream_capacity` when this server is at its concurrent stream limit, or `service_unavailable` when a dependency is unavailable.",
+            "headers": {
+              "Idempotent-Replayed": {
+                "$ref": "#/components/headers/IdempotentReplayed"
+              },
+              "Ratelimit-Limit": {
+                "$ref": "#/components/headers/ratelimit-limit-unauthenticated"
+              },
+              "Ratelimit-Policy": {
+                "$ref": "#/components/headers/ratelimit-policy-unauthenticated"
+              },
+              "Ratelimit-Remaining": {
+                "$ref": "#/components/headers/ratelimit-remaining-unauthenticated"
+              },
+              "Ratelimit-Reset": {
+                "$ref": "#/components/headers/ratelimit-reset"
+              },
+              "Retry-After": {
+                "schema": {
+                  "type": "integer"
+                },
+                "description": "Seconds to wait before retrying"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "x-primitive-permission": [
+          "mail:read"
+        ]
+      }
+    },
+    "/changes/stream": {
+      "get": {
+        "operationId": "streamChanges",
+        "summary": "Stream what changed over SSE",
+        "description": "Opens a Server-Sent Events (`text/event-stream`) stream of change feed invalidations in commit order. Scoping and retention match `GET /changes`: every change is filtered to what this credential can read, and changes are kept 7 days.\n\nStart from live commits with `since=now` (the default), request a baseline cursor with `since=start`, or resume from a prior cursor with `since=<cursor>` or the `Last-Event-ID` request header (`Last-Event-ID` takes precedence on reconnect).\n\nEvent types emitted on the stream:\n- `ready`: emitted immediately after the stream opens with `{ stream: 'changes', cursor, retention_seconds }` (the resolved starting cursor and feed retention window).\n- `change`: emitted for each visible change, carrying the event `id` cursor and JSON `Change` payload (with optional inlined `message` when `expand=message`).\n- `: keepalive`: SSE comment line emitted periodically while idle to keep connections alive through proxies.\n- `reconnect`: advisory event emitted before the server closes a long-lived stream (or drains during shutdown) so clients reconnect cleanly from the last `id`.\n- `error`: terminal event carrying `{ code, message, retryable }` (where `retryable` is a boolean) emitted if the stream must close after opening. Possible codes: `unauthorized`, `agent_paused`, `agent_retired`, `access_changed`, `cursor_expired`, `service_unavailable`, or `internal_error`.",
+        "tags": [
+          "Changes"
+        ],
+        "parameters": [
+          {
+            "name": "Last-Event-ID",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512
+            },
+            "description": "Standard SSE reconnection header carrying the `id` cursor of the last `change` event processed. When present, overrides `since` so automatic EventSource reconnects resume without gaps."
+          },
+          {
+            "name": "since",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512
+            },
+            "description": "`now` (the default) to stream changes committing after connect, `start` for a baseline, or a previous cursor unchanged."
+          },
+          {
+            "name": "expand",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "message"
+              ]
+            },
+            "description": "`message` adds `message` to every message change event: the current list row of the message, projected to this credential's mail depth."
+          },
+          {
+            "name": "address",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "description": "Up to 20 email addresses, comma-separated (or repeated). Keeps only message changes whose message is to or from one of them, matched case-insensitively. Deletions, thread, agent, and access changes pass through unchanged."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Server-Sent Events stream (`text/event-stream`). Emits `ready`, `change` (each with `id` set to the opaque change cursor), `: keepalive` comments while idle, `reconnect` before graceful server close, and `error` on mid-stream termination. Reconnect with `Last-Event-ID` or `since` set to the last received event `id`.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Set to `no-cache, no-store, no-transform` so intermediaries do not cache, buffer, or rewrite the event stream."
+              },
+              "Ratelimit-Limit": {
+                "$ref": "#/components/headers/ratelimit-limit"
+              },
+              "Ratelimit-Remaining": {
+                "$ref": "#/components/headers/ratelimit-remaining"
+              },
+              "Ratelimit-Reset": {
+                "$ref": "#/components/headers/ratelimit-reset"
+              },
+              "Ratelimit-Policy": {
+                "$ref": "#/components/headers/ratelimit-policy"
+              }
+            },
+            "content": {
+              "text/event-stream": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`validation_error` for a bad parameter, or `invalid_cursor` for a cursor that is malformed or belongs to another organization.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Invalid or missing API key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "success": false,
+                  "error": {
+                    "code": "unauthorized",
+                    "message": "Invalid or missing API key"
+                  }
+                }
+              }
+            },
+            "headers": {
+              "Idempotent-Replayed": {
+                "$ref": "#/components/headers/IdempotentReplayed"
+              },
+              "Ratelimit-Limit": {
+                "$ref": "#/components/headers/ratelimit-limit-unauthenticated"
+              },
+              "Ratelimit-Policy": {
+                "$ref": "#/components/headers/ratelimit-policy-unauthenticated"
+              },
+              "Ratelimit-Remaining": {
+                "$ref": "#/components/headers/ratelimit-remaining-unauthenticated"
+              },
+              "Ratelimit-Reset": {
+                "$ref": "#/components/headers/ratelimit-reset"
+              },
+              "Retry-After": {
+                "schema": {
+                  "type": "integer"
+                },
+                "description": "Seconds to wait before retrying"
+              }
+            }
+          },
+          "403": {
+            "description": "`forbidden`, `grant_forbidden`, `agent_paused`, `agent_retired`, or `access_reason_required`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "410": {
+            "description": "`cursor_expired`: changes after this cursor were pruned. `error.details.retention_seconds` is the window. Rebuild snapshots from `since=start`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded. The `ratelimit-*` headers describe the limiter that rejected this request, with its own limit and window, not the API budget that successful responses report. A limiter that reports only a wait sends `Retry-After` alone.",
+            "headers": {
+              "Idempotent-Replayed": {
+                "$ref": "#/components/headers/IdempotentReplayed"
+              },
+              "Ratelimit-Limit": {
+                "$ref": "#/components/headers/ratelimit-limit-unauthenticated"
+              },
+              "Ratelimit-Policy": {
+                "$ref": "#/components/headers/ratelimit-policy-unauthenticated"
+              },
+              "Ratelimit-Remaining": {
+                "$ref": "#/components/headers/ratelimit-remaining-unauthenticated"
+              },
+              "Ratelimit-Reset": {
+                "$ref": "#/components/headers/ratelimit-reset"
+              },
+              "Retry-After": {
+                "schema": {
+                  "type": "integer"
+                },
+                "description": "Seconds to wait before retrying"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "success": false,
+                  "error": {
+                    "code": "rate_limit_exceeded",
+                    "message": "Rate limit exceeded"
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`stream_capacity` when this server is at its concurrent stream limit, or `service_unavailable` when a dependency is unavailable.",
+            "headers": {
+              "Idempotent-Replayed": {
+                "$ref": "#/components/headers/IdempotentReplayed"
+              },
+              "Ratelimit-Limit": {
+                "$ref": "#/components/headers/ratelimit-limit-unauthenticated"
+              },
+              "Ratelimit-Policy": {
+                "$ref": "#/components/headers/ratelimit-policy-unauthenticated"
+              },
+              "Ratelimit-Remaining": {
+                "$ref": "#/components/headers/ratelimit-remaining-unauthenticated"
+              },
+              "Ratelimit-Reset": {
+                "$ref": "#/components/headers/ratelimit-reset"
+              },
+              "Retry-After": {
+                "schema": {
+                  "type": "integer"
+                },
+                "description": "Seconds to wait before retrying"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "x-primitive-permission": [
+          "changes:read"
+        ]
+      }
+    },
     "/whoami/grant": {
       "get": {
         "operationId": "getOwnGrant",
@@ -76937,6 +77494,7 @@
                   "stop_changed",
                   "storage_error",
                   "storage_limit_exceeded",
+                  "stream_capacity",
                   "suspension_undecided",
                   "template_role",
                   "template_unavailable",

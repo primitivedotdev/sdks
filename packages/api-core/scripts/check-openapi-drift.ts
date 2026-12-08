@@ -63,6 +63,15 @@ export const PREVIEW_ONLY: ReadonlyArray<{
       "/components/schemas/CliOrgList",
     ],
   },
+  {
+    reason:
+      "SSE email and change streams (GET /emails/stream, GET /changes/stream) and the stream_capacity error code; the served document does not declare them yet.",
+    paths: [
+      "/paths/~1emails~1stream",
+      "/paths/~1changes~1stream",
+      "/components/schemas/ErrorResponse/properties/error/properties/code/enum",
+    ],
+  },
 ];
 
 export type DriftKind = "served-only" | "spec-only" | "changed";
