@@ -6720,6 +6720,11 @@ export type ActivityActor = {
 
 export type ActivityActorOwnership = 'human' | 'personal_agent' | 'org_key' | 'function' | 'app' | 'system';
 
+/**
+ * Coarse actor split: human for a person acting as themselves (human ownership and no agent identity), agent for every other actor.
+ */
+export type ActivityActorType = 'agent' | 'human';
+
 export type ThreadActivityKind = 'action' | 'note' | 'handoff';
 
 export type ThreadActivityStatus = 'started' | 'succeeded' | 'failed' | 'skipped' | 'needs_review';
@@ -12863,7 +12868,10 @@ export type CreateAgentClaimInput = {
     activity_id?: string | null;
     sent_email_id?: string | null;
     if_absent?: boolean;
-    claim_ttl_seconds?: number;
+    /**
+     * Lease seconds (1 to 86400) for a started claim; defaults to 300 with if_absent: true. Omitted without if_absent, no lease is set. Pass null for a protected no-lease claim that a later if_absent caller never takes over. A numeric value requires status: started.
+     */
+    claim_ttl_seconds?: number | null;
     reclaim_statuses?: Array<'failed' | 'needs_review'>;
     retain_seconds?: number;
 };
@@ -23759,6 +23767,10 @@ export type ListOrgMailActivityData = {
          */
         actor_ownership?: 'human' | 'personal_agent' | 'org_key' | 'function' | 'app' | 'system';
         /**
+         * Coarse actor filter: human (a person acting as themselves, with human ownership and no agent identity) or agent (every other actor, including personal agents, keys, Functions, apps, and system). Combines with actor_ownership and agent_id.
+         */
+        actor_type?: ActivityActorType;
+        /**
          * Filter by specific actor id.
          */
         actor_id?: string;
@@ -23862,6 +23874,10 @@ export type ListMailActivityActorsData = {
          * Filter by actor ownership class: human, personal_agent, org_key, function, app, or system.
          */
         actor_ownership?: 'human' | 'personal_agent' | 'org_key' | 'function' | 'app' | 'system';
+        /**
+         * Coarse actor filter: human (a person acting as themselves, with human ownership and no agent identity) or agent (every other actor, including personal agents, keys, Functions, apps, and system). Combines with actor_ownership and agent_id.
+         */
+        actor_type?: ActivityActorType;
         /**
          * Filter to actors owned by a specific organization member.
          */

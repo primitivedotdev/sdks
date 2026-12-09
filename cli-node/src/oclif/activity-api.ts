@@ -21,6 +21,9 @@ export const ACTIVITY_OWNERSHIPS = [
   "app",
   "system",
 ] as const;
+// Coarse actor split on the mail activity feeds: human is a person acting as
+// themselves (human ownership and no agent identity), agent is everyone else.
+export const ACTIVITY_ACTOR_TYPES = ["agent", "human"] as const;
 export const TIMELINE_SOURCES = ["all", "primitive", "agent"] as const;
 
 export type ActivityActor = {

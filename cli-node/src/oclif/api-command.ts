@@ -7,6 +7,7 @@ import type {
   PrimitiveParameterManifest,
 } from "@primitivedotdev/api-core";
 import { operations } from "@primitivedotdev/api-core";
+import { AGENT_CLAIM_LEASE_EXTENSIONS } from "./agent-claim-leases.js";
 import { ANSWER_REPORT_EXTENSIONS } from "./answer-reports.js";
 import { createAuthenticatedCliApiClient } from "./api-client.js";
 import { cliCommandLines } from "./api-path-commands.js";
@@ -1853,6 +1854,7 @@ export const OPERATION_EXTENSIONS: Record<string, OperationExtension> = {
   ...EMAIL_RULE_SHARE_EXTENSIONS,
   ...ENDPOINT_HEADER_EXTENSIONS,
   ...ANSWER_REPORT_EXTENSIONS,
+  ...AGENT_CLAIM_LEASE_EXTENSIONS,
 };
 
 export const MAIL_RELAY_NOT_ENABLED_MESSAGE =

@@ -38,6 +38,7 @@ export {
 export type {
   ActivityActor,
   ActivityActorOwnership,
+  ActivityActorType,
   ActivityExternalRef,
   ActivityStatusHistoryEntry,
   AgentAccountResult,

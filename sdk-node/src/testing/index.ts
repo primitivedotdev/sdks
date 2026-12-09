@@ -7,9 +7,10 @@
  *   read and write call just like API auth middleware, unbound 403),
  * - claimed agent address From enforcement (`display_name_mismatch` and
  *   bare-address auto-stamping),
- * - cross-thread agent claims (`agents.claims.*`: `if_absent`, lease TTL
- *   takeover, `reclaim_statuses`, `if_revision`, `retain_seconds` clock rules,
- *   expired reuse, cursor pagination),
+ * - cross-thread agent claims (`agents.claims.*`: `if_absent` with a default
+ *   300 second lease, protected no-lease claims via `claim_ttl_seconds: null`,
+ *   expired lease takeover, `reclaim_statuses`, `if_revision`,
+ *   `retain_seconds` clock rules, expired reuse, cursor pagination),
  * - thread activities (`activity.*`: atomic claims, `if_revision`,
  *   `ref_system`/`ref_id` filtering, cursor pagination),
  * - atomic fenced `send()` / `reply()` with `completeClaim` and
@@ -88,6 +89,11 @@ const DEFAULT_RETAIN_SECONDS = 30 * 24 * 60 * 60;
 const MIN_RETAIN_SECONDS = 60;
 const MAX_RETAIN_SECONDS = 365 * 24 * 60 * 60;
 const MAX_CLAIM_TTL_SECONDS = 86_400;
+/**
+ * Lease applied to an `if_absent: true` started agent claim that omits
+ * `claim_ttl_seconds`, so a crashed worker cannot hold the key forever.
+ */
+export const DEFAULT_AGENT_CLAIM_IF_ABSENT_TTL_SECONDS = 300;
 const IDEMPOTENCY_KEY_RE = /^[\x21-\x7e]{1,255}$/;
 const ACTION_SLUG_RE = /^[a-z0-9][a-z0-9._:-]{0,127}$/;
 const RUN_ID_RE = /^[A-Za-z0-9._:/-]{1,128}$/;
@@ -433,6 +439,46 @@ function isExpiredStarted(
     );
   }
   return false;
+}
+
+/**
+ * Whether an `if_absent` caller may take over an existing agent claim's lease.
+ * Only a started claim whose `claim_expires_at` has passed qualifies; a
+ * no-lease claim (`claim_expires_at: null`) is never taken over, whatever
+ * `claim_ttl_seconds` the caller passes.
+ */
+function isExpiredAgentClaimLease(claim: AgentClaim, nowMs: number): boolean {
+  if (claim.status !== "started" || !claim.claim_expires_at) return false;
+  const exp = Date.parse(claim.claim_expires_at);
+  return Number.isFinite(exp) && exp <= nowMs;
+}
+
+/**
+ * The `claim_ttl_seconds` an agent claim create applies: the caller's value
+ * when given (a number, or `null` for no lease), else the default lease on an
+ * `if_absent` started claim, else none.
+ */
+function effectiveAgentClaimTtl(
+  input: CreateAgentClaimInput,
+  status: ThreadActivityStatus,
+): number | null | undefined {
+  if (input.claim_ttl_seconds !== undefined) return input.claim_ttl_seconds;
+  if (input.if_absent === true && status === "started") {
+    return DEFAULT_AGENT_CLAIM_IF_ABSENT_TTL_SECONDS;
+  }
+  return undefined;
+}
+
+/**
+ * The coarse `actor_type` split the activity feeds filter on: `human` is a
+ * person acting as themselves (human ownership and no agent identity), and
+ * `agent` is every other actor.
+ */
+function activityActorType(actor: {
+  ownership: string;
+  agent_id?: string | null;
+}): "agent" | "human" {
+  return actor.ownership === "human" && !actor.agent_id ? "human" : "agent";
 }
 
 function isExpiredRetainedClaim(claim: AgentClaim, nowMs: number): boolean {
@@ -1379,6 +1425,7 @@ export function createFakePrimitiveClient(
       status?: string;
       attention?: "true" | "false";
       action?: string;
+      actor_type?: "agent" | "human";
       agent_id?: string;
       run_id?: string;
       ref_system?: string;
@@ -1416,6 +1463,11 @@ export function createFakePrimitiveClient(
         return false;
       }
       if (query.action && item.action !== query.action) return false;
+      if (
+        query.actor_type &&
+        activityActorType(item.actor) !== query.actor_type
+      )
+        return false;
       if (query.agent_id && item.actor.agent_id !== query.agent_id)
         return false;
       if (query.run_id && item.run_id !== query.run_id) return false;
@@ -1801,16 +1853,13 @@ export function createFakePrimitiveClient(
           );
           const existing =
             existingIdx >= 0 ? claimsList[existingIdx] : undefined;
+          const claimTtl = effectiveAgentClaimTtl(input, status);
           if (existing) {
             if (isExpiredRetainedClaim(existing, ts)) {
               claimsList.splice(existingIdx, 1);
             } else {
               if (input.if_absent) {
-                const canTakeOverLease = isExpiredStarted(
-                  existing,
-                  input.claim_ttl_seconds,
-                  ts,
-                );
+                const canTakeOverLease = isExpiredAgentClaimLease(existing, ts);
                 const canReclaimStatus = Boolean(
                   input.reclaim_statuses?.includes(
                     existing.status as "failed" | "needs_review",
@@ -1843,8 +1892,8 @@ export function createFakePrimitiveClient(
                 ...(input.sent_email_id !== undefined
                   ? { sent_email_id: input.sent_email_id }
                   : {}),
-                ...(input.claim_ttl_seconds !== undefined
-                  ? { claim_ttl_seconds: input.claim_ttl_seconds }
+                ...(claimTtl !== undefined
+                  ? { claim_ttl_seconds: claimTtl }
                   : {}),
                 ...(input.retain_seconds !== undefined
                   ? { retain_seconds: input.retain_seconds }
@@ -1880,9 +1929,8 @@ export function createFakePrimitiveClient(
             started_at: iso,
             completed_at: TERMINAL_STATUSES.has(status) ? iso : null,
             claim_expires_at:
-              status === "started" &&
-              typeof input.claim_ttl_seconds === "number"
-                ? new Date(ts + input.claim_ttl_seconds * 1000).toISOString()
+              status === "started" && typeof claimTtl === "number"
+                ? new Date(ts + claimTtl * 1000).toISOString()
                 : null,
             retain_until: retainUntil,
             actor: actorRefForClaim(),
@@ -2124,6 +2172,8 @@ export function createFakePrimitiveClient(
           ? primitiveEventsList.filter((e) => {
               if (q.thread_id && e.thread_id !== q.thread_id) return false;
               if (q.action && e.action !== q.action) return false;
+              if (q.actor_type && activityActorType(e.actor) !== q.actor_type)
+                return false;
               return true;
             })
           : [];

@@ -3471,7 +3471,7 @@ export const operationManifest: PrimitiveOperationManifest[] = [
     "binaryResponse": false,
     "bodyRequired": false,
     "command": "list-mail-activity-actors",
-    "description": "Returns per-actor rollups (threads touched, verified mail actions, and agent work outcomes by status) for every agent, API key, Function, connected app, or member that touched mail within the caller's mail scope. Requires mail.activity:read.",
+    "description": "Returns per-actor rollups (threads touched, verified mail actions, and agent work outcomes by status) for every agent, API key, Function, connected app, or member that touched mail within the caller's mail scope. Pass actor_type=agent or actor_type=human to split agents from people acting as themselves. Requires mail.activity:read.",
     "hasJsonBody": false,
     "method": "GET",
     "operationId": "listMailActivityActors",
@@ -3489,6 +3489,13 @@ export const operationManifest: PrimitiveOperationManifest[] = [
           "system"
         ],
         "name": "actor_ownership",
+        "required": false,
+        "type": "string"
+      },
+      {
+        "description": "Coarse actor filter: human (a person acting as themselves, with human ownership and no agent identity) or agent (every other actor, including personal agents, keys, Functions, apps, and system). Combines with actor_ownership and agent_id.",
+        "enum": null,
+        "name": "actor_type",
         "required": false,
         "type": "string"
       },
@@ -3700,7 +3707,7 @@ export const operationManifest: PrimitiveOperationManifest[] = [
     "binaryResponse": false,
     "bodyRequired": false,
     "command": "list-org-mail-activity",
-    "description": "Returns a cursor-paginated feed (JSON or CSV when format=csv) of verified Primitive mail actions and agent-reported thread activities across all threads within the caller's mail scope. Filter by actor, human owner of a key or personal agent, OAuth client, action, status, run_id, or time window.",
+    "description": "Returns a cursor-paginated feed (JSON or CSV when format=csv) of verified Primitive mail actions and agent-reported thread activities across all threads within the caller's mail scope. Filter by actor, actor type (agent or human), human owner of a key or personal agent, OAuth client, action, status, run_id, or time window.",
     "hasJsonBody": false,
     "method": "GET",
     "operationId": "listOrgMailActivity",
@@ -3788,6 +3795,13 @@ export const operationManifest: PrimitiveOperationManifest[] = [
           "system"
         ],
         "name": "actor_ownership",
+        "required": false,
+        "type": "string"
+      },
+      {
+        "description": "Coarse actor filter: human (a person acting as themselves, with human ownership and no agent identity) or agent (every other actor, including personal agents, keys, Functions, apps, and system). Combines with actor_ownership and agent_id.",
+        "enum": null,
+        "name": "actor_type",
         "required": false,
         "type": "string"
       },
@@ -12520,7 +12534,7 @@ export const operationManifest: PrimitiveOperationManifest[] = [
     "binaryResponse": false,
     "bodyRequired": true,
     "command": "create-my-agent-claim",
-    "description": "Atomically creates or updates a cross-thread claim keyed on (org_id, agent_id, idempotency_key). Mirrors thread activity claim semantics: pass if_absent: true with status: started and claim_ttl_seconds to acquire a lease atomically (409 conflict carries error.details.claim), optionally reclaim failed/needs_review via reclaim_statuses, and set retain_seconds (counts from the request that sets it: POST sets retain_until from creation and PATCH preserves it if omitted; passing retain_seconds on PATCH resets retain_until from that update/completion; omitting on both defaults to 30 days from completion). Refuses unbound credentials with 403 agent_binding_required.",
+    "description": "Atomically creates or updates a cross-thread claim keyed on (org_id, agent_id, idempotency_key). Mirrors thread activity claim semantics: pass if_absent: true with status: started to acquire a lease atomically (409 conflict carries error.details.claim). An if_absent started claim that omits claim_ttl_seconds gets a default 300 second lease, so a crashed worker cannot hold the idempotency_key forever; a later if_absent caller takes over a started claim once its claim_expires_at has passed. Pass claim_ttl_seconds: null for a protected no-lease claim (claim_expires_at: null) that is never taken over and ends only when its owner PATCHes it to a finished status. Without if_absent, omitting claim_ttl_seconds sets no lease. Optionally reclaim failed/needs_review via reclaim_statuses, and set retain_seconds (counts from the request that sets it: POST sets retain_until from creation and PATCH preserves it if omitted; passing retain_seconds on PATCH resets retain_until from that update/completion; omitting on both defaults to 30 days from completion). Refuses unbound credentials with 403 agent_binding_required.",
     "hasJsonBody": true,
     "method": "POST",
     "operationId": "createMyAgentClaim",
@@ -12614,7 +12628,11 @@ export const operationManifest: PrimitiveOperationManifest[] = [
           "type": "boolean"
         },
         "claim_ttl_seconds": {
-          "type": "integer",
+          "description": "Lease seconds (1 to 86400) for a started claim; defaults to 300 with if_absent: true. Omitted without if_absent, no lease is set. Pass null for a protected no-lease claim that a later if_absent caller never takes over. A numeric value requires status: started.",
+          "type": [
+            "integer",
+            "null"
+          ],
           "minimum": 1,
           "maximum": 86400
         },
