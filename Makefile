@@ -25,7 +25,7 @@ node-test:
 	pnpm --dir sdk-node $(if $(NODE_COVERAGE),test:coverage,test)
 
 node-check: node-check-generated
-	if command -v biome >/dev/null 2>&1; then cd sdk-node && biome check --error-on-warnings src/index.ts src/validation.ts src/types.ts src/webhook src/contract src/parser src/api/index.ts src/api/events.ts src/api/event-transport.ts src/api/conversation-sync.ts src/openapi/index.ts src/payloads src/interactions tests/; else pnpm --dir sdk-node lint; fi
+	if command -v biome >/dev/null 2>&1; then cd sdk-node && biome check --error-on-warnings src/index.ts src/validation.ts src/types.ts src/webhook src/contract src/parser src/api/index.ts src/api/events.ts src/api/event-transport.ts src/api/conversation-sync.ts src/api/sse.ts src/openapi/index.ts src/payloads src/interactions tests/; else pnpm --dir sdk-node lint; fi
 	pnpm --dir sdk-node typecheck
 	pnpm --filter @primitivedotdev/api-core test:scripts
 	$(MAKE) node-test

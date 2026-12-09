@@ -8,6 +8,16 @@ export {
   runConversationSync,
 } from "./conversation-sync.js";
 export * from "./events.js";
+export {
+  type ChangeStreamEvent,
+  type EmailStreamEvent,
+  type EmailStreamItem,
+  type EmailStreamReadable,
+  parseSseStream,
+  type SseRawEvent,
+  type StreamOptions,
+  type StreamStatus,
+} from "./sse.js";
 
 /**
  * Primitive API client module.
@@ -56,6 +66,7 @@ import {
   type AgentWorklogResult as GeneratedAgentWorklogResult,
   type BindAgentCredentialInput as GeneratedBindAgentCredentialInput,
   type BindAgentCredentialResult as GeneratedBindAgentCredentialResult,
+  type Change as GeneratedChange,
   type ChangeMessage as GeneratedChangeMessage,
   type ChangePage as GeneratedChangePage,
   type ClaimAgentAddressInput as GeneratedClaimAgentAddressInput,
@@ -116,6 +127,8 @@ import {
   type SendMailInput as GeneratedSendMailInput,
   type SendMailResult as GeneratedSendMailResult,
   type SetMemoryInput as GeneratedSetMemoryInput,
+  type StreamChangesData as GeneratedStreamChangesData,
+  type StreamEmailsData as GeneratedStreamEmailsData,
   type ThreadActivity as GeneratedThreadActivity,
   type ThreadTimelineResult as GeneratedThreadTimelineResult,
   type UnbindAgentCredentialResult as GeneratedUnbindAgentCredentialResult,
@@ -159,6 +172,13 @@ import {
   type ConversationSyncState,
   runConversationSync,
 } from "./conversation-sync.js";
+import {
+  type ChangeStreamEvent,
+  type EmailStreamEvent,
+  type EmailStreamItem,
+  openSseStream,
+  type StreamOptions,
+} from "./sse.js";
 
 export type {
   ReceivedEmail,
@@ -2482,6 +2502,9 @@ export class ActivityResource {
 }
 
 export type ChangesPollQuery = NonNullable<GeneratedListChangesData["query"]>;
+export type ChangesStreamQuery = NonNullable<
+  GeneratedStreamChangesData["query"]
+>;
 export type EmailReadableQuery = NonNullable<
   GeneratedGetEmailReadableData["query"]
 >;
@@ -2490,7 +2513,7 @@ export type EmailConversationQuery = NonNullable<
 >;
 export type AgentsListQuery = NonNullable<GeneratedListAgentsData["query"]>;
 
-/** Incremental mail and workspace change feed (`GET /v1/changes`). */
+/** Incremental mail and workspace change feed (`GET /v1/changes`, `GET /v1/changes/stream`). */
 export class ChangesResource {
   constructor(private readonly client: PrimitiveApiClient["client"]) {}
 
@@ -2506,9 +2529,33 @@ export class ChangesResource {
     });
     return unwrapData<GeneratedChangePage>(result, "changes");
   }
+
+  /** Stream mail and workspace changes live over Server-Sent Events (`GET /v1/changes/stream`). */
+  stream(
+    query?: ChangesStreamQuery,
+    options?: StreamOptions,
+  ): AsyncGenerator<ChangeStreamEvent, void, undefined> {
+    return openSseStream<ChangeStreamEvent>({
+      client: this.client,
+      path: "/changes/stream",
+      query,
+      options,
+      eventName: "change",
+      mapEvent: (frame, parsed) => {
+        const id = frame.id ?? "";
+        return {
+          id,
+          event: "change",
+          cursor: id,
+          change: parsed as GeneratedChange,
+        };
+      },
+    });
+  }
 }
 
 export type EmailsListQuery = NonNullable<GeneratedListEmailsData["query"]>;
+export type EmailsStreamQuery = NonNullable<GeneratedStreamEmailsData["query"]>;
 
 /**
  * Unified message summary shared across `client.emails.list()` backfill rows
@@ -2682,6 +2729,29 @@ export class EmailsResource {
       responseStyle: "fields",
     });
     return unwrapData<GeneratedConversation>(result, "conversation");
+  }
+
+  /** Stream inbound emails live over Server-Sent Events (`GET /v1/emails/stream`). */
+  stream(
+    query?: EmailsStreamQuery,
+    options?: StreamOptions,
+  ): AsyncGenerator<EmailStreamEvent, void, undefined> {
+    return openSseStream<EmailStreamEvent>({
+      client: this.client,
+      path: "/emails/stream",
+      query,
+      options,
+      eventName: "email.received",
+      mapEvent: (frame, parsed) => {
+        const id = frame.id ?? "";
+        return {
+          id,
+          event: "email.received",
+          cursor: id,
+          email: parsed as EmailStreamItem,
+        };
+      },
+    });
   }
 }
 

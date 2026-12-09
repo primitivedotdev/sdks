@@ -43,6 +43,7 @@ import type {
   CreateThreadActivityResult,
   EmailDetail,
   EmailReadable,
+  EmailSpamState,
   EmailSummary,
   ListAgentClaimsResult,
   MailActivityEvent,
@@ -59,12 +60,17 @@ import type {
 import {
   type AgentClaimsListQuery,
   type AgentWorklogQuery,
+  type ChangeStreamEvent,
   type ChangesPollQuery,
+  type ChangesStreamQuery,
   createPrimitiveApiError,
   type EmailConversationQuery,
   type EmailReadableQuery,
+  type EmailStreamEvent,
+  type EmailStreamItem,
   type EmailsListQuery,
   type EmailsListResult,
+  type EmailsStreamQuery,
   type ForwardInput,
   type OrgMailActivityQuery,
   type PrimitiveApiError,
@@ -73,6 +79,7 @@ import {
   type SendCompleteClaim,
   type SendInput,
   type SendResult,
+  type StreamOptions,
   type ThreadTimelineQuery,
 } from "../api/client-core.js";
 import type { ReceivedEmail } from "../webhook/received-email.js";
@@ -114,7 +121,9 @@ export type FakeOperationName =
   | "activity.list"
   | "activity.timeline"
   | "changes.poll"
+  | "changes.stream"
   | "emails.list"
+  | "emails.stream"
   | "emails.get"
   | "emails.readable"
   | "emails.conversation";
@@ -197,6 +206,8 @@ export interface SeedEmailInput {
   bodyHtml?: string | null;
   receivedAt?: string;
   automated?: boolean;
+  spamScore?: number | null;
+  spamState?: EmailSpamState | null;
   /** Append an `email.visible` entry to `changes.poll()` (default true). */
   emitChange?: boolean;
 }
@@ -585,12 +596,20 @@ export interface FakePrimitiveClient {
       query?: ChangesPollQuery,
       options?: RequestOptions,
     ): Promise<ChangePage>;
+    stream(
+      query?: ChangesStreamQuery,
+      options?: StreamOptions,
+    ): AsyncGenerator<ChangeStreamEvent, void, undefined>;
   };
   readonly emails: {
     list(
       query?: EmailsListQuery,
       options?: RequestOptions,
     ): Promise<EmailsListResult>;
+    stream(
+      query?: EmailsStreamQuery,
+      options?: StreamOptions,
+    ): AsyncGenerator<EmailStreamEvent, void, undefined>;
     get(emailId: string, options?: RequestOptions): Promise<EmailDetail>;
     readable(
       emailId: string,
@@ -712,6 +731,26 @@ export function createFakePrimitiveClient(
   const inboundList: StoredInbound[] = [];
   const changesList: Change[] = [];
   const faultQueues = new Map<FakeOperationName, QueuedFault[]>();
+  const streamListeners = new Set<() => void>();
+
+  const notifyStreams = (): void => {
+    for (const listener of [...streamListeners]) {
+      listener();
+    }
+  };
+
+  const waitForStreamUpdate = (signal?: AbortSignal): Promise<void> => {
+    if (signal?.aborted) return Promise.resolve();
+    return new Promise((resolve) => {
+      const done = () => {
+        streamListeners.delete(done);
+        signal?.removeEventListener("abort", done);
+        resolve();
+      };
+      streamListeners.add(done);
+      signal?.addEventListener("abort", done, { once: true });
+    });
+  };
 
   const buildInitialAgent = (
     cfg: FakeAgentConfig | null | undefined,
@@ -2155,6 +2194,100 @@ export function createFakePrimitiveClient(
           baseline: false,
         };
       },
+
+      async *stream(
+        query?: ChangesStreamQuery,
+        options?: StreamOptions,
+      ): AsyncGenerator<ChangeStreamEvent, void, undefined> {
+        let cursor: string | null = (options?.lastEventId || undefined) ?? null;
+        try {
+          if (options?.signal?.aborted) return;
+          consumeFault("changes.stream", { query, options }, false);
+          assertAgentActive(boundAgent);
+
+          const effectiveSince =
+            (options?.lastEventId || undefined) ?? query?.since;
+          let nextIndex: number;
+          if (
+            effectiveSince === undefined ||
+            effectiveSince === "now" ||
+            effectiveSince === "start"
+          ) {
+            nextIndex = changesList.length;
+          } else {
+            const decoded = decodeChangeCursor(effectiveSince);
+            if (decoded === null) {
+              throw apiError(
+                400,
+                "invalid_cursor",
+                "Invalid cursor. Pass a previous cursor unchanged, or since=start.",
+              );
+            }
+            nextIndex = decoded;
+          }
+
+          const addressSet = query?.address
+            ? new Set(
+                query.address
+                  .split(",")
+                  .map((addr) => addr.trim().toLowerCase())
+                  .filter((addr) => addr.length > 0),
+              )
+            : null;
+          const expandMessage = query?.expand === "message";
+          cursor = encodeChangeCursor(nextIndex);
+          options?.onStatus?.({ type: "ready", cursor });
+
+          while (!options?.signal?.aborted) {
+            assertAgentActive(boundAgent);
+            while (nextIndex < changesList.length) {
+              if (options?.signal?.aborted) return;
+              assertAgentActive(boundAgent);
+              const raw = changesList[nextIndex];
+              nextIndex += 1;
+              if (!raw) continue;
+              cursor = encodeChangeCursor(nextIndex);
+
+              const copy: Change = structuredClone(raw);
+              const expanded = copy.message ?? expandChangeMessage(copy);
+              if (addressSet && expanded) {
+                const participants =
+                  "direction" in expanded && expanded.direction === "outbound"
+                    ? [expanded.from_address, expanded.to_address ?? ""]
+                    : [
+                        expanded.sender,
+                        expanded.from_header_email ?? "",
+                        expanded.recipient,
+                      ];
+                const matches = participants.some((p) =>
+                  addressSet.has(p.trim().toLowerCase()),
+                );
+                if (!matches) continue;
+              }
+
+              if (expandMessage) {
+                copy.message = expanded;
+              } else {
+                delete copy.message;
+              }
+
+              yield {
+                id: cursor,
+                event: "change",
+                cursor,
+                change: copy,
+              };
+            }
+
+            if (options?.signal?.aborted || options?.reconnect === false) {
+              return;
+            }
+            await waitForStreamUpdate(options?.signal);
+          }
+        } finally {
+          options?.onStatus?.({ type: "closed", cursor });
+        }
+      },
     },
 
     emails: {
@@ -2196,6 +2329,158 @@ export function createFakePrimitiveClient(
             has_more: hasMore,
           },
         };
+      },
+
+      async *stream(
+        query?: EmailsStreamQuery,
+        options?: StreamOptions,
+      ): AsyncGenerator<EmailStreamEvent, void, undefined> {
+        let cursor: string | null = (options?.lastEventId || undefined) ?? null;
+        try {
+          if (options?.signal?.aborted) return;
+          consumeFault("emails.stream", { query, options }, false);
+          assertAgentActive(boundAgent);
+
+          const emailCursor = (summary: EmailSummary): string =>
+            `${summary.received_at}|${summary.id}`;
+
+          const effectiveSince =
+            (options?.lastEventId || undefined) ?? query?.since;
+          let nextIndex: number;
+          if (effectiveSince === "start") {
+            nextIndex = 0;
+          } else if (effectiveSince === undefined || effectiveSince === "now") {
+            nextIndex = inboundList.length;
+          } else {
+            const matchIdx = inboundList.findIndex(
+              (item) =>
+                emailCursor(item.summary) === effectiveSince ||
+                item.summary.id === effectiveSince,
+            );
+            if (matchIdx >= 0) {
+              nextIndex = matchIdx + 1;
+            } else {
+              const sep = effectiveSince.indexOf("|");
+              const ts =
+                sep > 0 ? Date.parse(effectiveSince.slice(0, sep)) : Number.NaN;
+              const cursorId = sep > 0 ? effectiveSince.slice(sep + 1) : "";
+              if (!Number.isFinite(ts) || cursorId.length === 0) {
+                throw apiError(
+                  400,
+                  "invalid_cursor",
+                  "Invalid cursor. Pass a previous event id unchanged, or since=start/now.",
+                );
+              }
+              const firstAfter = inboundList.findIndex((item) => {
+                const itemTs = Date.parse(item.summary.received_at);
+                return (
+                  itemTs > ts || (itemTs === ts && item.summary.id > cursorId)
+                );
+              });
+              nextIndex = firstAfter >= 0 ? firstAfter : inboundList.length;
+            }
+          }
+
+          const recipientFilter =
+            query?.recipient?.trim().toLowerCase() ?? null;
+          const domainIds = query?.domain_ids
+            ? new Set(
+                (Array.isArray(query.domain_ids)
+                  ? query.domain_ids
+                  : [query.domain_ids]
+                )
+                  .flatMap((entry) => entry.split(","))
+                  .map((id) => id.trim())
+                  .filter((id) => id.length > 0),
+              )
+            : null;
+          const spamFilter = query?.spam ?? "exclude";
+          const maxChars = Math.max(1, Math.trunc(query?.max_chars ?? 16_000));
+          const expand = query?.expand ?? "readable";
+
+          if (nextIndex > 0 && inboundList[nextIndex - 1]) {
+            cursor = emailCursor(inboundList[nextIndex - 1].summary);
+          }
+          options?.onStatus?.({ type: "ready", cursor });
+
+          while (!options?.signal?.aborted) {
+            assertAgentActive(boundAgent);
+            while (nextIndex < inboundList.length) {
+              if (options?.signal?.aborted) return;
+              assertAgentActive(boundAgent);
+              const entry = inboundList[nextIndex];
+              nextIndex += 1;
+              if (!entry) continue;
+
+              const { summary, text, html } = entry;
+              if (
+                recipientFilter &&
+                summary.recipient.trim().toLowerCase() !== recipientFilter
+              ) {
+                continue;
+              }
+              if (query?.thread_id && summary.thread_id !== query.thread_id) {
+                continue;
+              }
+              if (
+                domainIds &&
+                (!summary.domain_id || !domainIds.has(summary.domain_id))
+              ) {
+                continue;
+              }
+              const isSpam =
+                summary.spam_state === "spam" ||
+                (summary.spam_state !== "clean" &&
+                  (summary.spam_score ?? 0) >= 5);
+              if (spamFilter === "exclude" && isSpam) {
+                continue;
+              }
+              if (spamFilter === "only" && !isSpam) {
+                continue;
+              }
+
+              cursor = emailCursor(summary);
+              const item: EmailStreamItem = {
+                ...structuredClone(summary),
+                activity_summary: buildActivitySummary(summary.thread_id),
+              };
+              if (expand === "readable") {
+                const truncated = text.length > maxChars;
+                item.readable = {
+                  text: truncated ? text.slice(0, maxChars) : text,
+                  preheader: null,
+                  body_source: text.length > 0 ? "text" : "none",
+                  body_chars: text.length,
+                  truncated,
+                  quoted_chars_removed: 0,
+                  link_count: 0,
+                  image_count: 0,
+                };
+              } else if (expand === "full") {
+                const textTrunc = text.length > maxChars;
+                const htmlTrunc = html !== null && html.length > maxChars;
+                item.body_text = textTrunc ? text.slice(0, maxChars) : text;
+                item.body_html =
+                  html !== null && htmlTrunc ? html.slice(0, maxChars) : html;
+                item.body_truncated = textTrunc || htmlTrunc;
+              }
+
+              yield {
+                id: cursor,
+                event: "email.received",
+                cursor,
+                email: item,
+              };
+            }
+
+            if (options?.signal?.aborted || options?.reconnect === false) {
+              return;
+            }
+            await waitForStreamUpdate(options?.signal);
+          }
+        } finally {
+          options?.onStatus?.({ type: "closed", cursor });
+        }
       },
 
       async get(
@@ -2563,6 +2848,7 @@ export function createFakePrimitiveClient(
       target.status = "paused";
       target.paused_at = nowIso();
       target.paused_reason = reason ?? null;
+      notifyStreams();
     },
 
     resume(): void {
@@ -2570,6 +2856,7 @@ export function createFakePrimitiveClient(
       boundAgent.status = "active";
       boundAgent.paused_at = null;
       boundAgent.paused_reason = null;
+      notifyStreams();
     },
 
     retire(): void {
@@ -2577,6 +2864,7 @@ export function createFakePrimitiveClient(
       if (!target) return;
       boundAgent = target;
       target.status = "retired";
+      notifyStreams();
     },
 
     claimAddress(address: string, displayName: string): AgentSelfAddress {
@@ -2684,7 +2972,10 @@ export function createFakePrimitiveClient(
         subject: input.subject ?? null,
         snippet: bodyText ? bodyText.slice(0, 160) : null,
         domain,
-        spam_score: 0,
+        spam_score: input.spamScore ?? 0,
+        ...(input.spamState !== undefined
+          ? { spam_state: input.spamState }
+          : {}),
         created_at: receivedAt,
         received_at: receivedAt,
         raw_size_bytes: bodyText.length,
@@ -2725,11 +3016,13 @@ export function createFakePrimitiveClient(
         changesList.push(change);
       }
 
+      notifyStreams();
       return { id, threadId, email: structuredClone(summary), change };
     },
 
     seedChange(change: Change): void {
       changesList.push(structuredClone(change));
+      notifyStreams();
     },
 
     seedPrimitiveEvent(event: MailActivityEvent): void {
@@ -2748,6 +3041,7 @@ export function createFakePrimitiveClient(
       inboundList.length = 0;
       changesList.length = 0;
       faultQueues.clear();
+      notifyStreams();
     },
   };
 

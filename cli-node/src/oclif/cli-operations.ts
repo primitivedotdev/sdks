@@ -46,12 +46,22 @@ export const AGENT_CUSTOM_COMMAND_OPERATION_IDS: ReadonlySet<string> = new Set([
   "agents:get-agent-worklog",
 ]);
 
+// Server-Sent Events streams are handled via `primitive emails watch` and SDK
+// stream methods rather than one-shot JSON commands. They are left out of
+// `list-operations`, `describe` and shell completion. The SDK clients keep
+// these methods.
+export const SSE_STREAM_OPERATION_IDS: ReadonlySet<string> = new Set([
+  "emails:stream-emails",
+  "changes:stream-changes",
+]);
+
 /** Every operation id the CLI generates no command for. */
 export const CLI_OMITTED_OPERATION_IDS: ReadonlySet<string> = new Set([
   ...KEY_WRITE_OPERATION_IDS,
   ...CREDENTIAL_HEADER_OPERATION_IDS,
   ...NOT_YET_OFFERED_OPERATION_IDS,
   ...AGENT_CUSTOM_COMMAND_OPERATION_IDS,
+  ...SSE_STREAM_OPERATION_IDS,
 ]);
 
 /** The operations the CLI generates commands for: the manifest without CLI_OMITTED_OPERATION_IDS. */

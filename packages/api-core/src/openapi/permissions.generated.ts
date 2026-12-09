@@ -1038,6 +1038,12 @@ export const OPERATION_PERMISSIONS: Readonly<Record<string, readonly Permission[
   "stopRepeatFromEmail": [
     "mail:signal"
   ],
+  "streamChanges": [
+    "changes:read"
+  ],
+  "streamEmails": [
+    "mail:read"
+  ],
   "suspendFunctionRuntimeKey": [
     "functions:deploy"
   ],
