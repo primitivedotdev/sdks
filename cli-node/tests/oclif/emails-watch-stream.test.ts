@@ -42,6 +42,7 @@ vi.mock("../../src/oclif/commands/emails-poll.js", async (importOriginal) => ({
 
 import { NO_FOCUS } from "../../src/oclif/focus.js";
 import { COMMANDS } from "../../src/oclif/index.js";
+import { reexchangingFetch } from "../../src/oclif/user-grant.js";
 
 const CLI_ROOT = resolve(import.meta.dirname, "../..");
 const BASE_URL = "https://api.example.test/v1";
@@ -156,6 +157,67 @@ async function runWatch(argv: string[]) {
     thrown,
   };
 }
+
+function jsonError(status: number, code: string, message: string): Response {
+  return Response.json(
+    { success: false, error: { code, message } },
+    { status },
+  );
+}
+
+const UNAUTHORIZED_FRAME = `event: error\ndata: ${JSON.stringify({
+  code: "unauthorized",
+  message: "Credential is no longer valid",
+  retryable: false,
+})}\n\n`;
+
+/**
+ * A saved user login whose token is exchanged again on a 401. `respond`
+ * answers each request the server sees.
+ */
+function setUserLoginClient(respond: (request: Request) => Response) {
+  const requests: Request[] = [];
+  const token = { current: "token-1" };
+  const reexchange = vi.fn(async () => ({
+    ok: true as const,
+    token: "token-2",
+  }));
+  const fetchImpl = reexchangingFetch({
+    base: (async (input: RequestInfo | URL, init?: RequestInit) => {
+      const request = new Request(input, init);
+      requests.push(request);
+      return respond(request);
+    }) as typeof fetch,
+    reexchange,
+    token,
+  });
+  mocks.createAuthenticatedCliApiClient.mockResolvedValue({
+    apiClient: new PrimitiveApiClient({
+      apiBaseUrl: BASE_URL,
+      auth: () => token.current,
+      fetch: fetchImpl,
+    }),
+    auth: {
+      apiBaseUrl: BASE_URL,
+      apiKey: token.current,
+      credentials: { auth_method: "user_grant" },
+      source: "stored",
+    },
+    baseUrlOverridden: false,
+    fetch: fetchImpl,
+  });
+  return { reexchange, requests };
+}
+
+const FOCUSED = {
+  focused: [
+    { id: "11111111-1111-4111-8111-111111111111", name: "a.example.com" },
+  ],
+  line: null,
+  meta: null,
+  params: { domain_ids: "11111111-1111-4111-8111-111111111111" },
+  readable: null,
+};
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -865,5 +927,334 @@ describe("emails watch SSE streaming", () => {
     }
 
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    [400, "validation_error"],
+    [405, "method_not_allowed"],
+    [501, "not_implemented"],
+  ])(
+    "falls back to search polling when the stream request is refused with %i %s",
+    async (status, code) => {
+      const fetchMock = vi.fn(async () => jsonError(status, code, "refused"));
+      setMockClient(fetchMock as unknown as typeof fetch);
+      const email = makeEmail("dddddddd-dddd-4ddd-8ddd-dddddddddddd");
+      mocks.searchEmails.mockResolvedValue({
+        data: { success: true, data: [email], meta: { cursor: null } },
+      });
+
+      const result = await runWatch(["--number", "1", "--jsonl"]);
+
+      expect(result.thrown).toBeUndefined();
+      expect(result.exitCode).toBeUndefined();
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+      expect(mocks.searchEmails).toHaveBeenCalledTimes(1);
+      expect(JSON.parse(result.stdout[0] ?? "")).toMatchObject({
+        id: email.id,
+      });
+    },
+  );
+
+  it.each(["invalid_cursor", "bad_request"])(
+    "fails without polling on HTTP 400 %s",
+    async (code) => {
+      const fetchMock = vi.fn(async () => jsonError(400, code, "refused"));
+      setMockClient(fetchMock as unknown as typeof fetch);
+
+      const result = await runWatch(["--jsonl"]);
+
+      expect(result.exitCode).toBe(1);
+      expect(result.stderr).toContain(code);
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+      expect(mocks.searchEmails).not.toHaveBeenCalled();
+    },
+  );
+
+  it("does not fall back to polling once the stream has been ready", async () => {
+    let calls = 0;
+    setMockClient((async () => {
+      calls += 1;
+      return calls === 1
+        ? sseStreamResponse([
+            'event: ready\ndata: {"cursor":"c-0"}\n\n',
+            "event: reconnect\nretry: 0\ndata: {}\n\n",
+          ])
+        : jsonError(400, "validation_error", "refused");
+    }) as typeof fetch);
+
+    const result = await runWatch(["--jsonl"]);
+
+    expect(calls).toBe(2);
+    expect(result.exitCode).toBe(1);
+    expect(result.stderr).toContain("validation_error");
+    expect(mocks.searchEmails).not.toHaveBeenCalled();
+  });
+
+  it("renews an expired user login token by reopening from the last cursor", async () => {
+    const email1 = makeEmail("aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa");
+    const email2 = makeEmail("bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb");
+    const cursor1 = `2026-11-11T12:00:05.000Z|${email1.id}`;
+    let served = 0;
+    const { reexchange, requests } = setUserLoginClient((request) => {
+      served += 1;
+      if (served === 1)
+        return sseStreamResponse([
+          'event: ready\ndata: {"cursor":"c-0"}\n\n',
+          `event: email.received\nid: ${cursor1}\ndata: ${JSON.stringify(email1)}\n\n`,
+          UNAUTHORIZED_FRAME,
+        ]);
+      if (request.headers.get("authorization") !== "Bearer token-2")
+        return jsonError(401, "unauthorized", "Token expired");
+      return sseStreamResponse(
+        [
+          `event: ready\ndata: ${JSON.stringify({ cursor: cursor1 })}\n\n`,
+          `event: email.received\nid: 2026-11-11T12:00:06.000Z|${email2.id}\ndata: ${JSON.stringify(email2)}\n\n`,
+        ],
+        { keepOpen: true },
+      );
+    });
+
+    const result = await runWatch(["--number", "2", "--jsonl"]);
+
+    expect(result.thrown).toBeUndefined();
+    expect(result.exitCode).toBeUndefined();
+    expect(result.stdout.map((line) => JSON.parse(line).id)).toEqual([
+      email1.id,
+      email2.id,
+    ]);
+    expect(result.stderr).not.toContain("unauthorized");
+    expect(reexchange).toHaveBeenCalledTimes(1);
+    expect(requests.map((r) => r.headers.get("authorization"))).toEqual([
+      "Bearer token-1",
+      "Bearer token-1",
+      "Bearer token-2",
+    ]);
+    expect(requests.map((r) => r.headers.get("last-event-id"))).toEqual([
+      null,
+      cursor1,
+      cursor1,
+    ]);
+  });
+
+  it("allows another reopen once the reopened stream has been ready", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    const email = makeEmail("aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa");
+    const { requests } = setUserLoginClient(() => {
+      // Each token lasts an hour.
+      vi.setSystemTime(Date.now() + 3_600_000);
+      return sseStreamResponse(
+        requests.length < 3
+          ? ['event: ready\ndata: {"cursor":"c-0"}\n\n', UNAUTHORIZED_FRAME]
+          : [
+              `event: email.received\nid: c-1\ndata: ${JSON.stringify(email)}\n\n`,
+            ],
+        { keepOpen: true },
+      );
+    });
+
+    const result = await runWatch(["--number", "1", "--jsonl"]);
+
+    expect(result.exitCode).toBeUndefined();
+    expect(requests).toHaveLength(3);
+    expect(result.stdout).toHaveLength(1);
+  });
+
+  it.each([
+    [
+      "an in-stream error",
+      () => sseStreamResponse([UNAUTHORIZED_FRAME]),
+      // The reopened request itself was accepted.
+      2,
+    ],
+    [
+      "HTTP 401",
+      () => jsonError(401, "unauthorized", "Credential is no longer valid"),
+      // The reopened request, and its one retry with the exchanged token.
+      3,
+    ],
+  ])(
+    "exits 1 when the reopened stream is refused with %s before ready",
+    async (_name, refuse, expectedRequests) => {
+      let served = 0;
+      const { requests } = setUserLoginClient(() => {
+        served += 1;
+        return served === 1
+          ? sseStreamResponse([
+              'event: ready\ndata: {"cursor":"c-0"}\n\n',
+              UNAUTHORIZED_FRAME,
+            ])
+          : refuse();
+      });
+
+      const result = await runWatch(["--jsonl"]);
+
+      expect(result.thrown).toBeUndefined();
+      expect(result.exitCode).toBe(1);
+      expect(result.stderr).toContain("unauthorized");
+      expect(requests).toHaveLength(expectedRequests);
+    },
+  );
+
+  it("does not reopen on an in-stream unauthorized error with an API key", async () => {
+    const fetchMock = vi.fn(async () =>
+      sseStreamResponse([
+        'event: ready\ndata: {"cursor":"c-0"}\n\n',
+        UNAUTHORIZED_FRAME,
+      ]),
+    );
+    setMockClient(fetchMock as unknown as typeof fetch);
+
+    const result = await runWatch(["--jsonl"]);
+
+    expect(result.exitCode).toBe(1);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("notes a reconnect on stderr when the stream ends without a handoff", async () => {
+    const email = makeEmail("aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa");
+    let calls = 0;
+    setMockClient((async () => {
+      calls += 1;
+      return calls === 1
+        ? sseStreamResponse(['event: ready\ndata: {"cursor":"c-0"}\n\n'])
+        : sseStreamResponse(
+            [
+              `event: email.received\nid: c-1\ndata: ${JSON.stringify(email)}\n\n`,
+            ],
+            { keepOpen: true },
+          );
+    }) as typeof fetch);
+
+    const result = await runWatch(["--number", "1", "--jsonl"]);
+
+    expect(calls).toBe(2);
+    expect(result.stderr).toContain("Reconnecting stream (attempt 1)...");
+    expect(result.stdout).toHaveLength(1);
+    expect(JSON.parse(result.stdout[0] ?? "")).toMatchObject({ id: email.id });
+  });
+
+  it("includes spam by default, as search polling does, and honors --spam", async () => {
+    const email = makeEmail("aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa");
+    const spam: Array<string | null> = [];
+    setMockClient((async (input: RequestInfo | URL) => {
+      spam.push(new URL(new Request(input).url).searchParams.get("spam"));
+      return sseStreamResponse(
+        [`event: email.received\nid: c-1\ndata: ${JSON.stringify(email)}\n\n`],
+        { keepOpen: true },
+      );
+    }) as typeof fetch);
+    mocks.searchEmails.mockResolvedValue({
+      data: { success: true, data: [email], meta: { cursor: null } },
+    });
+
+    await runWatch(["--number", "1", "--jsonl"]);
+    await runWatch(["--spam", "exclude", "--number", "1", "--jsonl"]);
+    await runWatch(["--spam", "only", "--number", "1", "--jsonl"]);
+    expect(spam).toEqual(["include", "exclude", "only"]);
+
+    // Polling sends no spam filter, and search returns spam without one.
+    await runWatch(["--poll", "--number", "1", "--jsonl"]);
+    const query = mocks.searchEmails.mock.calls[0]?.[0].query;
+    expect(Object.keys(query).filter((key) => key.includes("spam"))).toEqual(
+      [],
+    );
+  });
+
+  describe("with a domain focus", () => {
+    beforeEach(() => {
+      vi.useFakeTimers({
+        toFake: [
+          "setTimeout",
+          "clearTimeout",
+          "setInterval",
+          "clearInterval",
+          "Date",
+        ],
+      });
+      mocks.resolveFocus.mockResolvedValue(FOCUSED);
+      mocks.searchEmails.mockResolvedValue({
+        data: { success: true, data: [], meta: { cursor: null, total: 3 } },
+      });
+    });
+
+    /** An open stream, and the means to send on it once it is connected. */
+    function openStream() {
+      let send: (chunk: string) => void = () => {};
+      let notifyOpened: () => void = () => {};
+      const opened = new Promise<void>((resolve) => {
+        notifyOpened = resolve;
+      });
+      setMockClient((async () => {
+        const body = new ReadableStream<Uint8Array>({
+          start(controller) {
+            send = (chunk) => controller.enqueue(encoder.encode(chunk));
+            send('event: ready\ndata: {"cursor":"c-0"}\n\n');
+          },
+        });
+        notifyOpened();
+        return new Response(body, {
+          headers: { "content-type": "text/event-stream" },
+        });
+      }) as typeof fetch);
+      return { opened, send: (chunk: string) => send(chunk) };
+    }
+
+    it("notes matching mail on other domains once while nothing has arrived", async () => {
+      const { opened } = openStream();
+      const pending = runWatch(["--seconds", "200", "--jsonl"]);
+      await opened;
+      await vi.advanceTimersByTimeAsync(59_000);
+      expect(mocks.searchEmails).not.toHaveBeenCalled();
+      await vi.advanceTimersByTimeAsync(141_000);
+      const result = await pending;
+
+      expect(result.thrown).toBeUndefined();
+      expect(result.exitCode).toBeUndefined();
+      expect(
+        result.stderr.match(/3 matching emails on other domains/g),
+      ).toHaveLength(1);
+      expect(result.stdout).toEqual([]);
+      expect(mocks.searchEmails).toHaveBeenCalledTimes(1);
+      expect(mocks.searchEmails.mock.calls[0]?.[0].query).not.toHaveProperty(
+        "domain_ids",
+      );
+      expect(vi.getTimerCount()).toBe(0);
+    });
+
+    it("stops checking other domains once an email is printed", async () => {
+      const email = makeEmail("aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa");
+      const { opened, send } = openStream();
+      const pending = runWatch(["--seconds", "200", "--jsonl"]);
+      await opened;
+      send(
+        `event: email.received\nid: c-1\ndata: ${JSON.stringify(email)}\n\n`,
+      );
+      await vi.advanceTimersByTimeAsync(200_000);
+      const result = await pending;
+
+      expect(result.stdout).toHaveLength(1);
+      expect(result.stderr).not.toContain("other domains");
+      expect(mocks.searchEmails).not.toHaveBeenCalled();
+      expect(vi.getTimerCount()).toBe(0);
+    });
+
+    it("skips other-domain checks when watching a specific thread", async () => {
+      const { opened } = openStream();
+      const pending = runWatch([
+        "--thread-id",
+        "11111111-1111-4111-8111-111111111111",
+        "--seconds",
+        "200",
+        "--jsonl",
+      ]);
+      await opened;
+      await vi.advanceTimersByTimeAsync(200_000);
+      const result = await pending;
+
+      expect(result.thrown).toBeUndefined();
+      expect(result.stderr).not.toContain("other domains");
+      expect(mocks.searchEmails).not.toHaveBeenCalled();
+      expect(vi.getTimerCount()).toBe(0);
+    });
   });
 });

@@ -3,6 +3,7 @@ import {
   type ChangeStreamEvent,
   createPrimitiveClient,
   type EmailStreamEvent,
+  type EmailStreamReadable,
   GrantForbiddenError,
   PRIMITIVE_REASON_HEADER,
   PRIMITIVE_RUN_ID_HEADER,
@@ -458,7 +459,7 @@ describe("client.emails.stream", () => {
     }
   });
 
-  it("throws immediately without retrying on terminal 400, 401, 403 (GrantForbiddenError), and 404", async () => {
+  it("throws immediately without retrying on terminal 400, 401, 403 (GrantForbiddenError), 404, and 501", async () => {
     const cases = [
       {
         status: 400,
@@ -493,6 +494,12 @@ describe("client.emails.stream", () => {
         status: 404,
         body: { error: { code: "not_found", message: "Not found" } },
         expectedCode: "not_found",
+        isGrant: false,
+      },
+      {
+        status: 501,
+        body: { error: { code: "not_implemented", message: "No stream" } },
+        expectedCode: "not_implemented",
         isGrant: false,
       },
     ];
@@ -682,7 +689,10 @@ describe("client.emails.stream", () => {
             setTimeout(() => ac.abort(), 20);
           },
         });
-        return new Response(body, { status: 200 });
+        return new Response(body, {
+          status: 200,
+          headers: { "Content-Type": "text/event-stream" },
+        });
       },
     });
 
@@ -926,6 +936,184 @@ describe("client.emails.stream", () => {
 
     expect(calls).toBe(1);
   });
+
+  it.each([
+    [
+      "200 text/html",
+      (onCancel: () => void) =>
+        sseResponse(
+          ["<html>Bad gateway</html>"],
+          { headers: { "Content-Type": "text/html" } },
+          onCancel,
+        ),
+      200,
+      true,
+    ],
+    [
+      "200 without a content type",
+      (onCancel: () => void) => sseResponse(["hi"], { headers: {} }, onCancel),
+      200,
+      true,
+    ],
+    ["204", () => new Response(null, { status: 204 }), 204, false],
+    [
+      "202 text/event-stream",
+      (onCancel: () => void) =>
+        sseResponse(
+          ["event: ready\ndata: {}\n\n"],
+          { status: 202, headers: { "Content-Type": "text/event-stream" } },
+          onCancel,
+        ),
+      202,
+      true,
+    ],
+  ])(
+    "rejects a %s response as terminal without reconnecting",
+    async (_name, respond, status, hasBody) => {
+      const onCancel = vi.fn();
+      const statuses: StreamStatus[] = [];
+      const fetchMock = vi.fn(async () => respond(onCancel));
+      const client = createPrimitiveClient({
+        apiBaseUrl: "https://api.example.test/v1",
+        apiKey: "prim_test_key",
+        fetch: fetchMock,
+      });
+
+      const error = await client.emails
+        .stream(undefined, { onStatus: (s) => statuses.push(s) })
+        .next()
+        .catch((err: unknown) => err);
+
+      expect(error).toBeInstanceOf(PrimitiveApiError);
+      expect(error).toMatchObject({ code: "invalid_response", status });
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+      expect(onCancel).toHaveBeenCalledTimes(hasBody ? 1 : 0);
+      expect(statuses).toEqual([{ type: "closed", cursor: null }]);
+    },
+  );
+
+  it("accepts an event stream content type with parameters in any case", async () => {
+    const client = createPrimitiveClient({
+      apiBaseUrl: "https://api.example.test/v1",
+      apiKey: "prim_test_key",
+      fetch: async () =>
+        sseResponse(
+          [
+            `event: email.received\nid: c-1\ndata: ${JSON.stringify(sampleEmailPayload())}\n\n`,
+          ],
+          { headers: { "Content-Type": "Text/Event-Stream; charset=utf-8" } },
+        ),
+    });
+
+    const stream = client.emails.stream();
+    expect((await stream.next()).value).toMatchObject({ cursor: "c-1" });
+    await stream.return();
+  });
+
+  it.each(["{not json", "null"])(
+    "throws a terminal invalid_response for event data %s without reconnecting",
+    async (data) => {
+      const statuses: StreamStatus[] = [];
+      const fetchMock = vi.fn(async () =>
+        sseResponse([
+          'event: ready\ndata: {"cursor":"c-0"}\n\n',
+          `event: email.received\nid: c-1\ndata: ${data}\n\n`,
+        ]),
+      );
+      const client = createPrimitiveClient({
+        apiBaseUrl: "https://api.example.test/v1",
+        apiKey: "prim_test_key",
+        fetch: fetchMock,
+      });
+
+      const error = await client.emails
+        .stream(undefined, { onStatus: (s) => statuses.push(s) })
+        .next()
+        .catch((err: unknown) => err);
+
+      expect(error).toBeInstanceOf(PrimitiveApiError);
+      expect(error).toMatchObject({ code: "invalid_response" });
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+      // The cursor stays before the event that could not be read.
+      expect(statuses).toEqual([
+        { type: "ready", cursor: "c-0" },
+        { type: "closed", cursor: "c-0" },
+      ]);
+    },
+  );
+
+  it("propagates generator.throw() without reconnecting and closes the body", async () => {
+    const onCancel = vi.fn();
+    const statuses: StreamStatus[] = [];
+    const frame = `event: email.received\nid: c-1\ndata: ${JSON.stringify(sampleEmailPayload())}\n\n`;
+    const fetchMock = vi.fn(async () =>
+      sseResponse([frame, frame, frame], undefined, onCancel),
+    );
+    const client = createPrimitiveClient({
+      apiBaseUrl: "https://api.example.test/v1",
+      apiKey: "prim_test_key",
+      fetch: fetchMock,
+    });
+
+    const stream = client.emails.stream(undefined, {
+      onStatus: (s) => statuses.push(s),
+    });
+    await stream.next();
+    const boom = new Error("consumer boom");
+    await expect(stream.throw(boom)).rejects.toBe(boom);
+
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(onCancel).toHaveBeenCalledTimes(1);
+    expect(statuses).toEqual([{ type: "closed", cursor: "c-1" }]);
+    expect((await stream.next()).done).toBe(true);
+  });
+
+  it("still reconnects from the last cursor when reading the body fails", async () => {
+    const readError = new Error("socket reset");
+    const statuses: StreamStatus[] = [];
+    const lastEventIds: Array<string | null> = [];
+    const client = createPrimitiveClient({
+      apiBaseUrl: "https://api.example.test/v1",
+      apiKey: "prim_test_key",
+      fetch: async (input, init) => {
+        const request = new Request(input, init);
+        lastEventIds.push(request.headers.get("last-event-id"));
+        if (lastEventIds.length > 1)
+          return sseResponse([
+            `event: email.received\nid: c-1\ndata: ${JSON.stringify(sampleEmailPayload())}\n\n`,
+          ]);
+        let pulls = 0;
+        return new Response(
+          new ReadableStream<Uint8Array>({
+            pull(controller) {
+              pulls += 1;
+              if (pulls === 1)
+                controller.enqueue(
+                  encoder.encode('event: ready\ndata: {"cursor":"c-0"}\n\n'),
+                );
+              else controller.error(readError);
+            },
+          }),
+          { headers: { "Content-Type": "text/event-stream" } },
+        );
+      },
+    });
+
+    const stream = client.emails.stream(undefined, {
+      onStatus: (s) => statuses.push(s),
+    });
+    expect((await stream.next()).value).toMatchObject({ cursor: "c-1" });
+    await stream.return();
+
+    expect(lastEventIds).toEqual([null, "c-0"]);
+    expect(statuses[1]).toEqual({
+      type: "reconnecting",
+      cursor: "c-0",
+      attempt: 1,
+      reason: "stream_error",
+      error: readError,
+    });
+  });
 });
 
 describe("client.changes.stream", () => {
@@ -1130,6 +1318,40 @@ describe("FakePrimitiveClient streaming parity", () => {
       status: 403,
       code: "agent_retired",
     });
+  });
+
+  it("emits exactly the EmailStreamReadable fields for expand=readable", async () => {
+    const fake = createFakePrimitiveClient();
+    const text = "x".repeat(600);
+    fake.seedEmail({
+      from: "alice@example.com",
+      to: "support@acme.test",
+      subject: "Long",
+      text,
+    });
+
+    const stream = fake.emails.stream({
+      since: "start",
+      expand: "readable",
+      max_chars: 500,
+    });
+    const { value } = await stream.next();
+    await stream.return();
+
+    // Required<> makes a field added to or removed from the type fail here.
+    const expected: Required<EmailStreamReadable> = {
+      text: text.slice(0, 500),
+      preheader: null,
+      body_source: "text",
+      body_chars: 600,
+      truncated: true,
+      quoted_chars_removed: 0,
+      link_count: 0,
+      image_count: 0,
+    };
+    expect(value?.email.readable).toStrictEqual(expected);
+    expect(value?.email).not.toHaveProperty("body_text");
+    expect(value?.email).not.toHaveProperty("body_incomplete");
   });
 
   it("streams seeded and live-arriving changes with expand=message and honors failNext, baseline since=start, and pause", async () => {

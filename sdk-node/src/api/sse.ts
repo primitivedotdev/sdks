@@ -16,7 +16,7 @@ import {
   PRIMITIVE_REASON_HEADER,
   PRIMITIVE_RUN_ID_HEADER,
   type PrimitiveApiClient,
-  PrimitiveApiError,
+  type PrimitiveApiError,
   type PrimitiveApiErrorDetails,
   type PrimitiveRateLimit,
   validateActivityReason,
@@ -97,27 +97,6 @@ const HEALTHY_STREAM_RESET_MS = 30_000;
 const BASE_BACKOFF_MS = 250;
 const MAX_BACKOFF_MS = 10_000;
 const MAX_TIMEOUT_MS = 2_147_483_647;
-
-class StatusCallbackError extends Error {
-  readonly originalError: unknown;
-  constructor(originalError: unknown) {
-    super("Stream status callback threw an error");
-    this.name = "StatusCallbackError";
-    this.originalError = originalError;
-  }
-}
-
-function invokeStatusInStream(
-  onStatus: StreamOptions["onStatus"],
-  status: StreamStatus,
-): void {
-  if (!onStatus) return;
-  try {
-    onStatus(status);
-  } catch (error) {
-    throw new StatusCallbackError(error);
-  }
-}
 
 function getHeaderCaseInsensitive(
   headers: Record<string, string> | undefined,
@@ -250,6 +229,28 @@ function mapStreamErrorStatus(code: string | undefined): number {
     default:
       return 500;
   }
+}
+
+function invalidResponseError(
+  message: string,
+  status: number,
+): PrimitiveApiError {
+  return createPrimitiveApiError(message, { status, code: "invalid_response" });
+}
+
+/**
+ * Decode an event payload. A payload that does not decode is terminal: the
+ * cursor has not moved past it, so a reconnect would replay the same frame.
+ */
+function decodeEventData(frame: SseRawEvent, status: number): unknown {
+  const parsed = parseJsonSafe(frame.data);
+  if (!isRecord(parsed)) {
+    throw invalidResponseError(
+      `SSE ${frame.event} event did not contain a valid JSON object`,
+      status,
+    );
+  }
+  return parsed;
 }
 
 function computeBackoffMs(attempt: number): number {
@@ -698,7 +699,8 @@ export async function* openSseStream<T>(
         const isRetryableStatus =
           response.status === 408 ||
           response.status === 429 ||
-          response.status >= 500;
+          // 501 means the server has no such endpoint; waiting cannot help.
+          (response.status >= 500 && response.status !== 501);
         if (
           !isRetryableStatus ||
           !reconnect ||
@@ -720,40 +722,49 @@ export async function* openSseStream<T>(
         continue;
       }
 
+      // As EventSource does, only accept a 200 event stream. Anything else (a
+      // proxy's HTML page, a 204) would read as an empty stream and reconnect
+      // forever.
+      const contentType = response.headers.get("content-type") ?? "";
+      if (
+        response.status !== 200 ||
+        !contentType.toLowerCase().includes("text/event-stream")
+      ) {
+        await response.body?.cancel().catch(() => {});
+        if (outerSignal?.aborted) return;
+        throw invalidResponseError(
+          `Expected a 200 text/event-stream response, got ${response.status} ${contentType || "without a content type"}`,
+          response.status,
+        );
+      }
       if (!response.body) {
-        const bodyError = createPrimitiveApiError(
+        throw invalidResponseError(
           "SSE response contained no readable body stream",
-          {
-            status: response.status,
-            code: "invalid_response",
-          },
+          response.status,
         );
-        if (!reconnect || attempt >= maxReconnectAttempts) {
-          throw bodyError;
-        }
-        attempt += 1;
-        options?.onStatus?.({
-          type: "reconnecting",
-          cursor,
-          attempt,
-          reason: "invalid_response",
-          error: bodyError,
-        });
-        const waited = await sleepAbortable(
-          computeBackoffMs(attempt),
-          outerSignal,
-        );
-        if (!waited) return;
-        continue;
       }
 
       let readyAt: number | null = null;
       let handoffDelayMs: number | null = null;
       let retryableErrorDelayMs: number | null = null;
+      let transportFailure: { error: unknown } | null = null;
 
+      // Only a failed read is a transport failure. Decode errors, terminal
+      // error events, and errors thrown by the consumer or `onStatus` leave
+      // the loop body directly and are never retried.
+      const frames = parseSseStream(response.body, outerSignal);
       try {
-        for await (const frame of parseSseStream(response.body, outerSignal)) {
+        while (true) {
+          let next: IteratorResult<SseRawEvent, void>;
+          try {
+            next = await frames.next();
+          } catch (error) {
+            transportFailure = { error };
+            break;
+          }
           if (outerSignal?.aborted) return;
+          if (next.done) break;
+          const frame = next.value;
 
           if (frame.event === "ready") {
             const parsed = parseJsonSafe(frame.data);
@@ -770,12 +781,12 @@ export async function* openSseStream<T>(
               (frame.id && frame.id.length > 0 ? frame.id : undefined) ??
               cursor;
             readyAt = Date.now();
-            invokeStatusInStream(options?.onStatus, { type: "ready", cursor });
+            options?.onStatus?.({ type: "ready", cursor });
             continue;
           }
 
           if (frame.event === eventName) {
-            const parsed: unknown = JSON.parse(frame.data);
+            const parsed = decodeEventData(frame, response.status);
             cursor =
               (frame.id && frame.id.length > 0 ? frame.id : undefined) ??
               cursor;
@@ -804,7 +815,7 @@ export async function* openSseStream<T>(
               cursor;
             attempt = 0;
             if (!reconnect) return;
-            invokeStatusInStream(options?.onStatus, {
+            options?.onStatus?.({
               type: "reconnecting",
               cursor,
               attempt: 1,
@@ -862,7 +873,7 @@ export async function* openSseStream<T>(
             }
 
             attempt += 1;
-            invokeStatusInStream(options?.onStatus, {
+            options?.onStatus?.({
               type: "reconnecting",
               cursor,
               attempt,
@@ -873,15 +884,13 @@ export async function* openSseStream<T>(
             break;
           }
         }
-      } catch (error) {
-        if (error instanceof StatusCallbackError) {
-          throw error.originalError;
-        }
-        if (outerSignal?.aborted) return;
-        // Re-throw terminal errors we explicitly constructed from `event: error`.
-        if (error instanceof PrimitiveApiError) {
-          throw error;
-        }
+      } finally {
+        await frames.return();
+      }
+
+      if (outerSignal?.aborted) return;
+
+      if (transportFailure !== null) {
         if (
           readyAt !== null &&
           Date.now() - readyAt >= HEALTHY_STREAM_RESET_MS
@@ -889,7 +898,7 @@ export async function* openSseStream<T>(
           attempt = 0;
         }
         if (!reconnect || attempt >= maxReconnectAttempts) {
-          throw error;
+          throw transportFailure.error;
         }
         attempt += 1;
         options?.onStatus?.({
@@ -897,7 +906,7 @@ export async function* openSseStream<T>(
           cursor,
           attempt,
           reason: "stream_error",
-          error,
+          error: transportFailure.error,
         });
         const waited = await sleepAbortable(
           computeBackoffMs(attempt),
@@ -906,8 +915,6 @@ export async function* openSseStream<T>(
         if (!waited) return;
         continue;
       }
-
-      if (outerSignal?.aborted) return;
 
       if (handoffDelayMs !== null) {
         const waited = await sleepAbortable(handoffDelayMs, outerSignal);

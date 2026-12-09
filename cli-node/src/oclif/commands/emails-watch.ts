@@ -1,3 +1,4 @@
+import { setTimeout as delay } from "node:timers/promises";
 import { Command, Errors, Flags } from "@oclif/core";
 import type { EmailSummary } from "@primitivedotdev/api-core";
 import {
@@ -53,6 +54,7 @@ import {
 } from "./emails-poll.js";
 
 const ELSEWHERE_CHECK_MS = 60_000;
+const MIN_REOPEN_INTERVAL_MS = 5_000;
 const MAX_TIMEOUT_MS = 2_147_483_647;
 const NIL_UUID = "00000000-0000-0000-0000-000000000000";
 const STRICT_ISO_DATETIME_PATTERN =
@@ -143,6 +145,21 @@ function isAbortError(error: unknown): boolean {
       (typeof DOMException === "function" &&
         error instanceof DOMException &&
         error.name === "AbortError"))
+  );
+}
+
+/**
+ * Whether a refused stream request means the server has no /emails/stream. An
+ * older server reads "stream" as an email id and rejects it as a malformed
+ * UUID (400 validation_error). Any other 400, such as invalid_cursor, came
+ * from the stream endpoint itself.
+ */
+function isStreamEndpointMissing(error: PrimitiveApiError): boolean {
+  return (
+    error.status === 404 ||
+    error.status === 405 ||
+    error.status === 501 ||
+    (error.status === 400 && error.code === "validation_error")
   );
 }
 
@@ -314,7 +331,8 @@ class EmailsWatchCommand extends Command {
       description: `Only show emails received on or after this time: ${SINCE_VALUE_HELP} (or now, start, or an SSE arrival cursor in SSE mode)`,
     }),
     spam: Flags.string({
-      description: "Spam filter mode (SSE mode)",
+      description:
+        "Spam filter mode (SSE mode). Defaults to include, as search polling does.",
       options: [...STREAM_SPAM_VALUES],
     }),
     "spam-score-gte": Flags.integer({
@@ -467,8 +485,50 @@ class EmailsWatchCommand extends Command {
       return Boolean(flags.number && printed >= flags.number);
     };
 
+    const filters = {
+      ...filtersFromFlags({ ...flags, domain: undefined, to: trimmedTo }),
+      ...(focus.focused ? { focus: focus.params } : {}),
+    };
+    // The note on mail elsewhere is printed once, checked at most once a
+    // minute while the focused watch finds nothing.
+    let elsewhereNoted = !focus.focused;
+    let elsewhereCheckedAt = 0;
+    const noteMailElsewhere = async (
+      since: string | undefined,
+      stillWatching: () => boolean = () => true,
+    ): Promise<void> => {
+      if (printed > 0 || elsewhereNoted) return;
+      elsewhereCheckedAt = Date.now();
+      let total: number | null = null;
+      const note = await focusEmptyHint(focus, async () => {
+        const counted = await fetchEmailSearchPage({
+          apiClient,
+          count: true,
+          filters: { ...filters, focus: undefined },
+          pageSize: 1,
+          since,
+        });
+        total = counted.ok ? (counted.total ?? null) : null;
+        const capped = counted.ok && counted.totalCapped === true;
+        return total === null
+          ? null
+          : { total, bound: capped ? "atLeast" : undefined };
+      });
+      // A streamed email can arrive, or the stream end, during the count.
+      if (printed > 0 || elsewhereNoted || !stillWatching()) return;
+      if (note && total !== null && total > 0) {
+        process.stderr.write(`${note}\n`);
+        elsewhereNoted = true;
+      }
+    };
+
     if (useSse) {
       if (deadline !== null && Date.now() >= deadline) return;
+      try {
+        pollingSince = resolvePollingSinceAfterFallback(flags, startedAt);
+      } catch (error) {
+        throw cliError(error instanceof Error ? error.message : String(error));
+      }
 
       const domainIds =
         explicitDomainIds && explicitDomainIds.length > 0
@@ -479,7 +539,10 @@ class EmailsWatchCommand extends Command {
       const expand =
         parseStreamOption(flags.expand, STREAM_EXPAND_VALUES) ??
         (!flags.jsonl ? "summary" : undefined);
-      const spam = parseStreamOption(flags.spam, STREAM_SPAM_VALUES);
+      // The stream leaves spam out by default but search polling returns it,
+      // so ask for it: both modes show the same mail unless --spam is given.
+      const spam =
+        parseStreamOption(flags.spam, STREAM_SPAM_VALUES) ?? "include";
       const streamQuery: EmailsStreamQuery = {
         since: streamSince,
         ...(trimmedTo ? { recipient: trimmedTo } : {}),
@@ -489,7 +552,7 @@ class EmailsWatchCommand extends Command {
         ...(flags["max-chars"] !== undefined
           ? { max_chars: flags["max-chars"] }
           : {}),
-        ...(spam ? { spam } : {}),
+        spam,
       };
 
       const apiConfig =
@@ -539,76 +602,122 @@ class EmailsWatchCommand extends Command {
       };
       armDeadlineTimer();
 
-      let fallbackToPoll = false;
-      let receivedAnyEmail = false;
+      // Search cannot count by --spam or --thread-id, so a count would not match the watch.
+      let elsewhereTimer: ReturnType<typeof setInterval> | undefined;
+      const stopElsewhereChecks = () => {
+        clearInterval(elsewhereTimer);
+        elsewhereTimer = undefined;
+      };
+      if (!elsewhereNoted && spam === "include" && !threadId) {
+        elsewhereTimer = setInterval(() => {
+          void noteMailElsewhere(
+            pollingSince,
+            () => elsewhereTimer !== undefined,
+          ).then(() => {
+            if (elsewhereNoted) stopElsewhereChecks();
+          });
+        }, ELSEWHERE_CHECK_MS);
+        elsewhereTimer.unref?.();
+      }
+
+      // A saved user login sends a short-lived token that its fetch replaces
+      // only when a request gets a 401. An open stream reports the expiry as an
+      // in-stream error instead, so reopening from the last cursor renews it.
+      const renewsToken = auth.credentials?.auth_method === "user_grant";
+      let everReady = false;
+      // Whether the current connection is ready. An expired token reopens the
+      // stream only then, so a reopen that never gets ready is not repeated.
+      let connectionReady = false;
+      let lastCursor: string | null = null;
+      let lastReopenAt = Number.NEGATIVE_INFINITY;
+
       try {
-        for await (const { email } of streamClient.emails.stream(streamQuery, {
-          signal: controller.signal,
-          onStatus: (status) => {
-            if (status.type === "reconnecting" && status.error !== undefined) {
-              process.stderr.write(
-                `Reconnecting stream (attempt ${status.attempt})...\n`,
-              );
+        while (true) {
+          try {
+            for await (const { email } of streamClient.emails.stream(
+              streamQuery,
+              {
+                signal: controller.signal,
+                ...(lastCursor !== null ? { lastEventId: lastCursor } : {}),
+                onStatus: (status) => {
+                  lastCursor = status.cursor ?? lastCursor;
+                  if (status.type === "ready") {
+                    everReady = true;
+                    connectionReady = true;
+                  } else if (status.type === "reconnecting") {
+                    connectionReady = false;
+                    if (status.error !== undefined || status.reason === "eof") {
+                      process.stderr.write(
+                        `Reconnecting stream (attempt ${status.attempt})...\n`,
+                      );
+                    }
+                  }
+                },
+              },
+            )) {
+              if (seenIds.has(email.id)) continue;
+              seenIds.add(email.id);
+              stopElsewhereChecks();
+              if (emitEmail(email)) {
+                controller.abort();
+                return;
+              }
             }
-          },
-        })) {
-          if (seenIds.has(email.id)) continue;
-          seenIds.add(email.id);
-          receivedAnyEmail = true;
-          if (emitEmail(email)) {
-            controller.abort();
+            return;
+          } catch (error) {
+            if (controller.signal.aborted || isAbortError(error)) return;
+            if (!(error instanceof PrimitiveApiError)) throw error;
+
+            if (
+              renewsToken &&
+              connectionReady &&
+              error.code === "unauthorized"
+            ) {
+              connectionReady = false;
+              // The first reopen is immediate; a server that keeps accepting
+              // and then refusing the token is not hammered.
+              const waitMs = lastReopenAt + MIN_REOPEN_INTERVAL_MS - Date.now();
+              if (waitMs > 0) {
+                await delay(waitMs, undefined, {
+                  signal: controller.signal,
+                }).catch(() => {});
+                if (controller.signal.aborted) return;
+              }
+              lastReopenAt = Date.now();
+              continue;
+            }
+
+            if (
+              !everReady &&
+              seenIds.size === 0 &&
+              !hasStreamOnlyFlags &&
+              isStreamEndpointMissing(error)
+            ) {
+              // Continue with search polling below.
+              break;
+            }
+
+            const payload = extractStreamErrorPayload(error);
+            writeErrorWithHints(payload, undefined, { auth });
+            surfaceUnauthorizedHint({
+              auth,
+              baseUrlOverridden,
+              configDir: this.config.configDir,
+              payload,
+            });
+            process.exitCode = 1;
             return;
           }
         }
-        return;
-      } catch (error) {
-        if (controller.signal.aborted || isAbortError(error)) {
-          return;
-        }
-        if (
-          error instanceof PrimitiveApiError &&
-          error.status === 404 &&
-          !receivedAnyEmail &&
-          !hasStreamOnlyFlags
-        ) {
-          fallbackToPoll = true;
-        } else if (error instanceof PrimitiveApiError) {
-          const payload = extractStreamErrorPayload(error);
-          writeErrorWithHints(payload, undefined, { auth });
-          surfaceUnauthorizedHint({
-            auth,
-            baseUrlOverridden,
-            configDir: this.config.configDir,
-            payload,
-          });
-          process.exitCode = 1;
-          return;
-        } else {
-          throw error;
-        }
       } finally {
+        stopElsewhereChecks();
         if (deadlineTimer !== undefined) clearTimeout(deadlineTimer);
         process.off("SIGINT", onSignal);
         process.off("SIGTERM", onSignal);
       }
-
-      if (!fallbackToPoll) return;
-      try {
-        pollingSince = resolvePollingSinceAfterFallback(flags, startedAt);
-      } catch (error) {
-        throw cliError(error instanceof Error ? error.message : String(error));
-      }
     }
 
     const since = pollingSince;
-    const filters = {
-      ...filtersFromFlags({ ...flags, domain: undefined, to: trimmedTo }),
-      ...(focus.focused ? { focus: focus.params } : {}),
-    };
-    // The note on mail elsewhere is printed once, checked at most once a
-    // minute while the focused watch finds nothing.
-    let elsewhereNoted = !focus.focused;
-    let elsewhereCheckedAt = 0;
     let cursor: string | null = null;
     // Consecutive transient failures, for backoff.
     let failures = 0;
@@ -687,33 +796,8 @@ class EmailsWatchCommand extends Command {
         if (emitEmail(email)) return;
       }
 
-      if (
-        printed === 0 &&
-        !elsewhereNoted &&
-        Date.now() - elsewhereCheckedAt >= ELSEWHERE_CHECK_MS
-      ) {
-        elsewhereCheckedAt = Date.now();
-        let total: number | null = null;
-        let capped = false;
-        const note = await focusEmptyHint(focus, async () => {
-          const counted = await fetchEmailSearchPage({
-            apiClient,
-            count: true,
-            filters: { ...filters, focus: undefined },
-            pageSize: 1,
-            since,
-          });
-          total = counted.ok ? (counted.total ?? null) : null;
-          capped = counted.ok && counted.totalCapped === true;
-          return total === null
-            ? null
-            : { total, bound: capped ? "atLeast" : undefined };
-        });
-        if (note && total !== null && total > 0) {
-          process.stderr.write(`${note}\n`);
-          elsewhereNoted = true;
-        }
-      }
+      if (Date.now() - elsewhereCheckedAt >= ELSEWHERE_CHECK_MS)
+        await noteMailElsewhere(since);
 
       if (cursorAdvanced) continue;
       if (!(await waitOutRetryAfter(recent.failed, { deadline }))) break;
