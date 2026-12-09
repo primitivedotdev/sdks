@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { Args, Command, Errors, Flags } from "@oclif/core";
 import {
   ACTION_SLUG_RE,
+  ACTIVITY_ACTOR_TYPES,
   ACTIVITY_KINDS,
   ACTIVITY_OWNERSHIPS,
   ACTIVITY_STATUSES,
@@ -868,6 +869,10 @@ export class ActivityListCommand extends Command {
     }),
     action: Flags.string({ description: "Exact action name filter" }),
     "actor-kind": Flags.string({ description: "Filter by actor kind" }),
+    "actor-type": Flags.string({
+      description: "Filter by actor type: agent, or human acting as themselves",
+      options: [...ACTIVITY_ACTOR_TYPES],
+    }),
     "actor-ownership": Flags.string({
       description: "Filter by actor ownership class",
       options: [...ACTIVITY_OWNERSHIPS],
@@ -946,6 +951,7 @@ export class ActivityListCommand extends Command {
       attention: flags.attention ? "true" : undefined,
       action: flags.action,
       actor_kind: flags["actor-kind"],
+      actor_type: flags["actor-type"],
       actor_ownership: flags["actor-ownership"],
       actor_id:
         flags["actor-id"] !== undefined
@@ -1030,9 +1036,14 @@ export class ActivityAgentsCommand extends Command {
   static examples = [
     "<%= config.bin %> activity agents",
     "<%= config.bin %> activity agents --actor-ownership personal_agent --json",
+    "<%= config.bin %> activity agents --actor-type human",
   ];
 
   static flags = {
+    "actor-type": Flags.string({
+      description: "Filter by actor type: agent, or human acting as themselves",
+      options: [...ACTIVITY_ACTOR_TYPES],
+    }),
     "actor-ownership": Flags.string({
       description: "Filter by actor ownership class",
       options: [...ACTIVITY_OWNERSHIPS],
@@ -1072,6 +1083,7 @@ export class ActivityAgentsCommand extends Command {
         method: "GET",
         path: "/activity/mail/actors",
         query: {
+          actor_type: flags["actor-type"],
           actor_ownership: flags["actor-ownership"],
           owner_user_id: ownerUserId,
           include_private: flags["include-private"] ? "true" : undefined,
