@@ -1,9 +1,6 @@
 {
   "name": "primitive",
   "version": "3.0.0",
-  "publishConfig": {
-    "tag": "preview"
-  },
   "description": "Official Primitive CLI: deploy Primitive Functions, send and inspect mail, manage endpoints, all from the terminal. Wraps the @primitivedotdev/sdk runtime client with one-shot commands.",
   "type": "module",
   "sideEffects": false,
