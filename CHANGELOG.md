@@ -4,11 +4,9 @@ Release notes for the packages in this repository:
 
 - Node SDK: `@primitivedotdev/sdk`
 - Node CLI: `primitive` (and its mirrors `primcli` and `@primitivedotdev/cli`)
-- Python SDK: `primitivedotdev`
-- Go SDK: `github.com/primitivedotdev/sdks/sdk-go/v3`
 
-From 3.0.0 all four share one version, because all four are generated from
-the same OpenAPI spec. See `RELEASE.md`.
+From 3.0.0 both share one version, because both are generated from the same
+OpenAPI spec. See `RELEASE.md`.
 
 ## 3.0.0
 
@@ -16,7 +14,79 @@ the same OpenAPI spec. See `RELEASE.md`.
 OpenAPI document the API serves, and every client is regenerated from it. Most
 of the changes below follow from that document.
 
-Previous versions: Node SDK 2.7.1; CLI 1.75.0. The preview of this release is `3.0.0-preview.35` for `primitive` and `@primitivedotdev/sdk` (npm `preview` dist-tag). It follows `3.0.0-preview.34` (`3.0.0rc34`), which improved `@primitivedotdev/sdk/testing` parity and preserved `EmailRowSummary` sender fields, `3.0.0-preview.33` (`3.0.0rc33`), which added atomic `complete_claim` send fences, `ref_system`/`ref_id` activity filters, and `@primitivedotdev/sdk/testing`, `3.0.0-preview.32` (`3.0.0rc32`), which dropped the webhook validator from `@primitivedotdev/sdk/client` and added `client.emails.list()`, `unwrapApiEnvelope()`, and `claimConflict()`, `3.0.0-preview.31` (`3.0.0rc31`), which added cross-thread agent claims (`/v1/agents/me/claims*` and `/v1/agents/{id}/claims*`), `3.0.0-preview.30` (`3.0.0rc30`), which added agent self-discovery (`GET /v1/agents/me`), the lightweight `@primitivedotdev/sdk/client` subpath, `cc`/`bcc` on `client.send()`, `reclaim_statuses`, and CLI help polish, `3.0.0-preview.29` (`3.0.0rc29`), which added durable agent identities and optional claimed agent addresses, `3.0.0-preview.28` (`3.0.0rc28`), which added atomic mail activity work claims (`if_absent`, `claim_ttl_seconds`, `if_revision`), `3.0.0-preview.27` (`3.0.0rc27`), which re-vendored the bundled skill with Access Pass and live skill discovery, `3.0.0-preview.26` (`3.0.0rc26`), which hardened Access Pass CLI commands, global credential locks, activity headers, and skill installation, `3.0.0-preview.25` (`3.0.0rc25`), which added the mail activity ledger and live CLI skill sync, `3.0.0-preview.24` (`3.0.0rc24`), which let extended Access Passes continue working past their initial claimed expiry, `3.0.0-preview.23` (`3.0.0rc23`), which added `primitive connect`, `primitive disconnect`, `primitive api`, and SDK Access Pass helpers, `3.0.0-preview.22` (`3.0.0rc22`), which added attachment summaries on rule decisions, results and tests and `rule_id` and `through_share` on rule shares and deliveries, `3.0.0-preview.21` (`3.0.0rc21`), which shortened CLI command names, read positional arguments from the command line only, put activity JSON in `data` and `meta`, printed `sent list` as a table, added `rule_name` and `accept_changes` on rule shares and `accepted_english` on rule requests, listed deleted rules and the `activated` notice in activity, and replaced the error code `email_rule_request_not_withdrawn` with `email_rule_request_not_deletable`, `3.0.0-preview.20` (`3.0.0rc20`), which put `decided_at` on rule decisions, added close calls, look-alike groups, version changes on rule tests, webhook request headers and URL warnings, the attachment reading setting and the `listEmailRules` filters, and stopped a CLI command missing a required request field before any request, `3.0.0-preview.19` (`3.0.0rc19`), which added the CLI domain focus and the `domain_ids` mail filter and limited email rules to mail on the mail relay domains, `3.0.0-preview.18` (`3.0.0rc18`), which printed the API's response body under `--json`, gave CLI errors a code, reshaped the compile answer into the body rule writes take, put one expectations gate on rule writes, dropped the prose notes from rule answers, listed your own sends by default in `sent list`, required event types on a new webhook and added `primitive skills install`, `3.0.0-preview.17` (`3.0.0rc17`), which set the email rule and key fields and stopped promising `receivers_changed` notices, `3.0.0-preview.16` (`3.0.0rc16`), which kept a rule's share across a new version and added attachment names on rule tests, compile scope warnings, labelled sample details on judged writes, `stopped` coverage notices, the mail a rule test covered and the emails it matched, `--same-emails-as`, text length checks before sending and the API's message on a refused send, and printed webhook URLs as stored again, `3.0.0-preview.15` (`3.0.0rc15`), which added `rule_deliveries` on email reads, protection on sample tests, tests of a pending rule request, the test window's scope and compile's breadth scope, `existing` on an idempotent rule request, the successor's details on key rotation, `outside_scope` as a reason a rule did not run, `do_not_share_note` on grant rules and `rule_now` on coverage notices, `3.0.0-preview.14` (`3.0.0rc14`), which added email notification settings in the SDKs, `receivers_changed` coverage notices with their totals, webhook URL query strings hidden in endpoint output and activity read retries, `3.0.0-preview.13` (`3.0.0rc13`), which added email detail attachments, attachment names on made-up emails, compile scope, rule share and objection notices, objection box `mine` and the mail import operations, `3.0.0-preview.12` (`3.0.0rc12`), which added imported mail, pending coverage rows, endpoint and key warnings and the default check of writes to rules that keys or webhooks read, `3.0.0-preview.11` (`3.0.0rc11`), which added server notes on rule requests, rule receivers, `activity concerning` and the rule objection webhook events, `3.0.0-preview.10` (`3.0.0rc10`), which added email rule objections, the email rule scope flags and true or false on boolean flags, `3.0.0-preview.9` (`3.0.0rc9`), which added email rule oversight and look-alikes that carry `expected`, and changed what `hidden` counts on rule results, `3.0.0-preview.8` (`3.0.0rc8`), which added look-alikes, made-up emails kept as a rule's expectations and do-not-share rules created active, `3.0.0-preview.7` (`3.0.0rc7`), which had the server refuse a failing rule update and added rule revisions, reach and breadth, `3.0.0-preview.6` (`3.0.0rc6`), which added key expiry and rule changes to `keys update` and the email rule request webhook events, `3.0.0-preview.5` (`3.0.0rc5`), which took send's default From from the API and added `primitive activity created`, `3.0.0-preview.4` (`3.0.0rc4`), which added expectations to email rule authoring, `3.0.0-preview.3` (`3.0.0rc3`), `3.0.0-preview.2` (`3.0.0rc2`) and `3.0.0-preview.1` (`3.0.0rc1`).
+`3.0.0` is the general availability release of `primitive` and
+`@primitivedotdev/sdk`. It replaces Node SDK `2.7.1` and CLI `1.75.0`, and
+follows the `3.0.0-preview.1` through `3.0.0-preview.35` prereleases (npm
+`preview` dist-tag). The notes below list what `3.0.0` changes from
+`3.0.0-preview.35`, then what each preview changed, then every breaking change
+and addition from 2.x.
+
+What `3.0.0` changes from `3.0.0-preview.35`:
+
+OpenAPI, Node SDK, and CLI, synced and extended (#878):
+
+- `openapi/primitive-api.yaml` is re-synced with the canonical served OpenAPI
+  document. `sync-openapi` takes `--exclude-preview` (or `EXCLUDE_PREVIEW=1`)
+  to drop operations marked `x-primitive-preview: true`, and keeps the
+  unpublished CLI user login blocks when previews are included.
+- The `sent_email.*` webhook schema adds `SentEmailNotAcceptedEvent`
+  (`outcome.failure_kind` `not_accepted`): a send the API accepted that gave up
+  before reaching the outbound relay, as one message-level failed event with
+  null `smtp_*` fields. The Node SDK exports `SentEmailNotAcceptedEvent` and
+  `SentEmailNotAcceptedOutcome` and validates the event.
+- `client.send()` takes `to` as `string | string[]`, plus `replyTo`, `tags`,
+  `unsubscribe`, `fyi` and `ifLatestMessageId`; replies take `replyAll`,
+  `fyi`, an optimistic concurrency fence and `unsubscribe`. Recipient lists
+  are checked locally (at most 100 `cc` and `bcc`, 10 `replyTo`).
+- `primitive send` takes a repeatable `--to`, `--reply-to`, `--tag
+  key=value`, `--unsubscribe-url`, `--unsubscribe-mailto` and `--references`;
+  `primitive reply` takes `--unsubscribe-url` and `--unsubscribe-mailto`.
+  `--fyi` still takes a single `--to`.
+- `primitive search` and `primitive semantic-search` take the request
+  filters the API accepts (for example `--doc-type`, `--intent`,
+  `--min-score` and `--rerank`), and short `--help` compacts secondary flags
+  to stay within one screen.
+
+OpenAPI, Node SDK, and CLI, added:
+
+- First-party forwarding (#879): `POST /emails/{id}/forward` and
+  `POST /sent-emails/{id}/forward` with `ForwardEmailInput` (including
+  `unsubscribe` and `complete_claim`). `client.forward()` calls the server
+  forward API and takes a received email or its id, `client.forwardSent()`
+  forwards a sent email, and `client.inbox` emails carry `forward()`. The CLI
+  adds `primitive forward` (`--id`, `--sent-id` or `--thread`; repeatable
+  `--to`, `--cc`, `--bcc` and `--reply-to`; an optional intro note;
+  `--no-include-attachments`; extra attachments; scheduling; `--wait`; and
+  `--json` envelopes) and the canonical `sending:forward` and
+  `sending:forward-sent` commands. Read and attachment errors before the send
+  are reported as `not_sent`.
+- Server-Sent Events streaming (#877): `GET /v1/emails/stream` and
+  `GET /v1/changes/stream`, with `client.emails.stream()` and
+  `client.changes.stream()` async iterators, the `parseSseStream()` and
+  `openSseStream()` helpers and their event types, and matching streams in
+  `@primitivedotdev/sdk/testing`. `primitive emails watch` streams over SSE by
+  default (`--expand`, `--max-chars`, `--spam`, `--thread-id`, and SSE arrival
+  cursors in `--since`), renews its token while streaming, and falls back to
+  search polling with `--poll`, with search-only or polling flags, or against
+  an API without the stream endpoint.
+
+Node SDK and CLI, fixed (#865):
+
+- The event receiver reuses a connection only once it is authenticated,
+  closes a stale socket before opening another, and refuses a concurrent open
+  with `busy` (`409`) instead of racing it.
+- `primitive login` keeps polling for approval through transient network
+  errors and `5xx` or `429` answers until the login is approved or expires.
+- `primitive chat` records each send attempt's idempotency key, prior replies
+  and start time on that attempt, so a failure envelope never reports another
+  attempt's state.
+- The background `listen` supervisor and notification state publish their
+  terminal state reliably, and enrollment, setup and shared mail transport
+  state fail closed on a partial crash rather than overwriting live
+  credentials.
+
+Dependencies: `mailparser` `^3.15.2`, `nodemailer` `^10.6.3` and
+`@oclif/core` `^5.1.15`.
 
 What `3.0.0-preview.35` changes from `3.0.0-preview.34`:
 
@@ -29,9 +99,8 @@ CLI, Node SDK, and OpenAPI, added and changed:
   - Added compact `activity_summary` (`ThreadActivitySummary`) on email, thread, and conversation reads, plus the `needs_attention` filter on `GET /v1/emails` and `GET /v1/emails/search`.
   - Added independent `send_scope`, `reply_scope`, `include_agent_addresses`, `agent_id`, `allowed_recipients`, and `allow_reply_to_sender` on API key grants and conditions, with matching flags on `primitive keys create` and `update`.
 - Added the `spam` filter and `EmailSpamState` schema on `GET /v1/emails` and CLI spam flag tests.
-- Focused the 3.0.0 preview branch on `@primitivedotdev/sdk` and `primitive` (removed the preview Go and Python SDK trees from this branch).
 
-What `3.0.0-preview.34` (`3.0.0rc34`) changes from `3.0.0-preview.33`:
+What `3.0.0-preview.34` changes from `3.0.0-preview.33`:
 
 Node SDK, fixed and improved:
 
@@ -46,7 +115,7 @@ Node SDK, fixed and improved:
 - `EmailRowSummary` and `toEmailRowSummary()` now preserve `fromVerified`, envelope `sender`, `fromHeaderEmail`, `fromName`, and `recipient`.
 - Expanded the shared contract test suite (`agent-claims-contract-cases.json`, v2, 13 cases) across feed, readable, validation, pagination, pause/retire, and post-accept send failure.
 
-What `3.0.0-preview.33` (`3.0.0rc33`) changes from `3.0.0-preview.32`:
+What `3.0.0-preview.33` changes from `3.0.0-preview.32`:
 
 CLI, SDKs, and OpenAPI, added:
 
@@ -56,7 +125,7 @@ CLI, SDKs, and OpenAPI, added:
 - TypeScript overloads on `client.activity.list()` and `client.activity.timeline()` narrowing `items` to `ThreadActivity[]` for `source: "agent"` and `MailActivityEvent[]` for `source: "primitive"`.
 - Shared `EmailRowSummary` type and `toEmailRowSummary()` helper in `@primitivedotdev/sdk` and `@primitivedotdev/sdk/client` unifying `client.emails.list()` backfill rows and `client.changes.poll()` message rows.
 
-What `3.0.0-preview.32` (`3.0.0rc32`) changes from `3.0.0-preview.31`:
+What `3.0.0-preview.32` changes from `3.0.0-preview.31`:
 
 Node SDK and OpenAPI, improved:
 
@@ -65,7 +134,7 @@ Node SDK and OpenAPI, improved:
 - Add typed `claimConflict(error)` helper unifying `409 conflict` handling across thread claims (`error.details.activity`) and cross-thread agent claims (`error.details.claim`) for both `already_exists` and `revision_mismatch`.
 - Document exact `retain_seconds` clock semantics on `CreateAgentClaimInput` and `UpdateAgentClaimInput`.
 
-What `3.0.0-preview.31` (`3.0.0rc31`) changes from `3.0.0-preview.30`:
+What `3.0.0-preview.31` changes from `3.0.0-preview.30`:
 
 CLI and SDKs, added:
 
@@ -73,7 +142,7 @@ CLI and SDKs, added:
 - Node SDK: `client.agents.claims` resource (`claim()`, `list()`, `get()`, `update()`, `listForAgent()`, `getForAgent()`) exported from both `@primitivedotdev/sdk` and `@primitivedotdev/sdk/client`.
 - CLI: `primitive agents claim`, `primitive agents claims`, `primitive agents claim-get`, `primitive agents claim-update`, `primitive agents list-claims`, and `primitive agents get-claim`.
 
-What `3.0.0-preview.30` (`3.0.0rc30`) changes from `3.0.0-preview.29`:
+What `3.0.0-preview.30` changes from `3.0.0-preview.29`:
 
 CLI and SDKs, added and improved:
 
@@ -81,51 +150,49 @@ CLI and SDKs, added and improved:
 - Node SDK ergonomics: `cc` and `bcc` (`string | string[]`) on `client.send()` while keeping `to: string` strict; high-level `client.changes.poll()`, `client.emails.readable()`, `client.emails.conversation()`, and `client.agents.*` resources; exported `unwrapApiResult()` helper; first-class `reason` and `runId` request options on generated operations; lightweight `@primitivedotdev/sdk/client` subpath without parser dependencies; and optional `payload` on `PrimitiveApiError`.
 - CLI help polish: render allowed enum choices in short `--help` (such as `--operator-kind` and `--ownership-kind`) and clarify when `--id` can be supplied via a positional argument (such as `primitive agents claim-address`).
 
-What `3.0.0-preview.29` (`3.0.0rc29`) changes from `3.0.0-preview.28`:
+What `3.0.0-preview.29` changes from `3.0.0-preview.28`:
 
 CLI and SDKs, added:
 
 - Durable Agent Identity and optional claimed agent addresses: added `/v1/agents` endpoints (`listAgents`, `createAgent`, `getAgent`, `updateAgent`, `pauseAgent`, `resumeAgent`, `retireAgent`, `bindAgentCredential`, `unbindAgentCredential`, `claimAgentAddress`, `releaseAgentAddress`), canonical CLI `primitive agents` commands, `--agent-id` filtering on `primitive activity timeline` and `primitive activity list`, `mail_activity_work_visibility` on credential policy, `internals_redacted` on mail activity items, and actionable CLI hints for `agent_paused`, `agent_retired`, and `display_name_mismatch`.
 
-What `3.0.0-preview.28` (`3.0.0rc28`) changes from `3.0.0-preview.27`:
+What `3.0.0-preview.28` changes from `3.0.0-preview.27`:
 
 CLI and SDKs, added:
 
-- Atomic mail activity work claims and compare-and-set updates: added `if_absent` and `claim_ttl_seconds` on `POST /v1/threads/{id}/activities` and `POST /v1/emails/{id}/activities`, `if_revision` and `claim_ttl_seconds` on `PATCH /v1/threads/{id}/activities/{activity_id}`, `claim_expires_at` on `ThreadActivity`, and `409` conflict handling across Node, Python, and Go SDKs.
+- Atomic mail activity work claims and compare-and-set updates: added `if_absent` and `claim_ttl_seconds` on `POST /v1/threads/{id}/activities` and `POST /v1/emails/{id}/activities`, `if_revision` and `claim_ttl_seconds` on `PATCH /v1/threads/{id}/activities/{activity_id}`, `claim_expires_at` on `ThreadActivity`, and `409` conflict handling in the Node SDK.
 - CLI (`primitive activity log` and `primitive activity update`): added `--if-absent`, `--claim-ttl`, `--clear-claim-ttl`, and `--if-revision` flags, plus conflict summaries displaying the existing activity's id, status, revision, and claim expiry on `409`.
 
-What `3.0.0-preview.27` (`3.0.0rc27`) changes from `3.0.0-preview.26`:
+What `3.0.0-preview.27` changes from `3.0.0-preview.26`:
 
 CLI, improved:
 
 - Bundled skill: re-vendored `primitive-connect` from `primitivedotdev/skills@03032d11695af6642d7cb1e0ddd7ae4d954c3ca0` with Access Pass claiming (`primitive connect`), global credential lock rules (`primitive lock`), and dynamic live skill loading (`primitive skill` / `primitive skill install`).
 - Access Pass discovery: added `Live scoped skill: primitive skill` (and `skill_command: "primitive skill"` in `--json`) to `primitive connect` (fresh and cached reuse) and `primitive whoami` for Access Pass credentials.
 
-What `3.0.0-preview.26` (`3.0.0rc26`) changes from `3.0.0-preview.25`:
+What `3.0.0-preview.26` changes from `3.0.0-preview.25`:
 
 CLI and SDKs, fixed and improved:
 
-- OpenAPI and SDKs: added `429`, `500`, and `503` responses on all 6 mail activity paths plus `403` and `429` on `GET /emails/{id}/conversation`, aligned schema length/pattern constraints, and switched `trace_url` and `external_ref.url` to plain strings in Go for input/output parity.
-- Go SDK: added nil-input guards on `LogThread`, `LogEmail`, and `Update`, decoded `429`/`500`/`503`/`403` error responses cleanly, and added `WithoutReason` / `WithoutRunID` context helpers.
-- Python SDK: propagated `with_options(reason=..., run_id=...)` (and `None` clears) to `events` and `sync_conversation`, accepted ISO strings alongside `datetime` for `since`/`until` on `activity.list`/`actors`, and completed `primitive.client.__all__`.
+- OpenAPI and SDK: added `429`, `500`, and `503` responses on all 6 mail activity paths plus `403` and `429` on `GET /emails/{id}/conversation`, and aligned schema length/pattern constraints.
 - Node SDK: re-exported all activity domain/input/result types and `RequestOptions` at package root, allowed per-call `reason: null` / `runId: null` header clearing, and added per-call `reason`/`runId` options to `inbox.stream` and `inbox.waitForNext`.
 - CLI: routed `skill`, `activity`, and `api` through `user_grant` 401 token re-exchange, preserved server `error.code` in `--json` mode, emitted structured `skill_stale` / `skill_missing` codes on `primitive skill --check --json`, hid duplicate raw activity operations from `primitive activity --help`, preserved `{ success, data: { ..., activities } }` on `primitive emails get --with-activity --json`, rewrote frontmatter `name:` on `primitive skill install --name`, added unmanaged `SKILL.md` protection (`--force`) and hand-edited warnings, allowed symlinked top-level config roots under `$HOME`, rejected empty-string activity flags, and forwarded activity headers on `whoami`, `domains zone-file`, and `doctor`.
 
-What `3.0.0-preview.25` (`3.0.0rc25`) changes from `3.0.0-preview.24`:
+What `3.0.0-preview.25` changes from `3.0.0-preview.24`:
 
 CLI and SDKs, added:
 
-- OpenAPI operations and regenerated Node, Python, and Go clients for the mail activity and agent work ledger (`POST /threads/{id}/activities`, `POST /emails/{id}/activities`, `PATCH /threads/{id}/activities/{activity_id}`, `GET /threads/{id}/timeline`, `GET /activity/mail`, `GET /activity/mail/actors`), `include_activity` on `GET /emails/{id}/conversation`, and `access_reason_required` / `activity_header_invalid` error codes.
-- Typed `activity` resource (`logThread`/`log_thread`/`LogThread`, `logEmail`/`log_email`/`LogEmail`, `update`/`Update`, `timeline`/`Timeline`, `list`/`List`, `actors`/`Actors`) plus client and per-call `X-Primitive-Reason` and `X-Primitive-Run-Id` header support across Node, Python, and Go SDKs.
+- OpenAPI operations and the regenerated Node client for the mail activity and agent work ledger (`POST /threads/{id}/activities`, `POST /emails/{id}/activities`, `PATCH /threads/{id}/activities/{activity_id}`, `GET /threads/{id}/timeline`, `GET /activity/mail`, `GET /activity/mail/actors`), `include_activity` on `GET /emails/{id}/conversation`, and `access_reason_required` / `activity_header_invalid` error codes.
+- Typed `activity` resource (`logThread`, `logEmail`, `update`, `timeline`, `list`, `actors`) plus client and per-call `X-Primitive-Reason` and `X-Primitive-Run-Id` header support in the Node SDK.
 - CLI commands for live caller-scoped skill sync (`primitive skill`, `primitive skill --check`, `primitive skill install`), mail activity coordination (`primitive activity log`, `update`, `timeline`, `list`, `agents`), `primitive emails get --with-activity`, hardened `primitive api`, and global `--reason` / `--run-id` flags (and `PRIMITIVE_REASON` / `PRIMITIVE_RUN_ID`).
 
-What `3.0.0-preview.24` (`3.0.0rc24`) changes from `3.0.0-preview.23`:
+What `3.0.0-preview.24` changes from `3.0.0-preview.23`:
 
 CLI and SDKs, fixed:
 
 - Active Access Passes extended in place on the server now continue working past
   their initial claimed `expires_at` without reconnecting. Local auth resolution
-  in the CLI and Node, Python, and Go SDKs no longer rejects passes locally
+  in the CLI and Node SDK no longer rejects passes locally
   based on the original claim-time timestamp, while still preventing fallback to
   global OAuth credentials or ambient `PRIMITIVE_API_KEY` and still failing
   closed on revoked passes.
@@ -133,7 +200,7 @@ CLI and SDKs, fixed:
   API, and instructs agents not to auto-revoke a pass after answering so users
   can ask follow-up questions, extend expiry, or expand scope.
 
-What `3.0.0-preview.23` (`3.0.0rc23`) changes from `3.0.0-preview.22`:
+What `3.0.0-preview.23` changes from `3.0.0-preview.22`:
 
 CLI, added:
 
@@ -154,14 +221,13 @@ CLI, added:
   over global OAuth/user-grant credentials while failing closed on expired
   passes or conflicting overrides.
 
-SDKs, added:
+Node SDK, added:
 
-- Node (`@primitivedotdev/sdk`), Python (`primitivedotdev`), and Go
-  (`sdk-go/v3`): Access Pass claim, preview, session-store loading, staged
+- `@primitivedotdev/sdk`: Access Pass claim, preview, session-store loading, staged
   reply drafts (`createDraft`, `listDrafts`, `getDraft`, `updateDraft`,
   `discardDraft`, `sendDraft`), inbox insights, and self-revocation helpers.
 
-What `3.0.0-preview.22` (`3.0.0rc22`) changes from `3.0.0-preview.21`:
+What `3.0.0-preview.22` changes from `3.0.0-preview.21`:
 
 API and SDKs, breaking:
 
@@ -175,8 +241,7 @@ API and SDKs, breaking:
   level of `listEmailRuleResults`, and on each email a test's `changes`
   lists; `through_share` on each of the `rules` of `DeliverySummary` and
   `getDelivery`'s result. `getEmail`'s `shared_through` now requires
-  `rule_id`. In Python, models built with positional arguments see the new
-  fields in their spec order.
+  `rule_id`.
 
 API and SDKs, added:
 
@@ -204,7 +269,7 @@ API and SDKs, added:
   see that share and it has not ended.
 - The webhook payload's `email.analysis.understanding.rules[]`
   (`UnderstandingRule`) carries an optional `through_share`, in the JSON
-  schema and the Node, Python and Go types (`ThroughShare *string` in Go):
+  schema and the Node types:
   the share the rule reached the receiver through, null when the receiving
   key lists the rule itself.
 - The `rules` of a key's grant (`createKey`, `updateKey`,
@@ -212,9 +277,6 @@ API and SDKs, added:
   `403` `grant_forbidden`, `details.reason` `rule_shared_with_you` and the
   share in `details.share_id`, unless you could put the rule itself on a
   key. The share's id is what goes on a key.
-- In Go, a nullable list that decodes as null clears the field. Decoding
-  into a value that already held a list, such as one reused across
-  responses, no longer keeps the old list.
 
 CLI, breaking:
 
@@ -316,7 +378,7 @@ CLI, added:
   wait`, no longer time out waiting for it to be ready when the operating
   system cannot look up the CLI's own process.
 
-What `3.0.0-preview.21` (`3.0.0rc21`) changes from `3.0.0-preview.20`:
+What `3.0.0-preview.21` changes from `3.0.0-preview.20`:
 
 API and SDKs, breaking:
 
@@ -324,8 +386,7 @@ API and SDKs, breaking:
   `rule_name` and `accept_changes` on a rule share, and `accepted_english`
   on a rule request and on the results of `createEmailRuleRequest`,
   `getEmailRuleRequest`, `declineEmailRuleRequest` and
-  `withdrawEmailRuleRequest`. In Python, models built with positional
-  arguments see the new fields in their spec order.
+  `withdrawEmailRuleRequest`.
 - The error code `email_rule_request_not_withdrawn` is replaced by
   `email_rule_request_not_deletable`: `deleteEmailRuleRequest` answers it
   for a request that is pending (withdraw it first) or accepted
@@ -409,14 +470,13 @@ CLI, added:
 - `email-rules delete-request` help says it takes a withdrawn or declined
   request.
 
-What `3.0.0-preview.20` (`3.0.0rc20`) changes from `3.0.0-preview.19`:
+What `3.0.0-preview.20` changes from `3.0.0-preview.19`:
 
 API and SDKs, breaking:
 
 - Email rule decisions carry `decided_at`, when the rule made the decision,
   in place of `created_at`, on `listEmailRuleDecisions` and
-  `listEmailRuleDecisionsOnMyMail`. In Python the field is `decided_at` and
-  in Go `DecidedAt`.
+  `listEmailRuleDecisionsOnMyMail`.
 - These fields are now required in the generated types: `close_call` on
   each expectation result and judged made-up email of a rule test, and on
   each look-alike; `close_calls` in the test's expectation counts and the
@@ -425,12 +485,10 @@ API and SDKs, breaking:
   look-alike counts; `recipient` on both decision listings; `rules` on
   `DeliverySummary` and `getDelivery`'s result; `description` on each of
   `getEmail`'s top-level `attachments`; `checked` on a rule share's
-  `activity`. In Python, models built with positional arguments see the new
-  fields in their spec order.
+  `activity`.
 - `getEmail`'s top-level `attachments` are `EmailDetailAttachment`
-  (`EmailAttachment` with `description`), in Python and Go. In Go
-  `EmailDetail.Attachments` is `[]EmailDetailAttachment`.
-- In Python and Go, the made-up emails `testEmailRule`'s `expect.samples`
+  (`EmailAttachment` with `description`).
+- The made-up emails `testEmailRule`'s `expect.samples`
   takes are `EmailRuleTestSampleInput` (was
   `EmailRuleExpectationSampleInput`), which takes an optional `group`.
   `EmailRuleExpectationSampleInput` stays the type of a rule's saved
@@ -543,7 +601,7 @@ CLI, added:
   on success or failure, so the same request can be retried with it. `projects create-project`, `organizations invite-organization-member`
   and `projects invite-project-member` do so for `--request-id`.
 
-What `3.0.0-preview.19` (`3.0.0rc19`) changes from `3.0.0-preview.18`:
+What `3.0.0-preview.19` changes from `3.0.0-preview.18`:
 
 CLI, breaking:
 
@@ -613,13 +671,11 @@ API and SDKs, breaking:
 
 - `listEmails` and `searchEmails` no longer take `domain_id`. They take
   `domain_ids`: domain ids, comma-separated or with the key repeated, at
-  most 50. In Python the `domain_id` argument is gone and `domain_ids` is a
-  `str`; in Go `DomainID` is gone and `DomainIds` is an `OptString`.
+  most 50.
 - `testEmailRule`'s `skipped_reason` can be `not_relay_domain`: email rules
   decide only mail received on the organization's mail relay domains. The
   recent window holds only that mail, and an email named by id that was
-  received elsewhere is reported as skipped. In Python and Go the
-  `skipped_reason` enum gains the value.
+  received elsewhere is reported as skipped.
 
 API and SDKs, added:
 
@@ -647,7 +703,7 @@ API and SDKs, added:
   `missing_permission` is null with `can_accept` false when that member
   has no own mailbox there.
 
-What `3.0.0-preview.18` (`3.0.0rc18`) changes from `3.0.0-preview.17`:
+What `3.0.0-preview.18` changes from `3.0.0-preview.17`:
 
 CLI, breaking:
 
@@ -771,27 +827,19 @@ Also changed from `3.0.0-preview.17`:
 - `imported` describes an uploaded EML file as `from` `unknown`, `method`
   `api_upload` and `verification` `unverified`, beside the Google Workspace
   import. It is declared, required and nullable, on thread messages, on
-  sent email reads and on outbound messages in the change feed. In
-  Python, `imported` is a required argument of `ThreadMessage` (after
-  `id`), `SentEmailSummary` and `SentEmailDetail` (after
-  `interaction_kind`).
+  sent email reads and on outbound messages in the change feed.
 - `listEmails` takes `count` (`"true"` or `"false"`): with `"false"`, a
   history page runs no total count, `meta.total` is absent and
   `meta.has_more` says whether another page follows. `meta.total` is
-  therefore optional on `listEmails`: in Python `EmailListMeta.total` is
-  `int | Unset` and no longer a required argument, in Go `Total` is
-  `OptInt`, and in TypeScript `total` is optional.
+  therefore optional on `listEmails`: in TypeScript `total` is optional.
 - An agent's `presence` may carry `basis`, `probe` or `organic`.
 - `listEmailRulesCoveringMe` items require `english` and `explanation`
-  (nullable). In Python they are required arguments of
-  `EmailRuleCoveringMe`, after `created_at`; in Go they are `NilString`
-  (were `OptNilString`); in TypeScript they are `string | null`.
-- `listActivityObjects` items no longer declare `receivers_change`. The
-  Python models and Go types for it are removed.
+  (nullable): in TypeScript they are `string | null`.
+- `listActivityObjects` items no longer declare `receivers_change`.
 - The `downloadDomainZoneFile` description says when SPF is left out of the
   zone file.
 
-What `3.0.0-preview.17` (`3.0.0rc17`) changes from `3.0.0-preview.16`:
+What `3.0.0-preview.17` changes from `3.0.0-preview.16`:
 
 - `amendEmailRuleObjection` (`POST /email-rule-objections/{id}/amend`)
   lets a rule's author answer a pending objection as amended, with an
@@ -800,16 +848,13 @@ What `3.0.0-preview.17` (`3.0.0rc17`) changes from `3.0.0-preview.16`:
   `details.reason` `no_new_version`, `details.objected_version` and
   `details.current_version`. An objection's `status` can be `amended`, and
   it carries `rule.objected_version`, `rule.amended_version` and
-  `amend_note`, which the spec requires. In Python, `amend_note` comes
-  before `created_at` in the arguments of the objection models, and
-  `EmailRuleObjectionRule` takes `objected_version` and `amended_version`,
-  so code that builds them positionally needs updating. The objection
+  `amend_note`, which the spec requires. The objection
   descriptions say an email to the rule's author quotes the objector's
   message, and that withdrawing does not take the message out of an email
   already sent or being sent. In the CLI it is `email-rule-oversight
   amend-email-rule-objection --id <objection-id> --note <text>`.
 - New error code: `key_revoked`, a `401` for a full API key that was
-  revoked, named in the Go and Python clients. The CLI prints its message
+  revoked. The CLI prints its message
   without the sign-in hint, `listen` stops and says to connect the agent
   again, and the default From lookup of `send` and `chat` treats it as a
   refused credential.
@@ -818,9 +863,7 @@ What `3.0.0-preview.17` (`3.0.0rc17`) changes from `3.0.0-preview.16`:
   `listEmailRuleResults` carries `confidence`, how sure the answer is from
   0 to 1 (the chance of the answer given, as webhook payloads carry it),
   null when unanswered. `probability`, the chance the answer is yes, is
-  deprecated in its favour. In Python those answer models take
-  `confidence` before `error_class`, so a fourth positional argument now
-  lands in `confidence`: pass `error_class` by keyword. Without `--json`,
+  deprecated in its favour. Without `--json`,
   `email-rules test-email-rule` shows each answer at its `confidence`, so
   a no reads "no at 0.80" rather than "no at 0.20", working it out from
   `probability` when an answer has none.
@@ -912,13 +955,13 @@ What `3.0.0-preview.17` (`3.0.0rc17`) changes from `3.0.0-preview.16`:
 
 ### Breaking changes
 
-#### Versions and module path
+#### Versions
 
-- The Node SDK, the Python SDK, the Go module and the CLI are all 3.0.0. The
-  CLI moves from 1.75.0.
-- The Go module path is `github.com/primitivedotdev/sdks/sdk-go/v3`. Update
-  imports from `.../sdk-go/v2` and `.../sdk-go/v2/api`.
-- `primitive functions init` scaffolds projects on `^3.0.0-preview.22` of both
+- The Node SDK and the CLI are both 3.0.0. The Node SDK moves from 2.7.1 and
+  the CLI from 1.75.0.
+- The Go and Python SDKs are no longer published from this repository. Use the
+  REST API directly, or generate a client from `openapi/primitive-api.yaml`.
+- `primitive functions init` scaffolds projects on `^3.0.0` of both
   `@primitivedotdev/sdk` and `primitive`.
 
 #### Removed code
@@ -926,9 +969,6 @@ What `3.0.0-preview.17` (`3.0.0rc17`) changes from `3.0.0-preview.16`:
 These no longer exist, so code that uses them stops compiling or running:
 
 - Node: the `@primitivedotdev/sdk/x402` subpath and the `X402*` exports.
-- Python: the `primitive.x402` package.
-- Go: `X402Client`, the `X402*` types and the payment helpers such as
-  `NewPrivateKeySigner`.
 - CLI: `primitive payments`, `primitive registries` and the
   `PRIMITIVE_X402_PRIVATE_KEY` environment variable.
 - Generated clients: the payment and agent registry operations, and their
@@ -938,7 +978,7 @@ These no longer exist, so code that uses them stops compiling or running:
 
 - The `error.code` enum no longer lists those features' codes or a retired
   signup code that `signup_failed` replaced. Their generated enum members are
-  gone, for example the Go `ErrorResponseErrorCodeChallengeExpired` constant.
+  gone.
 - `Account` no longer declares its subscription status field, and the
   generated `Account` types drop it.
 - `testEmailRule` results no longer carry `attachment_names` and
@@ -956,29 +996,22 @@ These no longer exist, so code that uses them stops compiling or running:
 - `operator` is no longer a built-in role key. The API's `BuiltinRoleKey`
   lists `owner`, `admin` and `member`; Operator is a template role with a key
   of its own. The Node `BUILTIN_ROLE_KEYS` list and `BuiltinRoleKey` type no
-  longer have `operator`, and Python's `BuiltinRoleKey.OPERATOR` is gone (a
-  value the API adds later still decodes, so `BuiltinRoleKey("operator")`
-  does too: check membership against the enum's listed values). Go's
-  `RoleOperator` is removed: `BuiltinRoleKeys()` leaves it out and
-  `IsBuiltinRoleKey("operator")` is false.
+  longer have `operator`.
 
-#### Not in the SDKs
+#### Not in the SDK
 
 - `GET /health` (`getHealth`), an unauthenticated health check for uptime
-  monitors, is served but not wrapped by the SDKs or the CLI.
+  monitors, is served but not wrapped by the SDK or the CLI.
 
 #### Conversation reads
 
 - `Conversation` now requires only `thread_id` and `messages`. `subject`,
   `message_count` and `truncated` are optional because an empty `since` delta
-  omits them. In Go, `Conversation.MessageCount` is `OptInt` (was `int`) and
-  `Conversation.Truncated` is `OptBool` (was `bool`); a delta without them
-  previously failed to decode.
+  omits them.
 
 #### Newly required response fields
 
-These fields are now required in the generated types (non-optional in Node,
-no longer `UNSET` in Python, plain or `Nil*` fields rather than `Opt*` in Go):
+These fields are now required (non-optional) in the generated Node types:
 
 - `EmailSummary`, `EmailSearchResult`, `ChangeInboundMessage`:
   `from_verified`, `from_header_email`, `snippet`.
@@ -991,7 +1024,6 @@ no longer `UNSET` in Python, plain or `Nil*` fields rather than `Opt*` in Go):
 - The list responses of `listContacts`, `listAgentContacts`,
   `listAgentConnections`, `listDefaultNetworkMembers` and
   `listDefaultNetworkAgents`: `meta`, with `limit` and a nullable `cursor`.
-  In Go, `Meta` is the plain meta type rather than an `Opt...` wrapper.
 - The email rule lists `listEmailRules`, `listEmailRuleRequests`,
   `listEmailRuleShares`, `listGivenEmailRuleShares`,
   `listEmailRuleShareEmails` and `listEmailRuleDecisions`: `meta`
@@ -1002,13 +1034,11 @@ no longer `UNSET` in Python, plain or `Nil*` fields rather than `Opt*` in Go):
   `response_body`.
 - `listEmailRuleShareEmails` items: `shared_at`.
 - `DeliverySummary`, `getDelivery`'s result and each of its `attempts`:
-  `retry_scheduled`. In Python it comes before `next_attempt_at` in the
-  arguments of `DeliverySummary` and the `getDelivery` result.
+  `retry_scheduled`.
 - `whoami`: `email`, `role_name`.
 - `testEndpoint`'s answer (`TestResult`): `reachable`, `delivery`.
 - `testEndpointRules`' answer: `delivery`.
-- `listEmails`: `data`. In Python it comes before `meta` in the arguments of
-  `ListEmailsResponse200`.
+- `listEmails`: `data`.
 - Email rule tests and look-alikes: `close_call` on each judged
   expectation, made-up email and look-alike, `close_calls` in the test's
   expectation counts and the look-alike counts, and each look-alike's
@@ -1017,9 +1047,7 @@ no longer `UNSET` in Python, plain or `Nil*` fields rather than `Opt*` in Go):
 - `listEmailRuleDecisions` and `listEmailRuleDecisionsOnMyMail` items:
   `recipient`.
 - `DeliverySummary` and `getDelivery`'s result: `rules`.
-- `getEmail`'s top-level `attachments`: `description`. They are
-  `EmailDetailAttachment` in Python and Go; in Go `EmailDetail.Attachments`
-  is `[]EmailDetailAttachment`.
+- `getEmail`'s top-level `attachments`: `description`.
 - A rule share's `activity`: `checked`.
 - A rule share: `rule_name` and `accept_changes`, both nullable.
 - A rule request, and the results of `createEmailRuleRequest`,
@@ -1035,239 +1063,61 @@ no longer `UNSET` in Python, plain or `Nil*` fields rather than `Opt*` in Go):
 #### Nullable values
 
 - A pulled event's body is null when the API withholds the content from the
-  credential, whether the API sends `body: null` or leaves the key out. All
-  three SDKs treat both the same way, pinned by
-  `test-fixtures/local-event-receiver.json`. Node `LocalEvent.body` is `string | null` and `data` is null
-  with it; Python `LocalEvent.body` is `str | None` and `data` is
-  `WebhookEvent | None`; Go `LocalEvent.Body` is `*string` and `Decode`
-  returns `ErrEventContentWithheld`.
+  credential, whether the API sends `body: null` or leaves the key out. The
+  SDK treats both the same way, pinned by
+  `test-fixtures/local-event-receiver.json`. `LocalEvent.body` is
+  `string | null` and `data` is null with it.
 - A send result's client idempotency key and request id are null when a
-  replayed send was stored without one: Node `SendResult.clientIdempotencyKey`
-  and `requestId` are `string | null`, Python
-  `SendResult.client_idempotency_key` and `request_id` are `str | None`, and
-  Go `SendResult.ClientIdempotencyKey` and `RequestID` are
-  `primitiveapi.NilString`, as are the generated `SendMailResult` fields.
+  replayed send was stored without one: `SendResult.clientIdempotencyKey`
+  and `requestId` are `string | null`, as are the generated `SendMailResult`
+  fields.
 - `getAccount` returns `limits` and `entitlements` as null for a credential
   that does not hold `org:read`, and other account fields as null when the
   credential lacks the permission each one needs.
 - An email's parsed content and a conversation message's `text` can be null.
 - `testEndpoint`'s `body` (`TestResult.body`, the receiver's answer) is null
   for a caller without organization-wide `mail.raw:read`, since a receiver
-  can echo a raw download link: Node `string | null`, Python `str | None`,
-  Go `NilString`.
+  can echo a raw download link (`string | null`).
 - An enum field that can be null lists null among its values in the published
   spec, so a 3.1 validator accepts it, and the Node types include `| null`
-  (for example `Endpoint.owner_key_status`). In Python such a field is typed
-  as the union of generated enum classes used for other nullable enums, for
-  example `EndpointOwnerKeyStatusType1 | EndpointOwnerKeyStatusType2Type1 |
-  EndpointOwnerKeyStatusType3Type1 | None`.
+  (for example `Endpoint.owner_key_status`).
 
 #### Domain verification
 
 `DomainVerifyResult` has one shape. A failed DNS check is answered with
 `400 dns_verification_failed` and the expected records in
-`error.details.records`, never a success body with `verified: false`. The Go
-`DomainVerifyResult0` and `DomainVerifyResult1` variants and the Python
-`DomainVerifyResultType0` and `DomainVerifyResultType1` models are gone.
+`error.details.records`, never a success body with `verified: false`.
 
-#### Go error response types
-
-63 generated error response types that had the type `ErrorResponse`, mostly
-the 401 `...Unauthorized` types plus some 500, 502 and 503 types, are now
-`ErrorResponseHeaders`. It holds the `ErrorResponse` in `Response` next to
-the `Retry-After` and `ratelimit-*` headers. Code that converted one of these
-types to `ErrorResponse` reads `.Response` instead. The high-level `Client`
-maps them to `APIError`, with `RetryAfter` set when the header is present.
-
-#### Python model names
-
-Nullable object components now carry their nullability on each reference, so
-their models have the component's own name:
-
-- `PresenceControlType0` is `PresenceControl`, and
-  `PresenceControlType0Status` is `PresenceControlStatus`.
-- `FunctionTestRunSendType0` is `FunctionTestRunSend`.
-- `FunctionTestRunInboundEmailType0` is `FunctionTestRunInboundEmail`.
-- `FunctionTestRunDeliveryEndpointType0` is `FunctionTestRunDeliveryEndpoint`.
-
-Generated models take their optional fields in the order the served document
-declares them, so a field the API adds can land between existing ones: pass
-optional fields by keyword, as the README examples do.
-
-Other generated model names follow the served document's schema names and
-shapes. Among them: `MemoryScopeType0` and `MemoryScopeType1` are
-`MemoryScope`; `CallerIdentity` is `WhoamiResponse200Data`;
-`OrganizationLeft` is `LeaveOrganizationResult`; `InboxStatusEndpointSummary`,
-`InboxStatusFunctionSummary` and `InboxStatusRecentEmailSummary` are
-`InboxStatusEndpoints`, `InboxStatusFunctions` and `InboxStatusRecentEmails`.
-
-#### Renamed Email Rules types in Python and Go
-
-The API document now defines the Email Rules objects once, as named
-components, and references them where they recur. The generated Python and
-Go types for those objects are named after the component instead of after
-each operation and field. Shapes are unchanged apart from the new fields
-listed under Additions, and each new name replaces every old name listed with
-it. Request bodies' trees use `EmailRuleTreeInput` (its `questions` may be left
-out) and answers' trees use `EmailRuleTree`. In Go, `createEmailRule` and
-`updateEmailRule` answer with `EmailRuleWritten`, `getEmailRule` with
-`EmailRuleRead`, the rule request reads with `EmailRuleRequest` and
-`getEmailRuleShare` with `EmailRuleShare`, and the `Opt`, `OptNil` and `Nil`
-wrappers follow their types. Python keeps each operation's top-level result
-class under its old name, and also exports the `EmailRuleRead` and
-`EmailRuleWritten` models and their enums, which those result classes mirror.
-
-Other changes to existing email rule types:
+#### Email rule writes
 
 - Rule writes and rule requests do not take `explanation`, `assumptions`,
   `warnings` or `compiled_by`: the server writes Primitive's reading itself.
-- Go: `ListEmailRuleVersionsParams.Versions` is an `OptString`.
-
-Python (`primitive.api.models`):
-
-- `EmailRule` replaces `ListEmailRulesResultItem`.
-- `EmailRuleEvaluationScope` replaces `ListEmailRulesResultItemEvaluationScope`.
-- `EmailRuleKind` replaces `ListEmailRulesResultItemKind`.
-- `EmailRuleRequest` replaces `AcceptEmailRuleRequestResultRequest`, `ListEmailRuleRequestsResultItem`.
-- `EmailRuleRequestProposer` replaces `AcceptEmailRuleRequestResultRequestProposer`, `CreateEmailRuleRequestResultProposer`, `DeclineEmailRuleRequestResultProposer`, `GetEmailRuleRequestResultProposer`, `ListEmailRuleRequestsResultItemProposer`, `WithdrawEmailRuleRequestResultProposer`.
-- `EmailRuleRequestStatus` replaces `AcceptEmailRuleRequestResultRequestStatus`, `ListEmailRuleRequestsResultItemStatus`.
-- `EmailRuleRequestTarget` replaces `AcceptEmailRuleRequestResultRequestTarget`, `CreateEmailRuleRequestResultTarget`, `DeclineEmailRuleRequestResultTarget`, `GetEmailRuleRequestResultTarget`, `ListEmailRuleRequestsResultItemTarget`, `WithdrawEmailRuleRequestResultTarget`.
-- `EmailRuleScopeNames` replaces `AcceptEmailRuleRequestResultRuleScopeSelectionType0`, `CreateEmailRuleResultScopeSelectionType0`, `GetEmailRuleResultScopeSelectionType0`, `GetEmailRuleScopeResultNoLongerReadable`, `GetEmailRuleScopeResultScopeSelectionType0`, `ListEmailRulesResultItemScopeSelectionType0`, `UpdateEmailRuleResultScopeSelectionType0`.
-- `EmailRuleScopeSelection` replaces `CreateEmailRuleRequestScopeSelection`, `TestEmailRuleOnSampleRequestScopeSelection`, `TestEmailRuleRequestScopeSelection`, `UpdateEmailRuleRequestScopeSelection`.
-- `EmailRuleShare` replaces `AcceptEmailRuleRequestResultShare`, `ListEmailRuleSharesResultItem`, `ListGivenEmailRuleSharesResultItem`.
-- `EmailRuleShareBeneficiary` replaces `AcceptEmailRuleRequestResultShareBeneficiary`, `GetEmailRuleShareResultBeneficiary`, `ListEmailRuleSharesResultItemBeneficiary`, `ListGivenEmailRuleSharesResultItemBeneficiary`.
-- `EmailRuleShareEndReasonType1` replaces `AcceptEmailRuleRequestResultShareEndReasonType1`, `ListEmailRuleSharesResultItemEndReasonType1`, `ListGivenEmailRuleSharesResultItemEndReasonType1`.
-- `EmailRuleShareEndReasonType2Type1` replaces `AcceptEmailRuleRequestResultShareEndReasonType2Type1`, `ListEmailRuleSharesResultItemEndReasonType2Type1`, `ListGivenEmailRuleSharesResultItemEndReasonType2Type1`.
-- `EmailRuleShareEndReasonType3Type1` replaces `AcceptEmailRuleRequestResultShareEndReasonType3Type1`, `ListEmailRuleSharesResultItemEndReasonType3Type1`, `ListGivenEmailRuleSharesResultItemEndReasonType3Type1`.
-- `EmailRuleShareGranter` replaces `AcceptEmailRuleRequestResultShareGranter`, `GetEmailRuleShareResultGranter`, `ListEmailRuleSharesResultItemGranter`, `ListGivenEmailRuleSharesResultItemGranter`.
-- `EmailRuleShareRuleType0` replaces `AcceptEmailRuleRequestResultShareRuleType0`, `ListEmailRuleSharesResultItemRuleType0`, `ListGivenEmailRuleSharesResultItemRuleType0`.
-- `EmailRuleShareRuleType0State` replaces `AcceptEmailRuleRequestResultShareRuleType0State`, `ListEmailRuleSharesResultItemRuleType0State`, `ListGivenEmailRuleSharesResultItemRuleType0State`.
-- `EmailRuleState` replaces `ListEmailRulesResultItemState`.
-- `EmailRuleTree` replaces `AcceptEmailRuleRequestResultRequestTree`, `AcceptEmailRuleRequestResultRuleCurrentType0Tree`, `CompileEmailRuleResultTree`, `CreateEmailRuleRequestResultTree`, `CreateEmailRuleResultCurrentType0Tree`, `DeclineEmailRuleRequestResultTree`, `GetEmailRuleRequestResultTree`, `GetEmailRuleResultCurrentType0Tree`, `ListEmailRuleRequestsResultItemTree`, `ListEmailRuleResultsResultRulesItemDecisionType0TreeType0`, `ListEmailRuleVersionsResultItemTree`, `UpdateEmailRuleResultCurrentType0Tree`, `WithdrawEmailRuleRequestResultTree`.
-- `EmailRuleTreeInput` replaces `AcceptEmailRuleRequestRequestTree`, `CreateEmailRuleRequestRequestTree`, `CreateEmailRuleRequestTree`, `TestEmailRuleOnSampleRequestTree`, `TestEmailRuleRequestTree`, `UpdateEmailRuleRequestTree`.
-- `EmailRuleTreeInputVersion` replaces `AcceptEmailRuleRequestRequestTreeVersion`, `CreateEmailRuleRequestRequestTreeVersion`, `CreateEmailRuleRequestTreeVersion`, `TestEmailRuleOnSampleRequestTreeVersion`, `TestEmailRuleRequestTreeVersion`, `UpdateEmailRuleRequestTreeVersion`.
-- `EmailRuleTreeInputWhen` replaces `AcceptEmailRuleRequestRequestTreeWhen`, `CreateEmailRuleRequestRequestTreeWhen`, `CreateEmailRuleRequestTreeWhen`, `TestEmailRuleOnSampleRequestTreeWhen`, `TestEmailRuleRequestTreeWhen`, `UpdateEmailRuleRequestTreeWhen`.
-- `EmailRuleTreeVersion` replaces `AcceptEmailRuleRequestResultRequestTreeVersion`, `AcceptEmailRuleRequestResultRuleCurrentType0TreeVersion`, `CompileEmailRuleResultTreeVersion`, `CreateEmailRuleRequestResultTreeVersion`, `CreateEmailRuleResultCurrentType0TreeVersion`, `DeclineEmailRuleRequestResultTreeVersion`, `GetEmailRuleRequestResultTreeVersion`, `GetEmailRuleResultCurrentType0TreeVersion`, `ListEmailRuleRequestsResultItemTreeVersion`, `ListEmailRuleResultsResultRulesItemDecisionType0TreeType0Version`, `ListEmailRuleVersionsResultItemTreeVersion`, `UpdateEmailRuleResultCurrentType0TreeVersion`, `WithdrawEmailRuleRequestResultTreeVersion`.
-- `EmailRuleTreeWhen` replaces `AcceptEmailRuleRequestResultRequestTreeWhen`, `AcceptEmailRuleRequestResultRuleCurrentType0TreeWhen`, `CompileEmailRuleResultTreeWhen`, `CreateEmailRuleRequestResultTreeWhen`, `CreateEmailRuleResultCurrentType0TreeWhen`, `DeclineEmailRuleRequestResultTreeWhen`, `GetEmailRuleRequestResultTreeWhen`, `GetEmailRuleResultCurrentType0TreeWhen`, `ListEmailRuleRequestsResultItemTreeWhen`, `ListEmailRuleResultsResultRulesItemDecisionType0TreeType0When`, `ListEmailRuleVersionsResultItemTreeWhen`, `UpdateEmailRuleResultCurrentType0TreeWhen`, `WithdrawEmailRuleRequestResultTreeWhen`.
-- `EmailRuleVersion` replaces `AcceptEmailRuleRequestResultRuleCurrentType0`, `CreateEmailRuleResultCurrentType0`, `GetEmailRuleResultCurrentType0`, `ListEmailRuleVersionsResultItem`, `UpdateEmailRuleResultCurrentType0`.
-- `EmailRuleVersionSql` replaces `AcceptEmailRuleRequestResultRuleCurrentType0Sql`, `CreateEmailRuleResultCurrentType0Sql`, `GetEmailRuleResultCurrentType0Sql`, `ListEmailRuleVersionsResultItemSql`, `UpdateEmailRuleResultCurrentType0Sql`.
-- `EmailRuleWithVersion` replaces `AcceptEmailRuleRequestResultRule`.
-- `EmailRuleWithVersionEvaluationScope` replaces `AcceptEmailRuleRequestResultRuleEvaluationScope`.
-- `EmailRuleWithVersionKind` replaces `AcceptEmailRuleRequestResultRuleKind`.
-- `EmailRuleWithVersionState` replaces `AcceptEmailRuleRequestResultRuleState`.
-
-Go (package `api`):
-
-- `EmailRule` replaces `ListEmailRulesResultItem`.
-- `EmailRuleEvaluationScope` replaces `ListEmailRulesResultItemEvaluationScope`.
-- `EmailRuleKind` replaces `ListEmailRulesResultItemKind`.
-- `EmailRuleRead` replaces `GetEmailRuleResult`.
-- `EmailRuleReadEvaluationScope` replaces `GetEmailRuleResultEvaluationScope`.
-- `EmailRuleReadKind` replaces `GetEmailRuleResultKind`.
-- `EmailRuleReadState` replaces `GetEmailRuleResultState`.
-- `EmailRuleRequest` replaces `AcceptEmailRuleRequestResultRequest`, `DeclineEmailRuleRequestResult`, `GetEmailRuleRequestResult`, `ListEmailRuleRequestsResultItem`, `WithdrawEmailRuleRequestResult`.
-- `EmailRuleRequestProposer` replaces `AcceptEmailRuleRequestResultRequestProposer`, `CreateEmailRuleRequestResultProposer`, `DeclineEmailRuleRequestResultProposer`, `GetEmailRuleRequestResultProposer`, `ListEmailRuleRequestsResultItemProposer`, `WithdrawEmailRuleRequestResultProposer`.
-- `EmailRuleRequestStatus` replaces `AcceptEmailRuleRequestResultRequestStatus`, `DeclineEmailRuleRequestResultStatus`, `GetEmailRuleRequestResultStatus`, `ListEmailRuleRequestsResultItemStatus`, `WithdrawEmailRuleRequestResultStatus`.
-- `EmailRuleRequestTarget` replaces `AcceptEmailRuleRequestResultRequestTarget`, `CreateEmailRuleRequestResultTarget`, `DeclineEmailRuleRequestResultTarget`, `GetEmailRuleRequestResultTarget`, `ListEmailRuleRequestsResultItemTarget`, `WithdrawEmailRuleRequestResultTarget`.
-- `EmailRuleScopeNames` replaces `AcceptEmailRuleRequestResultRuleScopeSelection`, `CreateEmailRuleResultScopeSelection`, `GetEmailRuleResultScopeSelection`, `GetEmailRuleScopeResultNoLongerReadable`, `GetEmailRuleScopeResultScopeSelection`, `ListEmailRulesResultItemScopeSelection`, `UpdateEmailRuleResultScopeSelection`.
-- `EmailRuleScopeSelection` replaces `CreateEmailRuleRequestScopeSelection`, `TestEmailRuleOnSampleRequestScopeSelection`, `TestEmailRuleRequestScopeSelection`, `UpdateEmailRuleRequestScopeSelection`.
-- `EmailRuleShare` replaces `AcceptEmailRuleRequestResultShare`, `GetEmailRuleShareResult`, `ListEmailRuleSharesResultItem`, `ListGivenEmailRuleSharesResultItem`.
-- `EmailRuleShareBeneficiary` replaces `AcceptEmailRuleRequestResultShareBeneficiary`, `GetEmailRuleShareResultBeneficiary`, `ListEmailRuleSharesResultItemBeneficiary`, `ListGivenEmailRuleSharesResultItemBeneficiary`.
-- `EmailRuleShareEndReason` replaces `AcceptEmailRuleRequestResultShareEndReason`, `GetEmailRuleShareResultEndReason`, `ListEmailRuleSharesResultItemEndReason`, `ListGivenEmailRuleSharesResultItemEndReason`.
-- `EmailRuleShareGranter` replaces `AcceptEmailRuleRequestResultShareGranter`, `GetEmailRuleShareResultGranter`, `ListEmailRuleSharesResultItemGranter`, `ListGivenEmailRuleSharesResultItemGranter`.
-- `EmailRuleShareRule` replaces `AcceptEmailRuleRequestResultShareRule`, `GetEmailRuleShareResultRule`, `ListEmailRuleSharesResultItemRule`, `ListGivenEmailRuleSharesResultItemRule`.
-- `EmailRuleShareRuleState` replaces `AcceptEmailRuleRequestResultShareRuleState`, `GetEmailRuleShareResultRuleState`, `ListEmailRuleSharesResultItemRuleState`, `ListGivenEmailRuleSharesResultItemRuleState`.
-- `EmailRuleState` replaces `ListEmailRulesResultItemState`.
-- `EmailRuleTree` replaces `AcceptEmailRuleRequestResultRequestTree`, `AcceptEmailRuleRequestResultRuleCurrentTree`, `CompileEmailRuleResultTree`, `CreateEmailRuleRequestResultTree`, `CreateEmailRuleResultCurrentTree`, `DeclineEmailRuleRequestResultTree`, `GetEmailRuleRequestResultTree`, `GetEmailRuleResultCurrentTree`, `ListEmailRuleRequestsResultItemTree`, `ListEmailRuleResultsResultRulesItemDecisionTree`, `ListEmailRuleVersionsResultItemTree`, `UpdateEmailRuleResultCurrentTree`, `WithdrawEmailRuleRequestResultTree`.
-- `EmailRuleTreeInput` replaces `AcceptEmailRuleRequestRequestTree`, `CreateEmailRuleRequestRequestTree`, `CreateEmailRuleRequestTree`, `TestEmailRuleOnSampleRequestTree`, `TestEmailRuleRequestTree`, `UpdateEmailRuleRequestTree`.
-- `EmailRuleTreeInputVersion` replaces `AcceptEmailRuleRequestRequestTreeVersion`, `CreateEmailRuleRequestRequestTreeVersion`, `CreateEmailRuleRequestTreeVersion`, `TestEmailRuleOnSampleRequestTreeVersion`, `TestEmailRuleRequestTreeVersion`, `UpdateEmailRuleRequestTreeVersion`.
-- `EmailRuleTreeInputWhen` replaces `AcceptEmailRuleRequestRequestTreeWhen`, `CreateEmailRuleRequestRequestTreeWhen`, `CreateEmailRuleRequestTreeWhen`, `TestEmailRuleOnSampleRequestTreeWhen`, `TestEmailRuleRequestTreeWhen`, `UpdateEmailRuleRequestTreeWhen`.
-- `EmailRuleTreeVersion` replaces `AcceptEmailRuleRequestResultRequestTreeVersion`, `AcceptEmailRuleRequestResultRuleCurrentTreeVersion`, `CompileEmailRuleResultTreeVersion`, `CreateEmailRuleRequestResultTreeVersion`, `CreateEmailRuleResultCurrentTreeVersion`, `DeclineEmailRuleRequestResultTreeVersion`, `GetEmailRuleRequestResultTreeVersion`, `GetEmailRuleResultCurrentTreeVersion`, `ListEmailRuleRequestsResultItemTreeVersion`, `ListEmailRuleResultsResultRulesItemDecisionTreeVersion`, `ListEmailRuleVersionsResultItemTreeVersion`, `UpdateEmailRuleResultCurrentTreeVersion`, `WithdrawEmailRuleRequestResultTreeVersion`.
-- `EmailRuleTreeWhen` replaces `AcceptEmailRuleRequestResultRequestTreeWhen`, `AcceptEmailRuleRequestResultRuleCurrentTreeWhen`, `CompileEmailRuleResultTreeWhen`, `CreateEmailRuleRequestResultTreeWhen`, `CreateEmailRuleResultCurrentTreeWhen`, `DeclineEmailRuleRequestResultTreeWhen`, `GetEmailRuleRequestResultTreeWhen`, `GetEmailRuleResultCurrentTreeWhen`, `ListEmailRuleRequestsResultItemTreeWhen`, `ListEmailRuleResultsResultRulesItemDecisionTreeWhen`, `ListEmailRuleVersionsResultItemTreeWhen`, `UpdateEmailRuleResultCurrentTreeWhen`, `WithdrawEmailRuleRequestResultTreeWhen`.
-- `EmailRuleVersion` replaces `AcceptEmailRuleRequestResultRuleCurrent`, `CreateEmailRuleResultCurrent`, `GetEmailRuleResultCurrent`, `ListEmailRuleVersionsResultItem`, `UpdateEmailRuleResultCurrent`.
-- `EmailRuleVersionSQL` replaces `AcceptEmailRuleRequestResultRuleCurrentSQL`, `CreateEmailRuleResultCurrentSQL`, `GetEmailRuleResultCurrentSQL`, `ListEmailRuleVersionsResultItemSQL`, `UpdateEmailRuleResultCurrentSQL`.
-- `EmailRuleWithVersion` replaces `AcceptEmailRuleRequestResultRule`.
-- `EmailRuleWithVersionEvaluationScope` replaces `AcceptEmailRuleRequestResultRuleEvaluationScope`.
-- `EmailRuleWithVersionKind` replaces `AcceptEmailRuleRequestResultRuleKind`.
-- `EmailRuleWithVersionState` replaces `AcceptEmailRuleRequestResultRuleState`.
-- `EmailRuleWritten` replaces `CreateEmailRuleResult`, `UpdateEmailRuleResult`.
-- `EmailRuleWrittenEvaluationScope` replaces `CreateEmailRuleResultEvaluationScope`, `UpdateEmailRuleResultEvaluationScope`.
-- `EmailRuleWrittenKind` replaces `CreateEmailRuleResultKind`, `UpdateEmailRuleResultKind`.
-- `EmailRuleWrittenState` replaces `CreateEmailRuleResultState`, `UpdateEmailRuleResultState`.
-- `NilEmailRuleScopeNames` replaces `NilGetEmailRuleScopeResultScopeSelection`.
-- `NilEmailRuleShareEndReason` replaces `NilAcceptEmailRuleRequestResultShareEndReason`, `NilGetEmailRuleShareResultEndReason`, `NilListEmailRuleSharesResultItemEndReason`, `NilListGivenEmailRuleSharesResultItemEndReason`.
-- `NilEmailRuleShareRule` replaces `NilAcceptEmailRuleRequestResultShareRule`, `NilGetEmailRuleShareResultRule`, `NilListEmailRuleSharesResultItemRule`, `NilListGivenEmailRuleSharesResultItemRule`.
-- `NilEmailRuleTree` replaces `NilListEmailRuleResultsResultRulesItemDecisionTree`.
-- `NilEmailRuleVersion` replaces `NilAcceptEmailRuleRequestResultRuleCurrent`, `NilCreateEmailRuleResultCurrent`, `NilGetEmailRuleResultCurrent`, `NilUpdateEmailRuleResultCurrent`.
-- `OptEmailRuleEvaluationScope` replaces `OptListEmailRulesResultItemEvaluationScope`.
-- `OptEmailRuleKind` replaces `OptListEmailRulesResultItemKind`.
-- `OptEmailRuleReadEvaluationScope` replaces `OptGetEmailRuleResultEvaluationScope`.
-- `OptEmailRuleReadKind` replaces `OptGetEmailRuleResultKind`.
-- `OptEmailRuleScopeSelection` replaces `OptCreateEmailRuleRequestScopeSelection`, `OptTestEmailRuleOnSampleRequestScopeSelection`, `OptTestEmailRuleRequestScopeSelection`, `OptUpdateEmailRuleRequestScopeSelection`.
-- `OptEmailRuleTreeInput` replaces `OptAcceptEmailRuleRequestRequestTree`, `OptTestEmailRuleOnSampleRequestTree`, `OptTestEmailRuleRequestTree`, `OptUpdateEmailRuleRequestTree`.
-- `OptEmailRuleVersionSQL` replaces `OptAcceptEmailRuleRequestResultRuleCurrentSQL`, `OptCreateEmailRuleResultCurrentSQL`, `OptGetEmailRuleResultCurrentSQL`, `OptListEmailRuleVersionsResultItemSQL`, `OptUpdateEmailRuleResultCurrentSQL`.
-- `OptEmailRuleWithVersionEvaluationScope` replaces `OptAcceptEmailRuleRequestResultRuleEvaluationScope`.
-- `OptEmailRuleWithVersionKind` replaces `OptAcceptEmailRuleRequestResultRuleKind`.
-- `OptEmailRuleWrittenEvaluationScope` replaces `OptCreateEmailRuleResultEvaluationScope`, `OptUpdateEmailRuleResultEvaluationScope`.
-- `OptEmailRuleWrittenKind` replaces `OptCreateEmailRuleResultKind`, `OptUpdateEmailRuleResultKind`.
-- `OptNilEmailRuleScopeNames` replaces `OptNilAcceptEmailRuleRequestResultRuleScopeSelection`, `OptNilCreateEmailRuleResultScopeSelection`, `OptNilGetEmailRuleResultScopeSelection`, `OptNilListEmailRulesResultItemScopeSelection`, `OptNilUpdateEmailRuleResultScopeSelection`.
 
 #### Webhook events and validation
 
-- Go `HandleWebhook` and `Receive` return bounces and reports as well as
-  received mail. They decide by the event type in the `X-Webhook-Event`
-  header, or the body's `event` without it: for an `email.*` type they
-  validate the signed body against the email event schema and return it.
-  Before, they refused every type but `email.received` with
-  `PAYLOAD_UNKNOWN_EVENT`. A handler written for received mail now also gets
-  `email.bounced`, `email.tls_report`, `email.dmarc_report` and
-  `email.dmarc_failure`: check `email.Raw.Event` from `Receive`, or
-  `event.Event` from `HandleWebhook`, and skip the types it does not handle.
-  An `email.*` body that does not match the schema is a
-  `SCHEMA_VALIDATION_FAILED` error. The Node and Python SDKs validate the body
-  against the email event schema whatever the header says.
-- Python checks `date-time` values in email and sent_email events, and `uri`
-  values in email events, with the patterns the Node validator uses instead of
-  jsonschema's optional format packages, so a bad
-  `email.content.download.expires_at` or `url` is refused at the schema
-  check. Python now refuses these values, which the Node SDK already refused
-  and the Python models accepted: a lowercase `t` between date and time, a
-  time without seconds, a unix timestamp string, and a URL with a space, a
-  non-ASCII character, a `%zz` escape or a trailing newline. The Python models
-  can still refuse a few values the schema allows, for example
-  `2025-02-30T12:00:00Z`, a tab between date and time, or the URL `https://`.
 - The message of a missing-field validation error names the field's full
-  path in all three SDKs, for example `Missing required field:
+  path, for example `Missing required field:
   email.content.raw` instead of `Missing required field: raw`. Code that
   matches on the message text needs updating; `field` and `suggestion` are
   unchanged.
-- Node and Go report a payload without `email.content.raw` as missing
-  `email.content.raw`, as Python already did, rather than as an error on
+- The Node SDK reports a payload without `email.content.raw` as missing
+  `email.content.raw`, rather than as an error on
   `email.content.download` or `email.content`. The email event schema accepts
   and refuses the same payloads as before.
 
 #### Route write answers and share email refusals
 
 - `createRoute` and `updateRoute` answer `data` as the route plus its
-  `warnings`, so the generated type of `data` is new: in Go
-  `CreateRouteCreatedData` and `UpdateRouteOKData` instead of
-  `RecipientRoute`, and in Python `CreateRouteResponse201Data` and
-  `UpdateRouteResponse200Data`. Read the same route fields from it.
-- Go: `ListEmailRuleShareEmailsConflict` is gone, as the operation no longer
-  answers `409`, and so is the error code `email_rule_not_active`
-  (`ErrorResponseErrorCodeEmailRuleNotActive` in Go,
-  `ErrorResponseErrorCode.EMAIL_RULE_NOT_ACTIVE` in Python).
+  `warnings`, so the generated type of `data` is new. Read the same route
+  fields from it.
+- `listEmailRuleShareEmails` no longer answers `409`, and the error code
+  `email_rule_not_active` is gone.
 
 #### Endpoint answers
 
 - `updateEndpoint` answers `data` as the endpoint plus its `warnings`
-  (`UpdatedEndpoint`), so the generated type of `data` is new: in Go
-  `UpdatedEndpoint` instead of `Endpoint` on `UpdateEndpointOK`, and in
-  Python `UpdatedEndpoint` on `UpdateEndpointResponse200`. Read the same
-  endpoint fields from it. In Go its nested enum, option and rules types are
-  `UpdatedEndpoint*` too (for example `OptUpdatedEndpointKind` and
-  `UpdatedEndpointRules`), so code that compares them with the `Endpoint*`
-  types needs updating; Python reuses the `Endpoint*` enums.
+  (`UpdatedEndpoint`), so the generated type of `data` is new. Read the same
+  endpoint fields from it.
 - Giving a webhook the organization does not own to a different key, or a
   key's webhook back to the organization, turns it off unless the same
   `updateEndpoint` request sets `enabled`: it then reads `enabled` false with
@@ -1291,18 +1141,14 @@ Go (package `api`):
 
 - `listEmails` answers `meta` as `EmailListMeta`, the pagination fields plus
   `recipient_outside_access` and `recipient_rules_only`, and declares
-  `total_capped` and `total_unavailable`. In Go
-  `ListEmailsOK.Meta` is `EmailListMeta` instead of `PaginationMeta`, and in
-  Python `ListEmailsResponse200.meta` is `EmailListMeta`. Node's
-  `EmailListMeta` extends `PaginationMeta`.
+  `total_capped` and `total_unavailable`. Node's `EmailListMeta` extends
+  `PaginationMeta`.
 
 #### Mail domain filter
 
 - `listEmails` and `searchEmails` no longer take `domain_id`; they take
   `domain_ids`, domain ids comma-separated or with the key repeated, at
-  most 50. In Python the `domain_id` argument is gone and `domain_ids` is a
-  `str`; in Go `DomainID` is gone and `DomainIds` is an `OptString`. The
-  generated CLI commands take `--domain-ids` in place of `--domain-id`.
+  most 50. The generated CLI commands take `--domain-ids` in place of `--domain-id`.
 
 #### CLI domain focus
 
@@ -1323,9 +1169,8 @@ Go (package `api`):
 #### Email rule decision time
 
 - Email rule decisions carry `decided_at` in place of `created_at` on
-  `listEmailRuleDecisions` and `listEmailRuleDecisionsOnMyMail`
-  (`decided_at` in Python, `DecidedAt` in Go).
-- In Python and Go, the made-up emails `testEmailRule`'s `expect.samples`
+  `listEmailRuleDecisions` and `listEmailRuleDecisionsOnMyMail`.
+- The made-up emails `testEmailRule`'s `expect.samples`
   takes are `EmailRuleTestSampleInput`, which takes an optional `group`;
   `EmailRuleExpectationSampleInput` stays the type of a rule's saved
   made-up emails.
@@ -1486,20 +1331,11 @@ one's id is in the other's `copies` or `sent_email_id`, and the newer one
 replaces the held one. The list is kept ordered by timestamp: a timestamp
 without an offset is read as UTC, and one that is not a valid RFC 3339
 date-time is kept as null and sorts last. A sync stops with an error after
-1000 pages. The three SDKs behave the same, pinned by
-`test-fixtures/conversation-sync.json`.
+1000 pages, pinned by `test-fixtures/conversation-sync.json`.
 
-- Node: `syncConversation(client, emailId, state?, options?)`,
+- `syncConversation(client, emailId, state?, options?)`,
   `mergeConversationMessages(held, delta)` and `MAX_CONVERSATION_SYNC_PAGES`,
   from `@primitivedotdev/sdk/api`.
-- Python: `sync_conversation(client, email_id, state=None)` returning
-  `ConversationSync`, `merge_conversation_messages(held, delta)` and
-  `MAX_CONVERSATION_SYNC_PAGES`.
-- Go: `SyncConversation(ctx, reader, emailID, state)`,
-  `Client.SyncConversation(ctx, emailID, state)`,
-  `MergeConversationMessages(held, delta)` and `MaxConversationSyncPages`.
-  With the generated `*primitiveapi.Client` as the reader, an error answer
-  becomes an `APIError` with its status, code, request id and `Retry-After`.
 
 #### New operations
 
@@ -1731,7 +1567,7 @@ date-time is kept as null and sorts last. A sync stops with an error after
 - `getEmail` answers `attachments` at the top level: each attachment's
   metadata (file name, type, size), in the order of `parsed.attachments`,
   and kept for a credential that reads headers only, where `parsed` is null.
-  It is required on `EmailDetail`, so the Python and Go clients expect it.
+  It is required on `EmailDetail`.
   Each carries `description`, a one-line description read from the file
   where the organization has attachment reading on, else null.
 - A made-up email takes `attachment_names`, its attachments' file names,
@@ -1821,14 +1657,11 @@ date-time is kept as null and sorts last. A sync stops with an error after
 - `createEmailRuleRequest` takes `message`, up to 500 characters, telling the
   member asked why you are asking. `declineEmailRuleRequest` takes an optional
   body with `reason`, up to 500 characters (`DeclineEmailRuleRequestRequest`).
-  A rule request carries both as `message` and `decline_reason`. In Go,
-  `DeclineEmailRuleRequest` takes the body as a new argument: pass
-  `api.OptDeclineEmailRuleRequestRequest{}` to decline without a reason.
+  A rule request carries both as `message` and `decline_reason`.
 - `Primitive-Step-Up` is a declared header parameter on the 36 operations that
   accept a step-up confirmation token, so a client can send the confirmation
-  token through the generated call: `headers: { "Primitive-Step-Up": token }`
-  in Node, `primitive_step_up=` in Python, and `PrimitiveStepUp` on the
-  operation's params in Go. They are `createAgentConnection`,
+  token through the generated call: `headers: { "Primitive-Step-Up": token }`.
+  They are `createAgentConnection`,
   `inviteAgentConnection`, `inviteOrganizationMember`, `inviteProjectMember`,
   `setMailboxAccess`, `createGroup`, `updateGroup`, `deleteGroup`,
   `createKey`, `rotateKey`, `updateKey`, `updateOrganization`,
@@ -1844,8 +1677,7 @@ date-time is kept as null and sorts last. A sync stops with an error after
   `startInteraction`, `sendInteractionStep`) and which do not use the key to
   deduplicate.
 - The attachment downloads declare their `503` answers with `Retry-After`
-  and the `ratelimit-*` headers (in Go, `...ServiceUnavailable` types of
-  `ErrorResponseHeaders`). `downloadAttachments` and `downloadSentAttachments`
+  and the `ratelimit-*` headers. `downloadAttachments` and `downloadSentAttachments`
   declare `409`, and `downloadAttachments` also `403`, `410` and `500`.
 - `listEmails`: `thread_id`, `exclude_muted`, `search_regex`,
   `search_case_sensitive`, `search_negate`, `kind`, `content_discarded`,
@@ -2004,8 +1836,7 @@ date-time is kept as null and sorts last. A sync stops with an error after
     signing secret, delivery history and owed deliveries. A URL another
     endpoint has on the same domain is refused; see Endpoint answers under
     breaking changes.
-  - `updateEndpoint` declares `403` and `503` answers; in Go they are typed
-    responses instead of errors.
+  - `updateEndpoint` declares `403` and `503` answers.
   - Endpoints carry `disabled_reason`: `owner_changed`,
     `owner_credential_revoked`, or null while on and when turned off by hand.
   - `listEndpoints` and `getEndpoint` carry `delivery` for a webhook: whether
@@ -2017,8 +1848,7 @@ date-time is kept as null and sorts last. A sync stops with an error after
   - `testEndpoint` answers with `reachable` (whether the endpoint answered the
     test with a 2xx) and `delivery` (whether real `email.received` events
     would be sent to it, and every reason they would not).
-  - `testEndpointRules` answers with `delivery` and declares `503`; in Go it
-    is a typed response.
+  - `testEndpointRules` answers with `delivery` and declares `503`.
   - `createEndpoint` and `updateEndpoint` take custom request `headers`,
     which endpoint reads list with values redacted, and their `warnings`
     can carry `url_requires_login`, `url_redirects` (with `status`),
@@ -2029,8 +1859,7 @@ date-time is kept as null and sorts last. A sync stops with an error after
   and `listKeys` items carry `status`; `revokeCredential` takes
   `Primitive-Step-Up`.
   - `listKeys` takes `include_revoked`, a string enum (`"true"` or
-    `"false"`: `ListKeysIncludeRevoked.TRUE` in Python,
-    `api.ListKeysIncludeRevokedTrue` in Go). `getKey` answers a revoked key
+    `"false"`). `getKey` answers a revoked key
     too. A key's `status` can be `revoked`, with `revoked_at` and
     `revoked_by`.
   - A key read's `grant` carries `ref`, to send as `expected_grant_ref` on
@@ -2075,11 +1904,7 @@ date-time is kept as null and sorts last. A sync stops with an error after
 - `ErrorResponse.error.details` declares `feature`, `feature_name`,
   `enabled_by` and `contact_email`, which a `feature_disabled` error
   carries.
-- `decideSuspension` declares `502` and `503`; in Go they are typed
-  responses.
-- In Go, an optional field with a fixed value (such as `detail_withheld`
-  on a decision about your own mail) is encoded only when it is set, so
-  re-encoding a decoded response no longer adds it.
+- `decideSuspension` declares `502` and `503`.
 - New error code: `key_revoked`, a `401` for a full API key that was revoked.
   The CLI prints its message without the sign-in hint, `listen` stops and
   says to connect the agent again, and the default From lookup of `send`
@@ -2107,10 +1932,6 @@ date-time is kept as null and sorts last. A sync stops with an error after
   `details.reason` `rules_beside_domain` or
   `rules_beside_personal_mailbox`, and the `last_error` of `listDeliveries`
   and `getDelivery` says how much of a webhook's answer it quotes.
-- In Python, the question answer models of the rule test, sample
-  judgment, look-alike and rule result answers above take `confidence`
-  before `error_class`, as the served document declares it: pass
-  `error_class` by keyword.
 - Also optional, so the clients read an answer that leaves them out:
   - `testEmailRule` results carry `attachments` and `attachment_count` on
     matched emails, near misses and emails that did not match.
@@ -2177,8 +1998,7 @@ date-time is kept as null and sorts last. A sync stops with an error after
   receive mail or on a held endpoint, past its 7-day limit, or when that
   could not be read; and false otherwise. It is null on every attempt of a
   held delivery, a pull attempt, and a sent email's or other event's
-  delivery. Null is not false: in Go it is a `NilBool` and in Python
-  `bool | None`. `next_attempt_at` is null on every delivery that is not
+  delivery. Null is not false. `next_attempt_at` is null on every delivery that is not
   rule-granted.
 
 #### Node SDK
@@ -2188,14 +2008,6 @@ date-time is kept as null and sorts last. A sync stops with an error after
   carries the whole row the API sent, including `snippet`, `copies`,
   `sent_email_id` and `from_header_email`. The camelCase fields are
   unchanged.
-
-#### Go SDK
-
-- The README documents that the generated decoder skips response fields the
-  generated types do not declare. Reading a field the API added later needs a
-  release generated from a spec that declares it.
-- A nullable list that decodes as null clears the field, so a value reused
-  across responses does not keep an earlier list.
 
 #### Signing in as yourself, organizations and grants
 
@@ -2220,8 +2032,8 @@ date-time is kept as null and sorts last. A sync stops with an error after
 - `primitive roles list|groups|mailbox-access|access-mode` are read-only
   views.
 - A `403 grant_forbidden` names the missing permission. The CLI prints a hint,
-  and the Node, Python and Go SDKs raise a `GrantForbiddenError` that is still
-  their ordinary API error type.
+  and the Node SDK raises a `GrantForbiddenError` that is still its
+  ordinary API error type.
 - Node SDK: `client.keys`, `client.credentials`, `client.roles`,
   `client.account.whoami({ grant: true })`,
   `client.account.checkPermission(...)`, `GrantSpec`, `PERMISSIONS`,
@@ -2237,8 +2049,6 @@ command fails with `Stored Primitive CLI credentials are malformed: auth_method
 must be oauth`. `primitive logout` on the older CLI removes the local file and
 does not revoke the login on the server, so log out with this CLI before
 downgrading, or sign in again afterwards.
-
-- Python and Go SDKs: the built-in role keys, as `BuiltinRoleKey` in both.
 
 #### API keys from the CLI
 
@@ -2319,8 +2129,7 @@ downgrading, or sign in again afterwards.
 #### Rule request and objection webhook events
 
 - The catalogs list `email_rule_request.created`, `accepted`, `declined` and
-  `withdrawn` (`EMAIL_RULE_REQUEST_EVENT_TYPES` in Node and Python,
-  `EmailRuleRequestEventTypes` in Go). The Node SDK also has the body's shape
+  `withdrawn` (`EMAIL_RULE_REQUEST_EVENT_TYPES` in Node). The Node SDK also has the body's shape
   (`EmailRuleRequestEvent`) and a type guard (`isEmailRuleRequestEvent`). Each goes to the person who did not act, only
   to a webhook that person made for them, and only when the webhook lists
   them. The body always carries the asker's `message` and a decline's
@@ -2337,8 +2146,7 @@ downgrading, or sign in again afterwards.
   API expands to the four events, as it does `sent_email.*`.
 - The catalogs also list the rule objection events,
   `email_rule_objection.created`, `accepted`, `declined`, `amended` and
-  `withdrawn` (`EMAIL_RULE_OBJECTION_EVENT_TYPES` in Node and Python,
-  `EmailRuleObjectionEventTypes` in Go): `created` and `withdrawn` go to the
+  `withdrawn` (`EMAIL_RULE_OBJECTION_EVENT_TYPES` in Node): `created` and `withdrawn` go to the
   rule's author, `accepted`, `declined` and `amended` to the member who
   objected. The body names the objection and its rule, its `status` and a
   decline's `decline_reason`, on `amended` the `amended_version` and
@@ -2356,12 +2164,9 @@ downgrading, or sign in again afterwards.
 
 #### Values the API adds later
 
-The generated Python and Go clients now keep an enum value they do not know
-instead of failing to decode the response, as the Node types already did. An
-unlisted `error.code` or email rule `state` decodes normally: in Python it is
-a member of the enum type holding that string, and in Go the typed string
-holds it. The published `primitive-api.yaml` also parses under YAML 1.1
-parsers.
+The Node types keep an enum value they do not know, so an unlisted
+`error.code` or email rule `state` reads normally. The published
+`primitive-api.yaml` also parses under YAML 1.1 parsers.
 
 #### Email understanding
 
@@ -2370,16 +2175,12 @@ parsers.
   `status`, and when `ready`, `facts` keyed by name with a value and a
   confidence. Rule-granted deliveries also list the matching `rules`, with
   `through_share` for a rule reached through a share. The
-  webhook schemas, the Node, Python and Go types and the shared fixtures cover
-  the field.
-- `matchedRules(email, ruleId?)` in Node, `matched_rules(email, rule_id=None)`
-  in Python and `EmailAnalysis.MatchedRules()` in Go return the rules that
-  granted a delivery, typed, from either the received email or the event.
-  They return nothing when no rule granted the delivery and skip entries
-  without a rule id. Given a rule id (`MatchedRulesFor(ruleID)` in Go) they
-  keep only that rule's entries. Node's returns nothing, rather than
-  throwing, for a missing or non-object argument too, and Python's for
-  `None`. Node also exports the helper and the understanding types from
+  webhook schemas, the Node types and the shared fixtures cover the field.
+- `matchedRules(email, ruleId?)` returns the rules that granted a delivery,
+  typed, from either the received email or the event. It returns nothing when
+  no rule granted the delivery, or for a missing or non-object argument, and
+  skips entries without a rule id. Given a rule id it keeps only that rule's
+  entries. It and the understanding types are also exported from
   `@primitivedotdev/sdk/api`.
 
 #### CLI

@@ -283,9 +283,9 @@ Creating, rotating and changing a key run directly. If your organization require
 
 `primitive roles list`, `primitive roles groups`, `primitive roles mailbox-access` and `primitive roles access-mode` read roles, groups, mailbox access and the access mode. `primitive members list` lists the members and their roles. Where the server has not enabled them, they print `feature_disabled`. The built-in roles are `owner`, `admin` and `member`. Operator is a template with every permission `admin` has except managing members, changing roles, managing mailbox delegations, sending invitations and billing. By default, owners, admins and operators may use the CLI. An organization can open it to every member by setting `cli_access` to `all_members` in its credential policy.
 
-### Trying the preview
+### Using the SDK alongside the CLI
 
-Install the 3.0.0 preview with `npm install -g primitive@preview`. `npm install -g primitive` stays on the latest stable version. Code that uses the SDK alongside the preview CLI, such as a webhook handler reading `email.analysis.understanding`, needs the preview SDK too: `npm install @primitivedotdev/sdk@preview`, or the Python and Go previews their READMEs name. The 2.x SDK does not type the email rules payload.
+Code that uses the SDK alongside this CLI, such as a webhook handler reading `email.analysis.understanding`, needs `@primitivedotdev/sdk` 3.0.0 or later. The 2.x SDK does not type the email rules payload.
 
 ### Downgrading after signing in as yourself
 

@@ -1,6 +1,6 @@
 {
   "name": "@primitivedotdev/sdk",
-  "version": "3.0.0-preview.35",
+  "version": "3.0.0",
   "publishConfig": {
     "tag": "preview"
   },

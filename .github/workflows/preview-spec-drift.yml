@@ -1,19 +1,14 @@
 name: Preview spec drift
 
-# Compares the preview line's openapi/primitive-api.yaml (branch
-# sdk-3.0.0-preview) with the OpenAPI document the API serves, and lists every
-# difference the spec does not keep on purpose. The comparison lives on that
-# branch (packages/api-core/scripts/check-openapi-drift.ts, `make
-# openapi-drift`); this file is here because GitHub runs scheduled workflows
-# from the default branch only.
+# Compares openapi/primitive-api.yaml on main with the OpenAPI document the API
+# serves, and lists every difference the spec does not keep on purpose. The
+# comparison is packages/api-core/scripts/check-openapi-drift.ts (`make
+# openapi-drift`).
 #
 # A report, not a merge check: it has no pull_request trigger and is not
 # required anywhere. The run goes red when there is drift to resync, so drift
 # does not build up unseen, and also when the comparison could not run, so
 # green always means the spec was checked and matches.
-#
-# When the preview line merges into main or its branch is deleted, retarget
-# `ref` below or delete this workflow, or it fails every day.
 
 on:
   schedule:
@@ -36,7 +31,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          ref: sdk-3.0.0-preview
+          ref: main
           persist-credentials: false
 
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115

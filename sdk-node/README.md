@@ -22,8 +22,6 @@ npm install @primitivedotdev/sdk
 
 Requires Node.js 22 or newer.
 
-To try the 3.0.0 preview: `npm install @primitivedotdev/sdk@preview`. Use it with the preview CLI (`primitive@preview`): until 3.0.0 is the latest release, a plain `npm install @primitivedotdev/sdk` installs 2.x, which does not type `email.analysis.understanding` or export `matchedRules`.
-
 ## Upgrading to 3.0
 
 3.0 removes the payment client subpath and the payment webhook event
@@ -588,7 +586,7 @@ if (isSentEmailFailedEvent(event) && event.scope === "recipient") {
 
 ### Email understanding and email rules
 
-These types and helpers are in 3.0.0 and later, not in 2.x; until 3.0.0 is the latest release, install `@primitivedotdev/sdk@preview` to get them.
+These types and helpers are in 3.0.0 and later, not in 2.x.
 
 For organizations with email rules enabled, `email.received` events carry `email.analysis.understanding` (`EmailUnderstanding`): a `version`, a `status`, and when `ready`, `facts` keyed by name, each `{ value, confidence }`. Rule-granted deliveries also list the matching `rules`. Treat an unfamiliar `status`, fact name or value as one added after your SDK was built. `email.analysis.sender` (`SenderAnalysis`) is the sender authentication verdict.
 
