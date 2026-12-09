@@ -3031,7 +3031,7 @@ export const getThreadTimeline = <ThrowOnError extends boolean = false>(options:
 /**
  * Search verified mail actions and agent work across the organization
  *
- * Returns a cursor-paginated feed (JSON or CSV when format=csv) of verified Primitive mail actions and agent-reported thread activities across all threads within the caller's mail scope. Filter by actor, human owner of a key or personal agent, OAuth client, action, status, run_id, or time window.
+ * Returns a cursor-paginated feed (JSON or CSV when format=csv) of verified Primitive mail actions and agent-reported thread activities across all threads within the caller's mail scope. Filter by actor, actor type (agent or human), human owner of a key or personal agent, OAuth client, action, status, run_id, or time window.
  */
 export const listOrgMailActivity = <ThrowOnError extends boolean = false>(options?: Options<ListOrgMailActivityData, ThrowOnError>): RequestResult<ListOrgMailActivityResponses, ListOrgMailActivityErrors, ThrowOnError> => (options?.client ?? client).get<ListOrgMailActivityResponses, ListOrgMailActivityErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
@@ -3042,7 +3042,7 @@ export const listOrgMailActivity = <ThrowOnError extends boolean = false>(option
 /**
  * List deployed agents, keys, functions, and apps with mail activity rollups
  *
- * Returns per-actor rollups (threads touched, verified mail actions, and agent work outcomes by status) for every agent, API key, Function, connected app, or member that touched mail within the caller's mail scope. Requires mail.activity:read.
+ * Returns per-actor rollups (threads touched, verified mail actions, and agent work outcomes by status) for every agent, API key, Function, connected app, or member that touched mail within the caller's mail scope. Pass actor_type=agent or actor_type=human to split agents from people acting as themselves. Requires mail.activity:read.
  */
 export const listMailActivityActors = <ThrowOnError extends boolean = false>(options?: Options<ListMailActivityActorsData, ThrowOnError>): RequestResult<ListMailActivityActorsResponses, ListMailActivityActorsErrors, ThrowOnError> => (options?.client ?? client).get<ListMailActivityActorsResponses, ListMailActivityActorsErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
@@ -5348,7 +5348,7 @@ export const listMyAgentClaims = <ThrowOnError extends boolean = false>(options?
 /**
  * Create, upsert, or atomically acquire a cross-thread agent claim
  *
- * Atomically creates or updates a cross-thread claim keyed on (org_id, agent_id, idempotency_key). Mirrors thread activity claim semantics: pass if_absent: true with status: started and claim_ttl_seconds to acquire a lease atomically (409 conflict carries error.details.claim), optionally reclaim failed/needs_review via reclaim_statuses, and set retain_seconds (counts from the request that sets it: POST sets retain_until from creation and PATCH preserves it if omitted; passing retain_seconds on PATCH resets retain_until from that update/completion; omitting on both defaults to 30 days from completion). Refuses unbound credentials with 403 agent_binding_required.
+ * Atomically creates or updates a cross-thread claim keyed on (org_id, agent_id, idempotency_key). Mirrors thread activity claim semantics: pass if_absent: true with status: started to acquire a lease atomically (409 conflict carries error.details.claim). An if_absent started claim that omits claim_ttl_seconds gets a default 300 second lease, so a crashed worker cannot hold the idempotency_key forever; a later if_absent caller takes over a started claim once its claim_expires_at has passed. Pass claim_ttl_seconds: null for a protected no-lease claim (claim_expires_at: null) that is never taken over and ends only when its owner PATCHes it to a finished status. Without if_absent, omitting claim_ttl_seconds sets no lease. Optionally reclaim failed/needs_review via reclaim_statuses, and set retain_seconds (counts from the request that sets it: POST sets retain_until from creation and PATCH preserves it if omitted; passing retain_seconds on PATCH resets retain_until from that update/completion; omitting on both defaults to 30 days from completion). Refuses unbound credentials with 403 agent_binding_required.
  */
 export const createMyAgentClaim = <ThrowOnError extends boolean = false>(options: Options<CreateMyAgentClaimData, ThrowOnError>): RequestResult<CreateMyAgentClaimResponses, CreateMyAgentClaimErrors, ThrowOnError> => (options.client ?? client).post<CreateMyAgentClaimResponses, CreateMyAgentClaimErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
