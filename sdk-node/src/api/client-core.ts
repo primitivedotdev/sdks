@@ -73,6 +73,7 @@ import {
   type EmailStatus as GeneratedEmailStatus,
   type EmailSummary as GeneratedEmailSummary,
   type ErrorResponse as GeneratedErrorResponse,
+  type ForwardEmailInput as GeneratedForwardEmailInput,
   type GetConversationData as GeneratedGetConversationData,
   type GetEmailReadableData as GeneratedGetEmailReadableData,
   type GetMemoryData as GeneratedGetMemoryData,
@@ -159,15 +160,6 @@ import {
   runConversationSync,
 } from "./conversation-sync.js";
 
-function formatAddress(address: {
-  address: string;
-  name?: string | null;
-}): string {
-  return address.name
-    ? `${address.name} <${address.address}>`
-    : address.address;
-}
-
 export type {
   ReceivedEmail,
   ReceivedEmailAddress,
@@ -204,6 +196,124 @@ function validateEmailAddress(field: string, value: string): void {
     !/^[^<]+<[^\s@]+@[^\s.@]+(?:\.[^\s.@]+)+>$/.test(value)
   ) {
     throw new TypeError(`${field} must be a valid email address`);
+  }
+}
+
+const TEXT_ENCODER = new TextEncoder();
+const QUOTED_LOCAL_EMAIL_REGEX =
+  /^"(?:[^"\\]|\\[\x20-\x7e])+"@[^\s.@]+(?:\.[^\s.@]+)+$/;
+
+function hasControlChars(value: string): boolean {
+  for (let i = 0; i < value.length; i += 1) {
+    const code = value.charCodeAt(i);
+    if (code <= 0x1f || code === 0x7f) return true;
+  }
+  return false;
+}
+
+/**
+ * Pure, dependency-free, Workers-safe single RFC 5322 mailbox check.
+ * Accepts bare addresses (`a@b.com`), quoted local parts (`"a b"@b.com`),
+ * angle-bracketed addresses (`<a@b.com>`), and display names including quoted
+ * strings containing angle brackets (`"Team <US>" <ops@example.com>`).
+ */
+function isValidSingleMailbox(trimmed: string): boolean {
+  if (hasControlChars(trimmed)) return false;
+
+  // Scan outside quoted strings to reject unquoted commas and locate angle brackets.
+  let inQuotes = false;
+  let escaped = false;
+  let lastOpenAngle = -1;
+  let lastCloseAngle = -1;
+  let unquotedOpenAngles = 0;
+  let unquotedCloseAngles = 0;
+
+  for (let i = 0; i < trimmed.length; i += 1) {
+    const ch = trimmed[i];
+    if (inQuotes) {
+      if (escaped) {
+        escaped = false;
+      } else if (ch === "\\") {
+        escaped = true;
+      } else if (ch === '"') {
+        inQuotes = false;
+      }
+      continue;
+    }
+    if (ch === '"') {
+      inQuotes = true;
+    } else if (ch === ",") {
+      return false;
+    } else if (ch === "<") {
+      unquotedOpenAngles += 1;
+      lastOpenAngle = i;
+    } else if (ch === ">") {
+      unquotedCloseAngles += 1;
+      lastCloseAngle = i;
+    }
+  }
+  if (inQuotes) return false;
+
+  if (unquotedOpenAngles === 0 && unquotedCloseAngles === 0) {
+    return EMAIL_REGEX.test(trimmed) || QUOTED_LOCAL_EMAIL_REGEX.test(trimmed);
+  }
+  if (
+    unquotedOpenAngles === 1 &&
+    unquotedCloseAngles === 1 &&
+    lastCloseAngle === trimmed.length - 1 &&
+    lastOpenAngle < lastCloseAngle
+  ) {
+    const inner = trimmed.slice(lastOpenAngle + 1, lastCloseAngle).trim();
+    return EMAIL_REGEX.test(inner) || QUOTED_LOCAL_EMAIL_REGEX.test(inner);
+  }
+  return false;
+}
+
+function validateRecipientField(
+  field: "to" | "cc" | "bcc" | "replyTo",
+  value: string | string[] | undefined,
+  max: number,
+  required: boolean,
+): void {
+  if (value === undefined) {
+    if (!required) return;
+    throw new TypeError(`${field} must contain at least one recipient address`);
+  }
+
+  const validateOne = (label: string, raw: string) => {
+    if (typeof raw !== "string") {
+      throw new TypeError(`${label} must be a valid email address`);
+    }
+    const trimmed = raw.trim();
+    if (trimmed.length < 3) {
+      throw new TypeError(`${label} must be at least 3 characters`);
+    }
+    if (TEXT_ENCODER.encode(trimmed).byteLength > MAX_FROM_HEADER_LENGTH) {
+      throw new TypeError(
+        `${label} must be at most ${MAX_FROM_HEADER_LENGTH} characters`,
+      );
+    }
+    if (!isValidSingleMailbox(trimmed)) {
+      throw new TypeError(`${label} must be a valid email address`);
+    }
+  };
+
+  if (Array.isArray(value)) {
+    if (required && value.length === 0) {
+      throw new TypeError(
+        `${field} must be a non-empty list of email addresses`,
+      );
+    }
+    if (value.length > max) {
+      throw new TypeError(
+        `${field} must contain at most ${max} recipient addresses`,
+      );
+    }
+    for (const [index, addr] of value.entries()) {
+      validateOne(`${field}[${index}]`, addr);
+    }
+  } else {
+    validateOne(field, value);
   }
 }
 
@@ -448,26 +558,56 @@ export type ReplyInput =
     };
 
 export interface ForwardInput {
+  /** Primary recipient address or array of addresses. Subject to all send restrictions. */
   to: string | string[];
+  /** Carbon-copy recipient address or array of addresses. */
   cc?: string | string[];
+  /** Blind-carbon-copy recipient address or array of addresses. */
   bcc?: string | string[];
+  /** Optional Reply-To address or array of addresses. */
   replyTo?: string | string[];
+  /** Optional plain-text introductory note prepended above the forwarded message. */
+  text?: string;
+  /** Alias for `text` (plain-text introductory note). */
   bodyText?: string;
+  /** Optional HTML introductory note prepended above the forwarded message. */
+  html?: string;
+  /** Alias for `html` (HTML introductory note). */
   bodyHtml?: string;
+  /** Optional subject override. Defaults server-side to `Fwd: <original subject>`. */
   subject?: string;
+  /** Optional From header override. Defaults server-side from your send scope. */
   from?: string;
+  /**
+   * Whether to carry the source email attachments onto the forwarded message.
+   * Defaults to true on the server. Pass `false` when scheduling a forward of
+   * an email that has attachments.
+   */
+  includeAttachments?: boolean;
+  /** Optional additional inline attachments appended after any carried source attachments. */
   attachments?: SendAttachment[];
+  /** Extra headers under the same allowlist and rules as {@link SendInput.headers}. */
   headers?: Record<string, string>;
-  tags?: NonNullable<GeneratedSendMailInput["tags"]>;
+  /** Optional one-click unsubscribe headers under the same rules as `/send-mail`. */
+  unsubscribe?: GeneratedForwardEmailInput["unsubscribe"];
+  /** Optional metadata tags stored with the send record. */
+  tags?: Array<{ name: string; value: string }>;
+  /** When true, block until the first downstream SMTP delivery outcome returns. */
   wait?: boolean;
+  /** Maximum milliseconds to wait for delivery when `wait` is true (1000 to 30000). */
   waitTimeoutMs?: number;
-  completeClaim?: GeneratedSendCompleteClaim;
   /**
    * Optional future execution time (ISO 8601), forwarded through to the
    * underlying send. Same semantics and server-enforced bounds as
-   * {@link SendInput.scheduledAt}.
+   * {@link SendInput.scheduledAt}. Pass `includeAttachments: false` when
+   * scheduling a forward of an email that has attachments.
    */
   scheduledAt?: string;
+  /**
+   * Atomically fence this forward on a claim revision and complete that claim
+   * in the same database transaction that accepts the forward.
+   */
+  completeClaim?: GeneratedSendCompleteClaim;
 }
 
 /**
@@ -734,16 +874,52 @@ function validateSendInput(input: SendInput): void {
 }
 
 function validateForwardInput(input: ForwardInput): void {
-  if (input.to === undefined) {
-    throw new TypeError("to must contain at least one recipient address");
+  validateRecipientField("to", input.to, 100, true);
+  validateRecipientField("cc", input.cc, 100, false);
+  validateRecipientField("bcc", input.bcc, 100, false);
+  validateRecipientField("replyTo", input.replyTo, 10, false);
+
+  if (input.from !== undefined) {
+    validateAddressHeader("from", input.from);
   }
-  validateRecipientListField("to", input.to, 100);
-  validateRecipientListField("cc", input.cc, 100);
-  validateRecipientListField("bcc", input.bcc, 100);
-  validateRecipientListField("replyTo", input.replyTo, 10);
 
   if (input.subject !== undefined && input.subject.trim().length === 0) {
     throw new TypeError("subject must be a non-empty string");
+  }
+
+  if (input.text !== undefined && input.bodyText !== undefined) {
+    throw new TypeError("Pass only one of text or bodyText");
+  }
+  if (input.html !== undefined && input.bodyHtml !== undefined) {
+    throw new TypeError("Pass only one of html or bodyHtml");
+  }
+
+  if (input.waitTimeoutMs !== undefined) {
+    if (!Number.isInteger(input.waitTimeoutMs)) {
+      throw new TypeError("waitTimeoutMs must be an integer");
+    }
+    if (input.waitTimeoutMs < 1000 || input.waitTimeoutMs > 30000) {
+      throw new TypeError("waitTimeoutMs must be between 1000 and 30000");
+    }
+  }
+
+  if (input.scheduledAt !== undefined) {
+    if (Number.isNaN(Date.parse(input.scheduledAt))) {
+      throw new TypeError("scheduledAt must be an ISO 8601 date-time string");
+    }
+    if (input.wait === true) {
+      throw new TypeError("wait cannot be combined with scheduledAt");
+    }
+    if (input.includeAttachments === true) {
+      throw new TypeError(
+        "includeAttachments cannot be true when scheduledAt is set",
+      );
+    }
+    if (input.attachments?.length) {
+      throw new TypeError(
+        "attachments are not supported on scheduled sends yet; use an immediate send",
+      );
+    }
   }
 }
 
@@ -1278,6 +1454,8 @@ export interface InboundEmail extends GeneratedEmailSummary {
   cursor: string;
   /** Reply to this email. Reply-only agents may reply to senders that mailed them. */
   reply(input: ReplyInput, options?: RequestOptions): Promise<SendResult>;
+  /** Forward this email to new recipients. Subject to all outbound send restrictions. */
+  forward(input: ForwardInput, options?: RequestOptions): Promise<SendResult>;
 }
 
 export interface InboxStreamOptions {
@@ -1382,6 +1560,92 @@ async function replyById(
   return unwrapSendResult(result);
 }
 
+function nonEmptyRecipientField(
+  value: string | string[] | undefined,
+): string | string[] | undefined {
+  if (value === undefined) return undefined;
+  if (Array.isArray(value)) return value.length > 0 ? value : undefined;
+  return value;
+}
+
+function buildForwardBody(input: ForwardInput): GeneratedForwardEmailInput {
+  validateForwardInput(input);
+  const bodyText = input.text ?? input.bodyText;
+  const bodyHtml = input.html ?? input.bodyHtml;
+  const cc = nonEmptyRecipientField(input.cc);
+  const bcc = nonEmptyRecipientField(input.bcc);
+  const replyTo = nonEmptyRecipientField(input.replyTo);
+  return {
+    to: input.to,
+    ...(cc !== undefined ? { cc } : {}),
+    ...(bcc !== undefined ? { bcc } : {}),
+    ...(replyTo !== undefined ? { reply_to: replyTo } : {}),
+    ...(input.from !== undefined ? { from: input.from } : {}),
+    ...(input.subject !== undefined ? { subject: input.subject } : {}),
+    ...(bodyText !== undefined ? { body_text: bodyText } : {}),
+    ...(bodyHtml !== undefined ? { body_html: bodyHtml } : {}),
+    ...(input.includeAttachments !== undefined
+      ? { include_attachments: input.includeAttachments }
+      : {}),
+    ...(input.attachments?.length ? { attachments: input.attachments } : {}),
+    ...(input.headers !== undefined && Object.keys(input.headers).length > 0
+      ? { headers: input.headers }
+      : {}),
+    ...(input.unsubscribe !== undefined
+      ? { unsubscribe: input.unsubscribe }
+      : {}),
+    ...(input.tags?.length ? { tags: input.tags } : {}),
+    ...(input.wait !== undefined ? { wait: input.wait } : {}),
+    ...(input.waitTimeoutMs !== undefined
+      ? { wait_timeout_ms: input.waitTimeoutMs }
+      : {}),
+    ...(input.scheduledAt !== undefined
+      ? { scheduled_at: input.scheduledAt }
+      : {}),
+    ...(input.completeClaim !== undefined
+      ? { complete_claim: input.completeClaim }
+      : {}),
+  };
+}
+
+async function forwardById(
+  client: PrimitiveApiClient["client"],
+  id: string,
+  input: ForwardInput,
+  options?: RequestOptions,
+): Promise<SendResult> {
+  if (typeof id !== "string" || id.trim().length === 0) {
+    throw new TypeError("email id must be a non-empty string");
+  }
+  const result = await generatedOperations.forwardEmail({
+    body: buildForwardBody(input),
+    path: { id },
+    ...resolveRequestOptions(options),
+    client,
+    responseStyle: "fields",
+  });
+  return unwrapSendResult(result);
+}
+
+async function forwardSentById(
+  client: PrimitiveApiClient["client"],
+  id: string,
+  input: ForwardInput,
+  options?: RequestOptions,
+): Promise<SendResult> {
+  if (typeof id !== "string" || id.trim().length === 0) {
+    throw new TypeError("sentEmailId must be a non-empty string");
+  }
+  const result = await generatedOperations.forwardSentEmail({
+    body: buildForwardBody(input),
+    path: { id },
+    ...resolveRequestOptions(options),
+    client,
+    responseStyle: "fields",
+  });
+  return unwrapSendResult(result);
+}
+
 function toInboundEmail(
   row: GeneratedEmailSummary,
   cursor: string,
@@ -1402,6 +1666,7 @@ function toInboundEmail(
     receivedAt: row.received_at,
     cursor,
     reply: (input, options) => replyById(client, row.id, input, options),
+    forward: (input, options) => forwardById(client, row.id, input, options),
   };
 }
 
@@ -3168,62 +3433,39 @@ export class PrimitiveClient extends PrimitiveApiClient {
     return replyById(this.client, email.id, input, options);
   }
 
+  /**
+   * Forward a received email to one or more recipients.
+   *
+   * Calls `POST /emails/{id}/forward`. The server composes the forwarded
+   * message headers and body (preserving plain text and HTML), carries source
+   * attachments by default (`includeAttachments: true`), and applies all send
+   * permissions and restrictions identically to `POST /send-mail`.
+   *
+   * Accepts either a parsed {@link ReceivedEmail} or an inbound email UUID.
+   */
   async forward(
-    email: ReceivedEmail,
+    email: Pick<ReceivedEmail, "id"> | string,
     input: ForwardInput,
     options?: RequestOptions,
   ): Promise<SendResult> {
-    validateForwardInput(input);
-
-    return this.send(
-      {
-        from: input.from ?? email.receivedBy,
-        to: input.to,
-        ...(input.cc !== undefined ? { cc: input.cc } : {}),
-        ...(input.bcc !== undefined ? { bcc: input.bcc } : {}),
-        ...(input.replyTo !== undefined ? { replyTo: input.replyTo } : {}),
-        subject: input.subject ?? email.forwardSubject,
-        bodyText: buildForwardText(email, input.bodyText),
-        ...(input.bodyHtml !== undefined ? { bodyHtml: input.bodyHtml } : {}),
-        ...(input.attachments !== undefined
-          ? { attachments: input.attachments }
-          : {}),
-        ...(input.headers !== undefined ? { headers: input.headers } : {}),
-        ...(input.tags !== undefined ? { tags: input.tags } : {}),
-        ...(input.wait !== undefined ? { wait: input.wait } : {}),
-        ...(input.waitTimeoutMs !== undefined
-          ? { waitTimeoutMs: input.waitTimeoutMs }
-          : {}),
-        ...(input.completeClaim !== undefined
-          ? { completeClaim: input.completeClaim }
-          : {}),
-        ...(input.scheduledAt !== undefined
-          ? { scheduledAt: input.scheduledAt }
-          : {}),
-      },
-      options,
-    );
+    const id = typeof email === "string" ? email : email.id;
+    return forwardById(this.client, id, input, options);
   }
-}
 
-function buildForwardText(email: ReceivedEmail, intro?: string): string {
-  const lines = [
-    ...(intro ? [intro.trim(), ""] : []),
-    "---------- Forwarded message ----------",
-    `From: ${formatAddress(email.sender)}`,
-    `To: ${email.raw.email.headers.to}`,
-    `Subject: ${email.subject ?? ""}`,
-    ...(email.raw.email.headers.date
-      ? [`Date: ${email.raw.email.headers.date}`]
-      : []),
-    ...(email.thread.messageId
-      ? [`Message-ID: ${email.thread.messageId}`]
-      : []),
-    "",
-    email.text ?? "",
-  ];
-
-  return lines.join("\n").trimEnd();
+  /**
+   * Forward a sent email to one or more recipients.
+   *
+   * Calls `POST /sent-emails/{id}/forward` with the same server-side
+   * composition, attachment carrying, and send restrictions as
+   * {@link PrimitiveClient.forward}.
+   */
+  async forwardSent(
+    sentEmailId: string,
+    input: ForwardInput,
+    options?: RequestOptions,
+  ): Promise<SendResult> {
+    return forwardSentById(this.client, sentEmailId, input, options);
+  }
 }
 
 /**

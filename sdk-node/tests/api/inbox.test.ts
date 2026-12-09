@@ -163,6 +163,51 @@ describe("client.inbox", () => {
     expect(replyUrl).toBe(`/v1/emails/${SUMMARY.id}/reply`);
   });
 
+  it("stream yields InboundEmail with a working forward() helper", async () => {
+    let forwardUrl = "";
+    let forwardPayload: unknown = null;
+    const fetchMock = vi.fn<typeof fetch>(async (input) => {
+      const req = input as Request;
+      const url = new URL(req.url);
+      if (url.pathname.endsWith("/forward")) {
+        forwardUrl = url.pathname;
+        forwardPayload = await req.json();
+        return dataResponse({
+          id: "send-2",
+          status: "queued",
+          queue_id: null,
+          accepted: ["ops@example.com"],
+          rejected: [],
+          client_idempotency_key: "k",
+          request_id: "r",
+          content_hash: "h",
+          idempotent_replay: false,
+        });
+      }
+      return listResponse([SUMMARY], "cur-2|id1");
+    }) as typeof fetch;
+
+    const client = new PrimitiveClient({
+      apiKey: "prim_k",
+      apiBaseUrl: BASE,
+      fetch: fetchMock,
+    });
+
+    const controller = new AbortController();
+    for await (const email of client.inbox.stream({
+      signal: controller.signal,
+    })) {
+      await email.forward({ to: "ops@example.com", text: "FYI" });
+      controller.abort();
+      break;
+    }
+    expect(forwardUrl).toBe(`/v1/emails/${SUMMARY.id}/forward`);
+    expect(forwardPayload).toEqual({
+      to: "ops@example.com",
+      body_text: "FYI",
+    });
+  });
+
   it("waitForNext and stream carry the full server row", async () => {
     // Fields the camelCase mapping does not name must still reach the caller
     // under their API names.

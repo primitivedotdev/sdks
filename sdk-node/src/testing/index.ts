@@ -65,6 +65,7 @@ import {
   type EmailReadableQuery,
   type EmailsListQuery,
   type EmailsListResult,
+  type ForwardInput,
   type OrgMailActivityQuery,
   type PrimitiveApiError,
   type ReplyInput,
@@ -99,6 +100,8 @@ const DEFAULT_AGENT_ID = "44444444-4444-4444-8444-444444444444";
 export type FakeOperationName =
   | "send"
   | "reply"
+  | "forward"
+  | "forwardSent"
   | "agents.me"
   | "agents.worklog"
   | "agents.claims.claim"
@@ -433,6 +436,58 @@ function toStringArray(value: string | string[] | undefined): string[] {
   return Array.isArray(value) ? [...value] : [value];
 }
 
+function textToHtml(value: string): string {
+  return value
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/\r\n|\r|\n/g, "<br>\n");
+}
+
+/**
+ * Compose the text and HTML bodies of a forwarded message. The HTML body is
+ * null only when neither the note nor the source email has HTML.
+ */
+function composeForwardBodies(
+  input: ForwardInput,
+  source: {
+    from: string;
+    to: string;
+    subject: string;
+    text: string | null;
+    html: string | null;
+  },
+): { bodyText: string; bodyHtml: string | null } {
+  const noteText = input.text ?? input.bodyText;
+  const noteHtml = input.html ?? input.bodyHtml;
+  const forwardedHeader = [
+    "---------- Forwarded message ---------",
+    `From: ${source.from}`,
+    `Subject: ${source.subject}`,
+    `To: ${source.to}`,
+  ].join("\n");
+  const bodyText = [
+    ...(noteText ? [noteText, ""] : []),
+    forwardedHeader,
+    ...(source.text ? ["", source.text] : []),
+  ].join("\n");
+  if (!noteHtml && !source.html) return { bodyText, bodyHtml: null };
+
+  const noteBlock =
+    noteHtml || (noteText ? `<div>${textToHtml(noteText)}</div>` : "");
+  const sourceBlock =
+    source.html || (source.text ? `<div>${textToHtml(source.text)}</div>` : "");
+  const bodyHtml = [
+    noteBlock,
+    `<div>${textToHtml(forwardedHeader)}</div>`,
+    sourceBlock,
+  ]
+    .filter(Boolean)
+    .join("\n<br>\n");
+  return { bodyText, bodyHtml };
+}
+
 export interface FakePrimitiveClient {
   readonly agents: {
     me(options?: RequestOptions): Promise<AgentSelfSummary>;
@@ -554,6 +609,16 @@ export interface FakePrimitiveClient {
     input: ReplyInput,
     options?: RequestOptions,
   ): Promise<SendResult>;
+  forward(
+    email: Pick<ReceivedEmail, "id"> | string,
+    input: ForwardInput,
+    options?: RequestOptions,
+  ): Promise<SendResult>;
+  forwardSent(
+    sentEmailId: string,
+    input: ForwardInput,
+    options?: RequestOptions,
+  ): Promise<SendResult>;
 
   // Clock controls
   now(): Date;
@@ -581,7 +646,10 @@ export interface FakePrimitiveClient {
    * `Idempotency-Key` replay state) and then throws as if the HTTP response
    * was lost on the network.
    */
-  failNextAfterCommit(operation: "send" | "reply", errorOrFn?: FakeFault): void;
+  failNextAfterCommit(
+    operation: "send" | "reply" | "forward" | "forwardSent",
+    errorOrFn?: FakeFault,
+  ): void;
   clearFaults(): void;
 
   // Inspection & seeding
@@ -1038,7 +1106,7 @@ export function createFakePrimitiveClient(
   };
 
   const executeSend = (
-    op: "send" | "reply",
+    op: "send" | "reply" | "forward" | "forwardSent",
     params: {
       from: string;
       to: string[];
@@ -2371,6 +2439,97 @@ export function createFakePrimitiveClient(
       );
     },
 
+    async forward(
+      email: Pick<ReceivedEmail, "id"> | string,
+      input: ForwardInput,
+      options?: RequestOptions,
+    ): Promise<SendResult> {
+      consumeFault("forward", { email, input, options }, false);
+      assertAgentActive(boundAgent);
+      const emailId = typeof email === "string" ? email : email.id;
+      const inbound = inboundList.find((e) => e.summary.id === emailId);
+      if (!inbound) {
+        throw apiError(404, "not_found", "Email not found.");
+      }
+      const origSubject = inbound.summary.subject ?? "";
+      const subject =
+        input.subject ??
+        (/^(?:fwd?|fw)\s*:/i.test(origSubject.trim())
+          ? origSubject.trim()
+          : origSubject.trim()
+            ? `Fwd: ${origSubject.trim()}`
+            : "Fwd:");
+      const { bodyText, bodyHtml } = composeForwardBodies(input, {
+        from: inbound.summary.from_header_email ?? inbound.summary.sender,
+        to: inbound.summary.recipient,
+        subject: origSubject,
+        text: inbound.text,
+        html: inbound.html,
+      });
+      return executeSend(
+        "forward",
+        {
+          from: input.from ?? inbound.summary.recipient,
+          to: toStringArray(input.to),
+          cc: toStringArray(input.cc),
+          bcc: toStringArray(input.bcc),
+          subject,
+          bodyText,
+          bodyHtml,
+          headers: input.headers ?? {},
+          scheduledAt: input.scheduledAt,
+          completeClaim: input.completeClaim,
+          inReplyToEmailId: null,
+        },
+        options,
+      );
+    },
+
+    async forwardSent(
+      sentEmailId: string,
+      input: ForwardInput,
+      options?: RequestOptions,
+    ): Promise<SendResult> {
+      consumeFault("forwardSent", { sentEmailId, input, options }, false);
+      assertAgentActive(boundAgent);
+      const sent = sentEmailsList.find((e) => e.id === sentEmailId);
+      if (!sent) {
+        throw apiError(404, "not_found", "SentEmail not found.");
+      }
+      const origSubject = sent.subject ?? "";
+      const subject =
+        input.subject ??
+        (/^(?:fwd?|fw)\s*:/i.test(origSubject.trim())
+          ? origSubject.trim()
+          : origSubject.trim()
+            ? `Fwd: ${origSubject.trim()}`
+            : "Fwd:");
+      const { bodyText, bodyHtml } = composeForwardBodies(input, {
+        from: sent.from,
+        to: sent.to.join(", "),
+        subject: origSubject,
+        text: sent.bodyText,
+        html: sent.bodyHtml,
+      });
+      return executeSend(
+        "forwardSent",
+        {
+          from: input.from ?? sent.from,
+          to: toStringArray(input.to),
+          cc: toStringArray(input.cc),
+          bcc: toStringArray(input.bcc),
+          subject,
+          bodyText,
+          bodyHtml,
+          headers: input.headers ?? {},
+          scheduledAt: input.scheduledAt,
+          completeClaim: input.completeClaim,
+          inReplyToEmailId: null,
+        },
+        options,
+      );
+    },
+
     now(): Date {
       return new Date(nowMs());
     },
@@ -2470,7 +2629,7 @@ export function createFakePrimitiveClient(
     },
 
     failNextAfterCommit(
-      operation: "send" | "reply",
+      operation: "send" | "reply" | "forward" | "forwardSent",
       errorOrFn?: FakeFault,
     ): void {
       fake.failNext(operation, errorOrFn, { afterCommit: true });

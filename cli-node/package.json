@@ -106,7 +106,7 @@
         "hidden": true
       },
       "sending": {
-        "description": "Send outbound emails. Prefer `primitive send` for fresh sends and `primitive reply --id <inbound-id>` for replies. Use `primitive domains list` or `primitive inbox status` to find usable sender domains for --from; `primitive sending permissions` lists recipient-scope destinations you may send to."
+        "description": "Send outbound emails. Prefer `primitive send` for fresh sends, `primitive reply --id <inbound-id>` for replies, and `primitive forward --id <inbound-id> --to <addr>` for forwards. Use `primitive domains list` or `primitive inbox status` to find usable sender domains for --from; `primitive sending permissions` lists recipient-scope destinations you may send to."
       },
       "signin": {
         "description": "Sign in with browser approval or an emailed code"

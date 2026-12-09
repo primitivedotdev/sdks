@@ -41,6 +41,7 @@ export const SECONDARY_FLAGS: ReadonlySet<string> = new Set([
   "reply-to",
   "tag",
   "unsubscribe-mailto",
+  "unsubscribe-one-click",
   "unsubscribe-url",
   "until",
   // Search tuning: classifier filters, scoring, and response extras.

@@ -97,6 +97,20 @@ describe("lookupOperation", () => {
     expect(match?.tagCommand).toBe("sending");
   });
 
+  it("resolves the top-level forward shortcut and sending aliases to the forward operations", () => {
+    const top = lookupOperation("forward");
+    expect(top.match?.command).toBe("forward");
+    expect(top.match?.tagCommand).toBe("sending");
+
+    const inboundAlias = lookupOperation("sending:forward");
+    expect(inboundAlias.match?.command).toBe("forward");
+    expect(inboundAlias.match?.tagCommand).toBe("sending");
+
+    const sentAlias = lookupOperation("sending:forward-sent");
+    expect(sentAlias.match?.command).toBe("forward-sent");
+    expect(sentAlias.match?.tagCommand).toBe("sending");
+  });
+
   it("returns null match plus did-you-mean candidates for a typo", () => {
     const { match, candidates } = lookupOperation("emails:get-emial");
     expect(match).toBeNull();

@@ -800,6 +800,28 @@ describe("COMMANDS / manifest coverage", () => {
     expect(COMMANDS.reply).toBeDefined();
   });
 
+  it("registers the top-level forward shortcut and sending operations", () => {
+    expect(COMMANDS.forward).toBeDefined();
+    expect(COMMANDS["sending:forward"]).toBeDefined();
+    expect(COMMANDS["sending:forward-sent"]).toBeDefined();
+    const forwardCommand = COMMANDS.forward as unknown as {
+      flags: Record<
+        string,
+        { allowNo?: boolean; min?: number; multiple?: boolean }
+      >;
+    };
+    expect(forwardCommand.flags.id).toBeDefined();
+    expect(forwardCommand.flags["sent-id"]).toBeDefined();
+    expect(forwardCommand.flags.thread).toBeDefined();
+    expect(forwardCommand.flags.to?.multiple).toBe(true);
+    expect(forwardCommand.flags.cc?.multiple).toBe(true);
+    expect(forwardCommand.flags.bcc?.multiple).toBe(true);
+    expect(forwardCommand.flags["include-attachments"]?.allowNo).toBe(true);
+    expect(forwardCommand.flags.attachment?.multiple).toBe(true);
+    expect(forwardCommand.flags.wait).toBeDefined();
+    expect(forwardCommand.flags["wait-timeout-ms"]?.min).toBe(1000);
+  });
+
   it("keeps top-level chat registered with reply continuation support", () => {
     expect(COMMANDS.chat).toBeDefined();
     expect(COMMANDS["chat:reply"]).toBeDefined();

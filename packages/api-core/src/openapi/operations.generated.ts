@@ -78014,6 +78014,1222 @@ export const operationManifest: PrimitiveOperationManifest[] = [
   },
   {
     "binaryResponse": false,
+    "bodyRequired": true,
+    "command": "forward-email",
+    "description": "Forwards the received email identified by `id` to one or more\nrecipients. Requires both `mail:read` (at content depth) and\n`mail:send`. The server reads the source email within your scope,\ncomposes a standard forwarded message preserving plain text and\nHTML (never disclosing original Bcc recipients), includes source\nattachments by default (`include_attachments: true`), and\ndispatches the message through the same send pipeline and\nrestrictions as `/send-mail` (including `send_scope`, recipient\nallowlists, `send_to_known_addresses`, domain verification,\nquotas, and rate limits; `mail:reply` alone and\n`allow_reply_to_sender` do not apply). Starts a new thread\nwithout setting `In-Reply-To` or `References`.\n",
+    "hasJsonBody": true,
+    "method": "POST",
+    "operationId": "forwardEmail",
+    "path": "/emails/{id}/forward",
+    "pathParams": [
+      {
+        "description": "Resource UUID",
+        "enum": null,
+        "name": "id",
+        "required": true,
+        "type": "string"
+      }
+    ],
+    "queryParams": [],
+    "headerParams": [
+      {
+        "description": "Optional customer-supplied idempotency key. If omitted, Primitive\nderives one from the canonical request payload and echoes the\neffective value in the `Idempotency-Key` response header.\n",
+        "enum": null,
+        "name": "Idempotency-Key",
+        "required": false,
+        "type": "string"
+      }
+    ],
+    "permissions": [
+      "mail:read",
+      "mail:send"
+    ],
+    "access": null,
+    "requestSchema": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "to"
+      ],
+      "description": "Body shape for forwarding a stored email (`POST /emails/{id}/forward`\nand `POST /sent-emails/{id}/forward`). The server composes the\nforwarded headers and body (preserving plain text and HTML and never\ndisclosing original Bcc recipients), carries source attachments by\ndefault (`include_attachments: true`), and enforces the same send\nrestrictions as `POST /send-mail`.\n",
+      "properties": {
+        "to": {
+          "description": "Primary recipient address or array of addresses (at most 100 total recipients across `to`, `cc`, and `bcc`).",
+          "oneOf": [
+            {
+              "type": "string",
+              "minLength": 3,
+              "maxLength": 998
+            },
+            {
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 100,
+              "items": {
+                "type": "string",
+                "minLength": 3,
+                "maxLength": 998
+              }
+            }
+          ]
+        },
+        "cc": {
+          "description": "Carbon-copy recipient address or array of addresses.",
+          "oneOf": [
+            {
+              "type": "string",
+              "minLength": 3,
+              "maxLength": 998
+            },
+            {
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 100,
+              "items": {
+                "type": "string",
+                "minLength": 3,
+                "maxLength": 998
+              }
+            }
+          ]
+        },
+        "bcc": {
+          "description": "Blind-carbon-copy recipient address or array of addresses.",
+          "oneOf": [
+            {
+              "type": "string",
+              "minLength": 3,
+              "maxLength": 998
+            },
+            {
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 100,
+              "items": {
+                "type": "string",
+                "minLength": 3,
+                "maxLength": 998
+              }
+            }
+          ]
+        },
+        "reply_to": {
+          "description": "Optional Reply-To address or array of addresses (at most 10).",
+          "oneOf": [
+            {
+              "type": "string",
+              "minLength": 3,
+              "maxLength": 998
+            },
+            {
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 10,
+              "items": {
+                "type": "string",
+                "minLength": 3,
+                "maxLength": 998
+              }
+            }
+          ]
+        },
+        "from": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 998,
+          "description": "Optional From header override. Defaults server-side from the source\nemail mailbox (when permitted by `send_scope`), otherwise falls back\nto your single allowed send address.\n"
+        },
+        "subject": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 998,
+          "description": "Optional subject override. Defaults server-side to\n`Fwd: <original subject>` without duplicating an existing `Fwd:` or\n`Fw:` prefix.\n"
+        },
+        "body_text": {
+          "type": "string",
+          "description": "Optional plain-text introductory note prepended above the forwarded message."
+        },
+        "body_html": {
+          "type": "string",
+          "description": "Optional HTML introductory note prepended above the forwarded message."
+        },
+        "include_attachments": {
+          "type": "boolean",
+          "default": true,
+          "description": "Whether to carry the source email attachments onto the forwarded\nmessage. Defaults to true. Set false to forward without source\nattachments (required when scheduling a forward of an email that\nhas attachments).\n"
+        },
+        "attachments": {
+          "type": "array",
+          "maxItems": 100,
+          "description": "Optional additional inline attachments appended after any carried source attachments.",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "filename": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 255,
+                "description": "Attachment filename. Control characters are rejected."
+              },
+              "content_type": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 255,
+                "description": "Optional MIME content type. Control characters are rejected."
+              },
+              "content_base64": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 44040192,
+                "description": "Base64-encoded attachment bytes."
+              },
+              "content_id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 128,
+                "pattern": "^[\\x21-\\x3B\\x3D\\x3F-\\x7E]+$",
+                "description": "Content-ID for an inline attachment, without angle brackets. When set the part is sent inline so an HTML body can reference it as `cid:<content_id>`. Printable ASCII with no whitespace and no `<` or `>`."
+              }
+            },
+            "required": [
+              "filename",
+              "content_base64"
+            ]
+          }
+        },
+        "headers": {
+          "type": "object",
+          "maxProperties": 25,
+          "propertyNames": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "pattern": "^[A-Za-z0-9]+(-[A-Za-z0-9]+)*$"
+          },
+          "additionalProperties": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "pattern": "^[\\x20-\\x7E]+$"
+          },
+          "description": "Optional extra headers under the same allowlist and rules as `/send-mail`."
+        },
+        "unsubscribe": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "url"
+          ],
+          "description": "Optional one-click unsubscribe headers under the same rules as `/send-mail`.",
+          "properties": {
+            "url": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 700,
+              "pattern": "^[Hh][Tt][Tt][Pp][Ss]://(?:[A-Za-z0-9\\-._~:/?#\\[\\]@!$&'()*+;=]|%[0-9A-Fa-f]{2})+$"
+            },
+            "one_click": {
+              "type": "boolean",
+              "default": true
+            },
+            "mailto": {
+              "type": "string",
+              "minLength": 3,
+              "maxLength": 254,
+              "pattern": "^[A-Za-z0-9!$'*+=_~-]+(?:\\.[A-Za-z0-9!$'*+=_~-]+)*@[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?(?:\\.[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?)+$"
+            }
+          }
+        },
+        "tags": {
+          "type": "array",
+          "maxItems": 10,
+          "description": "Optional metadata tags stored with the send record.",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "name",
+              "value"
+            ],
+            "properties": {
+              "name": {
+                "type": "string",
+                "maxLength": 64,
+                "pattern": "^[A-Za-z0-9_-]+$"
+              },
+              "value": {
+                "type": "string",
+                "maxLength": 256,
+                "pattern": "^[A-Za-z0-9_-]+$"
+              }
+            }
+          }
+        },
+        "wait": {
+          "type": "boolean",
+          "description": "When true, block until the receiving MTA returns the first delivery outcome."
+        },
+        "wait_timeout_ms": {
+          "type": "integer",
+          "minimum": 1000,
+          "maximum": 30000,
+          "description": "Maximum time in milliseconds to wait for delivery when `wait` is true."
+        },
+        "scheduled_at": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Optional future execution time (ISO 8601 instant, strictly future,\nat most 30 days out). Cannot be combined with `wait: true`,\n`complete_claim`, `include_attachments: true`, extra `attachments`,\nor a source email with attachments unless `include_attachments: false`\nis set.\n"
+        },
+        "complete_claim": {
+          "oneOf": [
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "kind",
+                "claim_id",
+                "if_revision"
+              ],
+              "properties": {
+                "kind": {
+                  "type": "string",
+                  "enum": [
+                    "agent"
+                  ]
+                },
+                "claim_id": {
+                  "type": "string",
+                  "format": "uuid",
+                  "description": "UUID of the agent claim to complete."
+                },
+                "if_revision": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "description": "Expected current revision of the claim; stale revisions abort the send with 409 conflict."
+                },
+                "status": {
+                  "type": "string",
+                  "enum": [
+                    "succeeded",
+                    "failed",
+                    "skipped",
+                    "needs_review"
+                  ],
+                  "default": "succeeded",
+                  "description": "Outcome status to write when the send is accepted. Defaults to succeeded."
+                },
+                "summary": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 1000
+                },
+                "detail": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "maxLength": 8000
+                },
+                "data": {
+                  "type": "object",
+                  "additionalProperties": true
+                },
+                "activity_id": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "format": "uuid",
+                  "description": "Optional thread activity UUID to audit-link on the completed agent claim."
+                },
+                "retain_seconds": {
+                  "type": "integer",
+                  "minimum": 60,
+                  "maximum": 31536000,
+                  "description": "Retention TTL in seconds counted from this completion."
+                }
+              }
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "kind",
+                "thread_id",
+                "activity_id",
+                "if_revision"
+              ],
+              "properties": {
+                "kind": {
+                  "type": "string",
+                  "enum": [
+                    "thread"
+                  ]
+                },
+                "thread_id": {
+                  "type": "string",
+                  "format": "uuid",
+                  "description": "UUID of the thread owning the activity claim."
+                },
+                "activity_id": {
+                  "type": "string",
+                  "format": "uuid",
+                  "description": "UUID of the thread activity claim to complete."
+                },
+                "if_revision": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "description": "Expected current revision of the activity; stale revisions abort the send with 409 conflict."
+                },
+                "status": {
+                  "type": "string",
+                  "enum": [
+                    "succeeded",
+                    "failed",
+                    "skipped",
+                    "needs_review"
+                  ],
+                  "default": "succeeded",
+                  "description": "Outcome status to write when the send is accepted. Defaults to succeeded."
+                },
+                "summary": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 1000
+                },
+                "detail": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "maxLength": 8000
+                },
+                "data": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          ],
+          "discriminator": {
+            "propertyName": "kind",
+            "mapping": {
+              "agent": "#/components/schemas/SendCompleteAgentClaim",
+              "thread": "#/components/schemas/SendCompleteThreadClaim"
+            }
+          },
+          "description": "Atomically fence this send on a claim revision and complete that claim in the same database transaction that accepts the outbound email. Supports cross-thread agent claims (kind: \"agent\" with claim_id, if_revision, optional status defaulting to \"succeeded\", summary, detail, data, activity_id, and retain_seconds) and thread-scoped activity claims (kind: \"thread\" with thread_id, activity_id, if_revision, optional status defaulting to \"succeeded\", summary, detail, and data). Status \"succeeded\" means the server accepted and recorded the outbound email; SMTP delivery state continues to be tracked on sent_email_id (automatically linked on agent claims, and linked on thread claims when the sent email joins that thread). Idempotent replays of an already-accepted send (matching Idempotency-Key or automatic dedup window) return the original success without re-checking if_revision, so network retries after a lost response never fail with a false 409. For a new send, a stale if_revision rolls back the send transaction completely so zero emails are sent and returns 409 conflict with error.details.claim or error.details.activity. Allowed with wait: true (the claim completes atomically when the send is accepted, before waiting for delivery). Cannot be combined with scheduled_at or repeat."
+        }
+      }
+    },
+    "responseSchema": {
+      "type": "object",
+      "properties": {
+        "repeat_id": {
+          "type": "string",
+          "format": "uuid",
+          "description": "Present when the request carried `repeat`. Manage it under `/repeating-sends/{id}`."
+        },
+        "id": {
+          "type": "string",
+          "description": "Persisted sent-email attempt ID."
+        },
+        "status": {
+          "type": "string",
+          "description": "Lifecycle status of a sent_emails row. Possible values:\n\n  - `queued`: pre-call INSERT; the outbound agent has not\n    yet replied.\n  - `submitted_to_agent`: agent accepted; `queue_id` is set.\n  - `agent_failed`: agent rejected; `error_code` and\n    `error_message` carry the reason.\n  - `gate_denied`: a recipient-scope gate denied the send;\n    the agent was never called. The `gates` array carries\n    the denial detail. /send-mail returns 403 in this case\n    so callers see the denial synchronously; /sent-emails\n    additionally records the row for historical lookup,\n    which is when this status appears in a listing.\n  - `unknown`: terminal indeterminate; the on-box log\n    poller couldn't classify the receiver's response.\n  - `delivered` / `bounced` / `deferred` / `wait_timeout`:\n    terminal delivery outcomes (see DeliveryStatus).\n  - `scheduled`: created with a future `scheduled_at` and\n    not yet executed; `scheduled_at` carries the pending\n    execution time. Reschedulable via PATCH\n    /sent-emails/{id} and cancelable via\n    /sent-emails/{id}/cancel while in this status.\n  - `canceled`: terminal; a scheduled send canceled before\n    execution. `canceled_at` carries the cancellation time\n    and nothing was dispatched.\n",
+          "enum": [
+            "queued",
+            "submitted_to_agent",
+            "agent_failed",
+            "gate_denied",
+            "unknown",
+            "delivered",
+            "bounced",
+            "deferred",
+            "wait_timeout",
+            "scheduled",
+            "canceled"
+          ]
+        },
+        "from": {
+          "type": "string",
+          "description": "Bare from-address actually written on the wire. Echoed\non every success branch so callers can confirm what\nwent out, particularly useful for the /emails/{id}/reply\npath where `from` is server-derived from the inbound's\nrecipient when the caller doesn't override.\n\nFor sends where the caller passed a from-header that\nincluded a display name (e.g. `\"Acme Support\" <support@acme.test>`),\nthis field is the parsed bare address (`support@acme.test`).\nThe display name was sent on the wire intact; this field\njust makes the address easy to compare against allowlists.\n"
+        },
+        "queue_id": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Message identifier assigned by Primitive's OUTBOUND relay\n(the box that signs your mail and submits it to the\nreceiving MTA). NOT the receiver's queue id.\n\nThe receiver may also report its own queue id in\n`smtp_response_text` (e.g. `\"250 2.0.0 Ok: queued as\n99D111927CDA\"`). Those two ids\nrefer to different mail systems and are NOT comparable.\nTreat `queue_id` as Primitive-internal and the\nreceiver's id as remote-system-internal.\n\nNull on rows that never reached the relay (queued,\ngate_denied, agent_failed before signing).\n"
+        },
+        "accepted": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Recipient addresses accepted by the relay."
+        },
+        "rejected": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Recipient addresses rejected by the relay."
+        },
+        "client_idempotency_key": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Effective idempotency key used for this send. Null when a replayed send was stored without one."
+        },
+        "request_id": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Server-issued request identifier for support and tracing. Null when a replayed send was stored without one."
+        },
+        "content_hash": {
+          "type": "string",
+          "description": "Stable hash of the canonical send payload."
+        },
+        "delivery_status": {
+          "type": "string",
+          "description": "Narrower enum covering only the four terminal delivery\noutcomes returned to a synchronous `wait: true` send.\n\nOn the SendMailResult shape, `delivery_status` is always\nequal to `status` whenever both are present (i.e. on\nterminal-state replays and live wait=true responses).\nThe two fields exist so callers that want to type-narrow\non \"this is a delivery outcome\" can pattern-match against\nthe four-value enum without handling the broader\nSentEmailStatus value set (which also covers `queued`,\n`submitted_to_agent`, `agent_failed`, `gate_denied`,\n`unknown`).\n\nOn async-mode and pre-terminal responses, `delivery_status`\nis absent and only `status` is populated. Use `status` if\nyou want a single field that's always present.\n",
+          "enum": [
+            "delivered",
+            "bounced",
+            "deferred",
+            "wait_timeout"
+          ]
+        },
+        "smtp_response_code": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "description": "SMTP response code from the first downstream delivery outcome when wait is true."
+        },
+        "smtp_response_text": {
+          "type": "string",
+          "description": "SMTP response text from the first downstream delivery outcome when wait is true."
+        },
+        "idempotent_replay": {
+          "type": "boolean",
+          "description": "True when the response replays a previously-recorded send\nkeyed by `client_idempotency_key` (same key, same canonical\npayload). False on a fresh send and on gate-denied\nresponses. Lets callers branch on cache state without\ndiffing fields.\n"
+        },
+        "scheduled_at": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Echoed requested execution time on a `scheduled`\nresponse. On scheduled creates, nothing is dispatched\nyet: `queue_id` is null and `accepted` / `rejected` are\nempty. Absent on immediate sends.\n"
+        },
+        "smtp_enhanced_status_code": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Enhanced SMTP status code (for example `2.0.0`) from the first downstream delivery outcome when wait is true, or null when the server did not report one."
+        },
+        "idempotency": {
+          "type": "object",
+          "description": "Present only when the request was answered with an existing send instead of making a new one (`idempotent_replay: true`). Nothing was sent for this request. Says how the idempotency key was derived and which send the request collapsed onto.",
+          "required": [
+            "replayed",
+            "key_source",
+            "original_sent_email_id",
+            "original_created_at",
+            "window_seconds"
+          ],
+          "properties": {
+            "replayed": {
+              "type": "boolean",
+              "const": true,
+              "description": "Always `true`. The object is absent on a request that made a send of its own."
+            },
+            "key_source": {
+              "type": "string",
+              "enum": [
+                "explicit",
+                "auto_content",
+                "function_trigger"
+              ],
+              "description": "`explicit`: the request carried an `Idempotency-Key` header. `auto_content`: no header was sent, so the key was derived from the canonical request content (recipients included) and a fixed 5-minute window; an identical send inside the same window was not sent again. `function_trigger`: no header on a send made by a Function, so the key was derived from the content, the Function and the inbound email (or event) that invoked it."
+            },
+            "original_sent_email_id": {
+              "type": "string",
+              "format": "uuid",
+              "description": "The send this request collapsed onto. Same value as `id`."
+            },
+            "original_created_at": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "date-time",
+              "description": "When that send was created."
+            },
+            "window_seconds": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "description": "Length of the content window (300) when an `auto_content` key matched on content. Also set for a `parent_already_replied` replay matched inside that window; null for one matched past it, which only a retry from the same Function can be. Null for `explicit` and `function_trigger` keys matched on their key, which have no window."
+            }
+          }
+        },
+        "dedup_reason": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "enum": [
+            "content_hash_match",
+            "parent_already_replied",
+            null
+          ],
+          "description": "Why the request was answered with an existing send. Set on every replay (`idempotent_replay: true`), whether it answers with `200` or with the stored error of an earlier send that failed. `content_hash_match`: the request's idempotency key matched an earlier send. That key is the `Idempotency-Key` header when one was sent, otherwise the key derived from the request content (see `idempotency.key_source`). `parent_already_replied`: a send with no `Idempotency-Key` collapsed onto an earlier reply to the same inbound email made in the last 5 minutes (at any time for a retry from the same Function answering the same inbound email) with the same credential, the same `from`, the same set of recipients (`to`, `cc`, `bcc`) and the same `in_reply_to`, even though its body differs. Any other difference is sent. Pass an `Idempotency-Key` to send a second reply. Absent or null on a request that made a send of its own."
+        },
+        "deduplicated": {
+          "type": "boolean",
+          "const": true,
+          "description": "Present and `true` when nothing was sent for this request because it collapsed onto an earlier send (`original_sent_email_id`). Absent on a request that made a send of its own."
+        },
+        "original_sent_email_id": {
+          "type": "string",
+          "format": "uuid",
+          "description": "With `deduplicated: true`: the earlier send this request collapsed onto. Same value as `id`."
+        }
+      },
+      "required": [
+        "id",
+        "status",
+        "from",
+        "queue_id",
+        "accepted",
+        "rejected",
+        "client_idempotency_key",
+        "request_id",
+        "content_hash",
+        "idempotent_replay"
+      ]
+    },
+    "sdkName": "forwardEmail",
+    "summary": "Forward a received email",
+    "tag": "Sending",
+    "tagCommand": "sending"
+  },
+  {
+    "binaryResponse": false,
+    "bodyRequired": true,
+    "command": "forward-sent-email",
+    "description": "Forwards the sent email identified by `id` to one or more\nrecipients. Requires both `mail:read` (at content depth) and\n`mail:send`. The server reads the source sent email within your\nscope, composes a standard forwarded message preserving plain text\nand HTML (never disclosing original Bcc recipients), includes\nsource attachments by default when your credential owns the send\n(`include_attachments: true`), and dispatches the message through\nthe same send pipeline and restrictions as `/send-mail`. Starts a\nnew thread without setting `In-Reply-To` or `References`.\n",
+    "hasJsonBody": true,
+    "method": "POST",
+    "operationId": "forwardSentEmail",
+    "path": "/sent-emails/{id}/forward",
+    "pathParams": [
+      {
+        "description": "Resource UUID",
+        "enum": null,
+        "name": "id",
+        "required": true,
+        "type": "string"
+      }
+    ],
+    "queryParams": [],
+    "headerParams": [
+      {
+        "description": "Optional customer-supplied idempotency key. If omitted, Primitive\nderives one from the canonical request payload and echoes the\neffective value in the `Idempotency-Key` response header.\n",
+        "enum": null,
+        "name": "Idempotency-Key",
+        "required": false,
+        "type": "string"
+      }
+    ],
+    "permissions": [
+      "mail:read",
+      "mail:send"
+    ],
+    "access": null,
+    "requestSchema": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "to"
+      ],
+      "description": "Body shape for forwarding a stored email (`POST /emails/{id}/forward`\nand `POST /sent-emails/{id}/forward`). The server composes the\nforwarded headers and body (preserving plain text and HTML and never\ndisclosing original Bcc recipients), carries source attachments by\ndefault (`include_attachments: true`), and enforces the same send\nrestrictions as `POST /send-mail`.\n",
+      "properties": {
+        "to": {
+          "description": "Primary recipient address or array of addresses (at most 100 total recipients across `to`, `cc`, and `bcc`).",
+          "oneOf": [
+            {
+              "type": "string",
+              "minLength": 3,
+              "maxLength": 998
+            },
+            {
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 100,
+              "items": {
+                "type": "string",
+                "minLength": 3,
+                "maxLength": 998
+              }
+            }
+          ]
+        },
+        "cc": {
+          "description": "Carbon-copy recipient address or array of addresses.",
+          "oneOf": [
+            {
+              "type": "string",
+              "minLength": 3,
+              "maxLength": 998
+            },
+            {
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 100,
+              "items": {
+                "type": "string",
+                "minLength": 3,
+                "maxLength": 998
+              }
+            }
+          ]
+        },
+        "bcc": {
+          "description": "Blind-carbon-copy recipient address or array of addresses.",
+          "oneOf": [
+            {
+              "type": "string",
+              "minLength": 3,
+              "maxLength": 998
+            },
+            {
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 100,
+              "items": {
+                "type": "string",
+                "minLength": 3,
+                "maxLength": 998
+              }
+            }
+          ]
+        },
+        "reply_to": {
+          "description": "Optional Reply-To address or array of addresses (at most 10).",
+          "oneOf": [
+            {
+              "type": "string",
+              "minLength": 3,
+              "maxLength": 998
+            },
+            {
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 10,
+              "items": {
+                "type": "string",
+                "minLength": 3,
+                "maxLength": 998
+              }
+            }
+          ]
+        },
+        "from": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 998,
+          "description": "Optional From header override. Defaults server-side from the source\nemail mailbox (when permitted by `send_scope`), otherwise falls back\nto your single allowed send address.\n"
+        },
+        "subject": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 998,
+          "description": "Optional subject override. Defaults server-side to\n`Fwd: <original subject>` without duplicating an existing `Fwd:` or\n`Fw:` prefix.\n"
+        },
+        "body_text": {
+          "type": "string",
+          "description": "Optional plain-text introductory note prepended above the forwarded message."
+        },
+        "body_html": {
+          "type": "string",
+          "description": "Optional HTML introductory note prepended above the forwarded message."
+        },
+        "include_attachments": {
+          "type": "boolean",
+          "default": true,
+          "description": "Whether to carry the source email attachments onto the forwarded\nmessage. Defaults to true. Set false to forward without source\nattachments (required when scheduling a forward of an email that\nhas attachments).\n"
+        },
+        "attachments": {
+          "type": "array",
+          "maxItems": 100,
+          "description": "Optional additional inline attachments appended after any carried source attachments.",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "filename": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 255,
+                "description": "Attachment filename. Control characters are rejected."
+              },
+              "content_type": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 255,
+                "description": "Optional MIME content type. Control characters are rejected."
+              },
+              "content_base64": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 44040192,
+                "description": "Base64-encoded attachment bytes."
+              },
+              "content_id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 128,
+                "pattern": "^[\\x21-\\x3B\\x3D\\x3F-\\x7E]+$",
+                "description": "Content-ID for an inline attachment, without angle brackets. When set the part is sent inline so an HTML body can reference it as `cid:<content_id>`. Printable ASCII with no whitespace and no `<` or `>`."
+              }
+            },
+            "required": [
+              "filename",
+              "content_base64"
+            ]
+          }
+        },
+        "headers": {
+          "type": "object",
+          "maxProperties": 25,
+          "propertyNames": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "pattern": "^[A-Za-z0-9]+(-[A-Za-z0-9]+)*$"
+          },
+          "additionalProperties": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "pattern": "^[\\x20-\\x7E]+$"
+          },
+          "description": "Optional extra headers under the same allowlist and rules as `/send-mail`."
+        },
+        "unsubscribe": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "url"
+          ],
+          "description": "Optional one-click unsubscribe headers under the same rules as `/send-mail`.",
+          "properties": {
+            "url": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 700,
+              "pattern": "^[Hh][Tt][Tt][Pp][Ss]://(?:[A-Za-z0-9\\-._~:/?#\\[\\]@!$&'()*+;=]|%[0-9A-Fa-f]{2})+$"
+            },
+            "one_click": {
+              "type": "boolean",
+              "default": true
+            },
+            "mailto": {
+              "type": "string",
+              "minLength": 3,
+              "maxLength": 254,
+              "pattern": "^[A-Za-z0-9!$'*+=_~-]+(?:\\.[A-Za-z0-9!$'*+=_~-]+)*@[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?(?:\\.[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?)+$"
+            }
+          }
+        },
+        "tags": {
+          "type": "array",
+          "maxItems": 10,
+          "description": "Optional metadata tags stored with the send record.",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "name",
+              "value"
+            ],
+            "properties": {
+              "name": {
+                "type": "string",
+                "maxLength": 64,
+                "pattern": "^[A-Za-z0-9_-]+$"
+              },
+              "value": {
+                "type": "string",
+                "maxLength": 256,
+                "pattern": "^[A-Za-z0-9_-]+$"
+              }
+            }
+          }
+        },
+        "wait": {
+          "type": "boolean",
+          "description": "When true, block until the receiving MTA returns the first delivery outcome."
+        },
+        "wait_timeout_ms": {
+          "type": "integer",
+          "minimum": 1000,
+          "maximum": 30000,
+          "description": "Maximum time in milliseconds to wait for delivery when `wait` is true."
+        },
+        "scheduled_at": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Optional future execution time (ISO 8601 instant, strictly future,\nat most 30 days out). Cannot be combined with `wait: true`,\n`complete_claim`, `include_attachments: true`, extra `attachments`,\nor a source email with attachments unless `include_attachments: false`\nis set.\n"
+        },
+        "complete_claim": {
+          "oneOf": [
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "kind",
+                "claim_id",
+                "if_revision"
+              ],
+              "properties": {
+                "kind": {
+                  "type": "string",
+                  "enum": [
+                    "agent"
+                  ]
+                },
+                "claim_id": {
+                  "type": "string",
+                  "format": "uuid",
+                  "description": "UUID of the agent claim to complete."
+                },
+                "if_revision": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "description": "Expected current revision of the claim; stale revisions abort the send with 409 conflict."
+                },
+                "status": {
+                  "type": "string",
+                  "enum": [
+                    "succeeded",
+                    "failed",
+                    "skipped",
+                    "needs_review"
+                  ],
+                  "default": "succeeded",
+                  "description": "Outcome status to write when the send is accepted. Defaults to succeeded."
+                },
+                "summary": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 1000
+                },
+                "detail": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "maxLength": 8000
+                },
+                "data": {
+                  "type": "object",
+                  "additionalProperties": true
+                },
+                "activity_id": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "format": "uuid",
+                  "description": "Optional thread activity UUID to audit-link on the completed agent claim."
+                },
+                "retain_seconds": {
+                  "type": "integer",
+                  "minimum": 60,
+                  "maximum": 31536000,
+                  "description": "Retention TTL in seconds counted from this completion."
+                }
+              }
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "kind",
+                "thread_id",
+                "activity_id",
+                "if_revision"
+              ],
+              "properties": {
+                "kind": {
+                  "type": "string",
+                  "enum": [
+                    "thread"
+                  ]
+                },
+                "thread_id": {
+                  "type": "string",
+                  "format": "uuid",
+                  "description": "UUID of the thread owning the activity claim."
+                },
+                "activity_id": {
+                  "type": "string",
+                  "format": "uuid",
+                  "description": "UUID of the thread activity claim to complete."
+                },
+                "if_revision": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "description": "Expected current revision of the activity; stale revisions abort the send with 409 conflict."
+                },
+                "status": {
+                  "type": "string",
+                  "enum": [
+                    "succeeded",
+                    "failed",
+                    "skipped",
+                    "needs_review"
+                  ],
+                  "default": "succeeded",
+                  "description": "Outcome status to write when the send is accepted. Defaults to succeeded."
+                },
+                "summary": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 1000
+                },
+                "detail": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "maxLength": 8000
+                },
+                "data": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          ],
+          "discriminator": {
+            "propertyName": "kind",
+            "mapping": {
+              "agent": "#/components/schemas/SendCompleteAgentClaim",
+              "thread": "#/components/schemas/SendCompleteThreadClaim"
+            }
+          },
+          "description": "Atomically fence this send on a claim revision and complete that claim in the same database transaction that accepts the outbound email. Supports cross-thread agent claims (kind: \"agent\" with claim_id, if_revision, optional status defaulting to \"succeeded\", summary, detail, data, activity_id, and retain_seconds) and thread-scoped activity claims (kind: \"thread\" with thread_id, activity_id, if_revision, optional status defaulting to \"succeeded\", summary, detail, and data). Status \"succeeded\" means the server accepted and recorded the outbound email; SMTP delivery state continues to be tracked on sent_email_id (automatically linked on agent claims, and linked on thread claims when the sent email joins that thread). Idempotent replays of an already-accepted send (matching Idempotency-Key or automatic dedup window) return the original success without re-checking if_revision, so network retries after a lost response never fail with a false 409. For a new send, a stale if_revision rolls back the send transaction completely so zero emails are sent and returns 409 conflict with error.details.claim or error.details.activity. Allowed with wait: true (the claim completes atomically when the send is accepted, before waiting for delivery). Cannot be combined with scheduled_at or repeat."
+        }
+      }
+    },
+    "responseSchema": {
+      "type": "object",
+      "properties": {
+        "repeat_id": {
+          "type": "string",
+          "format": "uuid",
+          "description": "Present when the request carried `repeat`. Manage it under `/repeating-sends/{id}`."
+        },
+        "id": {
+          "type": "string",
+          "description": "Persisted sent-email attempt ID."
+        },
+        "status": {
+          "type": "string",
+          "description": "Lifecycle status of a sent_emails row. Possible values:\n\n  - `queued`: pre-call INSERT; the outbound agent has not\n    yet replied.\n  - `submitted_to_agent`: agent accepted; `queue_id` is set.\n  - `agent_failed`: agent rejected; `error_code` and\n    `error_message` carry the reason.\n  - `gate_denied`: a recipient-scope gate denied the send;\n    the agent was never called. The `gates` array carries\n    the denial detail. /send-mail returns 403 in this case\n    so callers see the denial synchronously; /sent-emails\n    additionally records the row for historical lookup,\n    which is when this status appears in a listing.\n  - `unknown`: terminal indeterminate; the on-box log\n    poller couldn't classify the receiver's response.\n  - `delivered` / `bounced` / `deferred` / `wait_timeout`:\n    terminal delivery outcomes (see DeliveryStatus).\n  - `scheduled`: created with a future `scheduled_at` and\n    not yet executed; `scheduled_at` carries the pending\n    execution time. Reschedulable via PATCH\n    /sent-emails/{id} and cancelable via\n    /sent-emails/{id}/cancel while in this status.\n  - `canceled`: terminal; a scheduled send canceled before\n    execution. `canceled_at` carries the cancellation time\n    and nothing was dispatched.\n",
+          "enum": [
+            "queued",
+            "submitted_to_agent",
+            "agent_failed",
+            "gate_denied",
+            "unknown",
+            "delivered",
+            "bounced",
+            "deferred",
+            "wait_timeout",
+            "scheduled",
+            "canceled"
+          ]
+        },
+        "from": {
+          "type": "string",
+          "description": "Bare from-address actually written on the wire. Echoed\non every success branch so callers can confirm what\nwent out, particularly useful for the /emails/{id}/reply\npath where `from` is server-derived from the inbound's\nrecipient when the caller doesn't override.\n\nFor sends where the caller passed a from-header that\nincluded a display name (e.g. `\"Acme Support\" <support@acme.test>`),\nthis field is the parsed bare address (`support@acme.test`).\nThe display name was sent on the wire intact; this field\njust makes the address easy to compare against allowlists.\n"
+        },
+        "queue_id": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Message identifier assigned by Primitive's OUTBOUND relay\n(the box that signs your mail and submits it to the\nreceiving MTA). NOT the receiver's queue id.\n\nThe receiver may also report its own queue id in\n`smtp_response_text` (e.g. `\"250 2.0.0 Ok: queued as\n99D111927CDA\"`). Those two ids\nrefer to different mail systems and are NOT comparable.\nTreat `queue_id` as Primitive-internal and the\nreceiver's id as remote-system-internal.\n\nNull on rows that never reached the relay (queued,\ngate_denied, agent_failed before signing).\n"
+        },
+        "accepted": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Recipient addresses accepted by the relay."
+        },
+        "rejected": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Recipient addresses rejected by the relay."
+        },
+        "client_idempotency_key": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Effective idempotency key used for this send. Null when a replayed send was stored without one."
+        },
+        "request_id": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Server-issued request identifier for support and tracing. Null when a replayed send was stored without one."
+        },
+        "content_hash": {
+          "type": "string",
+          "description": "Stable hash of the canonical send payload."
+        },
+        "delivery_status": {
+          "type": "string",
+          "description": "Narrower enum covering only the four terminal delivery\noutcomes returned to a synchronous `wait: true` send.\n\nOn the SendMailResult shape, `delivery_status` is always\nequal to `status` whenever both are present (i.e. on\nterminal-state replays and live wait=true responses).\nThe two fields exist so callers that want to type-narrow\non \"this is a delivery outcome\" can pattern-match against\nthe four-value enum without handling the broader\nSentEmailStatus value set (which also covers `queued`,\n`submitted_to_agent`, `agent_failed`, `gate_denied`,\n`unknown`).\n\nOn async-mode and pre-terminal responses, `delivery_status`\nis absent and only `status` is populated. Use `status` if\nyou want a single field that's always present.\n",
+          "enum": [
+            "delivered",
+            "bounced",
+            "deferred",
+            "wait_timeout"
+          ]
+        },
+        "smtp_response_code": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "description": "SMTP response code from the first downstream delivery outcome when wait is true."
+        },
+        "smtp_response_text": {
+          "type": "string",
+          "description": "SMTP response text from the first downstream delivery outcome when wait is true."
+        },
+        "idempotent_replay": {
+          "type": "boolean",
+          "description": "True when the response replays a previously-recorded send\nkeyed by `client_idempotency_key` (same key, same canonical\npayload). False on a fresh send and on gate-denied\nresponses. Lets callers branch on cache state without\ndiffing fields.\n"
+        },
+        "scheduled_at": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Echoed requested execution time on a `scheduled`\nresponse. On scheduled creates, nothing is dispatched\nyet: `queue_id` is null and `accepted` / `rejected` are\nempty. Absent on immediate sends.\n"
+        },
+        "smtp_enhanced_status_code": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Enhanced SMTP status code (for example `2.0.0`) from the first downstream delivery outcome when wait is true, or null when the server did not report one."
+        },
+        "idempotency": {
+          "type": "object",
+          "description": "Present only when the request was answered with an existing send instead of making a new one (`idempotent_replay: true`). Nothing was sent for this request. Says how the idempotency key was derived and which send the request collapsed onto.",
+          "required": [
+            "replayed",
+            "key_source",
+            "original_sent_email_id",
+            "original_created_at",
+            "window_seconds"
+          ],
+          "properties": {
+            "replayed": {
+              "type": "boolean",
+              "const": true,
+              "description": "Always `true`. The object is absent on a request that made a send of its own."
+            },
+            "key_source": {
+              "type": "string",
+              "enum": [
+                "explicit",
+                "auto_content",
+                "function_trigger"
+              ],
+              "description": "`explicit`: the request carried an `Idempotency-Key` header. `auto_content`: no header was sent, so the key was derived from the canonical request content (recipients included) and a fixed 5-minute window; an identical send inside the same window was not sent again. `function_trigger`: no header on a send made by a Function, so the key was derived from the content, the Function and the inbound email (or event) that invoked it."
+            },
+            "original_sent_email_id": {
+              "type": "string",
+              "format": "uuid",
+              "description": "The send this request collapsed onto. Same value as `id`."
+            },
+            "original_created_at": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "date-time",
+              "description": "When that send was created."
+            },
+            "window_seconds": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "description": "Length of the content window (300) when an `auto_content` key matched on content. Also set for a `parent_already_replied` replay matched inside that window; null for one matched past it, which only a retry from the same Function can be. Null for `explicit` and `function_trigger` keys matched on their key, which have no window."
+            }
+          }
+        },
+        "dedup_reason": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "enum": [
+            "content_hash_match",
+            "parent_already_replied",
+            null
+          ],
+          "description": "Why the request was answered with an existing send. Set on every replay (`idempotent_replay: true`), whether it answers with `200` or with the stored error of an earlier send that failed. `content_hash_match`: the request's idempotency key matched an earlier send. That key is the `Idempotency-Key` header when one was sent, otherwise the key derived from the request content (see `idempotency.key_source`). `parent_already_replied`: a send with no `Idempotency-Key` collapsed onto an earlier reply to the same inbound email made in the last 5 minutes (at any time for a retry from the same Function answering the same inbound email) with the same credential, the same `from`, the same set of recipients (`to`, `cc`, `bcc`) and the same `in_reply_to`, even though its body differs. Any other difference is sent. Pass an `Idempotency-Key` to send a second reply. Absent or null on a request that made a send of its own."
+        },
+        "deduplicated": {
+          "type": "boolean",
+          "const": true,
+          "description": "Present and `true` when nothing was sent for this request because it collapsed onto an earlier send (`original_sent_email_id`). Absent on a request that made a send of its own."
+        },
+        "original_sent_email_id": {
+          "type": "string",
+          "format": "uuid",
+          "description": "With `deduplicated: true`: the earlier send this request collapsed onto. Same value as `id`."
+        }
+      },
+      "required": [
+        "id",
+        "status",
+        "from",
+        "queue_id",
+        "accepted",
+        "rejected",
+        "client_idempotency_key",
+        "request_id",
+        "content_hash",
+        "idempotent_replay"
+      ]
+    },
+    "sdkName": "forwardSentEmail",
+    "summary": "Forward a sent email",
+    "tag": "Sending",
+    "tagCommand": "sending"
+  },
+  {
+    "binaryResponse": false,
     "bodyRequired": false,
     "command": "get-outbound-status",
     "description": "The \"what can I send From?\" bootstrap, the outbound mirror of\n/inbox/status. Returns per-domain sending readiness for every\ndomain in the caller's org, plus the flat `sendable_domains`\nlist of From-domains the org may send from right now. That\nlist is the same set echoed in a `cannot_send_from_domain`\nerror's details, so orienting here before a send and\nrecovering from that error use identical data.\n\nEach domain's `status` collapses the sending prerequisites\ninto one actionable state: `sendable`, `pending_ownership`\n(ownership TXT not verified), `pending_outbound_dns`\n(SPF/DKIM/DMARC not verified), or `inactive` (domain\ndeactivated). `next_actions` lists concrete remediation steps,\neach with a suggested CLI command where one exists.\n",

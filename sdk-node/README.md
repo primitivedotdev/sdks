@@ -204,14 +204,27 @@ await client.reply(email, {
 
 If the inbound row is not in a state we can reply to (it was rejected at ingestion, its content was discarded, or it has no recipient recorded), the API returns `inbound_not_repliable` (HTTP 422) and the SDK throws.
 
-### Forward an inbound email
+### Forward an inbound or sent email
 
 ```ts
 await client.forward(email, {
   to: "ops@example.com",
-  bodyText: "Can you take this one?",
+  text: "Can you take this one?",
+});
+
+// Or forward by email UUID, or forward a sent email:
+await client.forward(emailId, {
+  to: ["ops@example.com", "billing@example.com"],
+  includeAttachments: false,
+});
+
+await client.forwardSent(sentEmailId, {
+  to: "legal@example.com",
+  text: "Looping you in.",
 });
 ```
+
+`forward()` calls `POST /emails/{id}/forward` and `forwardSent()` calls `POST /sent-emails/{id}/forward`. The server composes the forwarded headers and body (preserving plain text and HTML without disclosing original Bcc recipients), carries source attachments by default (`includeAttachments: true`), and enforces the same send permissions and restrictions as `client.send(...)`.
 
 ### Errors and rate limits
 

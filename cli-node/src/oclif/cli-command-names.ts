@@ -338,6 +338,8 @@ export const COMMAND_RENAMES: Readonly<Record<string, string>> = {
     "sending:download-attachment-by-filename",
   "sending:download-sent-attachment-part": "sending:download-attachment-part",
   "sending:download-sent-attachments": "sending:download-attachments",
+  "sending:forward-email": "sending:forward",
+  "sending:forward-sent-email": "sending:forward-sent",
   "sending:get-send-permissions": "sending:permissions",
   "sending:get-sent-email": "sending:get",
   "sending:list-sent-attachment-archive-members":

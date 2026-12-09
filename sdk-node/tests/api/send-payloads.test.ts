@@ -57,10 +57,15 @@ interface ReplyInputCase {
 }
 
 interface ForwardInputCase {
-  to: string;
+  to: string | string[];
+  cc?: string | string[];
+  bcc?: string | string[];
   body_text?: string;
+  body_html?: string;
   subject?: string;
   from?: string;
+  include_attachments?: boolean;
+  wait?: boolean;
 }
 
 interface SendCase {
@@ -81,8 +86,8 @@ interface ReplyCase {
 interface ForwardCase {
   name: string;
   input: ForwardInputCase;
-  expected_body_match: Record<string, unknown>;
-  expected_body_text_contains: string[];
+  expected_path: string;
+  expected_body: Record<string, unknown>;
   expected_idempotency_key: string | null;
 }
 
@@ -326,8 +331,15 @@ describe("shared send/reply/forward payloads", () => {
 
       await client.forward(email, {
         to: testCase.input.to,
+        ...(testCase.input.cc !== undefined ? { cc: testCase.input.cc } : {}),
+        ...(testCase.input.bcc !== undefined
+          ? { bcc: testCase.input.bcc }
+          : {}),
         ...(testCase.input.body_text !== undefined
           ? { bodyText: testCase.input.body_text }
+          : {}),
+        ...(testCase.input.body_html !== undefined
+          ? { bodyHtml: testCase.input.body_html }
           : {}),
         ...(testCase.input.subject !== undefined
           ? { subject: testCase.input.subject }
@@ -335,16 +347,16 @@ describe("shared send/reply/forward payloads", () => {
         ...(testCase.input.from !== undefined
           ? { from: testCase.input.from }
           : {}),
+        ...(testCase.input.include_attachments !== undefined
+          ? { includeAttachments: testCase.input.include_attachments }
+          : {}),
+        ...(testCase.input.wait !== undefined
+          ? { wait: testCase.input.wait }
+          : {}),
       });
 
-      expect(captured.body, testCase.name).toMatchObject(
-        testCase.expected_body_match,
-      );
-      expect(typeof captured.body?.body_text, testCase.name).toBe("string");
-      const bodyText = String(captured.body?.body_text ?? "");
-      for (const fragment of testCase.expected_body_text_contains) {
-        expect(bodyText, testCase.name).toContain(fragment);
-      }
+      expect(captured.path, testCase.name).toBe(`/v1${testCase.expected_path}`);
+      expect(captured.body, testCase.name).toEqual(testCase.expected_body);
       expect(captured.idempotencyKey).toBe(testCase.expected_idempotency_key);
     });
   }

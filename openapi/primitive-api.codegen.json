@@ -6958,6 +6958,281 @@
         ]
       }
     },
+    "/emails/{id}/forward": {
+      "parameters": [
+        {
+          "name": "id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "description": "Resource UUID"
+        }
+      ],
+      "post": {
+        "operationId": "forwardEmail",
+        "summary": "Forward a received email",
+        "description": "Forwards the received email identified by `id` to one or more\nrecipients. Requires both `mail:read` (at content depth) and\n`mail:send`. The server reads the source email within your scope,\ncomposes a standard forwarded message preserving plain text and\nHTML (never disclosing original Bcc recipients), includes source\nattachments by default (`include_attachments: true`), and\ndispatches the message through the same send pipeline and\nrestrictions as `/send-mail` (including `send_scope`, recipient\nallowlists, `send_to_known_addresses`, domain verification,\nquotas, and rate limits; `mail:reply` alone and\n`allow_reply_to_sender` do not apply). Starts a new thread\nwithout setting `In-Reply-To` or `References`.\n",
+        "servers": [
+          {
+            "url": "https://api.primitive.dev/v1",
+            "description": "Canonical API host (recommended)"
+          },
+          {
+            "url": "https://www.primitive.dev/api/v1",
+            "description": "Legacy compatibility host (a lower request body limit applies)"
+          }
+        ],
+        "tags": [
+          "Sending"
+        ],
+        "x-primitive-permission": [
+          "mail:read",
+          "mail:send"
+        ],
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 255,
+              "pattern": "^[\\x21-\\x7E]+$"
+            },
+            "description": "Optional customer-supplied idempotency key. If omitted, Primitive\nderives one from the canonical request payload and echoes the\neffective value in the `Idempotency-Key` response header.\n"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ForwardEmailInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Outbound relay result. When the request was answered with an\nexisting send instead of making a new one, the response carries\n`Idempotent-Replayed: true` and `data.idempotency`, and nothing\nwas sent for this request.\n",
+            "headers": {
+              "Idempotent-Replayed": {
+                "$ref": "#/components/headers/IdempotentReplayed"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/SuccessEnvelope"
+                    },
+                    {
+                      "type": "object",
+                      "required": [
+                        "data"
+                      ],
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/SendMailResult"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request parameters",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Invalid or missing API key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden: missing `mail:read` or `mail:send`, metadata-only read\naccess (`mail_depth`), sender outside `send_scope`,\n`recipient_not_allowed`, or `outbound_disabled`.\n",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict (`idempotency_conflict`, `attachment_changed`, or `conflict` when `complete_claim.if_revision` does not match).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "410": {
+            "description": "`sent_email_deleted`: an earlier send with the same\n`Idempotency-Key` was deleted and cannot be replayed.\n",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "`attachment_limit_exceeded`: source attachment archive metadata or\nextracted bytes exceed processing limits.\n",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "`email_not_forwardable`: the source email cannot be forwarded\n(rejected, content discarded, parse failed, empty source attachment,\ncombined body exceeds the outbound limit, or attachments exceed\noutbound limits).\n",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "success": false,
+                  "error": {
+                    "code": "email_not_forwardable",
+                    "message": "Email content has been discarded and cannot be forwarded."
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal server error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Bad gateway, upstream relay error, or `attachment_integrity_failed` when source attachment content fails integrity verification.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`email_not_ready`, `attachment_not_ready`, or\n`attachment_storage_unavailable`: the source email or its\nattachments are still being processed or storage is temporarily\nunavailable. Retry after the `Retry-After` interval.\n",
+            "headers": {
+              "Idempotent-Replayed": {
+                "$ref": "#/components/headers/IdempotentReplayed"
+              },
+              "Ratelimit-Limit": {
+                "$ref": "#/components/headers/ratelimit-limit-unauthenticated"
+              },
+              "Ratelimit-Policy": {
+                "$ref": "#/components/headers/ratelimit-policy-unauthenticated"
+              },
+              "Ratelimit-Remaining": {
+                "$ref": "#/components/headers/ratelimit-remaining-unauthenticated"
+              },
+              "Ratelimit-Reset": {
+                "$ref": "#/components/headers/ratelimit-reset"
+              },
+              "Retry-After": {
+                "schema": {
+                  "type": "integer"
+                },
+                "description": "Seconds to wait before retrying"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "504": {
+            "description": "The outbound relay did not answer in time. When this is the stored outcome of an earlier send (same idempotency key) and not a new attempt, the response carries `Idempotent-Replayed: true`, `error.details.idempotency`, `error.details.dedup_reason`, `error.details.deduplicated` and `error.details.original_sent_email_id`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "headers": {
+              "Idempotent-Replayed": {
+                "$ref": "#/components/headers/IdempotentReplayed"
+              },
+              "Ratelimit-Limit": {
+                "$ref": "#/components/headers/ratelimit-limit-unauthenticated"
+              },
+              "Ratelimit-Policy": {
+                "$ref": "#/components/headers/ratelimit-policy-unauthenticated"
+              },
+              "Ratelimit-Remaining": {
+                "$ref": "#/components/headers/ratelimit-remaining-unauthenticated"
+              },
+              "Ratelimit-Reset": {
+                "$ref": "#/components/headers/ratelimit-reset"
+              },
+              "Retry-After": {
+                "schema": {
+                  "type": "integer"
+                },
+                "description": "Seconds to wait before retrying"
+              }
+            }
+          }
+        }
+      }
+    },
     "/emails/{id}/replay": {
       "parameters": [
         {
@@ -16099,6 +16374,274 @@
             }
           }
         ]
+      }
+    },
+    "/sent-emails/{id}/forward": {
+      "parameters": [
+        {
+          "name": "id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "description": "Resource UUID"
+        }
+      ],
+      "post": {
+        "operationId": "forwardSentEmail",
+        "summary": "Forward a sent email",
+        "description": "Forwards the sent email identified by `id` to one or more\nrecipients. Requires both `mail:read` (at content depth) and\n`mail:send`. The server reads the source sent email within your\nscope, composes a standard forwarded message preserving plain text\nand HTML (never disclosing original Bcc recipients), includes\nsource attachments by default when your credential owns the send\n(`include_attachments: true`), and dispatches the message through\nthe same send pipeline and restrictions as `/send-mail`. Starts a\nnew thread without setting `In-Reply-To` or `References`.\n",
+        "servers": [
+          {
+            "url": "https://api.primitive.dev/v1",
+            "description": "Canonical API host (recommended)"
+          },
+          {
+            "url": "https://www.primitive.dev/api/v1",
+            "description": "Legacy compatibility host (a lower request body limit applies)"
+          }
+        ],
+        "tags": [
+          "Sending"
+        ],
+        "x-primitive-permission": [
+          "mail:read",
+          "mail:send"
+        ],
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 255,
+              "pattern": "^[\\x21-\\x7E]+$"
+            },
+            "description": "Optional customer-supplied idempotency key. If omitted, Primitive\nderives one from the canonical request payload and echoes the\neffective value in the `Idempotency-Key` response header.\n"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ForwardEmailInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Outbound relay result. When the request was answered with an\nexisting send instead of making a new one, the response carries\n`Idempotent-Replayed: true` and `data.idempotency`, and nothing\nwas sent for this request.\n",
+            "headers": {
+              "Idempotent-Replayed": {
+                "$ref": "#/components/headers/IdempotentReplayed"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/SuccessEnvelope"
+                    },
+                    {
+                      "type": "object",
+                      "required": [
+                        "data"
+                      ],
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/SendMailResult"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request parameters",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Invalid or missing API key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden: missing `mail:read` or `mail:send`, metadata-only read\naccess (`mail_depth`), sender outside `send_scope`,\n`recipient_not_allowed`, or `outbound_disabled`.\n",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict (`idempotency_conflict`, `attachment_changed`, or `conflict` when `complete_claim.if_revision` does not match).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "410": {
+            "description": "`sent_email_deleted`: an earlier send with the same\n`Idempotency-Key` was deleted and cannot be replayed.\n",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "`attachment_limit_exceeded`: source attachment archive metadata or\nextracted bytes exceed processing limits.\n",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "`email_not_forwardable`: the sent email cannot be forwarded\n(not dispatched, content discarded, empty source attachment,\ncombined body exceeds the outbound limit, or attachments exceed\noutbound limits).\n",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal server error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Bad gateway, upstream relay error, or `attachment_integrity_failed` when source attachment content fails integrity verification.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`attachment_not_ready` or `attachment_storage_unavailable`: the\nsource attachment archive is still being processed or storage is\ntemporarily unavailable. Retry after the `Retry-After` interval.\n",
+            "headers": {
+              "Idempotent-Replayed": {
+                "$ref": "#/components/headers/IdempotentReplayed"
+              },
+              "Ratelimit-Limit": {
+                "$ref": "#/components/headers/ratelimit-limit-unauthenticated"
+              },
+              "Ratelimit-Policy": {
+                "$ref": "#/components/headers/ratelimit-policy-unauthenticated"
+              },
+              "Ratelimit-Remaining": {
+                "$ref": "#/components/headers/ratelimit-remaining-unauthenticated"
+              },
+              "Ratelimit-Reset": {
+                "$ref": "#/components/headers/ratelimit-reset"
+              },
+              "Retry-After": {
+                "schema": {
+                  "type": "integer"
+                },
+                "description": "Seconds to wait before retrying"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "504": {
+            "description": "The outbound relay did not answer in time. When this is the stored outcome of an earlier send (same idempotency key) and not a new attempt, the response carries `Idempotent-Replayed: true`, `error.details.idempotency`, `error.details.dedup_reason`, `error.details.deduplicated` and `error.details.original_sent_email_id`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "headers": {
+              "Idempotent-Replayed": {
+                "$ref": "#/components/headers/IdempotentReplayed"
+              },
+              "Ratelimit-Limit": {
+                "$ref": "#/components/headers/ratelimit-limit-unauthenticated"
+              },
+              "Ratelimit-Policy": {
+                "$ref": "#/components/headers/ratelimit-policy-unauthenticated"
+              },
+              "Ratelimit-Remaining": {
+                "$ref": "#/components/headers/ratelimit-remaining-unauthenticated"
+              },
+              "Ratelimit-Reset": {
+                "$ref": "#/components/headers/ratelimit-reset"
+              },
+              "Retry-After": {
+                "schema": {
+                  "type": "integer"
+                },
+                "description": "Seconds to wait before retrying"
+              }
+            }
+          }
+        }
       }
     },
     "/sent-emails/{id}/reply": {
@@ -76055,6 +76598,8 @@
                   "outbound_response_malformed",
                   "outbound_relay_failed",
                   "discard_not_enabled",
+                  "email_not_forwardable",
+                  "email_not_ready",
                   "inbound_not_repliable",
                   "search_timeout",
                   "authorization_pending",
@@ -82503,6 +83048,215 @@
               "X-Campaign-Id": "spring-sale",
               "Auto-Submitted": "auto-generated"
             }
+          }
+        }
+      },
+      "ForwardEmailInput": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "to"
+        ],
+        "description": "Body shape for forwarding a stored email (`POST /emails/{id}/forward`\nand `POST /sent-emails/{id}/forward`). The server composes the\nforwarded headers and body (preserving plain text and HTML and never\ndisclosing original Bcc recipients), carries source attachments by\ndefault (`include_attachments: true`), and enforces the same send\nrestrictions as `POST /send-mail`.\n",
+        "properties": {
+          "to": {
+            "description": "Primary recipient address or array of addresses (at most 100 total recipients across `to`, `cc`, and `bcc`).",
+            "oneOf": [
+              {
+                "type": "string",
+                "minLength": 3,
+                "maxLength": 998
+              },
+              {
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 100,
+                "items": {
+                  "type": "string",
+                  "minLength": 3,
+                  "maxLength": 998
+                }
+              }
+            ]
+          },
+          "cc": {
+            "description": "Carbon-copy recipient address or array of addresses.",
+            "oneOf": [
+              {
+                "type": "string",
+                "minLength": 3,
+                "maxLength": 998
+              },
+              {
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 100,
+                "items": {
+                  "type": "string",
+                  "minLength": 3,
+                  "maxLength": 998
+                }
+              }
+            ]
+          },
+          "bcc": {
+            "description": "Blind-carbon-copy recipient address or array of addresses.",
+            "oneOf": [
+              {
+                "type": "string",
+                "minLength": 3,
+                "maxLength": 998
+              },
+              {
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 100,
+                "items": {
+                  "type": "string",
+                  "minLength": 3,
+                  "maxLength": 998
+                }
+              }
+            ]
+          },
+          "reply_to": {
+            "description": "Optional Reply-To address or array of addresses (at most 10).",
+            "oneOf": [
+              {
+                "type": "string",
+                "minLength": 3,
+                "maxLength": 998
+              },
+              {
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 10,
+                "items": {
+                  "type": "string",
+                  "minLength": 3,
+                  "maxLength": 998
+                }
+              }
+            ]
+          },
+          "from": {
+            "type": "string",
+            "minLength": 3,
+            "maxLength": 998,
+            "description": "Optional From header override. Defaults server-side from the source\nemail mailbox (when permitted by `send_scope`), otherwise falls back\nto your single allowed send address.\n"
+          },
+          "subject": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 998,
+            "description": "Optional subject override. Defaults server-side to\n`Fwd: <original subject>` without duplicating an existing `Fwd:` or\n`Fw:` prefix.\n"
+          },
+          "body_text": {
+            "type": "string",
+            "description": "Optional plain-text introductory note prepended above the forwarded message."
+          },
+          "body_html": {
+            "type": "string",
+            "description": "Optional HTML introductory note prepended above the forwarded message."
+          },
+          "include_attachments": {
+            "type": "boolean",
+            "default": true,
+            "description": "Whether to carry the source email attachments onto the forwarded\nmessage. Defaults to true. Set false to forward without source\nattachments (required when scheduling a forward of an email that\nhas attachments).\n"
+          },
+          "attachments": {
+            "type": "array",
+            "maxItems": 100,
+            "description": "Optional additional inline attachments appended after any carried source attachments.",
+            "items": {
+              "$ref": "#/components/schemas/SendMailAttachment"
+            }
+          },
+          "headers": {
+            "type": "object",
+            "maxProperties": 25,
+            "propertyNames": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64,
+              "pattern": "^[A-Za-z0-9]+(-[A-Za-z0-9]+)*$"
+            },
+            "additionalProperties": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200,
+              "pattern": "^[\\x20-\\x7E]+$"
+            },
+            "description": "Optional extra headers under the same allowlist and rules as `/send-mail`."
+          },
+          "unsubscribe": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "url"
+            ],
+            "description": "Optional one-click unsubscribe headers under the same rules as `/send-mail`.",
+            "properties": {
+              "url": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 700,
+                "pattern": "^[Hh][Tt][Tt][Pp][Ss]://(?:[A-Za-z0-9\\-._~:/?#\\[\\]@!$&'()*+;=]|%[0-9A-Fa-f]{2})+$"
+              },
+              "one_click": {
+                "type": "boolean",
+                "default": true
+              },
+              "mailto": {
+                "type": "string",
+                "minLength": 3,
+                "maxLength": 254,
+                "pattern": "^[A-Za-z0-9!$'*+=_~-]+(?:\\.[A-Za-z0-9!$'*+=_~-]+)*@[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?(?:\\.[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?)+$"
+              }
+            }
+          },
+          "tags": {
+            "type": "array",
+            "maxItems": 10,
+            "description": "Optional metadata tags stored with the send record.",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "name",
+                "value"
+              ],
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "maxLength": 64,
+                  "pattern": "^[A-Za-z0-9_-]+$"
+                },
+                "value": {
+                  "type": "string",
+                  "maxLength": 256,
+                  "pattern": "^[A-Za-z0-9_-]+$"
+                }
+              }
+            }
+          },
+          "wait": {
+            "type": "boolean",
+            "description": "When true, block until the receiving MTA returns the first delivery outcome."
+          },
+          "wait_timeout_ms": {
+            "type": "integer",
+            "minimum": 1000,
+            "maximum": 30000,
+            "description": "Maximum time in milliseconds to wait for delivery when `wait` is true."
+          },
+          "scheduled_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Optional future execution time (ISO 8601 instant, strictly future,\nat most 30 days out). Cannot be combined with `wait: true`,\n`complete_claim`, `include_attachments: true`, extra `attachments`,\nor a source email with attachments unless `include_attachments: false`\nis set.\n"
+          },
+          "complete_claim": {
+            "$ref": "#/components/schemas/SendCompleteClaim"
           }
         }
       },

@@ -760,22 +760,21 @@ describe("PrimitiveClient", () => {
     });
   });
 
-  it("builds forwarded content through send", async () => {
+  it("forwards an inbound email via POST /emails/{id}/forward", async () => {
     const client = new PrimitiveClient({
       apiKey: "prim_test",
       apiBaseUrl: "https://api.example.test/v1",
       fetch: vi.fn<typeof fetch>(async (input) => {
         const request = input as Request;
+        const url = new URL(request.url);
         const payload = await request.json();
 
-        expect(payload.from).toBe("support@example.com");
-        expect(payload.to).toBe("ops@example.com");
-        expect(payload.subject).toBe("Fwd: Hello");
-        expect(payload.body_text).toContain("Can you take this one?");
-        expect(payload.body_text).toContain(
-          "---------- Forwarded message ----------",
-        );
-        expect(payload.body_text).toContain("From: Alice <alice@example.com>");
+        expect(request.method).toBe("POST");
+        expect(url.pathname).toBe(`/v1/emails/${RECEIVED_EMAIL.id}/forward`);
+        expect(payload).toEqual({
+          to: "ops@example.com",
+          body_text: "Can you take this one?",
+        });
 
         return new Response(
           JSON.stringify({
@@ -798,16 +797,265 @@ describe("PrimitiveClient", () => {
     });
   });
 
-  it("forward threads scheduledAt through to the send payload", async () => {
-    const scheduledAt = "2100-01-02T03:04:05.000Z";
+  it("forwards an inbound email by string ID with multiple recipients, attachments, and includeAttachments=false", async () => {
+    const client = new PrimitiveClient({
+      apiKey: "prim_test",
+      apiBaseUrl: "https://api.example.test/v1",
+      fetch: vi.fn<typeof fetch>(async (input) => {
+        const request = input as Request;
+        const url = new URL(request.url);
+        const payload = await request.json();
+
+        expect(url.pathname).toBe("/v1/emails/email-uuid-42/forward");
+        expect(payload).toEqual({
+          to: ["ops@example.com", "oncall@example.com"],
+          cc: "lead@example.com",
+          bcc: ["audit@example.com"],
+          reply_to: "support@example.com",
+          from: "triage@example.com",
+          subject: "Fwd: Urgent",
+          body_text: "Please review",
+          body_html: "<p>Please review</p>",
+          include_attachments: false,
+          attachments: [{ filename: "notes.txt", content_base64: "aGk=" }],
+          headers: { "X-Ticket": "T-1" },
+          tags: [{ name: "kind", value: "escalation" }],
+          wait: true,
+          wait_timeout_ms: 15000,
+        });
+
+        return new Response(
+          JSON.stringify({
+            success: true,
+            data: {
+              ...SEND_RESULT,
+              accepted: ["ops@example.com", "oncall@example.com"],
+              rejected: [],
+            },
+          }),
+          { status: 200, headers: { "content-type": "application/json" } },
+        );
+      }) as typeof fetch,
+    });
+
+    await client.forward("email-uuid-42", {
+      to: ["ops@example.com", "oncall@example.com"],
+      cc: "lead@example.com",
+      bcc: ["audit@example.com"],
+      replyTo: "support@example.com",
+      from: "triage@example.com",
+      subject: "Fwd: Urgent",
+      text: "Please review",
+      html: "<p>Please review</p>",
+      includeAttachments: false,
+      attachments: [{ filename: "notes.txt", content_base64: "aGk=" }],
+      headers: { "X-Ticket": "T-1" },
+      tags: [{ name: "kind", value: "escalation" }],
+      wait: true,
+      waitTimeoutMs: 15000,
+    });
+  });
+
+  it("forwards a sent email via POST /sent-emails/{id}/forward", async () => {
+    const client = new PrimitiveClient({
+      apiKey: "prim_test",
+      apiBaseUrl: "https://api.example.test/v1",
+      fetch: vi.fn<typeof fetch>(async (input) => {
+        const request = input as Request;
+        const url = new URL(request.url);
+        const payload = await request.json();
+
+        expect(request.method).toBe("POST");
+        expect(url.pathname).toBe("/v1/sent-emails/sent-uuid-99/forward");
+        expect(payload).toEqual({
+          to: "legal@example.com",
+          body_text: "Looping you in.",
+        });
+
+        return new Response(
+          JSON.stringify({
+            success: true,
+            data: {
+              ...SEND_RESULT,
+              accepted: ["legal@example.com"],
+              rejected: [],
+            },
+          }),
+          { status: 200, headers: { "content-type": "application/json" } },
+        );
+      }) as typeof fetch,
+    });
+
+    const result = await client.forwardSent("sent-uuid-99", {
+      to: "legal@example.com",
+      text: "Looping you in.",
+    });
+    expect(result.accepted).toEqual(["legal@example.com"]);
+  });
+
+  it("validates forward inputs before issuing a request", async () => {
+    const fetchMock = vi.fn<typeof fetch>();
+    const client = new PrimitiveClient({
+      apiKey: "prim_test",
+      apiBaseUrl: "https://api.example.test/v1",
+      fetch: fetchMock as typeof fetch,
+    });
+
+    await expect(client.forward("", { to: "ops@example.com" })).rejects.toThrow(
+      TypeError,
+    );
+    await expect(
+      client.forwardSent("   ", { to: "ops@example.com" }),
+    ).rejects.toThrow(TypeError);
+    await expect(client.forward(RECEIVED_EMAIL, { to: [] })).rejects.toThrow(
+      TypeError,
+    );
+    await expect(
+      client.forward(RECEIVED_EMAIL, { to: "not-an-email" }),
+    ).rejects.toThrow(TypeError);
+    await expect(
+      client.forward(RECEIVED_EMAIL, {
+        to: "ops@example.com",
+        cc: "bad-cc",
+      }),
+    ).rejects.toThrow(TypeError);
+    await expect(
+      client.forward(RECEIVED_EMAIL, {
+        to: "ops@example.com",
+        scheduledAt: "2100-01-02T03:04:05.000Z",
+        includeAttachments: true,
+      }),
+    ).rejects.toThrow(TypeError);
+    await expect(
+      client.forward(RECEIVED_EMAIL, {
+        to: "ops@example.com",
+        scheduledAt: "2100-01-02T03:04:05.000Z",
+        wait: true,
+      }),
+    ).rejects.toThrow(TypeError);
+    await expect(
+      client.forward(RECEIVED_EMAIL, {
+        to: "ops@example.com",
+        text: "a",
+        bodyText: "b",
+      }),
+    ).rejects.toThrow(TypeError);
+    await expect(
+      client.forward(RECEIVED_EMAIL, {
+        to: "ops@example.com",
+        html: "<p>a</p>",
+        bodyHtml: "<p>b</p>",
+      }),
+    ).rejects.toThrow(TypeError);
+
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("caps forward recipients and labels invalid entries by index", async () => {
+    const fetchMock = vi.fn<typeof fetch>(
+      async () =>
+        new Response(JSON.stringify({ success: true, data: SEND_RESULT }), {
+          status: 200,
+          headers: { "content-type": "application/json" },
+        }),
+    );
+    const client = new PrimitiveClient({
+      apiKey: "prim_test",
+      apiBaseUrl: "https://api.example.test/v1",
+      fetch: fetchMock,
+    });
+    type ForwardArgs = Parameters<typeof client.forward>[1];
+    const addresses = (count: number) =>
+      Array.from({ length: count }, (_, i) => `user${i}@example.com`);
+    const to = "ops@example.com";
+
+    const invalid: Array<{ input: ForwardArgs; message: string }> = [
+      {
+        input: { to: addresses(101) },
+        message: "to must contain at most 100 recipient addresses",
+      },
+      {
+        input: { to, cc: addresses(101) },
+        message: "cc must contain at most 100 recipient addresses",
+      },
+      {
+        input: { to, bcc: addresses(101) },
+        message: "bcc must contain at most 100 recipient addresses",
+      },
+      {
+        input: { to, replyTo: addresses(11) },
+        message: "replyTo must contain at most 10 recipient addresses",
+      },
+      {
+        input: {} as ForwardArgs,
+        message: "to must contain at least one recipient address",
+      },
+      {
+        input: { to: [to, "not-an-email"] },
+        message: "to[1] must be a valid email address",
+      },
+      {
+        input: { to, cc: ["x"] },
+        message: "cc[0] must be at least 3 characters",
+      },
+      {
+        input: { to: "not-an-email" },
+        message: "to must be a valid email address",
+      },
+    ];
+    for (const { input, message } of invalid) {
+      await expect(client.forward(RECEIVED_EMAIL, input)).rejects.toThrow(
+        new TypeError(message),
+      );
+    }
+    expect(fetchMock).not.toHaveBeenCalled();
+
+    await client.forward(RECEIVED_EMAIL, { to: addresses(100) });
+    await client.forward(RECEIVED_EMAIL, { to, replyTo: addresses(10) });
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it("omits empty cc/bcc/replyTo arrays and accepts RFC 5322 quoted display names", async () => {
     const client = new PrimitiveClient({
       apiKey: "prim_test",
       apiBaseUrl: "https://api.example.test/v1",
       fetch: vi.fn<typeof fetch>(async (input) => {
         const request = input as Request;
         const payload = await request.json();
+        expect(payload).toEqual({
+          to: ' "Team <US>" <ops@example.com> ',
+        });
+        return new Response(
+          JSON.stringify({
+            success: true,
+            data: { ...SEND_RESULT, accepted: ["ops@example.com"] },
+          }),
+          { status: 200, headers: { "content-type": "application/json" } },
+        );
+      }) as typeof fetch,
+    });
 
+    await client.forward(RECEIVED_EMAIL, {
+      to: ' "Team <US>" <ops@example.com> ',
+      cc: [],
+      bcc: [],
+      replyTo: [],
+    });
+  });
+
+  it("forward threads scheduledAt through to the forward payload", async () => {
+    const scheduledAt = "2100-01-02T03:04:05.000Z";
+    const client = new PrimitiveClient({
+      apiKey: "prim_test",
+      apiBaseUrl: "https://api.example.test/v1",
+      fetch: vi.fn<typeof fetch>(async (input) => {
+        const request = input as Request;
+        const url = new URL(request.url);
+        const payload = await request.json();
+
+        expect(url.pathname).toBe(`/v1/emails/${RECEIVED_EMAIL.id}/forward`);
         expect(payload.scheduled_at).toBe(scheduledAt);
+        expect(payload.include_attachments).toBe(false);
 
         return new Response(
           JSON.stringify({
@@ -829,6 +1077,7 @@ describe("PrimitiveClient", () => {
     const result = await client.forward(RECEIVED_EMAIL, {
       to: "ops@example.com",
       bodyText: "Can you take this one?",
+      includeAttachments: false,
       scheduledAt,
     });
     expect(result.status).toBe("scheduled");
