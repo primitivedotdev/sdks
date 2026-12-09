@@ -270,7 +270,7 @@ describe("focusInboxStatus", () => {
 
   it("throws when the requested domain is absent", () => {
     expect(() => focusInboxStatus(makeStatus(), "missing.example.com")).toThrow(
-      /missing.example.com/,
+      /missing\.example\.com/,
     );
   });
 });
