@@ -208,6 +208,25 @@ describe("short command help", () => {
     );
   });
 
+  it.each([
+    ["send", "--unsubscribe-url", "--subject"],
+    ["search", "--spam-score-gte", "--from"],
+    ["emails:search", "--spam-score-gte", "--from"],
+  ])(
+    "lists secondary %s options by name and describes them in full help",
+    async (id, secondary, primary) => {
+      const help = await commandHelp(id);
+      expect(groupBody(help, "MORE OPTIONS")).toContain(secondary);
+      expect(groupBody(help, "COMMAND OPTIONS")).not.toContain(secondary);
+      expect(groupBody(help, "COMMAND OPTIONS")).toContain(primary);
+      const full = await commandHelp(id, "--help-full");
+      expect(full).not.toContain("MORE OPTIONS");
+      expect(groupBody(full, "COMMAND OPTIONS")).toMatch(
+        new RegExp(`${secondary}=<value>\\s+[A-Z]`),
+      );
+    },
+  );
+
   it("answers -h the same as --help", async () => {
     expect(await commandHelp("reply", "-h")).toBe(await commandHelp("reply"));
   });

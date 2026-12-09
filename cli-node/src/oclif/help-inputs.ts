@@ -28,6 +28,41 @@ const COMMON_FLAGS = new Set([
   "step-up-token",
 ]);
 
+/**
+ * Command options that short help lists by name only when describing every
+ * option would not fit on one screen. `--help-full` always describes them.
+ */
+export const SECONDARY_FLAGS: ReadonlySet<string> = new Set([
+  // Details of a send: the basic message and --repeat-every stay described.
+  "max-sends",
+  "only-if-idle",
+  "recipient-stop",
+  "references",
+  "reply-to",
+  "tag",
+  "unsubscribe-mailto",
+  "unsubscribe-url",
+  "until",
+  // Search tuning: classifier filters, scoring, and response extras.
+  "count",
+  "dedupe",
+  "doc-type",
+  "exclude",
+  "include",
+  "include-facets",
+  "intent",
+  "is-cold-outreach",
+  "min-score",
+  "prefix",
+  "rerank",
+  "scope",
+  "search-in",
+  "sender-relationship",
+  "snippet",
+  "spam-score-gte",
+  "spam-score-lt",
+]);
+
 export function helpFlagGroup(
   name: string,
   flag: { required?: boolean; exactlyOne?: readonly string[] },
