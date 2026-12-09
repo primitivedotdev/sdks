@@ -69,6 +69,11 @@ OpenAPI, Node SDK, and CLI, added:
   cursors in `--since`), renews its token while streaming, and falls back to
   search polling with `--poll`, with search-only or polling flags, or against
   an API without the stream endpoint.
+- Activity `actor_type` filtering and agent claim lease defaults (#880):
+  `GET /v1/activity/mail` and `GET /v1/threads/{id}/timeline` support
+  `actor_type` filtering (`--actor-type` in CLI `primitive activity list` and
+  `primitive activity timeline`), and agent claims default lease behavior is
+  covered across CLI, SDK testing fake, and tests.
 
 Node SDK and CLI, fixed (#865):
 
