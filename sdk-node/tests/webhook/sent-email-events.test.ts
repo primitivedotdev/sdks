@@ -310,10 +310,57 @@ describe("sent_email catalog and guards", () => {
     expectTypeOf(event).toExtend<SentEmailEvent>();
   });
 
+  it("validates SentEmailNotAcceptedEvent for pre-relay failures", () => {
+    const base = loadJson<Record<string, unknown>>(
+      "sent-email-events",
+      "accepted.json",
+    );
+    const notAccepted = {
+      ...base,
+      event: "sent_email.failed",
+      scope: "message",
+      recipient: null,
+      recipient_count: 2,
+      reason: "relay_unavailable",
+      error_code: "outbound_relay_unavailable",
+      outcome: {
+        result: "failed",
+        failure_kind: "not_accepted",
+        smtp_response_code: null,
+        smtp_enhanced_status_code: null,
+        smtp_response_text: null,
+        at: "2026-12-18T10:00:05.000Z",
+      },
+    };
+    const parsed = validateSentEmailEvent(notAccepted);
+    expect(isSentEmailFailedEvent(parsed)).toBe(true);
+    expect(parsed.event).toBe("sent_email.failed");
+
+    const warmupCap = {
+      ...notAccepted,
+      reason: "sending_ip_warmup_cap",
+      error_code: "sending_ip_warmup_cap",
+    };
+    expect(safeValidateSentEmailEvent(warmupCap).success).toBe(true);
+
+    const badSmtp = {
+      ...notAccepted,
+      outcome: { ...notAccepted.outcome, smtp_response_code: 550 },
+    };
+    expect(safeValidateSentEmailEvent(badSmtp).success).toBe(false);
+
+    const missingErrorCode = { ...notAccepted } as Record<string, unknown>;
+    delete missingErrorCode.error_code;
+    expect(safeValidateSentEmailEvent(missingErrorCode).success).toBe(false);
+  });
+
   it("exports the canonical schema", () => {
     expect(sentEmailEventJsonSchema.$ref).toBe("#/definitions/SentEmailEvent");
     expect(Object.keys(sentEmailEventJsonSchema.definitions)).toContain(
       "SentEmailCompletedEvent",
+    );
+    expect(Object.keys(sentEmailEventJsonSchema.definitions)).toContain(
+      "SentEmailNotAcceptedEvent",
     );
   });
 });

@@ -75,6 +75,9 @@ class EmailsWatchCommand extends Command {
       env: "PRIMITIVE_API_BASE_URL",
       hidden: true,
     }),
+    attachment: Flags.string({
+      description: "Filter by attachment filename substring",
+    }),
     automated: Flags.string({
       description: AUTOMATED_FLAG_DESCRIPTION,
       options: [...AUTOMATED_VALUES],
@@ -86,15 +89,66 @@ class EmailsWatchCommand extends Command {
     body: Flags.string({
       description: "Full-text body filter",
     }),
+    "doc-type": Flags.string({
+      description: "Filter by classified document type",
+      options: [
+        "correspondence",
+        "invoice",
+        "receipt",
+        "contract",
+        "resume",
+        "calendar_invite",
+        "newsletter",
+        "notification",
+        "other",
+      ],
+    }),
     ...focusFlags(),
     "domain-id": Flags.string({
-      description: "Filter by domain UUID",
+      description: "Filter by domain UUID. Repeatable for multiple domains.",
+      multiple: true,
     }),
     from: Flags.string({
       description: "Filter by sender address or domain",
     }),
     "has-attachment": Flags.boolean({
       description: "Only show emails with one or more attachments",
+    }),
+    intent: Flags.string({
+      description: "Filter by classified message intent",
+      options: [
+        "request",
+        "offer",
+        "scheduling",
+        "payment",
+        "recruiting",
+        "support",
+        "sales_outreach",
+        "informational",
+        "personal",
+        "other",
+      ],
+    }),
+    "is-cold-outreach": Flags.string({
+      description: "Filter by cold outreach classification",
+      options: ["true", "false"],
+    }),
+    scope: Flags.string({
+      description: "Visibility slice (all, mine, or shared)",
+      options: ["all", "mine", "shared"],
+    }),
+    "sender-relationship": Flags.string({
+      description: "Filter by classified sender relationship",
+      options: [
+        "vendor",
+        "customer",
+        "candidate",
+        "investor",
+        "advisor",
+        "internal",
+        "community",
+        "unknown",
+      ],
     }),
     "include-existing": Flags.boolean({
       description:
@@ -168,8 +222,9 @@ class EmailsWatchCommand extends Command {
       client: apiClient.client,
       flags: focusFlagValues(flags),
       explicitScope:
-        Boolean(flags["domain-id"] || flags.to) || queryScopesItself(flags.q),
-      conflictingFlag: flags["domain-id"] ? "--domain-id" : undefined,
+        Boolean(flags["domain-id"]?.length || flags.to) ||
+        queryScopesItself(flags.q),
+      conflictingFlag: flags["domain-id"]?.length ? "--domain-id" : undefined,
     });
     writeFocusLine(focus, false);
     const filters = {

@@ -238,11 +238,14 @@ export interface SendPayloadReference {
 
 export interface SendInput {
   from: string;
-  to: string;
+  /** Primary recipient address or list of 1 to 100 single addresses. */
+  to: string | string[];
   /** Optional carbon-copy recipient(s). Each entry must be a single address. */
   cc?: string | string[];
   /** Optional blind-carbon-copy recipient(s). Each entry must be a single address. */
   bcc?: string | string[];
+  /** Optional Reply-To address(es), up to 10 single addresses. */
+  replyTo?: string | string[];
   subject: string;
   bodyText?: string;
   bodyHtml?: string;
@@ -265,11 +268,28 @@ export interface SendInput {
    */
   headers?: Record<string, string>;
   /**
+   * Key-value tags attached to the send (for webhook filtering and sent-mail search).
+   */
+  tags?: NonNullable<GeneratedSendMailInput["tags"]>;
+  /**
+   * List-Unsubscribe configuration (URL and/or mailto address).
+   */
+  unsubscribe?: NonNullable<GeneratedSendMailInput["unsubscribe"]>;
+  /**
+   * Mark the message as informational (FYI) where no reply is expected. Allows bodyless sends.
+   */
+  fyi?: boolean;
+  /**
+   * Optimistic concurrency fence: refuse the send with 409 if a newer message
+   * has arrived in the thread since this message ID.
+   */
+  ifLatestMessageId?: string;
+  /**
    * Optional future execution time (ISO 8601). When set, the send is recorded
    * with status `scheduled` and executed at the requested time instead of
    * immediately. Server-enforced bounds: strictly in the future, at most 30
-   * days out. Incompatible with `wait`, `attachments`, and
-   * `payloadAttachments`. Reschedule via PATCH /sent-emails/{id}; cancel via
+   * days out. Incompatible with `wait`, `payloadAttachments`, and non-interaction
+   * `attachments`. Reschedule via PATCH /sent-emails/{id}; cancel via
    * POST /sent-emails/{id}/cancel.
    */
   scheduledAt?: string;
@@ -404,6 +424,17 @@ export type ReplyInput =
       from?: string;
       attachments?: SendAttachment[];
       wait?: boolean;
+      /** Reply to all recipients on the original message (To and Cc). */
+      replyAll?: boolean;
+      /** Mark the reply as informational (FYI). Allows bodyless replies. */
+      fyi?: boolean;
+      /**
+       * Optimistic concurrency fence: refuse the reply with 409 if a newer
+       * message has arrived in the thread since this message ID.
+       */
+      ifLatestMessageId?: string;
+      /** List-Unsubscribe configuration (URL and/or mailto address). */
+      unsubscribe?: NonNullable<GeneratedReplyInput["unsubscribe"]>;
       /** Extra headers. Same rules as {@link SendInput.headers}. */
       headers?: Record<string, string>;
       /** Repeat this reply in the same thread. See {@link RepeatOptions}. */
@@ -417,10 +448,20 @@ export type ReplyInput =
     };
 
 export interface ForwardInput {
-  to: string;
+  to: string | string[];
+  cc?: string | string[];
+  bcc?: string | string[];
+  replyTo?: string | string[];
   bodyText?: string;
+  bodyHtml?: string;
   subject?: string;
   from?: string;
+  attachments?: SendAttachment[];
+  headers?: Record<string, string>;
+  tags?: NonNullable<GeneratedSendMailInput["tags"]>;
+  wait?: boolean;
+  waitTimeoutMs?: number;
+  completeClaim?: GeneratedSendCompleteClaim;
   /**
    * Optional future execution time (ISO 8601), forwarded through to the
    * underlying send. Same semantics and server-enforced bounds as
@@ -582,18 +623,37 @@ function validateThreadHeaderValue(field: string, value: string): void {
   }
 }
 
+function decodedBase64Bytes(base64: string): number {
+  const clean = base64.replace(/\s+/g, "");
+  const padding = clean.endsWith("==") ? 2 : clean.endsWith("=") ? 1 : 0;
+  return Math.floor((clean.length * 3) / 4) - padding;
+}
+
+function isAllowedScheduledInteractionAttachment(
+  attachments: SendAttachment[] | undefined,
+): boolean {
+  if (!attachments || attachments.length === 0) return true;
+  if (attachments.length !== 1) return false;
+  const [only] = attachments;
+  return (
+    only.filename === "interaction.json" &&
+    decodedBase64Bytes(only.content_base64) <= 8192
+  );
+}
+
 function validateRecipientListField(
-  field: "cc" | "bcc",
+  field: "to" | "cc" | "bcc" | "replyTo",
   value: string | string[] | undefined,
+  max = 100,
 ): void {
   if (value === undefined) return;
   const entries = Array.isArray(value) ? value : [value];
   if (entries.length === 0) {
     throw new TypeError(`${field} must contain at least one recipient address`);
   }
-  if (entries.length > 100) {
+  if (entries.length > max) {
     throw new TypeError(
-      `${field} must contain at most 100 recipient addresses`,
+      `${field} must contain at most ${max} recipient addresses`,
     );
   }
   for (const [index, addr] of entries.entries()) {
@@ -605,16 +665,19 @@ function validateRecipientListField(
 
 function validateSendInput(input: SendInput): void {
   validateAddressHeader("from", input.from);
-  validateAddressHeader("to", input.to);
-  validateEmailAddress("to", input.to);
-  validateRecipientListField("cc", input.cc);
-  validateRecipientListField("bcc", input.bcc);
+  if (input.to === undefined) {
+    throw new TypeError("to must contain at least one recipient address");
+  }
+  validateRecipientListField("to", input.to, 100);
+  validateRecipientListField("cc", input.cc, 100);
+  validateRecipientListField("bcc", input.bcc, 100);
+  validateRecipientListField("replyTo", input.replyTo, 10);
 
   if (input.subject.trim().length === 0) {
     throw new TypeError("subject must be a non-empty string");
   }
 
-  if (!input.bodyText && !input.bodyHtml) {
+  if (!input.bodyText && !input.bodyHtml && input.fyi !== true) {
     throw new TypeError("one of bodyText or bodyHtml is required");
   }
 
@@ -659,7 +722,10 @@ function validateSendInput(input: SendInput): void {
         "wait cannot be combined with scheduledAt (a scheduled send resolves after this request completes)",
       );
     }
-    if (input.attachments?.length || input.payloadAttachments?.length) {
+    if (
+      input.payloadAttachments?.length ||
+      !isAllowedScheduledInteractionAttachment(input.attachments)
+    ) {
       throw new TypeError(
         "attachments are not supported on scheduled sends yet; use an immediate send",
       );
@@ -668,7 +734,13 @@ function validateSendInput(input: SendInput): void {
 }
 
 function validateForwardInput(input: ForwardInput): void {
-  validateEmailAddress("to", input.to);
+  if (input.to === undefined) {
+    throw new TypeError("to must contain at least one recipient address");
+  }
+  validateRecipientListField("to", input.to, 100);
+  validateRecipientListField("cc", input.cc, 100);
+  validateRecipientListField("bcc", input.bcc, 100);
+  validateRecipientListField("replyTo", input.replyTo, 10);
 
   if (input.subject !== undefined && input.subject.trim().length === 0) {
     throw new TypeError("subject must be a non-empty string");
@@ -1260,7 +1332,7 @@ function buildReplyBody(input: ReplyInput): GeneratedReplyInput {
       "reply does not support a subject override; the server prepends 'Re:' to the parent's subject for thread continuity",
     );
   }
-  if (!resolved.text && !resolved.html) {
+  if (!resolved.text && !resolved.html && resolved.fyi !== true) {
     throw new TypeError("reply requires text or html");
   }
   return {
@@ -1271,6 +1343,16 @@ function buildReplyBody(input: ReplyInput): GeneratedReplyInput {
       ? { attachments: resolved.attachments }
       : {}),
     ...(resolved.wait !== undefined ? { wait: resolved.wait } : {}),
+    ...(resolved.replyAll !== undefined
+      ? { reply_all: resolved.replyAll }
+      : {}),
+    ...(resolved.fyi !== undefined ? { fyi: resolved.fyi } : {}),
+    ...(resolved.ifLatestMessageId !== undefined
+      ? { if_latest_message_id: resolved.ifLatestMessageId }
+      : {}),
+    ...(resolved.unsubscribe !== undefined
+      ? { unsubscribe: resolved.unsubscribe }
+      : {}),
     ...(resolved.headers !== undefined &&
     Object.keys(resolved.headers).length > 0
       ? { headers: resolved.headers }
@@ -2203,6 +2285,14 @@ export function toEmailRowSummary(
   row: GeneratedEmailSummary | GeneratedChangeMessage,
 ): EmailRowSummary {
   if ("direction" in row && row.direction === "outbound") {
+    const outboundTo =
+      "to_addresses" in row &&
+      Array.isArray(row.to_addresses) &&
+      row.to_addresses.length > 0
+        ? row.to_addresses
+        : row.to_address
+          ? [row.to_address]
+          : [];
     return {
       id: row.id,
       direction: "outbound",
@@ -2213,8 +2303,8 @@ export function toEmailRowSummary(
       fromHeaderEmail: null,
       fromVerified: null,
       sender: row.from_address,
-      recipient: row.to_address ?? null,
-      to: row.to_address ? [row.to_address] : [],
+      recipient: row.to_address ?? outboundTo[0] ?? null,
+      to: outboundTo,
       subject: row.subject ?? null,
       status: row.status,
       receivedAt: row.created_at,
@@ -2852,6 +2942,7 @@ export class PrimitiveClient extends PrimitiveApiClient {
       to: input.to,
       ...(input.cc !== undefined ? { cc: input.cc } : {}),
       ...(input.bcc !== undefined ? { bcc: input.bcc } : {}),
+      ...(input.replyTo !== undefined ? { reply_to: input.replyTo } : {}),
       subject: input.subject,
       ...(input.bodyText !== undefined ? { body_text: input.bodyText } : {}),
       ...(input.bodyHtml !== undefined ? { body_html: input.bodyHtml } : {}),
@@ -2884,6 +2975,14 @@ export class PrimitiveClient extends PrimitiveApiClient {
         : {}),
       ...(input.headers !== undefined && Object.keys(input.headers).length > 0
         ? { headers: input.headers }
+        : {}),
+      ...(input.tags !== undefined ? { tags: input.tags } : {}),
+      ...(input.unsubscribe !== undefined
+        ? { unsubscribe: input.unsubscribe }
+        : {}),
+      ...(input.fyi !== undefined ? { fyi: input.fyi } : {}),
+      ...(input.ifLatestMessageId !== undefined
+        ? { if_latest_message_id: input.ifLatestMessageId }
         : {}),
       ...(input.repeat !== undefined
         ? { repeat: buildRepeatInput(input.repeat) }
@@ -3080,8 +3179,24 @@ export class PrimitiveClient extends PrimitiveApiClient {
       {
         from: input.from ?? email.receivedBy,
         to: input.to,
+        ...(input.cc !== undefined ? { cc: input.cc } : {}),
+        ...(input.bcc !== undefined ? { bcc: input.bcc } : {}),
+        ...(input.replyTo !== undefined ? { replyTo: input.replyTo } : {}),
         subject: input.subject ?? email.forwardSubject,
         bodyText: buildForwardText(email, input.bodyText),
+        ...(input.bodyHtml !== undefined ? { bodyHtml: input.bodyHtml } : {}),
+        ...(input.attachments !== undefined
+          ? { attachments: input.attachments }
+          : {}),
+        ...(input.headers !== undefined ? { headers: input.headers } : {}),
+        ...(input.tags !== undefined ? { tags: input.tags } : {}),
+        ...(input.wait !== undefined ? { wait: input.wait } : {}),
+        ...(input.waitTimeoutMs !== undefined
+          ? { waitTimeoutMs: input.waitTimeoutMs }
+          : {}),
+        ...(input.completeClaim !== undefined
+          ? { completeClaim: input.completeClaim }
+          : {}),
         ...(input.scheduledAt !== undefined
           ? { scheduledAt: input.scheduledAt }
           : {}),

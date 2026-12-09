@@ -42,7 +42,8 @@
     "failed": 1,
     "failed_by_kind": {
       "rejected": 1,
-      "expired": 0
+      "expired": 0,
+      "not_accepted": 0
     },
     "not_relayed": 0,
     "not_relayed_recipients": []

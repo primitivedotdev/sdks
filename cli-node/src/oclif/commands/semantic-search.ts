@@ -1,5 +1,9 @@
 import { Args, Command, Flags } from "@oclif/core";
-import type { SemanticSearchResult } from "@primitivedotdev/api-core";
+import type {
+  SemanticSearchField,
+  SemanticSearchInput,
+  SemanticSearchResult,
+} from "@primitivedotdev/api-core";
 import { semanticSearch } from "@primitivedotdev/api-core";
 import { createAuthenticatedCliApiClient } from "../api-client.js";
 import {
@@ -65,6 +69,24 @@ export function formatHeader(): string {
   return `${"SCORE".padStart(SCORE_WIDTH)}  ${"SRC".padEnd(SOURCE_WIDTH)}  ${"SUBJECT".padEnd(SUBJECT_WIDTH)}  ${"FROM".padEnd(FROM_WIDTH)}  EXCERPT`;
 }
 
+const SEMANTIC_SEARCH_FIELDS = [
+  "subject",
+  "headers",
+  "addresses",
+  "body",
+  "attachments",
+  "attachment_filenames",
+  "attachment_content",
+] as const;
+
+const SEMANTIC_INCLUDE_VALUES = [
+  "snippets",
+  "score_breakdown",
+  "matched_fields",
+  "attachment_matches",
+  "coverage",
+] as const;
+
 class SemanticSearchCommand extends Command {
   static description = `Search received and sent mail by meaning or keywords.
 
@@ -114,6 +136,43 @@ class SemanticSearchCommand extends Command {
       options: ["inbound", "outbound"],
       multiple: true,
     }),
+    from: Flags.string({
+      description: "Filter by sender address or sender domain.",
+    }),
+    to: Flags.string({
+      description: "Filter by recipient address or recipient domain.",
+    }),
+    "domain-id": Flags.string({
+      description: "Filter by domain ID. Repeatable for multiple domains.",
+      multiple: true,
+    }),
+    "min-score": Flags.string({
+      description: "Minimum relevance score threshold (0 to 1).",
+    }),
+    rerank: Flags.boolean({
+      allowNo: true,
+      description:
+        "Enable or disable neural reranking (--rerank / --no-rerank).",
+    }),
+    dedupe: Flags.string({
+      description: "Deduplication mode.",
+      options: ["message_id", "none"],
+    }),
+    "search-in": Flags.string({
+      description: "Restrict matching to specific email fields. Repeatable.",
+      options: [...SEMANTIC_SEARCH_FIELDS],
+      multiple: true,
+    }),
+    exclude: Flags.string({
+      description: "Exclude specific email fields from matching. Repeatable.",
+      options: [...SEMANTIC_SEARCH_FIELDS],
+      multiple: true,
+    }),
+    include: Flags.string({
+      description: "Opt-in extras (for example coverage). Repeatable.",
+      options: [...SEMANTIC_INCLUDE_VALUES],
+      multiple: true,
+    }),
     "date-from": Flags.string({
       description:
         "Only include mail at or after this ISO 8601 timestamp, with Z or a UTC offset (2026-10-02T00:00:00-04:00). A time with no zone is rejected.",
@@ -145,6 +204,18 @@ class SemanticSearchCommand extends Command {
   async run(): Promise<void> {
     const { args, flags } = await this.parse(SemanticSearchCommand);
 
+    let minScore: number | undefined;
+    if (flags["min-score"] !== undefined) {
+      minScore = Number(flags["min-score"]);
+      if (Number.isNaN(minScore) || minScore < 0 || minScore > 1) {
+        process.stderr.write(
+          `--min-score must be a number between 0 and 1, got "${flags["min-score"]}".\n`,
+        );
+        process.exitCode = 2;
+        return;
+      }
+    }
+
     await runWithTiming(flags.time, async () => {
       const { apiClient, auth, baseUrlOverridden } =
         await createAuthenticatedCliApiClient({
@@ -155,6 +226,7 @@ class SemanticSearchCommand extends Command {
 
       // A focus narrows semantic search to received mail on those domains;
       // with sent mail in --corpus it is not applied (focusForCorpus).
+      const explicitDomainIds = flags["domain-id"];
       const focus = focusForCorpus(
         await resolveFocus({
           surface: "semantic",
@@ -162,24 +234,50 @@ class SemanticSearchCommand extends Command {
           auth,
           client: apiClient.client,
           flags: focusFlagValues(flags),
+          explicitScope: Boolean(explicitDomainIds?.length || flags.to),
+          conflictingFlag: explicitDomainIds?.length
+            ? "--domain-id"
+            : undefined,
         }),
         flags.corpus,
       );
       writeFocusLine(focus, flags.json);
+      const body: SemanticSearchInput = {
+        ...focus.params,
+        query: args.query,
+        mode: flags.mode as "hybrid" | "semantic" | "keyword",
+        ...(flags.corpus
+          ? { corpus: flags.corpus as Array<"inbound" | "outbound"> }
+          : {}),
+        ...(flags.from ? { from: flags.from } : {}),
+        ...(flags.to ? { to: flags.to } : {}),
+        ...(explicitDomainIds?.length ? { domain_ids: explicitDomainIds } : {}),
+        ...(minScore !== undefined ? { min_score: minScore } : {}),
+        ...(flags.rerank !== undefined ? { rerank: flags.rerank } : {}),
+        ...(flags.dedupe
+          ? { dedupe: flags.dedupe as "message_id" | "none" }
+          : {}),
+        ...(flags["search-in"]?.length
+          ? { search_in: flags["search-in"] as SemanticSearchField[] }
+          : {}),
+        ...(flags.exclude?.length
+          ? { exclude: flags.exclude as SemanticSearchField[] }
+          : {}),
+        ...(flags.include?.length
+          ? {
+              include: flags.include as NonNullable<
+                SemanticSearchInput["include"]
+              >,
+            }
+          : {}),
+        ...(flags["date-from"] ? { date_from: flags["date-from"] } : {}),
+        ...(flags["date-to"] ? { date_to: flags["date-to"] } : {}),
+        limit: flags.limit,
+        ...(flags.cursor ? { cursor: flags.cursor } : {}),
+      };
       const result = await semanticSearch({
         client: apiClient.client,
-        body: {
-          ...focus.params,
-          query: args.query,
-          mode: flags.mode as "hybrid" | "semantic" | "keyword",
-          ...(flags.corpus
-            ? { corpus: flags.corpus as Array<"inbound" | "outbound"> }
-            : {}),
-          ...(flags["date-from"] ? { date_from: flags["date-from"] } : {}),
-          ...(flags["date-to"] ? { date_to: flags["date-to"] } : {}),
-          limit: flags.limit,
-          ...(flags.cursor ? { cursor: flags.cursor } : {}),
-        },
+        body,
         responseStyle: "fields",
       });
 

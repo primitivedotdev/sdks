@@ -354,7 +354,127 @@ type Correction = {
 // None is needed now; add one here when the served document has a known defect.
 const CORRECTIONS: Correction[] = [];
 
-export function syncOpenApi(served: JsonObject): JsonObject {
+type SyncOpenApiOptions = {
+  /** Keep operations marked `x-primitive-preview: true` (default true). Set false on GA branches. */
+  includePreview?: boolean;
+  /** Optional existing spec to preserve unpublished CLI user-login preview blocks from when includePreview is true. */
+  preserveFrom?: JsonObject;
+};
+
+const CLI_USER_LOGIN_SCHEMAS = [
+  "CliUserLoginPollResult",
+  "CliOrgAccessToken",
+  "CliOrgRefusal",
+  "CliOrgRefusalReason",
+  "CliOrg",
+  "CliOrgList",
+] as const;
+
+function omitPreviewOperations(doc: JsonObject): void {
+  const paths = isObject(doc.paths) ? doc.paths : {};
+  const omittedTags = new Set<string>();
+  for (const [path, pathItem] of Object.entries(paths)) {
+    if (!isObject(pathItem)) continue;
+    for (const method of HTTP_METHODS) {
+      const operation = pathItem[method];
+      if (!isObject(operation) || operation["x-primitive-preview"] !== true)
+        continue;
+      if (Array.isArray(operation.tags)) {
+        for (const tag of operation.tags)
+          if (typeof tag === "string") omittedTags.add(tag);
+      }
+      delete pathItem[method];
+    }
+    if (!HTTP_METHODS.some((method) => isObject(pathItem[method]))) {
+      delete paths[path];
+    }
+  }
+  for (const pathItem of Object.values(paths)) {
+    if (!isObject(pathItem)) continue;
+    for (const method of HTTP_METHODS) {
+      const operation = pathItem[method];
+      if (isObject(operation) && Array.isArray(operation.tags)) {
+        for (const tag of operation.tags)
+          if (typeof tag === "string") omittedTags.delete(tag);
+      }
+    }
+  }
+  if (Array.isArray(doc.tags)) {
+    doc.tags = doc.tags.filter(
+      (tag) =>
+        !(
+          isObject(tag) &&
+          typeof tag.name === "string" &&
+          omittedTags.has(tag.name)
+        ),
+    );
+  }
+}
+
+function preserveCliUserLoginPreview(
+  doc: JsonObject,
+  existing: JsonObject,
+): void {
+  const paths = isObject(doc.paths) ? doc.paths : {};
+  const existingPaths = isObject(existing.paths) ? existing.paths : {};
+  if (!paths["/cli/orgs"] && isObject(existingPaths["/cli/orgs"])) {
+    paths["/cli/orgs"] = structuredClone(existingPaths["/cli/orgs"]);
+  }
+  const pollPost = isObject(paths["/cli/login/poll"])
+    ? paths["/cli/login/poll"].post
+    : undefined;
+  const existingPollPost = isObject(existingPaths["/cli/login/poll"])
+    ? existingPaths["/cli/login/poll"].post
+    : undefined;
+  if (
+    isObject(pollPost) &&
+    isObject(existingPollPost) &&
+    pollPost["x-primitive-user-login-result"] === undefined &&
+    existingPollPost["x-primitive-user-login-result"] !== undefined
+  ) {
+    pollPost["x-primitive-user-login-result"] = structuredClone(
+      existingPollPost["x-primitive-user-login-result"],
+    );
+  }
+  const components = isObject(doc.components) ? doc.components : {};
+  const schemas = isObject(components.schemas) ? components.schemas : {};
+  const existingComponents = isObject(existing.components)
+    ? existing.components
+    : {};
+  const existingSchemas = isObject(existingComponents.schemas)
+    ? existingComponents.schemas
+    : {};
+  const startInput = schemas.StartCliLoginInput;
+  const existingStartInput = existingSchemas.StartCliLoginInput;
+  if (
+    isObject(startInput) &&
+    isObject(startInput.properties) &&
+    isObject(existingStartInput) &&
+    isObject(existingStartInput.properties)
+  ) {
+    for (const field of ["login_kind", "requested_grant"]) {
+      if (
+        startInput.properties[field] === undefined &&
+        existingStartInput.properties[field] !== undefined
+      ) {
+        startInput.properties[field] = structuredClone(
+          existingStartInput.properties[field],
+        );
+      }
+    }
+  }
+  for (const name of CLI_USER_LOGIN_SCHEMAS) {
+    if (schemas[name] === undefined && existingSchemas[name] !== undefined) {
+      schemas[name] = structuredClone(existingSchemas[name]);
+    }
+  }
+}
+
+export function syncOpenApi(
+  served: JsonObject,
+  options: SyncOpenApiOptions = {},
+): JsonObject {
+  const includePreview = options.includePreview ?? true;
   if (typeof served.openapi !== "string" || !served.openapi.startsWith("3.1")) {
     throw new Error(
       `expected an OpenAPI 3.1 document, got openapi: ${String(served.openapi)}`,
@@ -372,6 +492,11 @@ export function syncOpenApi(served: JsonObject): JsonObject {
     }
   }
   omitOperations(doc);
+  if (!includePreview) {
+    omitPreviewOperations(doc);
+  } else if (options.preserveFrom) {
+    preserveCliUserLoginPreview(doc, options.preserveFrom);
+  }
   const dropped = dropUnreachableComponents(doc);
   if (dropped.length > 0) {
     console.log(`dropped ${dropped.length} components no operation uses`);
@@ -410,13 +535,26 @@ export function renderYaml(doc: JsonObject): string {
 }
 
 function main(): void {
-  const input = process.argv[2];
+  const args = process.argv.slice(2);
+  const excludePreview =
+    args.includes("--exclude-preview") || process.env.EXCLUDE_PREVIEW === "1";
+  const input = args.find((arg) => !arg.startsWith("--"));
   if (!input) {
-    console.error("usage: sync-openapi <served-openapi.json>");
+    console.error("usage: sync-openapi [--exclude-preview] <served-openapi.json>");
     process.exit(2);
   }
   const served = JSON.parse(readFileSync(resolve(input), "utf8")) as JsonObject;
-  const doc = syncOpenApi(served);
+  let existing: JsonObject | undefined;
+  try {
+    const parsed = YAML.parse(readFileSync(specPath, "utf8"));
+    if (isObject(parsed)) existing = parsed;
+  } catch {
+    // No existing spec yet.
+  }
+  const doc = syncOpenApi(served, {
+    includePreview: !excludePreview,
+    preserveFrom: existing,
+  });
   const header =
     "# Generated from the OpenAPI document the API serves.\n" +
     "# Do not edit by hand: run `make openapi-sync SERVED=<path>` (see RELEASE.md).\n";

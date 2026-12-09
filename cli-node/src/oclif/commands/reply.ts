@@ -206,6 +206,14 @@ class ReplyCommand extends Command {
       description: HEADER_FLAG_DESCRIPTION,
       multiple: true,
     }),
+    "unsubscribe-url": Flags.string({
+      description:
+        "HTTPS URL for List-Unsubscribe (supports one-click POST unsubscribe).",
+    }),
+    "unsubscribe-mailto": Flags.string({
+      description:
+        "Email address for mailto: List-Unsubscribe (without the mailto: prefix).",
+    }),
     json: Flags.boolean({
       description:
         "Emit one outcome envelope { outcome, exit_code, outcome_message, sent_email_id, idempotency_key, sent, http_status, error, follow_up_commands, prior_replies, prior_replies_check } on stdout for every outcome, including failures, with nothing on stderr. Without --json, stdout is the send record as before.",
@@ -464,6 +472,23 @@ class ReplyCommand extends Command {
         }
       }
 
+      if (
+        flags["unsubscribe-mailto"] !== undefined &&
+        flags["unsubscribe-url"] === undefined
+      ) {
+        throw new Errors.CLIError(
+          "--unsubscribe-mailto requires --unsubscribe-url.",
+        );
+      }
+      const unsubscribe =
+        flags["unsubscribe-url"] !== undefined
+          ? {
+              url: flags["unsubscribe-url"],
+              ...(flags["unsubscribe-mailto"] !== undefined
+                ? { mailto: flags["unsubscribe-mailto"] }
+                : {}),
+            }
+          : undefined;
       const replyBody = {
         ...content,
         ...(flags.from !== undefined ? { from: flags.from } : {}),
@@ -471,6 +496,7 @@ class ReplyCommand extends Command {
         ...(flags.all ? { reply_all: true } : {}),
         ...(repeat !== undefined ? { repeat } : {}),
         ...(customHeaders !== undefined ? { headers: customHeaders } : {}),
+        ...(unsubscribe !== undefined ? { unsubscribe } : {}),
         ...(flags["if-latest-message-id"] !== undefined
           ? { if_latest_message_id: flags["if-latest-message-id"] }
           : {}),

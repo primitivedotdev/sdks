@@ -47,6 +47,7 @@ type OpenApiOperation = {
   summary?: string;
   tags?: string[];
   "x-primitive-permission"?: string[];
+  "x-primitive-permission-alternatives"?: string[][];
   "x-primitive-person-only"?: { access?: unknown };
 };
 
@@ -67,6 +68,7 @@ type PrimitiveParameterManifest = {
   enum: string[] | null;
   maximum?: number;
   minimum?: number;
+  multiple?: boolean;
   name: string;
   required: boolean;
   type: string;
@@ -739,6 +741,29 @@ function mergeParameters(
   return [...merged.values()];
 }
 
+function isStringOrStringArraySchema(schema: Record<string, unknown> | undefined): boolean {
+  if (!schema) return false;
+  if (schema.type === "array") {
+    const items = schema.items as Record<string, unknown> | undefined;
+    return items?.type === "string";
+  }
+  const branches = Array.isArray(schema.oneOf)
+    ? schema.oneOf
+    : Array.isArray(schema.anyOf)
+      ? schema.anyOf
+      : null;
+  if (!branches) return false;
+  let hasString = false;
+  let hasStringArray = false;
+  for (const branch of branches) {
+    if (!branch || typeof branch !== "object") continue;
+    const b = branch as Record<string, unknown>;
+    if (b.type === "string") hasString = true;
+    else if (b.type === "array" && (b.items as Record<string, unknown> | undefined)?.type === "string") hasStringArray = true;
+  }
+  return hasString && hasStringArray;
+}
+
 function manifestParameters(
   parameters: OpenApiParameter[],
   location: "header" | "path" | "query",
@@ -757,6 +782,11 @@ function manifestParameters(
         typeof parameter.schema?.default === "string"
           ? parameter.schema.default
           : undefined;
+      const multiple =
+        location === "query" &&
+        isStringOrStringArraySchema(
+          parameter.schema as Record<string, unknown> | undefined,
+        );
       return {
         ...(scalarDefault !== undefined ? { default: scalarDefault } : {}),
         description: parameter.description ?? null,
@@ -767,6 +797,7 @@ function manifestParameters(
         ...(typeof parameter.schema?.minimum === "number"
           ? { minimum: parameter.schema.minimum }
           : {}),
+        ...(multiple ? { multiple: true } : {}),
         name: parameter.name!,
         required: Boolean(parameter.required),
         type: parameter.schema?.type ?? "string",
@@ -1025,6 +1056,7 @@ export type PrimitiveParameterManifest = {
   enum: string[] | null;
   maximum?: number;
   minimum?: number;
+  multiple?: boolean;
   name: string;
   required: boolean;
   type: string;
@@ -1084,6 +1116,20 @@ for (const operation of manifest) {
   if (!operation.permissions) continue;
   operationPermissionEntries.push([operation.operationId, operation.permissions]);
   for (const permission of operation.permissions) permissionSet.add(permission);
+}
+for (const pathItem of Object.values((rawSpec.paths ?? {}) as Record<string, OpenApiPathItem>)) {
+  if (!pathItem || typeof pathItem !== "object") continue;
+  for (const method of ["get", "post", "put", "patch", "delete"] as const) {
+    const operation = pathItem[method];
+    const alternatives = operation?.["x-primitive-permission-alternatives"];
+    if (!Array.isArray(alternatives)) continue;
+    for (const group of alternatives) {
+      if (!Array.isArray(group)) continue;
+      for (const permission of group) {
+        if (typeof permission === "string") permissionSet.add(permission);
+      }
+    }
+  }
 }
 const permissionList = [...permissionSet].sort();
 

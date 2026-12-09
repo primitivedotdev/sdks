@@ -10,6 +10,7 @@ import {
   type HelpGroup,
   type HelpInputs,
   helpFlagGroup,
+  SECONDARY_FLAGS,
 } from "./help-inputs.js";
 
 export const FULL_HELP_FLAG = "--help-full";
@@ -19,6 +20,11 @@ const MAX_FLAG_NAME_WIDTH = 32;
 const EXAMPLE_LIMIT = 2;
 const SHORT_HELP_MAX_LINES = 40;
 const SHORT_HELP_MAX_BYTES = 3000;
+const MORE_OPTIONS_HEADER = "MORE OPTIONS";
+
+/** How much short help lists by name only, from least to most compact. */
+const COMPACT_LEVELS = ["none", "common", "secondary"] as const;
+type CompactLevel = (typeof COMPACT_LEVELS)[number];
 
 /**
  * Commands whose `--help` text is read as a capability check by code already
@@ -166,6 +172,7 @@ function formatShortHelp(
       return {
         name: flagName(name, flag),
         group: flag.helpGroup ?? "command",
+        secondary: SECONDARY_FLAGS.has(name),
         text: flagRule(flag) + desc + flagOptionsSuffix(flag, desc),
       };
     });
@@ -188,10 +195,27 @@ function formatShortHelp(
     summary !== "" &&
     described.length > firstSentence(command.description ?? "").length;
   const fullHelp = `${bin} ${command.id} ${FULL_HELP_FLAG}`;
-  const renderSections = (compactCommon: boolean) =>
+  // Names only, with no blank line before the header, to save space.
+  const nameSection = (header: string, members: typeof flags) =>
+    section(
+      header,
+      compactFlagNames(
+        members.map((flag) => flag.name),
+        width - 2,
+      ),
+    ).slice(1);
+  const renderSections = (compact: CompactLevel) =>
     HELP_GROUPS.flatMap((group) => {
       const members = flags.filter((flag) => flag.group === group);
-      const rows = members.map(({ name, text }) => listLine(name, text));
+      if (group === "common" && compact !== "none")
+        return nameSection(HELP_GROUP_HEADERS[group], members);
+      const byName =
+        group === "command" && compact === "secondary"
+          ? members.filter((flag) => flag.secondary)
+          : [];
+      const rows = members
+        .filter((flag) => !byName.includes(flag))
+        .map(({ name, text }) => listLine(name, text));
       if (group === "required") {
         rows.push(
           ...jsonInputRows(command.helpInputs).map(([name, text]) =>
@@ -199,23 +223,17 @@ function formatShortHelp(
           ),
         );
       }
-      const lines = section(
-        HELP_GROUP_HEADERS[group],
-        group === "common" && compactCommon
-          ? compactFlagNames(
-              members.map((flag) => flag.name),
-              width - 2,
-            )
-          : rows,
-      );
-      return group === "common" && compactCommon ? lines.slice(1) : lines;
+      return [
+        ...section(HELP_GROUP_HEADERS[group], rows),
+        ...nameSection(MORE_OPTIONS_HEADER, byName),
+      ];
     });
-  const renderPage = (compactCommon: boolean) =>
+  const renderPage = (compact: CompactLevel) =>
     [
       ...(summary ? [summary] : []),
       ...(more ? [`Summary only. Full description: \`${fullHelp}\`.`] : []),
       ...section("USAGE", [usageLine(command, bin)]),
-      ...renderSections(compactCommon),
+      ...renderSections(compact),
       ...section(
         "COMMANDS",
         subcommands.map(({ id, summary: text }) =>
@@ -225,11 +243,15 @@ function formatShortHelp(
       ...section("EXAMPLES", examples),
       ...(more ? [] : ["", `Full help: ${fullHelp}`]),
     ].join("\n");
-  const page = renderPage(false);
-  return page.split("\n").length > SHORT_HELP_MAX_LINES ||
-    Buffer.byteLength(page) + 1 > SHORT_HELP_MAX_BYTES
-    ? renderPage(true)
-    : page;
+  const fits = (page: string) =>
+    page.split("\n").length <= SHORT_HELP_MAX_LINES &&
+    Buffer.byteLength(page) + 1 <= SHORT_HELP_MAX_BYTES;
+  let page = "";
+  for (const level of COMPACT_LEVELS) {
+    page = renderPage(level);
+    if (fits(page)) break;
+  }
+  return page;
 }
 
 function jsonInputRows(
