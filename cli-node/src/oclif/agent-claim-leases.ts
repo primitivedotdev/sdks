@@ -24,6 +24,12 @@ const CLAIM_TTL_FLAG = "claim-ttl-seconds";
 const NO_LEASE_FLAG_DESCRIPTION =
   "Claim with no lease (claim_ttl_seconds: null). A later --if-absent caller never takes it over; finish it with agents claim-update. Not with --claim-ttl-seconds.";
 
+// The served OpenAPI document does not describe claim_ttl_seconds on
+// CreateAgentClaimInput, so --claim-ttl-seconds would otherwise show only the
+// field name. The spec's own description replaces this once it has one.
+const CLAIM_TTL_FLAG_DESCRIPTION =
+  "Lease seconds (1 to 86400) for a started claim; defaults to 300 with if_absent: true. Omitted without if_absent, no lease is set. Pass --no-lease for a protected no-lease claim that a later if_absent caller never takes over. A numeric value requires status: started.";
+
 /** The claim_ttl_seconds body field --no-lease sets, or none. */
 export function noLeaseBodyFields(
   flags: Record<string, unknown>,
@@ -48,5 +54,6 @@ export const AGENT_CLAIM_LEASE_EXTENSIONS: Record<string, OperationExtension> =
         }),
       },
       bodyFields: noLeaseBodyFields,
+      bodyFieldDescriptions: { claim_ttl_seconds: CLAIM_TTL_FLAG_DESCRIPTION },
     },
   };

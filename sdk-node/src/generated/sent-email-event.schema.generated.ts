@@ -415,10 +415,7 @@ export const sentEmailEventJsonSchema = {
       "properties": {
         "result": {
           "type": "string",
-          "enum": [
-            "delivered",
-            "failed"
-          ]
+          "const": "failed"
         },
         "failure_kind": {
           "type": "string",

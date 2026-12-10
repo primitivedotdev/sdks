@@ -215,6 +215,35 @@
       }
     },
     {
+      "name": "not_accepted",
+      "input_fixture": [
+        "sent-email-events",
+        "not-accepted.json"
+      ],
+      "event_type": "sent_email.failed",
+      "expected": {
+        "kind": "sent_email",
+        "event": "sent_email.failed",
+        "id": "1a2b3c4d-0010-4000-8000-000000000010",
+        "fields": {
+          "scope": "message",
+          "recipient": null,
+          "recipient_count": 3,
+          "reason": "relay_unavailable",
+          "error_code": "outbound_relay_unavailable",
+          "outcome.result": "failed",
+          "outcome.failure_kind": "not_accepted",
+          "outcome.smtp_response_code": null,
+          "outcome.smtp_enhanced_status_code": null,
+          "outcome.smtp_response_text": null
+        },
+        "absent": [
+          "recipients",
+          "summary"
+        ]
+      }
+    },
+    {
       "name": "body_event_without_header",
       "input_fixture": [
         "sent-email-events",
@@ -353,6 +382,23 @@
         ]
       },
       "event_type": "sent_email.completed",
+      "expected": {
+        "kind": "error",
+        "error_code": "SCHEMA_VALIDATION_FAILED"
+      }
+    },
+    {
+      "name": "not_accepted_with_delivered_result",
+      "input_patch": {
+        "fixture": [
+          "sent-email-events",
+          "not-accepted.json"
+        ],
+        "set": {
+          "outcome.result": "delivered"
+        }
+      },
+      "event_type": "sent_email.failed",
       "expected": {
         "kind": "error",
         "error_code": "SCHEMA_VALIDATION_FAILED"

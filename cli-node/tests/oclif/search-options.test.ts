@@ -159,6 +159,37 @@ describe("search --thread-id, --prefix, --no-count", () => {
     expect(result.stderr).toContain("Next page: pass --cursor next-page");
   });
 
+  it("prints a null total as unavailable when a count was requested", async () => {
+    mocks.searchEmails.mockResolvedValue({
+      data: {
+        success: true,
+        data: [row()],
+        meta: {
+          total: null,
+          total_capped: false,
+          total_unavailable: true,
+          cursor: null,
+        },
+      },
+    });
+    const result = await runSearch(["invoice"]);
+    expect(result.exitCode).toBeUndefined();
+    expect(result.stderr).toContain("Total: unavailable\n");
+    expect(result.stderr).not.toContain("--no-count");
+
+    // A null total without the flag is still not described as --no-count.
+    mocks.searchEmails.mockResolvedValue({
+      data: {
+        success: true,
+        data: [row()],
+        meta: { total: null, total_capped: false, cursor: null },
+      },
+    });
+    const bare = await runSearch(["invoice", "--count"]);
+    expect(bare.stderr).toContain("Total: unavailable\n");
+    expect(bare.stderr).not.toContain("not counted");
+  });
+
   it("passes a null total through unchanged with --json", async () => {
     mocks.searchEmails.mockResolvedValue({
       data: {
@@ -243,9 +274,39 @@ describe("formatSearchTotal", () => {
     expect(formatSearchTotal({ total: 1000, total_capped: true })).toBe(
       "Total: 1000+",
     );
-    expect(formatSearchTotal({ total: null, total_capped: false })).toBe(
-      "Total: not counted (--no-count)",
-    );
+    expect(
+      formatSearchTotal(
+        { total: null, total_capped: false },
+        { countRequested: false },
+      ),
+    ).toBe("Total: not counted (--no-count)");
     expect(formatSearchTotal(undefined)).toBe("Total: unknown");
+  });
+
+  it("reports a null total as unavailable unless --no-count was passed", () => {
+    // A count was requested (the default) but the server returned none.
+    expect(formatSearchTotal({ total: null, total_capped: false })).toBe(
+      "Total: unavailable",
+    );
+    expect(
+      formatSearchTotal(
+        { total: null, total_capped: false },
+        { countRequested: true },
+      ),
+    ).toBe("Total: unavailable");
+    // The server says the requested count did not fit its time budget.
+    expect(
+      formatSearchTotal(
+        { total: null, total_capped: false, total_unavailable: true },
+        { countRequested: true },
+      ),
+    ).toBe("Total: unavailable");
+    // total_unavailable wins even if the caller believes it skipped counting.
+    expect(
+      formatSearchTotal(
+        { total: null, total_capped: false, total_unavailable: true },
+        { countRequested: false },
+      ),
+    ).toBe("Total: unavailable");
   });
 });

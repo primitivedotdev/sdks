@@ -713,33 +713,6 @@ export const replyToEmail = <ThrowOnError extends boolean = false>(options: Opti
 });
 
 /**
- * Forward a received email
- *
- * Forwards the received email identified by `id` to one or more
- * recipients. Requires both `mail:read` (at content depth) and
- * `mail:send`. The server reads the source email within your scope,
- * composes a standard forwarded message preserving plain text and
- * HTML (never disclosing original Bcc recipients), includes source
- * attachments by default (`include_attachments: true`), and
- * dispatches the message through the same send pipeline and
- * restrictions as `/send-mail` (including `send_scope`, recipient
- * allowlists, `send_to_known_addresses`, domain verification,
- * quotas, and rate limits; `mail:reply` alone and
- * `allow_reply_to_sender` do not apply). Starts a new thread
- * without setting `In-Reply-To` or `References`.
- *
- */
-export const forwardEmail = <ThrowOnError extends boolean = false>(options: Options<ForwardEmailData, ThrowOnError>): RequestResult<ForwardEmailResponses, ForwardEmailErrors, ThrowOnError> => (options.client ?? client).post<ForwardEmailResponses, ForwardEmailErrors, ThrowOnError>({
-    security: [{ scheme: 'bearer', type: 'http' }],
-    url: '/emails/{id}/forward',
-    ...options,
-    headers: {
-        ...(options.body !== undefined && { 'Content-Type': 'application/json' }),
-        ...options.headers
-    }
-});
-
-/**
  * Replay email webhooks
  *
  * Re-delivers the webhook payload for this email to all active
@@ -1695,30 +1668,6 @@ export const cancelSentEmail = <ThrowOnError extends boolean = false>(options: O
     security: [{ scheme: 'bearer', type: 'http' }],
     url: '/sent-emails/{id}/cancel',
     ...options
-});
-
-/**
- * Forward a sent email
- *
- * Forwards the sent email identified by `id` to one or more
- * recipients. Requires both `mail:read` (at content depth) and
- * `mail:send`. The server reads the source sent email within your
- * scope, composes a standard forwarded message preserving plain text
- * and HTML (never disclosing original Bcc recipients), includes
- * source attachments by default when your credential owns the send
- * (`include_attachments: true`), and dispatches the message through
- * the same send pipeline and restrictions as `/send-mail`. Starts a
- * new thread without setting `In-Reply-To` or `References`.
- *
- */
-export const forwardSentEmail = <ThrowOnError extends boolean = false>(options: Options<ForwardSentEmailData, ThrowOnError>): RequestResult<ForwardSentEmailResponses, ForwardSentEmailErrors, ThrowOnError> => (options.client ?? client).post<ForwardSentEmailResponses, ForwardSentEmailErrors, ThrowOnError>({
-    security: [{ scheme: 'bearer', type: 'http' }],
-    url: '/sent-emails/{id}/forward',
-    ...options,
-    headers: {
-        ...(options.body !== undefined && { 'Content-Type': 'application/json' }),
-        ...options.headers
-    }
 });
 
 /**
@@ -2975,7 +2924,7 @@ export const listActivityObjects = <ThrowOnError extends boolean = false>(option
 /**
  * Record, claim, or upsert an agent work activity on a thread
  *
- * Records an agent-reported note, external action outcome (such as uploading an invoice to Brex or creating a Salesforce lead), or human handoff on a thread. Without idempotency_key every POST appends a new row. Supplying idempotency_key (or an Idempotency-Key header) upserts the existing activity on that thread in place, advancing revision and appending to status_history. Deduplication is keyed on (org, thread, agent_id, idempotency_key) when the calling credential is bound to a durable agent identity (so key rotations and replicas on the same agent share one dedupe namespace), and on (org, thread, actor_kind, actor_id, idempotency_key) when unbound. Pass if_absent: true with idempotency_key to atomically claim work: returns 201 if new, takes over an expired started claim (claim_ttl_seconds) or a row whose status is listed in reclaim_statuses (failed, needs_review) returning 200, or returns 409 with error.details.activity when an active or non-reclaimable activity already exists. Requires mail.activity:write and mail scope covering the thread.
+ * Records an agent-reported note, external action outcome (such as uploading an invoice to Brex or creating a Salesforce lead), or human handoff on a thread. Without idempotency_key every POST appends a new row. Supplying idempotency_key (or an Idempotency-Key header) upserts the existing activity on that thread in place, advancing revision and appending to status_history. Deduplication is keyed on (org, thread, agent_id, idempotency_key) when the calling credential is bound to a durable agent identity (so key rotations and replicas on the same agent share one dedupe namespace), and on (org, thread, actor_kind, actor_id, idempotency_key) when unbound. Pass if_absent: true with idempotency_key to atomically claim work: returns 201 if new, takes over an expired started claim (claim_ttl_seconds) or a row whose status is listed in reclaim_statuses (failed, needs_review) returning 200, or returns 409 with error.details.activity when an active or non-reclaimable activity already exists. A started claim without claim_ttl_seconds is never taken over. Compared with cross-thread agent claims (POST /v1/agents/me/claims): idempotency_key is optional and may come from the Idempotency-Key header, status defaults to succeeded (needs_review for handoffs) instead of started, an if_absent started claim without claim_ttl_seconds holds no lease instead of a default 300 second lease, rows are a permanent ledger with no retain_seconds, and a 409 carries error.details.activity instead of error.details.claim. Requires mail.activity:write and mail scope covering the thread.
  */
 export const createThreadActivity = <ThrowOnError extends boolean = false>(options: Options<CreateThreadActivityData, ThrowOnError>): RequestResult<CreateThreadActivityResponses, CreateThreadActivityErrors, ThrowOnError> => (options.client ?? client).post<CreateThreadActivityResponses, CreateThreadActivityErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
@@ -3031,7 +2980,7 @@ export const getThreadTimeline = <ThrowOnError extends boolean = false>(options:
 /**
  * Search verified mail actions and agent work across the organization
  *
- * Returns a cursor-paginated feed (JSON or CSV when format=csv) of verified Primitive mail actions and agent-reported thread activities across all threads within the caller's mail scope. Filter by actor, actor type (agent or human), human owner of a key or personal agent, OAuth client, action, status, run_id, or time window.
+ * Returns a cursor-paginated feed (JSON or CSV when format=csv) of verified Primitive mail actions and agent-reported thread activities across all threads within the caller's mail scope. Filter by actor, human owner of a key or personal agent, OAuth client, action, status, run_id, or time window.
  */
 export const listOrgMailActivity = <ThrowOnError extends boolean = false>(options?: Options<ListOrgMailActivityData, ThrowOnError>): RequestResult<ListOrgMailActivityResponses, ListOrgMailActivityErrors, ThrowOnError> => (options?.client ?? client).get<ListOrgMailActivityResponses, ListOrgMailActivityErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
@@ -3042,7 +2991,7 @@ export const listOrgMailActivity = <ThrowOnError extends boolean = false>(option
 /**
  * List deployed agents, keys, functions, and apps with mail activity rollups
  *
- * Returns per-actor rollups (threads touched, verified mail actions, and agent work outcomes by status) for every agent, API key, Function, connected app, or member that touched mail within the caller's mail scope. Pass actor_type=agent or actor_type=human to split agents from people acting as themselves. Requires mail.activity:read.
+ * Returns per-actor rollups (threads touched, verified mail actions, and agent work outcomes by status) for every agent, API key, Function, connected app, or member that touched mail within the caller's mail scope. All credentials bound to one durable agent identity roll up into one entry, so rotating a key does not split an agent's history; actor.kind and actor.id are then the most recently active credential. When actor.agent_id is set, pass it as agent_id to GET /v1/activity/mail to list the activity behind that entry. Requires mail.activity:read.
  */
 export const listMailActivityActors = <ThrowOnError extends boolean = false>(options?: Options<ListMailActivityActorsData, ThrowOnError>): RequestResult<ListMailActivityActorsResponses, ListMailActivityActorsErrors, ThrowOnError> => (options?.client ?? client).get<ListMailActivityActorsResponses, ListMailActivityActorsErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
@@ -5324,6 +5273,36 @@ export const sendMailBatch = <ThrowOnError extends boolean = false>(options: Opt
 });
 
 /**
+ * Forward a received email
+ *
+ * Forward a received email to one or more recipients. Requires both `mail:read` (at content depth) and `mail:send`. The server reads the source email within your scope, builds a standard forwarded message preserving plain text and HTML (never disclosing original Bcc recipients), includes source attachments by default (`include_attachments: true`), and dispatches the message through the same send path and restrictions as `POST /send-mail` (including `send_scope`, recipient allowlists, `send_to_known_addresses`, domain verification, quotas, and rate limits; `mail:reply` alone and `allow_reply_to_sender` do not apply). Starts a new thread without setting `In-Reply-To` or `References`.
+ */
+export const forwardEmail = <ThrowOnError extends boolean = false>(options: Options<ForwardEmailData, ThrowOnError>): RequestResult<ForwardEmailResponses, ForwardEmailErrors, ThrowOnError> => (options.client ?? client).post<ForwardEmailResponses, ForwardEmailErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/emails/{id}/forward',
+    ...options,
+    headers: {
+        ...(options.body !== undefined && { 'Content-Type': 'application/json' }),
+        ...options.headers
+    }
+});
+
+/**
+ * Forward a sent email
+ *
+ * Forward a sent email to one or more recipients. Requires both `mail:read` (at content depth) and `mail:send`. The server reads the sent email within your scope, builds a standard forwarded message preserving plain text and HTML (never disclosing original Bcc recipients), includes source attachments by default when your credential owns the send (`include_attachments: true`), and dispatches the message through the same send path and restrictions as `POST /send-mail`. Starts a new thread without setting `In-Reply-To` or `References`.
+ */
+export const forwardSentEmail = <ThrowOnError extends boolean = false>(options: Options<ForwardSentEmailData, ThrowOnError>): RequestResult<ForwardSentEmailResponses, ForwardSentEmailErrors, ThrowOnError> => (options.client ?? client).post<ForwardSentEmailResponses, ForwardSentEmailErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/sent-emails/{id}/forward',
+    ...options,
+    headers: {
+        ...(options.body !== undefined && { 'Content-Type': 'application/json' }),
+        ...options.headers
+    }
+});
+
+/**
  * Get the calling credential's own durable agent identity and claimed addresses
  *
  * Returns the bound agent identity, lifecycle status, pause details, and active claimed addresses with canonical From display names for the calling credential. Works for any bound credential without requiring org-admin permissions; returns 403 agent_binding_required for unbound credentials. Requires the agent_identity_enabled org entitlement.
@@ -5337,7 +5316,7 @@ export const getMyAgent = <ThrowOnError extends boolean = false>(options?: Optio
 /**
  * List cross-thread claims owned by the calling bound agent
  *
- * Lists cross-thread atomic dedupe and lease claims scoped to the calling credential's bound agent identity. Returns 403 agent_binding_required if the credential is not bound to an agent. Excludes expired finished claims unless include_expired=true.
+ * Lists cross-thread atomic dedupe and lease claims scoped to the calling credential's bound agent identity. Returns 403 agent_binding_required if the credential is not bound to an agent. Excludes finished claims past retain_until; the worklog still shows those until a later claim write cleans them up, so pass include_expired=true to make this list match it.
  */
 export const listMyAgentClaims = <ThrowOnError extends boolean = false>(options?: Options<ListMyAgentClaimsData, ThrowOnError>): RequestResult<ListMyAgentClaimsResponses, ListMyAgentClaimsErrors, ThrowOnError> => (options?.client ?? client).get<ListMyAgentClaimsResponses, ListMyAgentClaimsErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
@@ -5348,7 +5327,7 @@ export const listMyAgentClaims = <ThrowOnError extends boolean = false>(options?
 /**
  * Create, upsert, or atomically acquire a cross-thread agent claim
  *
- * Atomically creates or updates a cross-thread claim keyed on (org_id, agent_id, idempotency_key). Mirrors thread activity claim semantics: pass if_absent: true with status: started to acquire a lease atomically (409 conflict carries error.details.claim). An if_absent started claim that omits claim_ttl_seconds gets a default 300 second lease, so a crashed worker cannot hold the idempotency_key forever; a later if_absent caller takes over a started claim once its claim_expires_at has passed. Pass claim_ttl_seconds: null for a protected no-lease claim (claim_expires_at: null) that is never taken over and ends only when its owner PATCHes it to a finished status. Without if_absent, omitting claim_ttl_seconds sets no lease. Optionally reclaim failed/needs_review via reclaim_statuses, and set retain_seconds (counts from the request that sets it: POST sets retain_until from creation and PATCH preserves it if omitted; passing retain_seconds on PATCH resets retain_until from that update/completion; omitting on both defaults to 30 days from completion). Refuses unbound credentials with 403 agent_binding_required.
+ * Atomically creates or updates a cross-thread claim keyed on (org_id, agent_id, idempotency_key). Mirrors thread activity claim semantics: pass if_absent: true with status: started to acquire a lease atomically (409 conflict carries error.details.claim). On an if_absent started claim, omitting claim_ttl_seconds applies a default 300 second lease so a crashed worker cannot wedge the key, and claim_ttl_seconds: null explicitly requests a no-lease claim. A started claim whose claim_expires_at has passed is taken over by the next if_absent caller; a no-lease claim is never taken over, regardless of the caller's claim_ttl_seconds, and ends only when its owner PATCHes it to a finished status. Optionally reclaim failed/needs_review via reclaim_statuses, and set retain_seconds (counts from the request that sets it: POST sets retain_until from creation and PATCH preserves it if omitted; passing retain_seconds on PATCH resets retain_until from that update/completion; omitting on both defaults to 30 days from completion). Compared with thread activity claims (POST /v1/threads/{id}/activities): idempotency_key is required and read from the body only, status defaults to started, if_absent started claims default to a 300 second lease instead of no lease, and finished claims expire after retain_until. Refuses unbound credentials with 403 agent_binding_required.
  */
 export const createMyAgentClaim = <ThrowOnError extends boolean = false>(options: Options<CreateMyAgentClaimData, ThrowOnError>): RequestResult<CreateMyAgentClaimResponses, CreateMyAgentClaimErrors, ThrowOnError> => (options.client ?? client).post<CreateMyAgentClaimResponses, CreateMyAgentClaimErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
@@ -5374,7 +5353,7 @@ export const getMyAgentClaim = <ThrowOnError extends boolean = false>(options: O
 /**
  * Update or complete a cross-thread claim owned by the calling bound agent
  *
- * Updates status, summary, detail, data, audit links (activity_id, sent_email_id), lease TTL, or retention on a claim owned by the calling bound agent. Passing retain_seconds resets retain_until to count from this PATCH; omitting it preserves any future retain_until set at creation (or defaults to 30 days from completion when finishing). Pass if_revision for optimistic compare-and-set (mismatch returns 409 with error.details.claim).
+ * Updates status, summary, detail, data, audit links (activity_id, sent_email_id), lease TTL, or retention on a claim owned by the calling bound agent. claim_ttl_seconds renews the lease from this PATCH while the claim stays started, and claim_ttl_seconds: null clears it to a no-lease claim; moving to a finished status (succeeded, failed, skipped) always clears the lease, including on a no-lease claim. Passing retain_seconds resets retain_until to count from this PATCH; omitting it preserves any future retain_until set at creation (or defaults to 30 days from completion when finishing). Pass if_revision for optimistic compare-and-set (mismatch returns 409 with error.details.claim).
  */
 export const updateMyAgentClaim = <ThrowOnError extends boolean = false>(options: Options<UpdateMyAgentClaimData, ThrowOnError>): RequestResult<UpdateMyAgentClaimResponses, UpdateMyAgentClaimErrors, ThrowOnError> => (options.client ?? client).patch<UpdateMyAgentClaimResponses, UpdateMyAgentClaimErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
@@ -5389,7 +5368,7 @@ export const updateMyAgentClaim = <ThrowOnError extends boolean = false>(options
 /**
  * List cross-thread claims for an agent identity (audit view)
  *
- * Lists cross-thread claims for one agent identity, including audit links to activity_id and sent_email_id. Visible only to the agent itself, its accountable owner or owning group members, and org admins with keys:manage or roles:assign.
+ * Lists cross-thread claims for one agent identity, including audit links to activity_id and sent_email_id. Visible only to the agent itself, its accountable owner or owning group members, and org admins with keys:manage or roles:assign. Excludes finished claims past retain_until; the worklog still shows those until a later claim write cleans them up, so pass include_expired=true to make this list match it.
  */
 export const listAgentClaims = <ThrowOnError extends boolean = false>(options: Options<ListAgentClaimsData, ThrowOnError>): RequestResult<ListAgentClaimsResponses, ListAgentClaimsErrors, ThrowOnError> => (options.client ?? client).get<ListAgentClaimsResponses, ListAgentClaimsErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
@@ -5571,7 +5550,7 @@ export const renameAgentAddress = <ThrowOnError extends boolean = false>(options
 /**
  * List unified worklog entries for the calling bound agent
  *
- * Returns a reverse-chronological worklog combining cross-thread claims, thread activities, and outbound sends for the calling bound agent. Returns 403 agent_binding_required if unbound.
+ * Returns a reverse-chronological worklog combining cross-thread claims, thread activities, and outbound sends for the calling bound agent. Returns 403 agent_binding_required if unbound. Includes finished claims past retain_until until they are cleaned up, which the claim lists hide unless include_expired=true. Claims and activities linked to a message carry its from_address, to_addresses, and subject when the caller holds mail:read and the message is within their mail scope; otherwise those fields are null.
  */
 export const getMyAgentWorklog = <ThrowOnError extends boolean = false>(options?: Options<GetMyAgentWorklogData, ThrowOnError>): RequestResult<GetMyAgentWorklogResponses, GetMyAgentWorklogErrors, ThrowOnError> => (options?.client ?? client).get<GetMyAgentWorklogResponses, GetMyAgentWorklogErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
@@ -5582,7 +5561,7 @@ export const getMyAgentWorklog = <ThrowOnError extends boolean = false>(options?
 /**
  * List unified worklog entries for an agent identity
  *
- * Returns a reverse-chronological worklog combining cross-thread claims, thread activities, and outbound sends for the specified agent identity.
+ * Returns a reverse-chronological worklog combining cross-thread claims, thread activities, and outbound sends for the specified agent identity. Includes finished claims past retain_until until they are cleaned up, which the claim lists hide unless include_expired=true. Claims and activities linked to a message carry its from_address, to_addresses, and subject when the caller holds mail:read and the message is within their mail scope; otherwise those fields are null.
  */
 export const getAgentWorklog = <ThrowOnError extends boolean = false>(options: Options<GetAgentWorklogData, ThrowOnError>): RequestResult<GetAgentWorklogResponses, GetAgentWorklogErrors, ThrowOnError> => (options.client ?? client).get<GetAgentWorklogResponses, GetAgentWorklogErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],

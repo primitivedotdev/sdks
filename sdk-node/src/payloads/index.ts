@@ -415,7 +415,7 @@ async function readWindow(
   position: number,
   length: number,
 ): Promise<Uint8Array> {
-  const buf = Buffer.allocUnsafe(length);
+  const buf = new Uint8Array(length);
   let read = 0;
   while (read < length) {
     const { bytesRead } = await fh.read(

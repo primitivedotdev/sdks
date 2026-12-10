@@ -21,6 +21,15 @@ follows the `3.0.0-preview.1` through `3.0.0-preview.35` prereleases (npm
 `3.0.0-preview.35`, then what each preview changed, then every breaking change
 and addition from 2.x.
 
+Upgrading from CLI `1.75.0` with a credential that reads mail on more than one
+domain: `emails list`, `emails latest`, `emails search`, `search`,
+`emails watch`, `inbox next`, `sent list` and `semantic-search` now stop with
+exit 2 and error code `focus_required` until a focus is chosen. Run
+`primitive focus set <domain...>` (or `primitive focus set --all`) once, or
+pass `--all-domains` (or `--domain <name>`) on a single command. Scripts that
+ran these commands under `1.75.0` need one of these before they upgrade. See
+"CLI domain focus" under "Breaking changes" below.
+
 What `3.0.0` changes from `3.0.0-preview.35`:
 
 OpenAPI, Node SDK, and CLI, synced and extended (#878):
@@ -62,18 +71,18 @@ OpenAPI, Node SDK, and CLI, added:
   are reported as `not_sent`.
 - Server-Sent Events streaming (#877): `GET /v1/emails/stream` and
   `GET /v1/changes/stream`, with `client.emails.stream()` and
-  `client.changes.stream()` async iterators, the `parseSseStream()` and
-  `openSseStream()` helpers and their event types, and matching streams in
+  `client.changes.stream()` async iterators, the `parseSseStream()` helper
+  and the stream event types, and matching streams in
   `@primitivedotdev/sdk/testing`. `primitive emails watch` streams over SSE by
   default (`--expand`, `--max-chars`, `--spam`, `--thread-id`, and SSE arrival
   cursors in `--since`), renews its token while streaming, and falls back to
   search polling with `--poll`, with search-only or polling flags, or against
   an API without the stream endpoint.
 - Activity `actor_type` filtering and agent claim lease defaults (#880):
-  `GET /v1/activity/mail` and `GET /v1/threads/{id}/timeline` support
-  `actor_type` filtering (`--actor-type` in CLI `primitive activity list` and
-  `primitive activity timeline`), and agent claims default lease behavior is
-  covered across CLI, SDK testing fake, and tests.
+  `GET /v1/activity/mail` and `GET /v1/activity/mail/actors` take an
+  `actor_type` filter (`agent` or `human`), exposed as `--actor-type` on
+  `primitive activity list` and `primitive activity agents`, and agent claims
+  default lease behavior is covered across CLI, SDK testing fake, and tests.
 
 Node SDK and CLI, fixed (#865):
 

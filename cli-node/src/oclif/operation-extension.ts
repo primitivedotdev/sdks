@@ -45,6 +45,12 @@ export type OperationExtension = {
    */
   bodyProperties?: readonly string[];
   /**
+   * Help text for generated body field flags, keyed by body property, used
+   * only while the spec leaves that property undescribed. Once the served
+   * document describes it, the spec's own text wins.
+   */
+  bodyFieldDescriptions?: Readonly<Record<string, string>>;
+  /**
    * The exit code when report throws, read from the raw answer, so a report
    * that cannot be built never turns a failing answer into a pass.
    */

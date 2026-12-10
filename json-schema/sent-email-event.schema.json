@@ -233,7 +233,7 @@
         "at"
       ],
       "properties": {
-        "result": { "type": "string", "enum": ["delivered", "failed"] },
+        "result": { "type": "string", "const": "failed" },
         "failure_kind": { "type": "string", "const": "not_accepted" },
         "smtp_response_code": { "type": "null" },
         "smtp_enhanced_status_code": { "type": "null" },

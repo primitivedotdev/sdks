@@ -1,3 +1,4 @@
+import { bytesToBase64, bytesToBase64Url, hexToBytes } from "./encoding.js";
 import { EventsResource } from "./events.js";
 
 export {
@@ -3294,7 +3295,7 @@ export class PrimitiveClient extends PrimitiveApiClient {
               root: ref.root,
               filename: ref.filename,
               // SDK surface is hex (matches push/pull); the wire carries base64url.
-              cek: Buffer.from(ref.cek, "hex").toString("base64url"),
+              cek: bytesToBase64Url(hexToBytes(ref.cek)),
               ...(ref.contentType !== undefined
                 ? { content_type: ref.contentType }
                 : {}),
@@ -3421,7 +3422,7 @@ export class PrimitiveClient extends PrimitiveApiClient {
         attachments: [
           {
             filename: meta.filename,
-            content_base64: Buffer.from(bytes).toString("base64"),
+            content_base64: bytesToBase64(bytes),
             ...(meta.contentType !== undefined
               ? { content_type: meta.contentType }
               : {}),

@@ -1997,7 +1997,7 @@ export const operationManifest: PrimitiveOperationManifest[] = [
     "binaryResponse": false,
     "bodyRequired": true,
     "command": "create-thread-activity",
-    "description": "Records an agent-reported note, external action outcome (such as uploading an invoice to Brex or creating a Salesforce lead), or human handoff on a thread. Without idempotency_key every POST appends a new row. Supplying idempotency_key (or an Idempotency-Key header) upserts the existing activity on that thread in place, advancing revision and appending to status_history. Deduplication is keyed on (org, thread, agent_id, idempotency_key) when the calling credential is bound to a durable agent identity (so key rotations and replicas on the same agent share one dedupe namespace), and on (org, thread, actor_kind, actor_id, idempotency_key) when unbound. Pass if_absent: true with idempotency_key to atomically claim work: returns 201 if new, takes over an expired started claim (claim_ttl_seconds) or a row whose status is listed in reclaim_statuses (failed, needs_review) returning 200, or returns 409 with error.details.activity when an active or non-reclaimable activity already exists. Requires mail.activity:write and mail scope covering the thread.",
+    "description": "Records an agent-reported note, external action outcome (such as uploading an invoice to Brex or creating a Salesforce lead), or human handoff on a thread. Without idempotency_key every POST appends a new row. Supplying idempotency_key (or an Idempotency-Key header) upserts the existing activity on that thread in place, advancing revision and appending to status_history. Deduplication is keyed on (org, thread, agent_id, idempotency_key) when the calling credential is bound to a durable agent identity (so key rotations and replicas on the same agent share one dedupe namespace), and on (org, thread, actor_kind, actor_id, idempotency_key) when unbound. Pass if_absent: true with idempotency_key to atomically claim work: returns 201 if new, takes over an expired started claim (claim_ttl_seconds) or a row whose status is listed in reclaim_statuses (failed, needs_review) returning 200, or returns 409 with error.details.activity when an active or non-reclaimable activity already exists. A started claim without claim_ttl_seconds is never taken over. Compared with cross-thread agent claims (POST /v1/agents/me/claims): idempotency_key is optional and may come from the Idempotency-Key header, status defaults to succeeded (needs_review for handoffs) instead of started, an if_absent started claim without claim_ttl_seconds holds no lease instead of a default 300 second lease, rows are a permanent ledger with no retain_seconds, and a 409 carries error.details.activity instead of error.details.claim. Requires mail.activity:write and mail scope covering the thread.",
     "hasJsonBody": true,
     "method": "POST",
     "operationId": "createThreadActivity",
@@ -3471,13 +3471,23 @@ export const operationManifest: PrimitiveOperationManifest[] = [
     "binaryResponse": false,
     "bodyRequired": false,
     "command": "list-mail-activity-actors",
-    "description": "Returns per-actor rollups (threads touched, verified mail actions, and agent work outcomes by status) for every agent, API key, Function, connected app, or member that touched mail within the caller's mail scope. Pass actor_type=agent or actor_type=human to split agents from people acting as themselves. Requires mail.activity:read.",
+    "description": "Returns per-actor rollups (threads touched, verified mail actions, and agent work outcomes by status) for every agent, API key, Function, connected app, or member that touched mail within the caller's mail scope. All credentials bound to one durable agent identity roll up into one entry, so rotating a key does not split an agent's history; actor.kind and actor.id are then the most recently active credential. When actor.agent_id is set, pass it as agent_id to GET /v1/activity/mail to list the activity behind that entry. Requires mail.activity:read.",
     "hasJsonBody": false,
     "method": "GET",
     "operationId": "listMailActivityActors",
     "path": "/activity/mail/actors",
     "pathParams": [],
     "queryParams": [
+      {
+        "description": "Filter by who acted: human (a person acting as themselves) or agent (every other actor: agents, API keys, Functions, and connected apps, including an OAuth grant bound to an agent). Omit for both.",
+        "enum": [
+          "agent",
+          "human"
+        ],
+        "name": "actor_type",
+        "required": false,
+        "type": "string"
+      },
       {
         "description": "Filter by actor ownership class: human, personal_agent, org_key, function, app, or system.",
         "enum": [
@@ -3493,14 +3503,7 @@ export const operationManifest: PrimitiveOperationManifest[] = [
         "type": "string"
       },
       {
-        "description": "Coarse actor filter: human (a person acting as themselves, with human ownership and no agent identity) or agent (every other actor, including personal agents, keys, Functions, apps, and system). Combines with actor_ownership and agent_id.",
-        "enum": null,
-        "name": "actor_type",
-        "required": false,
-        "type": "string"
-      },
-      {
-        "description": "Filter to actors owned by a specific organization member.",
+        "description": "Filter to actors owned by a specific organization member. Matches only activity whose owner the caller may see.",
         "enum": null,
         "name": "owner_user_id",
         "required": false,
@@ -3707,7 +3710,7 @@ export const operationManifest: PrimitiveOperationManifest[] = [
     "binaryResponse": false,
     "bodyRequired": false,
     "command": "list-org-mail-activity",
-    "description": "Returns a cursor-paginated feed (JSON or CSV when format=csv) of verified Primitive mail actions and agent-reported thread activities across all threads within the caller's mail scope. Filter by actor, actor type (agent or human), human owner of a key or personal agent, OAuth client, action, status, run_id, or time window.",
+    "description": "Returns a cursor-paginated feed (JSON or CSV when format=csv) of verified Primitive mail actions and agent-reported thread activities across all threads within the caller's mail scope. Filter by actor, human owner of a key or personal agent, OAuth client, action, status, run_id, or time window.",
     "hasJsonBody": false,
     "method": "GET",
     "operationId": "listOrgMailActivity",
@@ -3785,6 +3788,16 @@ export const operationManifest: PrimitiveOperationManifest[] = [
         "type": "string"
       },
       {
+        "description": "Filter by who acted: human (a person acting as themselves) or agent (every other actor: agents, API keys, Functions, and connected apps, including an OAuth grant bound to an agent). Omit for both.",
+        "enum": [
+          "agent",
+          "human"
+        ],
+        "name": "actor_type",
+        "required": false,
+        "type": "string"
+      },
+      {
         "description": "Filter by actor ownership class: human, personal_agent, org_key, function, app, or system.",
         "enum": [
           "human",
@@ -3795,13 +3808,6 @@ export const operationManifest: PrimitiveOperationManifest[] = [
           "system"
         ],
         "name": "actor_ownership",
-        "required": false,
-        "type": "string"
-      },
-      {
-        "description": "Coarse actor filter: human (a person acting as themselves, with human ownership and no agent identity) or agent (every other actor, including personal agents, keys, Functions, apps, and system). Combines with actor_ownership and agent_id.",
-        "enum": null,
-        "name": "actor_type",
         "required": false,
         "type": "string"
       },
@@ -12534,7 +12540,7 @@ export const operationManifest: PrimitiveOperationManifest[] = [
     "binaryResponse": false,
     "bodyRequired": true,
     "command": "create-my-agent-claim",
-    "description": "Atomically creates or updates a cross-thread claim keyed on (org_id, agent_id, idempotency_key). Mirrors thread activity claim semantics: pass if_absent: true with status: started to acquire a lease atomically (409 conflict carries error.details.claim). An if_absent started claim that omits claim_ttl_seconds gets a default 300 second lease, so a crashed worker cannot hold the idempotency_key forever; a later if_absent caller takes over a started claim once its claim_expires_at has passed. Pass claim_ttl_seconds: null for a protected no-lease claim (claim_expires_at: null) that is never taken over and ends only when its owner PATCHes it to a finished status. Without if_absent, omitting claim_ttl_seconds sets no lease. Optionally reclaim failed/needs_review via reclaim_statuses, and set retain_seconds (counts from the request that sets it: POST sets retain_until from creation and PATCH preserves it if omitted; passing retain_seconds on PATCH resets retain_until from that update/completion; omitting on both defaults to 30 days from completion). Refuses unbound credentials with 403 agent_binding_required.",
+    "description": "Atomically creates or updates a cross-thread claim keyed on (org_id, agent_id, idempotency_key). Mirrors thread activity claim semantics: pass if_absent: true with status: started to acquire a lease atomically (409 conflict carries error.details.claim). On an if_absent started claim, omitting claim_ttl_seconds applies a default 300 second lease so a crashed worker cannot wedge the key, and claim_ttl_seconds: null explicitly requests a no-lease claim. A started claim whose claim_expires_at has passed is taken over by the next if_absent caller; a no-lease claim is never taken over, regardless of the caller's claim_ttl_seconds, and ends only when its owner PATCHes it to a finished status. Optionally reclaim failed/needs_review via reclaim_statuses, and set retain_seconds (counts from the request that sets it: POST sets retain_until from creation and PATCH preserves it if omitted; passing retain_seconds on PATCH resets retain_until from that update/completion; omitting on both defaults to 30 days from completion). Compared with thread activity claims (POST /v1/threads/{id}/activities): idempotency_key is required and read from the body only, status defaults to started, if_absent started claims default to a 300 second lease instead of no lease, and finished claims expire after retain_until. Refuses unbound credentials with 403 agent_binding_required.",
     "hasJsonBody": true,
     "method": "POST",
     "operationId": "createMyAgentClaim",
@@ -12628,7 +12634,6 @@ export const operationManifest: PrimitiveOperationManifest[] = [
           "type": "boolean"
         },
         "claim_ttl_seconds": {
-          "description": "Lease seconds (1 to 86400) for a started claim; defaults to 300 with if_absent: true. Omitted without if_absent, no lease is set. Pass null for a protected no-lease claim that a later if_absent caller never takes over. A numeric value requires status: started.",
           "type": [
             "integer",
             "null"
@@ -13860,7 +13865,7 @@ export const operationManifest: PrimitiveOperationManifest[] = [
     "binaryResponse": false,
     "bodyRequired": false,
     "command": "get-agent-worklog",
-    "description": "Returns a reverse-chronological worklog combining cross-thread claims, thread activities, and outbound sends for the specified agent identity.",
+    "description": "Returns a reverse-chronological worklog combining cross-thread claims, thread activities, and outbound sends for the specified agent identity. Includes finished claims past retain_until until they are cleaned up, which the claim lists hide unless include_expired=true. Claims and activities linked to a message carry its from_address, to_addresses, and subject when the caller holds mail:read and the message is within their mail scope; otherwise those fields are null.",
     "hasJsonBody": false,
     "method": "GET",
     "operationId": "getAgentWorklog",
@@ -14709,7 +14714,7 @@ export const operationManifest: PrimitiveOperationManifest[] = [
     "binaryResponse": false,
     "bodyRequired": false,
     "command": "get-my-agent-worklog",
-    "description": "Returns a reverse-chronological worklog combining cross-thread claims, thread activities, and outbound sends for the calling bound agent. Returns 403 agent_binding_required if unbound.",
+    "description": "Returns a reverse-chronological worklog combining cross-thread claims, thread activities, and outbound sends for the calling bound agent. Returns 403 agent_binding_required if unbound. Includes finished claims past retain_until until they are cleaned up, which the claim lists hide unless include_expired=true. Claims and activities linked to a message carry its from_address, to_addresses, and subject when the caller holds mail:read and the message is within their mail scope; otherwise those fields are null.",
     "hasJsonBody": false,
     "method": "GET",
     "operationId": "getMyAgentWorklog",
@@ -14953,7 +14958,7 @@ export const operationManifest: PrimitiveOperationManifest[] = [
     "binaryResponse": false,
     "bodyRequired": false,
     "command": "list-agent-claims",
-    "description": "Lists cross-thread claims for one agent identity, including audit links to activity_id and sent_email_id. Visible only to the agent itself, its accountable owner or owning group members, and org admins with keys:manage or roles:assign.",
+    "description": "Lists cross-thread claims for one agent identity, including audit links to activity_id and sent_email_id. Visible only to the agent itself, its accountable owner or owning group members, and org admins with keys:manage or roles:assign. Excludes finished claims past retain_until; the worklog still shows those until a later claim write cleans them up, so pass include_expired=true to make this list match it.",
     "hasJsonBody": false,
     "method": "GET",
     "operationId": "listAgentClaims",
@@ -15679,7 +15684,7 @@ export const operationManifest: PrimitiveOperationManifest[] = [
     "binaryResponse": false,
     "bodyRequired": false,
     "command": "list-my-agent-claims",
-    "description": "Lists cross-thread atomic dedupe and lease claims scoped to the calling credential's bound agent identity. Returns 403 agent_binding_required if the credential is not bound to an agent. Excludes expired finished claims unless include_expired=true.",
+    "description": "Lists cross-thread atomic dedupe and lease claims scoped to the calling credential's bound agent identity. Returns 403 agent_binding_required if the credential is not bound to an agent. Excludes finished claims past retain_until; the worklog still shows those until a later claim write cleans them up, so pass include_expired=true to make this list match it.",
     "hasJsonBody": false,
     "method": "GET",
     "operationId": "listMyAgentClaims",
@@ -18860,7 +18865,7 @@ export const operationManifest: PrimitiveOperationManifest[] = [
     "binaryResponse": false,
     "bodyRequired": true,
     "command": "update-my-agent-claim",
-    "description": "Updates status, summary, detail, data, audit links (activity_id, sent_email_id), lease TTL, or retention on a claim owned by the calling bound agent. Passing retain_seconds resets retain_until to count from this PATCH; omitting it preserves any future retain_until set at creation (or defaults to 30 days from completion when finishing). Pass if_revision for optimistic compare-and-set (mismatch returns 409 with error.details.claim).",
+    "description": "Updates status, summary, detail, data, audit links (activity_id, sent_email_id), lease TTL, or retention on a claim owned by the calling bound agent. claim_ttl_seconds renews the lease from this PATCH while the claim stays started, and claim_ttl_seconds: null clears it to a no-lease claim; moving to a finished status (succeeded, failed, skipped) always clears the lease, including on a no-lease claim. Passing retain_seconds resets retain_until to count from this PATCH; omitting it preserves any future retain_until set at creation (or defaults to 30 days from completion when finishing). Pass if_revision for optimistic compare-and-set (mismatch returns 409 with error.details.claim).",
     "hasJsonBody": true,
     "method": "PATCH",
     "operationId": "updateMyAgentClaim",
@@ -52265,6 +52270,16 @@ export const operationManifest: PrimitiveOperationManifest[] = [
         "type": "string"
       },
       {
+        "description": "When `true`, only received mail a person sent you and is still waiting on your reply: it awaits you (`awaiting=you`), you have not answered it (no counted reply to it and nothing sent after it in its thread, so an earlier message you already answered in a thread with a newer follow-up does not count), is not automated, is not cold outreach, its reply address can receive mail (not `no-reply@` and the like), and it is not classified as a notification, newsletter, invoice, receipt, calendar invite or purely informational message unless it is also correspondence that asks for something (a request, scheduling, support, recruiting or a personal note). A message not yet classified counts unless its sender is an automated address such as `alerts@` or `notifications@`. Evaluated when the request runs, so mail that just arrived is included. When `false`, only received mail that does not meet that test. Received mail only (a `validation_error` with `direction=outbound` or `direction=any`). Requires content read access.",
+        "enum": [
+          "true",
+          "false"
+        ],
+        "name": "needs_reply",
+        "required": false,
+        "type": "string"
+      },
+      {
         "description": "Extra parts on every row, comma-separated: `body_text`, `body_html`, `headers`, `attachments`. Reads a page of messages in one request instead of one detail read per row. Parts are withheld where the detail read withholds them. Each body field is cut to 64 KiB per row and a response carries at most 2048 KiB of body text, in page order; a cut or omitted body is named in `truncated_fields`. Unknown values are a `validation_error`.",
         "enum": null,
         "name": "include",
@@ -78213,7 +78228,7 @@ export const operationManifest: PrimitiveOperationManifest[] = [
     "binaryResponse": false,
     "bodyRequired": true,
     "command": "forward-email",
-    "description": "Forwards the received email identified by `id` to one or more\nrecipients. Requires both `mail:read` (at content depth) and\n`mail:send`. The server reads the source email within your scope,\ncomposes a standard forwarded message preserving plain text and\nHTML (never disclosing original Bcc recipients), includes source\nattachments by default (`include_attachments: true`), and\ndispatches the message through the same send pipeline and\nrestrictions as `/send-mail` (including `send_scope`, recipient\nallowlists, `send_to_known_addresses`, domain verification,\nquotas, and rate limits; `mail:reply` alone and\n`allow_reply_to_sender` do not apply). Starts a new thread\nwithout setting `In-Reply-To` or `References`.\n",
+    "description": "Forward a received email to one or more recipients. Requires both `mail:read` (at content depth) and `mail:send`. The server reads the source email within your scope, builds a standard forwarded message preserving plain text and HTML (never disclosing original Bcc recipients), includes source attachments by default (`include_attachments: true`), and dispatches the message through the same send path and restrictions as `POST /send-mail` (including `send_scope`, recipient allowlists, `send_to_known_addresses`, domain verification, quotas, and rate limits; `mail:reply` alone and `allow_reply_to_sender` do not apply). Starts a new thread without setting `In-Reply-To` or `References`.",
     "hasJsonBody": true,
     "method": "POST",
     "operationId": "forwardEmail",
@@ -78230,7 +78245,7 @@ export const operationManifest: PrimitiveOperationManifest[] = [
     "queryParams": [],
     "headerParams": [
       {
-        "description": "Optional customer-supplied idempotency key. If omitted, Primitive\nderives one from the canonical request payload and echoes the\neffective value in the `Idempotency-Key` response header.\n",
+        "description": "Optional client-supplied idempotency key. Retrying a request with the same key does not perform the action a second time, so a network failure can be retried without duplicating side effects. A reply retried with the same key returns the original result; an interaction start or step retried with the same key returns the interaction as it stands now, which can differ from the first answer if it has moved on since.",
         "enum": null,
         "name": "Idempotency-Key",
         "required": false,
@@ -78248,10 +78263,10 @@ export const operationManifest: PrimitiveOperationManifest[] = [
       "required": [
         "to"
       ],
-      "description": "Body shape for forwarding a stored email (`POST /emails/{id}/forward`\nand `POST /sent-emails/{id}/forward`). The server composes the\nforwarded headers and body (preserving plain text and HTML and never\ndisclosing original Bcc recipients), carries source attachments by\ndefault (`include_attachments: true`), and enforces the same send\nrestrictions as `POST /send-mail`.\n",
+      "description": "Body shape for forwarding a stored email (`POST /emails/{id}/forward` and `POST /sent-emails/{id}/forward`). The server reads the source email under your `mail:read` scope (content depth required), composes a standard forwarded message (preserving plain-text and HTML bodies and never disclosing original Bcc recipients), carries source attachments by default (`include_attachments: true`), and dispatches the result through the canonical send pipeline with `mail:send` and all send restrictions applied identically to `POST /send-mail`. Forwarding starts a new thread and never sets `In-Reply-To` or `References` to the source email.",
       "properties": {
         "to": {
-          "description": "Primary recipient address or array of addresses (at most 100 total recipients across `to`, `cc`, and `bcc`).",
+          "description": "Primary recipient(s) for the forwarded email. Either a single address or an array of at most 100 addresses; each entry must be a single RFC 5322 mailbox (display names allowed). Subject to all outbound recipient restrictions.",
           "oneOf": [
             {
               "type": "string",
@@ -78271,7 +78286,7 @@ export const operationManifest: PrimitiveOperationManifest[] = [
           ]
         },
         "cc": {
-          "description": "Carbon-copy recipient address or array of addresses.",
+          "description": "Carbon-copy recipient(s). Either a single address or an array of at most 100 addresses. Subject to all outbound recipient restrictions.",
           "oneOf": [
             {
               "type": "string",
@@ -78291,7 +78306,7 @@ export const operationManifest: PrimitiveOperationManifest[] = [
           ]
         },
         "bcc": {
-          "description": "Blind-carbon-copy recipient address or array of addresses.",
+          "description": "Blind-carbon-copy recipient(s). Either a single address or an array of at most 100 addresses. Never disclosed to other recipients. Subject to all outbound recipient restrictions.",
           "oneOf": [
             {
               "type": "string",
@@ -78311,7 +78326,7 @@ export const operationManifest: PrimitiveOperationManifest[] = [
           ]
         },
         "reply_to": {
-          "description": "Optional Reply-To address or array of addresses (at most 10).",
+          "description": "Reply-To addresses for the message. Either a single address or an array of at most 10 addresses; each entry must be a single address and may carry a display name. Reply-To is a header, not a recipient, so it does not count toward the recipient limit.",
           "oneOf": [
             {
               "type": "string",
@@ -78334,31 +78349,31 @@ export const operationManifest: PrimitiveOperationManifest[] = [
           "type": "string",
           "minLength": 3,
           "maxLength": 998,
-          "description": "Optional From header override. Defaults server-side from the source\nemail mailbox (when permitted by `send_scope`), otherwise falls back\nto your single allowed send address.\n"
+          "description": "Optional sender override (`From` header, display name allowed). Defaults server-side to the source email mailbox when your credential may send from it, or else to your single allowed send address. Validated against your `mail:send` scope and domain/address reservations."
         },
         "subject": {
           "type": "string",
           "minLength": 1,
           "maxLength": 998,
-          "description": "Optional subject override. Defaults server-side to\n`Fwd: <original subject>` without duplicating an existing `Fwd:` or\n`Fw:` prefix.\n"
+          "description": "Optional subject override. Defaults server-side to `Fwd: <original subject>` without duplicating an existing `Fwd:` or `Fw:` prefix."
         },
         "body_text": {
           "type": "string",
-          "description": "Optional plain-text introductory note prepended above the forwarded message."
+          "description": "Optional plain-text introductory note placed above the forwarded message block. May be omitted to forward without a note."
         },
         "body_html": {
           "type": "string",
-          "description": "Optional HTML introductory note prepended above the forwarded message."
+          "description": "Optional HTML introductory note placed above the forwarded message block. May be omitted to forward without an HTML note."
         },
         "include_attachments": {
           "type": "boolean",
           "default": true,
-          "description": "Whether to carry the source email attachments onto the forwarded\nmessage. Defaults to true. Set false to forward without source\nattachments (required when scheduling a forward of an email that\nhas attachments).\n"
+          "description": "Whether to carry the source email attachments onto the forwarded message. Defaults to `true`. Set to `false` to forward without the source attachments (required when using `scheduled_at` on an email that has attachments)."
         },
         "attachments": {
           "type": "array",
           "maxItems": 100,
-          "description": "Optional additional inline attachments appended after any carried source attachments.",
+          "description": "Optional additional attachments appended after any carried source attachments. Combined count and decoded size count toward the per-send attachment limits.",
           "items": {
             "type": "object",
             "additionalProperties": false,
@@ -78397,20 +78412,10 @@ export const operationManifest: PrimitiveOperationManifest[] = [
         },
         "headers": {
           "type": "object",
-          "maxProperties": 25,
-          "propertyNames": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 64,
-            "pattern": "^[A-Za-z0-9]+(-[A-Za-z0-9]+)*$"
-          },
           "additionalProperties": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 200,
-            "pattern": "^[\\x20-\\x7E]+$"
+            "type": "string"
           },
-          "description": "Optional extra headers under the same allowlist and rules as `/send-mail`."
+          "description": "Optional extra headers to set on the forwarded message, under the same allowlist and validation rules as `POST /send-mail`."
         },
         "unsubscribe": {
           "type": "object",
@@ -78418,30 +78423,33 @@ export const operationManifest: PrimitiveOperationManifest[] = [
           "required": [
             "url"
           ],
-          "description": "Optional one-click unsubscribe headers under the same rules as `/send-mail`.",
+          "description": "One-click unsubscribe for the message. Primitive writes a `List-Unsubscribe` header naming `url` (and `mailto` when given) and, unless `one_click` is false, `List-Unsubscribe-Post: List-Unsubscribe=One-Click` (RFC 8058), and DKIM-signs both. A receiver that offers one-click unsubscribe sends an HTTPS POST to `url` with the form body `List-Unsubscribe=One-Click`; your endpoint records the unsubscribe. Every recipient of a message would get the same `url`, so another recipient could unsubscribe whoever it identifies: a send with `unsubscribe` must have exactly one recipient, one entry across `to`, `cc` and `bcc` (an address given twice counts twice), and a send to more is refused with a `validation_error`. Send one message per recipient, for example with `POST /v1/send-mail/batch`. The `headers` map refuses both header names, so this field is the only way to set them, and the headers it adds count toward the 25 entries `headers` may hold. A field whose rendered `List-Unsubscribe` would pass 980 characters is refused. Not accepted on a repeating send.",
           "properties": {
             "url": {
               "type": "string",
               "minLength": 1,
               "maxLength": 700,
-              "pattern": "^[Hh][Tt][Tt][Pp][Ss]://(?:[A-Za-z0-9\\-._~:/?#\\[\\]@!$&'()*+;=]|%[0-9A-Fa-f]{2})+$"
+              "pattern": "^[Hh][Tt][Tt][Pp][Ss]://(?:[A-Za-z0-9\\-._~:/?#\\[\\]@!$&'()*+;=]|%[0-9A-Fa-f]{2})+$",
+              "description": "Absolute https URL that unsubscribes the recipient, at most 700 characters of URL characters only: printable ASCII with no spaces, double quotes, angle brackets or commas (percent-encode a comma as %2C), `%` only as a percent-encoded byte, `[` and `]` only around an IPv6 address host, a port from 1 to 65535, no `=?` (which mail readers can decode as an encoded word), and no user name or password. The host must be public: not a single-label name, `localhost` or a name under `.localhost`, `.internal`, `.local`, `.home.arpa` or `.localdomain`, or a loopback, link-local, private, shared, reserved, multicast or unspecified IP address, including an IPv6 address that embeds one. The scheme is written in lower case."
             },
             "one_click": {
               "type": "boolean",
-              "default": true
+              "default": true,
+              "description": "Whether to also write `List-Unsubscribe-Post: List-Unsubscribe=One-Click`, which tells the receiver it may unsubscribe with a single POST to `url`. Set false when `url` needs the recipient to open a page and confirm."
             },
             "mailto": {
               "type": "string",
               "minLength": 3,
               "maxLength": 254,
-              "pattern": "^[A-Za-z0-9!$'*+=_~-]+(?:\\.[A-Za-z0-9!$'*+=_~-]+)*@[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?(?:\\.[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?)+$"
+              "pattern": "^[A-Za-z0-9!$'*+=_~-]+(?:\\.[A-Za-z0-9!$'*+=_~-]+)*@[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?(?:\\.[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?)+$",
+              "description": "An address to also offer as a `mailto:` unsubscribe, written after `url`. The address alone, without the `mailto:` prefix: at most 64 letters, digits and `.!$'*+=_~-` before the `@`, and a dotted domain after it. An `=` is written as `%3D` in the header."
             }
           }
         },
         "tags": {
           "type": "array",
           "maxItems": 10,
-          "description": "Optional metadata tags stored with the send record.",
+          "description": "Metadata tags stored with the send for correlation and filtering, at most 10, with unique names. Tags never affect delivery and are not added to the message.",
           "items": {
             "type": "object",
             "additionalProperties": false,
@@ -78453,30 +78461,32 @@ export const operationManifest: PrimitiveOperationManifest[] = [
               "name": {
                 "type": "string",
                 "maxLength": 64,
-                "pattern": "^[A-Za-z0-9_-]+$"
+                "pattern": "^[A-Za-z0-9_-]+$",
+                "description": "ASCII letters, digits, underscores or dashes."
               },
               "value": {
                 "type": "string",
                 "maxLength": 256,
-                "pattern": "^[A-Za-z0-9_-]+$"
+                "pattern": "^[A-Za-z0-9_-]+$",
+                "description": "ASCII letters, digits, underscores or dashes."
               }
             }
           }
         },
         "wait": {
           "type": "boolean",
-          "description": "When true, block until the receiving MTA returns the first delivery outcome."
+          "description": "When true, block until the receiving MTA returns the first delivery outcome. Cannot be combined with `scheduled_at`."
         },
         "wait_timeout_ms": {
           "type": "integer",
           "minimum": 1000,
           "maximum": 30000,
-          "description": "Maximum time in milliseconds to wait for delivery when `wait` is true."
+          "description": "Maximum milliseconds to wait for the delivery outcome when `wait` is true (1000 to 30000)."
         },
         "scheduled_at": {
           "type": "string",
           "format": "date-time",
-          "description": "Optional future execution time (ISO 8601 instant, strictly future,\nat most 30 days out). Cannot be combined with `wait: true`,\n`complete_claim`, `include_attachments: true`, extra `attachments`,\nor a source email with attachments unless `include_attachments: false`\nis set.\n"
+          "description": "Optional future execution time (ISO 8601 instant with `Z` or UTC offset, strictly in the future and at most 30 days out). Incompatible with `wait`, explicit `attachments`, `include_attachments: true`, and `complete_claim`."
         },
         "complete_claim": {
           "oneOf": [
@@ -78616,7 +78626,7 @@ export const operationManifest: PrimitiveOperationManifest[] = [
               "thread": "#/components/schemas/SendCompleteThreadClaim"
             }
           },
-          "description": "Atomically fence this send on a claim revision and complete that claim in the same database transaction that accepts the outbound email. Supports cross-thread agent claims (kind: \"agent\" with claim_id, if_revision, optional status defaulting to \"succeeded\", summary, detail, data, activity_id, and retain_seconds) and thread-scoped activity claims (kind: \"thread\" with thread_id, activity_id, if_revision, optional status defaulting to \"succeeded\", summary, detail, and data). Status \"succeeded\" means the server accepted and recorded the outbound email; SMTP delivery state continues to be tracked on sent_email_id (automatically linked on agent claims, and linked on thread claims when the sent email joins that thread). Idempotent replays of an already-accepted send (matching Idempotency-Key or automatic dedup window) return the original success without re-checking if_revision, so network retries after a lost response never fail with a false 409. For a new send, a stale if_revision rolls back the send transaction completely so zero emails are sent and returns 409 conflict with error.details.claim or error.details.activity. Allowed with wait: true (the claim completes atomically when the send is accepted, before waiting for delivery). Cannot be combined with scheduled_at or repeat."
+          "description": "Atomically fence this send on a claim revision and complete that claim in the same database transaction that accepts the outbound email. Supports cross-thread agent claims (kind: \"agent\" with claim_id, if_revision, optional status defaulting to \"succeeded\", summary, detail, data, activity_id, and retain_seconds) and thread-scoped activity claims (kind: \"thread\" with thread_id, activity_id, if_revision, optional status defaulting to \"succeeded\", summary, detail, and data). Status \"succeeded\" means the server accepted and recorded the outbound email; SMTP delivery state continues to be tracked on sent_email_id (automatically linked on agent claims, and linked on thread claims when the sent email joins that thread). Idempotent replays of an already-accepted send (matching Idempotency-Key or automatic dedup window) return the original success without re-checking if_revision, so network retries after a lost response never fail with a false 409. For a new send, a stale if_revision rolls back the send transaction completely so zero emails are sent and returns 409 conflict with error.details.claim or error.details.activity. If the send then fails and nothing was sent, the claim returns to its earlier state and revision. Only a retryable relay-unavailable error (503 outbound_relay_unavailable) also frees the Idempotency-Key, so repeat the same request. After a validation error, a sender refusal, or a relay rejection, fix the cause and retry with a new Idempotency-Key. If the outcome is unknown (for example a timeout after handoff), the claim stays completed; retry with the same Idempotency-Key. Allowed with wait: true (the claim completes atomically when the send is accepted, before waiting for delivery). Cannot be combined with scheduled_at or repeat."
         }
       }
     },
@@ -78821,7 +78831,7 @@ export const operationManifest: PrimitiveOperationManifest[] = [
     "binaryResponse": false,
     "bodyRequired": true,
     "command": "forward-sent-email",
-    "description": "Forwards the sent email identified by `id` to one or more\nrecipients. Requires both `mail:read` (at content depth) and\n`mail:send`. The server reads the source sent email within your\nscope, composes a standard forwarded message preserving plain text\nand HTML (never disclosing original Bcc recipients), includes\nsource attachments by default when your credential owns the send\n(`include_attachments: true`), and dispatches the message through\nthe same send pipeline and restrictions as `/send-mail`. Starts a\nnew thread without setting `In-Reply-To` or `References`.\n",
+    "description": "Forward a sent email to one or more recipients. Requires both `mail:read` (at content depth) and `mail:send`. The server reads the sent email within your scope, builds a standard forwarded message preserving plain text and HTML (never disclosing original Bcc recipients), includes source attachments by default when your credential owns the send (`include_attachments: true`), and dispatches the message through the same send path and restrictions as `POST /send-mail`. Starts a new thread without setting `In-Reply-To` or `References`.",
     "hasJsonBody": true,
     "method": "POST",
     "operationId": "forwardSentEmail",
@@ -78838,7 +78848,7 @@ export const operationManifest: PrimitiveOperationManifest[] = [
     "queryParams": [],
     "headerParams": [
       {
-        "description": "Optional customer-supplied idempotency key. If omitted, Primitive\nderives one from the canonical request payload and echoes the\neffective value in the `Idempotency-Key` response header.\n",
+        "description": "Optional client-supplied idempotency key. Retrying a request with the same key does not perform the action a second time, so a network failure can be retried without duplicating side effects. A reply retried with the same key returns the original result; an interaction start or step retried with the same key returns the interaction as it stands now, which can differ from the first answer if it has moved on since.",
         "enum": null,
         "name": "Idempotency-Key",
         "required": false,
@@ -78856,10 +78866,10 @@ export const operationManifest: PrimitiveOperationManifest[] = [
       "required": [
         "to"
       ],
-      "description": "Body shape for forwarding a stored email (`POST /emails/{id}/forward`\nand `POST /sent-emails/{id}/forward`). The server composes the\nforwarded headers and body (preserving plain text and HTML and never\ndisclosing original Bcc recipients), carries source attachments by\ndefault (`include_attachments: true`), and enforces the same send\nrestrictions as `POST /send-mail`.\n",
+      "description": "Body shape for forwarding a stored email (`POST /emails/{id}/forward` and `POST /sent-emails/{id}/forward`). The server reads the source email under your `mail:read` scope (content depth required), composes a standard forwarded message (preserving plain-text and HTML bodies and never disclosing original Bcc recipients), carries source attachments by default (`include_attachments: true`), and dispatches the result through the canonical send pipeline with `mail:send` and all send restrictions applied identically to `POST /send-mail`. Forwarding starts a new thread and never sets `In-Reply-To` or `References` to the source email.",
       "properties": {
         "to": {
-          "description": "Primary recipient address or array of addresses (at most 100 total recipients across `to`, `cc`, and `bcc`).",
+          "description": "Primary recipient(s) for the forwarded email. Either a single address or an array of at most 100 addresses; each entry must be a single RFC 5322 mailbox (display names allowed). Subject to all outbound recipient restrictions.",
           "oneOf": [
             {
               "type": "string",
@@ -78879,7 +78889,7 @@ export const operationManifest: PrimitiveOperationManifest[] = [
           ]
         },
         "cc": {
-          "description": "Carbon-copy recipient address or array of addresses.",
+          "description": "Carbon-copy recipient(s). Either a single address or an array of at most 100 addresses. Subject to all outbound recipient restrictions.",
           "oneOf": [
             {
               "type": "string",
@@ -78899,7 +78909,7 @@ export const operationManifest: PrimitiveOperationManifest[] = [
           ]
         },
         "bcc": {
-          "description": "Blind-carbon-copy recipient address or array of addresses.",
+          "description": "Blind-carbon-copy recipient(s). Either a single address or an array of at most 100 addresses. Never disclosed to other recipients. Subject to all outbound recipient restrictions.",
           "oneOf": [
             {
               "type": "string",
@@ -78919,7 +78929,7 @@ export const operationManifest: PrimitiveOperationManifest[] = [
           ]
         },
         "reply_to": {
-          "description": "Optional Reply-To address or array of addresses (at most 10).",
+          "description": "Reply-To addresses for the message. Either a single address or an array of at most 10 addresses; each entry must be a single address and may carry a display name. Reply-To is a header, not a recipient, so it does not count toward the recipient limit.",
           "oneOf": [
             {
               "type": "string",
@@ -78942,31 +78952,31 @@ export const operationManifest: PrimitiveOperationManifest[] = [
           "type": "string",
           "minLength": 3,
           "maxLength": 998,
-          "description": "Optional From header override. Defaults server-side from the source\nemail mailbox (when permitted by `send_scope`), otherwise falls back\nto your single allowed send address.\n"
+          "description": "Optional sender override (`From` header, display name allowed). Defaults server-side to the source email mailbox when your credential may send from it, or else to your single allowed send address. Validated against your `mail:send` scope and domain/address reservations."
         },
         "subject": {
           "type": "string",
           "minLength": 1,
           "maxLength": 998,
-          "description": "Optional subject override. Defaults server-side to\n`Fwd: <original subject>` without duplicating an existing `Fwd:` or\n`Fw:` prefix.\n"
+          "description": "Optional subject override. Defaults server-side to `Fwd: <original subject>` without duplicating an existing `Fwd:` or `Fw:` prefix."
         },
         "body_text": {
           "type": "string",
-          "description": "Optional plain-text introductory note prepended above the forwarded message."
+          "description": "Optional plain-text introductory note placed above the forwarded message block. May be omitted to forward without a note."
         },
         "body_html": {
           "type": "string",
-          "description": "Optional HTML introductory note prepended above the forwarded message."
+          "description": "Optional HTML introductory note placed above the forwarded message block. May be omitted to forward without an HTML note."
         },
         "include_attachments": {
           "type": "boolean",
           "default": true,
-          "description": "Whether to carry the source email attachments onto the forwarded\nmessage. Defaults to true. Set false to forward without source\nattachments (required when scheduling a forward of an email that\nhas attachments).\n"
+          "description": "Whether to carry the source email attachments onto the forwarded message. Defaults to `true`. Set to `false` to forward without the source attachments (required when using `scheduled_at` on an email that has attachments)."
         },
         "attachments": {
           "type": "array",
           "maxItems": 100,
-          "description": "Optional additional inline attachments appended after any carried source attachments.",
+          "description": "Optional additional attachments appended after any carried source attachments. Combined count and decoded size count toward the per-send attachment limits.",
           "items": {
             "type": "object",
             "additionalProperties": false,
@@ -79005,20 +79015,10 @@ export const operationManifest: PrimitiveOperationManifest[] = [
         },
         "headers": {
           "type": "object",
-          "maxProperties": 25,
-          "propertyNames": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 64,
-            "pattern": "^[A-Za-z0-9]+(-[A-Za-z0-9]+)*$"
-          },
           "additionalProperties": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 200,
-            "pattern": "^[\\x20-\\x7E]+$"
+            "type": "string"
           },
-          "description": "Optional extra headers under the same allowlist and rules as `/send-mail`."
+          "description": "Optional extra headers to set on the forwarded message, under the same allowlist and validation rules as `POST /send-mail`."
         },
         "unsubscribe": {
           "type": "object",
@@ -79026,30 +79026,33 @@ export const operationManifest: PrimitiveOperationManifest[] = [
           "required": [
             "url"
           ],
-          "description": "Optional one-click unsubscribe headers under the same rules as `/send-mail`.",
+          "description": "One-click unsubscribe for the message. Primitive writes a `List-Unsubscribe` header naming `url` (and `mailto` when given) and, unless `one_click` is false, `List-Unsubscribe-Post: List-Unsubscribe=One-Click` (RFC 8058), and DKIM-signs both. A receiver that offers one-click unsubscribe sends an HTTPS POST to `url` with the form body `List-Unsubscribe=One-Click`; your endpoint records the unsubscribe. Every recipient of a message would get the same `url`, so another recipient could unsubscribe whoever it identifies: a send with `unsubscribe` must have exactly one recipient, one entry across `to`, `cc` and `bcc` (an address given twice counts twice), and a send to more is refused with a `validation_error`. Send one message per recipient, for example with `POST /v1/send-mail/batch`. The `headers` map refuses both header names, so this field is the only way to set them, and the headers it adds count toward the 25 entries `headers` may hold. A field whose rendered `List-Unsubscribe` would pass 980 characters is refused. Not accepted on a repeating send.",
           "properties": {
             "url": {
               "type": "string",
               "minLength": 1,
               "maxLength": 700,
-              "pattern": "^[Hh][Tt][Tt][Pp][Ss]://(?:[A-Za-z0-9\\-._~:/?#\\[\\]@!$&'()*+;=]|%[0-9A-Fa-f]{2})+$"
+              "pattern": "^[Hh][Tt][Tt][Pp][Ss]://(?:[A-Za-z0-9\\-._~:/?#\\[\\]@!$&'()*+;=]|%[0-9A-Fa-f]{2})+$",
+              "description": "Absolute https URL that unsubscribes the recipient, at most 700 characters of URL characters only: printable ASCII with no spaces, double quotes, angle brackets or commas (percent-encode a comma as %2C), `%` only as a percent-encoded byte, `[` and `]` only around an IPv6 address host, a port from 1 to 65535, no `=?` (which mail readers can decode as an encoded word), and no user name or password. The host must be public: not a single-label name, `localhost` or a name under `.localhost`, `.internal`, `.local`, `.home.arpa` or `.localdomain`, or a loopback, link-local, private, shared, reserved, multicast or unspecified IP address, including an IPv6 address that embeds one. The scheme is written in lower case."
             },
             "one_click": {
               "type": "boolean",
-              "default": true
+              "default": true,
+              "description": "Whether to also write `List-Unsubscribe-Post: List-Unsubscribe=One-Click`, which tells the receiver it may unsubscribe with a single POST to `url`. Set false when `url` needs the recipient to open a page and confirm."
             },
             "mailto": {
               "type": "string",
               "minLength": 3,
               "maxLength": 254,
-              "pattern": "^[A-Za-z0-9!$'*+=_~-]+(?:\\.[A-Za-z0-9!$'*+=_~-]+)*@[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?(?:\\.[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?)+$"
+              "pattern": "^[A-Za-z0-9!$'*+=_~-]+(?:\\.[A-Za-z0-9!$'*+=_~-]+)*@[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?(?:\\.[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?)+$",
+              "description": "An address to also offer as a `mailto:` unsubscribe, written after `url`. The address alone, without the `mailto:` prefix: at most 64 letters, digits and `.!$'*+=_~-` before the `@`, and a dotted domain after it. An `=` is written as `%3D` in the header."
             }
           }
         },
         "tags": {
           "type": "array",
           "maxItems": 10,
-          "description": "Optional metadata tags stored with the send record.",
+          "description": "Metadata tags stored with the send for correlation and filtering, at most 10, with unique names. Tags never affect delivery and are not added to the message.",
           "items": {
             "type": "object",
             "additionalProperties": false,
@@ -79061,30 +79064,32 @@ export const operationManifest: PrimitiveOperationManifest[] = [
               "name": {
                 "type": "string",
                 "maxLength": 64,
-                "pattern": "^[A-Za-z0-9_-]+$"
+                "pattern": "^[A-Za-z0-9_-]+$",
+                "description": "ASCII letters, digits, underscores or dashes."
               },
               "value": {
                 "type": "string",
                 "maxLength": 256,
-                "pattern": "^[A-Za-z0-9_-]+$"
+                "pattern": "^[A-Za-z0-9_-]+$",
+                "description": "ASCII letters, digits, underscores or dashes."
               }
             }
           }
         },
         "wait": {
           "type": "boolean",
-          "description": "When true, block until the receiving MTA returns the first delivery outcome."
+          "description": "When true, block until the receiving MTA returns the first delivery outcome. Cannot be combined with `scheduled_at`."
         },
         "wait_timeout_ms": {
           "type": "integer",
           "minimum": 1000,
           "maximum": 30000,
-          "description": "Maximum time in milliseconds to wait for delivery when `wait` is true."
+          "description": "Maximum milliseconds to wait for the delivery outcome when `wait` is true (1000 to 30000)."
         },
         "scheduled_at": {
           "type": "string",
           "format": "date-time",
-          "description": "Optional future execution time (ISO 8601 instant, strictly future,\nat most 30 days out). Cannot be combined with `wait: true`,\n`complete_claim`, `include_attachments: true`, extra `attachments`,\nor a source email with attachments unless `include_attachments: false`\nis set.\n"
+          "description": "Optional future execution time (ISO 8601 instant with `Z` or UTC offset, strictly in the future and at most 30 days out). Incompatible with `wait`, explicit `attachments`, `include_attachments: true`, and `complete_claim`."
         },
         "complete_claim": {
           "oneOf": [
@@ -79224,7 +79229,7 @@ export const operationManifest: PrimitiveOperationManifest[] = [
               "thread": "#/components/schemas/SendCompleteThreadClaim"
             }
           },
-          "description": "Atomically fence this send on a claim revision and complete that claim in the same database transaction that accepts the outbound email. Supports cross-thread agent claims (kind: \"agent\" with claim_id, if_revision, optional status defaulting to \"succeeded\", summary, detail, data, activity_id, and retain_seconds) and thread-scoped activity claims (kind: \"thread\" with thread_id, activity_id, if_revision, optional status defaulting to \"succeeded\", summary, detail, and data). Status \"succeeded\" means the server accepted and recorded the outbound email; SMTP delivery state continues to be tracked on sent_email_id (automatically linked on agent claims, and linked on thread claims when the sent email joins that thread). Idempotent replays of an already-accepted send (matching Idempotency-Key or automatic dedup window) return the original success without re-checking if_revision, so network retries after a lost response never fail with a false 409. For a new send, a stale if_revision rolls back the send transaction completely so zero emails are sent and returns 409 conflict with error.details.claim or error.details.activity. Allowed with wait: true (the claim completes atomically when the send is accepted, before waiting for delivery). Cannot be combined with scheduled_at or repeat."
+          "description": "Atomically fence this send on a claim revision and complete that claim in the same database transaction that accepts the outbound email. Supports cross-thread agent claims (kind: \"agent\" with claim_id, if_revision, optional status defaulting to \"succeeded\", summary, detail, data, activity_id, and retain_seconds) and thread-scoped activity claims (kind: \"thread\" with thread_id, activity_id, if_revision, optional status defaulting to \"succeeded\", summary, detail, and data). Status \"succeeded\" means the server accepted and recorded the outbound email; SMTP delivery state continues to be tracked on sent_email_id (automatically linked on agent claims, and linked on thread claims when the sent email joins that thread). Idempotent replays of an already-accepted send (matching Idempotency-Key or automatic dedup window) return the original success without re-checking if_revision, so network retries after a lost response never fail with a false 409. For a new send, a stale if_revision rolls back the send transaction completely so zero emails are sent and returns 409 conflict with error.details.claim or error.details.activity. If the send then fails and nothing was sent, the claim returns to its earlier state and revision. Only a retryable relay-unavailable error (503 outbound_relay_unavailable) also frees the Idempotency-Key, so repeat the same request. After a validation error, a sender refusal, or a relay rejection, fix the cause and retry with a new Idempotency-Key. If the outcome is unknown (for example a timeout after handoff), the claim stays completed; retry with the same Idempotency-Key. Allowed with wait: true (the claim completes atomically when the send is accepted, before waiting for delivery). Cannot be combined with scheduled_at or repeat."
         }
       }
     },
@@ -83354,7 +83359,7 @@ export const operationManifest: PrimitiveOperationManifest[] = [
               "thread": "#/components/schemas/SendCompleteThreadClaim"
             }
           },
-          "description": "Atomically fence this send on a claim revision and complete that claim in the same database transaction that accepts the outbound email. Supports cross-thread agent claims (kind: \"agent\" with claim_id, if_revision, optional status defaulting to \"succeeded\", summary, detail, data, activity_id, and retain_seconds) and thread-scoped activity claims (kind: \"thread\" with thread_id, activity_id, if_revision, optional status defaulting to \"succeeded\", summary, detail, and data). Status \"succeeded\" means the server accepted and recorded the outbound email; SMTP delivery state continues to be tracked on sent_email_id (automatically linked on agent claims, and linked on thread claims when the sent email joins that thread). Idempotent replays of an already-accepted send (matching Idempotency-Key or automatic dedup window) return the original success without re-checking if_revision, so network retries after a lost response never fail with a false 409. For a new send, a stale if_revision rolls back the send transaction completely so zero emails are sent and returns 409 conflict with error.details.claim or error.details.activity. Allowed with wait: true (the claim completes atomically when the send is accepted, before waiting for delivery). Cannot be combined with scheduled_at or repeat."
+          "description": "Atomically fence this send on a claim revision and complete that claim in the same database transaction that accepts the outbound email. Supports cross-thread agent claims (kind: \"agent\" with claim_id, if_revision, optional status defaulting to \"succeeded\", summary, detail, data, activity_id, and retain_seconds) and thread-scoped activity claims (kind: \"thread\" with thread_id, activity_id, if_revision, optional status defaulting to \"succeeded\", summary, detail, and data). Status \"succeeded\" means the server accepted and recorded the outbound email; SMTP delivery state continues to be tracked on sent_email_id (automatically linked on agent claims, and linked on thread claims when the sent email joins that thread). Idempotent replays of an already-accepted send (matching Idempotency-Key or automatic dedup window) return the original success without re-checking if_revision, so network retries after a lost response never fail with a false 409. For a new send, a stale if_revision rolls back the send transaction completely so zero emails are sent and returns 409 conflict with error.details.claim or error.details.activity. If the send then fails and nothing was sent, the claim returns to its earlier state and revision. Only a retryable relay-unavailable error (503 outbound_relay_unavailable) also frees the Idempotency-Key, so repeat the same request. After a validation error, a sender refusal, or a relay rejection, fix the cause and retry with a new Idempotency-Key. If the outcome is unknown (for example a timeout after handoff), the claim stays completed; retry with the same Idempotency-Key. Allowed with wait: true (the claim completes atomically when the send is accepted, before waiting for delivery). Cannot be combined with scheduled_at or repeat."
         },
         "fyi": {
           "type": "boolean",
@@ -85180,7 +85185,7 @@ export const operationManifest: PrimitiveOperationManifest[] = [
               "thread": "#/components/schemas/SendCompleteThreadClaim"
             }
           },
-          "description": "Atomically fence this send on a claim revision and complete that claim in the same database transaction that accepts the outbound email. Supports cross-thread agent claims (kind: \"agent\" with claim_id, if_revision, optional status defaulting to \"succeeded\", summary, detail, data, activity_id, and retain_seconds) and thread-scoped activity claims (kind: \"thread\" with thread_id, activity_id, if_revision, optional status defaulting to \"succeeded\", summary, detail, and data). Status \"succeeded\" means the server accepted and recorded the outbound email; SMTP delivery state continues to be tracked on sent_email_id (automatically linked on agent claims, and linked on thread claims when the sent email joins that thread). Idempotent replays of an already-accepted send (matching Idempotency-Key or automatic dedup window) return the original success without re-checking if_revision, so network retries after a lost response never fail with a false 409. For a new send, a stale if_revision rolls back the send transaction completely so zero emails are sent and returns 409 conflict with error.details.claim or error.details.activity. Allowed with wait: true (the claim completes atomically when the send is accepted, before waiting for delivery). Cannot be combined with scheduled_at or repeat."
+          "description": "Atomically fence this send on a claim revision and complete that claim in the same database transaction that accepts the outbound email. Supports cross-thread agent claims (kind: \"agent\" with claim_id, if_revision, optional status defaulting to \"succeeded\", summary, detail, data, activity_id, and retain_seconds) and thread-scoped activity claims (kind: \"thread\" with thread_id, activity_id, if_revision, optional status defaulting to \"succeeded\", summary, detail, and data). Status \"succeeded\" means the server accepted and recorded the outbound email; SMTP delivery state continues to be tracked on sent_email_id (automatically linked on agent claims, and linked on thread claims when the sent email joins that thread). Idempotent replays of an already-accepted send (matching Idempotency-Key or automatic dedup window) return the original success without re-checking if_revision, so network retries after a lost response never fail with a false 409. For a new send, a stale if_revision rolls back the send transaction completely so zero emails are sent and returns 409 conflict with error.details.claim or error.details.activity. If the send then fails and nothing was sent, the claim returns to its earlier state and revision. Only a retryable relay-unavailable error (503 outbound_relay_unavailable) also frees the Idempotency-Key, so repeat the same request. After a validation error, a sender refusal, or a relay rejection, fix the cause and retry with a new Idempotency-Key. If the outcome is unknown (for example a timeout after handoff), the claim stays completed; retry with the same Idempotency-Key. Allowed with wait: true (the claim completes atomically when the send is accepted, before waiting for delivery). Cannot be combined with scheduled_at or repeat."
         },
         "fyi": {
           "type": "boolean",
@@ -85896,7 +85901,7 @@ export const operationManifest: PrimitiveOperationManifest[] = [
                     "thread": "#/components/schemas/SendCompleteThreadClaim"
                   }
                 },
-                "description": "Atomically fence this send on a claim revision and complete that claim in the same database transaction that accepts the outbound email. Supports cross-thread agent claims (kind: \"agent\" with claim_id, if_revision, optional status defaulting to \"succeeded\", summary, detail, data, activity_id, and retain_seconds) and thread-scoped activity claims (kind: \"thread\" with thread_id, activity_id, if_revision, optional status defaulting to \"succeeded\", summary, detail, and data). Status \"succeeded\" means the server accepted and recorded the outbound email; SMTP delivery state continues to be tracked on sent_email_id (automatically linked on agent claims, and linked on thread claims when the sent email joins that thread). Idempotent replays of an already-accepted send (matching Idempotency-Key or automatic dedup window) return the original success without re-checking if_revision, so network retries after a lost response never fail with a false 409. For a new send, a stale if_revision rolls back the send transaction completely so zero emails are sent and returns 409 conflict with error.details.claim or error.details.activity. Allowed with wait: true (the claim completes atomically when the send is accepted, before waiting for delivery). Cannot be combined with scheduled_at or repeat."
+                "description": "Atomically fence this send on a claim revision and complete that claim in the same database transaction that accepts the outbound email. Supports cross-thread agent claims (kind: \"agent\" with claim_id, if_revision, optional status defaulting to \"succeeded\", summary, detail, data, activity_id, and retain_seconds) and thread-scoped activity claims (kind: \"thread\" with thread_id, activity_id, if_revision, optional status defaulting to \"succeeded\", summary, detail, and data). Status \"succeeded\" means the server accepted and recorded the outbound email; SMTP delivery state continues to be tracked on sent_email_id (automatically linked on agent claims, and linked on thread claims when the sent email joins that thread). Idempotent replays of an already-accepted send (matching Idempotency-Key or automatic dedup window) return the original success without re-checking if_revision, so network retries after a lost response never fail with a false 409. For a new send, a stale if_revision rolls back the send transaction completely so zero emails are sent and returns 409 conflict with error.details.claim or error.details.activity. If the send then fails and nothing was sent, the claim returns to its earlier state and revision. Only a retryable relay-unavailable error (503 outbound_relay_unavailable) also frees the Idempotency-Key, so repeat the same request. After a validation error, a sender refusal, or a relay rejection, fix the cause and retry with a new Idempotency-Key. If the outcome is unknown (for example a timeout after handoff), the claim stays completed; retry with the same Idempotency-Key. Allowed with wait: true (the claim completes atomically when the send is accepted, before waiting for delivery). Cannot be combined with scheduled_at or repeat."
               },
               "fyi": {
                 "type": "boolean",

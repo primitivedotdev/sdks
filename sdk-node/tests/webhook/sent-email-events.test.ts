@@ -354,6 +354,25 @@ describe("sent_email catalog and guards", () => {
     expect(safeValidateSentEmailEvent(missingErrorCode).success).toBe(false);
   });
 
+  it("rejects a not_accepted outcome whose result is delivered", () => {
+    const notAccepted = loadJson<Record<string, unknown>>(
+      "sent-email-events",
+      "not-accepted.json",
+    );
+    expect(safeValidateSentEmailEvent(notAccepted).success).toBe(true);
+
+    const outcome = notAccepted.outcome as Record<string, unknown>;
+    expect(outcome.failure_kind).toBe("not_accepted");
+    const delivered = {
+      ...notAccepted,
+      outcome: { ...outcome, result: "delivered" },
+    };
+    expect(safeValidateSentEmailEvent(delivered).success).toBe(false);
+    expect(() => validateSentEmailEvent(delivered)).toThrow(
+      WebhookValidationError,
+    );
+  });
+
   it("exports the canonical schema", () => {
     expect(sentEmailEventJsonSchema.$ref).toBe("#/definitions/SentEmailEvent");
     expect(Object.keys(sentEmailEventJsonSchema.definitions)).toContain(

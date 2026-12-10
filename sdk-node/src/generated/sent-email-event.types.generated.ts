@@ -277,7 +277,7 @@ outcome: SentEmailNotAcceptedOutcome
  * Outcome for a send that gave up before reaching the outbound relay. Carries no SMTP answer.
  */
 export interface SentEmailNotAcceptedOutcome {
-result: ("delivered" | "failed")
+result: "failed"
 failure_kind: "not_accepted"
 smtp_response_code: null
 smtp_enhanced_status_code: null

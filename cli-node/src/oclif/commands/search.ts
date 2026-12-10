@@ -172,12 +172,21 @@ const UUID_PATTERN =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 // One line describing meta.total for the text table's footer. The total is
-// null when the request skipped counting (--no-count), and a lower bound
-// when the server capped the count.
+// null when the request skipped counting (--no-count) or when a requested
+// count did not fit the server's time budget (meta.total_unavailable), and a
+// lower bound when the server capped the count. Only a request that passed
+// --no-count is described as not counted.
 export function formatSearchTotal(
-  meta: Pick<EmailSearchMeta, "total" | "total_capped"> | undefined,
+  meta:
+    | Pick<EmailSearchMeta, "total" | "total_capped" | "total_unavailable">
+    | undefined,
+  options: { countRequested?: boolean } = {},
 ): string {
-  if (meta?.total === null) return "Total: not counted (--no-count)";
+  if (meta?.total === null) {
+    return meta.total_unavailable || options.countRequested !== false
+      ? "Total: unavailable"
+      : "Total: not counted (--no-count)";
+  }
   if (meta?.total === undefined) return "Total: unknown";
   return `Total: ${meta.total}${meta.total_capped ? "+" : ""}`;
 }
@@ -715,7 +724,11 @@ class SearchCommand extends Command {
       }
 
       // The total and the next page, on stderr below the table.
-      process.stderr.write(`\n${formatSearchTotal(envelope?.meta)}\n`);
+      process.stderr.write(
+        `\n${formatSearchTotal(envelope?.meta, {
+          countRequested: flags.count !== false,
+        })}\n`,
+      );
       const nextCursor = envelope?.meta?.cursor ?? null;
       if (nextCursor) {
         process.stderr.write(`Next page: pass --cursor ${nextCursor}\n`);

@@ -1417,13 +1417,18 @@ function buildFlags(operation: PrimitiveOperationManifest): {
     const bodyFields = extractBodyFields(operation.requestSchema);
     const generatedRetryIds = new Set(retryIdFields(operation.requestSchema));
     const aliasesForOperation = OPERATION_FLAG_ALIASES[operation.sdkName];
+    const fallbackDescriptions =
+      OPERATION_EXTENSIONS[operation.sdkName]?.bodyFieldDescriptions;
     for (const field of bodyFields) {
       if (field.kind === "complex") continue;
       const name = canonicalBodyFlagName(operation.sdkName, field.name);
       if (RESERVED_FLAG_NAMES.has(name)) continue;
       if (flags[name] !== undefined) continue;
+      const fallbackDescription = fallbackDescriptions?.[field.name];
       flags[name] = bodyFieldFlag(
-        field,
+        !field.description && fallbackDescription
+          ? { ...field, description: fallbackDescription }
+          : field,
         aliasesForOperation?.[field.name],
         generatedRetryIds.has(field.name),
       );
