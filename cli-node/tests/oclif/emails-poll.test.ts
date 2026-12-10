@@ -174,11 +174,13 @@ describe("flag normalization", () => {
     expect(
       buildEmailSearchQuery({
         filters: filtersFromFlags({ "needs-reply": "true" }),
+        pageSize: 25,
       }).needs_reply,
     ).toBe("true");
     expect(
       buildEmailSearchQuery({
         filters: filtersFromFlags({ "needs-reply": "false" }),
+        pageSize: 25,
       }).needs_reply,
     ).toBe("false");
   });
