@@ -2,7 +2,11 @@ import { writeFileSync } from "node:fs";
 import { Command, Errors, Flags } from "@oclif/core";
 import type { Domain, ListDomainsResponse } from "@primitivedotdev/api-core";
 import { listDomains } from "@primitivedotdev/api-core";
-import { createAuthenticatedCliApiClient } from "../api-client.js";
+import { cliActivityHeadersFromEnv } from "../activity-context.js";
+import {
+  createAuthenticatedCliApiClient,
+  mergeHeadersCaseInsensitive,
+} from "../api-client.js";
 import {
   extractErrorPayload,
   runWithTiming,
@@ -15,11 +19,13 @@ export function zoneFileUrl(
   baseUrl: string,
   domainId: string,
   outboundOnly: boolean,
+  inboundOnly = false,
 ): string {
   const url = new URL(
     `${baseUrl.replace(/\/$/, "")}/domains/${encodeURIComponent(domainId)}/zone-file`,
   );
   if (outboundOnly) url.searchParams.set("outbound_only", "true");
+  if (inboundOnly) url.searchParams.set("inbound_only", "true");
   return url.toString();
 }
 
@@ -75,6 +81,7 @@ class DomainsZoneFileCommand extends Command {
     "<%= config.bin %> domains zone-file --id <domain-id> --output example.com.zone",
     "<%= config.bin %> domains zone-file --domain example.com --output example.com.zone",
     "<%= config.bin %> domains zone-file --id <domain-id> --outbound-only",
+    "<%= config.bin %> domains zone-file --id <domain-id> --inbound-only",
   ];
 
   static flags = {
@@ -91,11 +98,11 @@ class DomainsZoneFileCommand extends Command {
     }),
     domain: Flags.string({
       description:
-        "Domain name to look up before downloading its zone file. Prefer --id when you have the domain id from `primitive domains add`.",
+        "Domain name to look up before downloading its zone file. Prefer --id when you have the domain id from `primitive domains create`.",
     }),
     id: Flags.string({
       description:
-        "Domain id returned by `primitive domains add` or `primitive domains list`.",
+        "Domain id returned by `primitive domains create` or `primitive domains list`.",
     }),
     output: Flags.string({
       char: "o",
@@ -104,7 +111,13 @@ class DomainsZoneFileCommand extends Command {
     }),
     "outbound-only": Flags.boolean({
       description:
-        "Include only outbound DNS records. Verified domains default to outbound-only at the API; this flag is explicit for agents and scripts.",
+        "Include only the outbound DNS records. Without it or --inbound-only, the file has every record. Not with --inbound-only.",
+      exclusive: ["inbound-only"],
+    }),
+    "inbound-only": Flags.boolean({
+      description:
+        "Include only the inbound records: MX and the ownership TXT record. Not with --outbound-only.",
+      exclusive: ["outbound-only"],
     }),
     time: Flags.boolean({
       description: TIME_FLAG_DESCRIPTION,
@@ -170,14 +183,17 @@ class DomainsZoneFileCommand extends Command {
             requestConfig.resolvedApiBaseUrl,
             domainId,
             flags["outbound-only"],
+            flags["inbound-only"],
           ),
           {
-            headers: {
-              ...(requestConfig.headers ?? {}),
-              ...(auth.apiKey
-                ? { authorization: `Bearer ${auth.apiKey}` }
-                : {}),
-            },
+            headers:
+              mergeHeadersCaseInsensitive(
+                requestConfig.headers,
+                cliActivityHeadersFromEnv(),
+                auth.apiKey
+                  ? { authorization: `Bearer ${auth.apiKey}` }
+                  : undefined,
+              ) ?? {},
           },
         );
       } catch (error) {

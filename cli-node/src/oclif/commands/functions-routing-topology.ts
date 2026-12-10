@@ -9,12 +9,13 @@ import {
   TIME_FLAG_DESCRIPTION,
   writeErrorWithHints,
 } from "../api-command.js";
+import { JSON_OUTPUT_FLAG } from "../json-output.js";
 
 // `primitive functions:routing-topology` returns the org-wide view of
 // function routing: which active domain has which function bound, the
 // org fallback (if any), and every deployed function with no route
-// currently bound. Pair with `functions:route-get` for the per-function
-// view and `functions:route-set` / `functions:route-unset` to mutate
+// currently bound. Pair with `functions:get-route` for the per-function
+// view and `functions:set-route` / `functions:unset-route` to mutate
 // bindings.
 
 class FunctionsRoutingTopologyCommand extends Command {
@@ -26,6 +27,7 @@ class FunctionsRoutingTopologyCommand extends Command {
   static examples = ["<%= config.bin %> functions routing-topology"];
 
   static flags = {
+    json: JSON_OUTPUT_FLAG,
     "api-key": Flags.string({
       description:
         "Primitive API key override (defaults to PRIMITIVE_API_KEY or saved OAuth login credentials)",

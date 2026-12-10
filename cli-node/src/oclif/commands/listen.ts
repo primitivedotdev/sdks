@@ -1,9 +1,12 @@
-import { createHash, randomUUID } from "node:crypto";
+import { randomUUID } from "node:crypto";
 import { join } from "node:path";
 import { Writable } from "node:stream";
 import { Command, Errors, Flags } from "@oclif/core";
 import { savedReceiver } from "../agent-connect.js";
-import { resolveCliApiRequestConfig } from "../api-client.js";
+import {
+  refuseOrgSelectionForProfile,
+  resolveCliApiRequestConfig,
+} from "../api-client.js";
 import { API_BASE_URL_FLAG_DESCRIPTION } from "../api-command.js";
 import { resolveCliAuth } from "../auth.js";
 import { dispatchAutoRead } from "../auto-signals.js";
@@ -17,6 +20,7 @@ import {
   loadConnectedAgentProfile,
 } from "../connected-agent-profile.js";
 import {
+  backgroundListenConfiguration,
   backgroundListenStatus,
   backgroundListenToken,
   runBackgroundListen,
@@ -28,6 +32,8 @@ import {
   AGENT_CONNECTION_REQUIRED,
   AGENT_CONNECTION_REQUIRED_MESSAGE,
   isConnectedAgentKey,
+  KEY_REVOKED,
+  KEY_REVOKED_MESSAGE,
 } from "../listen-credential.js";
 import { createListenHandler } from "../listen-handlers.js";
 import {
@@ -457,6 +463,10 @@ export default class ListenCommand extends Command {
         !isConnectedAgentKey(connectionAuth.apiKey))
     )
       throw new Errors.CLIError(AGENT_CONNECTION_REQUIRED_MESSAGE);
+    // A connected agent acts only in its own organization. Refuse --org here,
+    // before a background listener is started that would inherit it.
+    if (connectionAuth && !flags.status && !flags.stop)
+      refuseOrgSelectionForProfile(connectionAuth.connectedAgent?.profileName);
     const target =
       connectionAuth && flags["notify-session"]
         ? {
@@ -472,22 +482,16 @@ export default class ListenCommand extends Command {
       target && !flags.status && !flags.stop
         ? (flags["session-socket"] ?? defaultSessionSocket())
         : undefined;
+    // Receiving options only, never the CLI version: a supervisor restarts
+    // its worker with this same command after an in-place upgrade.
     const configuration = target
-      ? createHash("sha256")
-          .update(
-            JSON.stringify({
-              version: this.config.version,
-              contacts: Boolean(flags.contacts),
-              contactRequests: Boolean(flags["contact-requests"]),
-              senders: [...(senders ?? [])].sort(),
-              socketPath,
-              events: flags.events
-                ?.split(",")
-                .map((event) => event.trim())
-                .sort(),
-            }),
-          )
-          .digest("hex")
+      ? backgroundListenConfiguration({
+          contacts: Boolean(flags.contacts),
+          contactRequests: Boolean(flags["contact-requests"]),
+          senders: senders ?? [],
+          socketPath,
+          events: flags.events?.split(","),
+        })
       : undefined;
     if (target) verifyBackgroundListenTarget({ ...target, configuration });
     if (flags.stop && target) {
@@ -888,7 +892,9 @@ export default class ListenCommand extends Command {
           : (error as { code?: unknown } | null)?.code ===
               AGENT_CONNECTION_REQUIRED
             ? AGENT_CONNECTION_REQUIRED_MESSAGE
-            : "The listener stopped because of a local state or connection error.",
+            : (error as { code?: unknown } | null)?.code === KEY_REVOKED
+              ? KEY_REVOKED_MESSAGE
+              : "The listener stopped because of a local state or connection error.",
       );
     } finally {
       await wake?.close();

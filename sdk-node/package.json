@@ -1,6 +1,6 @@
 {
   "name": "@primitivedotdev/sdk",
-  "version": "2.7.1",
+  "version": "3.0.0",
   "description": "Official Primitive Node.js SDK: webhook, api, openapi, contract, and parser runtime modules.",
   "type": "module",
   "module": "./dist/index.js",
@@ -10,6 +10,11 @@
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js",
       "default": "./dist/index.js"
+    },
+    "./client": {
+      "types": "./dist/client/index.d.ts",
+      "import": "./dist/client/index.js",
+      "default": "./dist/client/index.js"
     },
     "./webhook": {
       "types": "./dist/webhook/index.d.ts",
@@ -41,11 +46,6 @@
       "import": "./dist/parser/address.js",
       "default": "./dist/parser/address.js"
     },
-    "./x402": {
-      "types": "./dist/x402/index.d.ts",
-      "import": "./dist/x402/index.js",
-      "default": "./dist/x402/index.js"
-    },
     "./payloads": {
       "types": "./dist/payloads/index.d.ts",
       "import": "./dist/payloads/index.js",
@@ -55,6 +55,11 @@
       "types": "./dist/interactions/index.d.ts",
       "import": "./dist/interactions/index.js",
       "default": "./dist/interactions/index.js"
+    },
+    "./testing": {
+      "types": "./dist/testing/index.d.ts",
+      "import": "./dist/testing/index.js",
+      "default": "./dist/testing/index.js"
     }
   },
   "sideEffects": false,
@@ -66,13 +71,13 @@
     "generate:types": "tsx scripts/generate-types.ts",
     "generate:validator": "tsx scripts/generate-validator.ts",
     "generate": "pnpm --filter @primitivedotdev/api-core generate && pnpm generate:schema && pnpm generate:types && pnpm generate:validator",
-    "build": "pnpm generate && NODE_OPTIONS=\"--max-old-space-size=6144\" tsdown",
+    "build": "pnpm generate && NODE_OPTIONS=\"--max-old-space-size=8192\" tsdown",
     "test": "vitest run",
     "test:coverage": "vitest run --coverage",
     "test:watch": "vitest",
     "typecheck": "pnpm generate && tsc --noEmit -p tsconfig.typecheck.json",
-    "lint": "biome check --error-on-warnings src/index.ts src/access-pass.ts src/validation.ts src/types.ts src/webhook src/contract src/parser src/api/index.ts src/api/events.ts src/api/event-transport.ts src/x402 src/openapi/index.ts src/payloads src/interactions tests/",
-    "lint:fix": "biome check --write --error-on-warnings src/index.ts src/access-pass.ts src/validation.ts src/types.ts src/webhook src/contract src/parser src/api/index.ts src/api/events.ts src/api/event-transport.ts src/x402 src/openapi/index.ts src/payloads src/interactions tests/",
+    "lint": "biome check --error-on-warnings src/index.ts src/client/index.ts src/testing/index.ts src/access-pass.ts src/validation.ts src/types.ts src/webhook src/contract src/parser src/api/index.ts src/api/client-core.ts src/api/events.ts src/api/event-transport.ts src/api/conversation-sync.ts src/api/sse.ts src/openapi/index.ts src/payloads src/interactions tests/",
+    "lint:fix": "biome check --write --error-on-warnings src/index.ts src/client/index.ts src/testing/index.ts src/access-pass.ts src/validation.ts src/types.ts src/webhook src/contract src/parser src/api/index.ts src/api/client-core.ts src/api/events.ts src/api/event-transport.ts src/api/conversation-sync.ts src/api/sse.ts src/openapi/index.ts src/payloads src/interactions tests/",
     "prepublishOnly": "pnpm build"
   },
   "keywords": [
@@ -106,8 +111,7 @@
     "nodemailer": "^10.6.3",
     "sanitize-html": "^2.18.2",
     "tar-stream": "^3.3.0",
-    "validator": "^13.15.35",
-    "viem": "^2.58.8"
+    "validator": "^13.15.35"
   },
   "devDependencies": {
     "@biomejs/biome": "^2.6.10",

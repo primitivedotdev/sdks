@@ -16,6 +16,7 @@ import type {
   SentEmailCompletedEvent,
   SentEmailEvent,
   SentEmailLegacyMessageResultEvent,
+  SentEmailNotAcceptedEvent,
   SentEmailRecipientResultEvent,
   SentEmailRollupResultEvent,
 } from "../generated/sent-email-event.types.generated.js";
@@ -24,6 +25,7 @@ import {
   validate as validateAnySchema,
   validateCompleted,
   validateLegacyMessageResult,
+  validateNotAccepted,
   validateRecipientResult,
   validateRollupResult,
 } from "../generated/sent-email-event.validator.generated.js";
@@ -38,6 +40,8 @@ export type {
   SentEmailFailedByKind,
   SentEmailFailureKind,
   SentEmailLegacyMessageResultEvent,
+  SentEmailNotAcceptedEvent,
+  SentEmailNotAcceptedOutcome,
   SentEmailOutcome,
   SentEmailRecipient,
   SentEmailRecipientResultEvent,
@@ -71,18 +75,20 @@ export type SentEmailDeliveredEvent = (
   | SentEmailLegacyMessageResultEvent
 ) & { event: "sent_email.delivered" };
 
-/** A `sent_email.failed` event: per recipient, a roll-up, or a legacy result. */
+/** A `sent_email.failed` event: per recipient, a roll-up, a legacy result, or a pre-relay failure. */
 export type SentEmailFailedEvent = (
   | SentEmailRecipientResultEvent
   | SentEmailRollupResultEvent
   | SentEmailLegacyMessageResultEvent
+  | SentEmailNotAcceptedEvent
 ) & { event: "sent_email.failed" };
 
 /** Any `sent_email.delivered` or `sent_email.failed` event. */
 export type SentEmailResultEvent =
   | SentEmailRecipientResultEvent
   | SentEmailRollupResultEvent
-  | SentEmailLegacyMessageResultEvent;
+  | SentEmailLegacyMessageResultEvent
+  | SentEmailNotAcceptedEvent;
 
 const SENT_EMAIL_EVENT_TYPE_SET = new Set<string>(SENT_EMAIL_EVENT_TYPES);
 
@@ -116,11 +122,16 @@ function selectValidator(input: unknown): GeneratedValidator {
     case "sent_email.delivered":
     case "sent_email.failed":
       if (body.scope === "message") {
-        return (
-          body.reason === "legacy_message_result"
-            ? validateLegacyMessageResult
-            : validateRollupResult
-        ) as GeneratedValidator;
+        if (body.reason === "legacy_message_result") {
+          return validateLegacyMessageResult as GeneratedValidator;
+        }
+        if (
+          body.reason === "relay_unavailable" ||
+          body.reason === "sending_ip_warmup_cap"
+        ) {
+          return validateNotAccepted as GeneratedValidator;
+        }
+        return validateRollupResult as GeneratedValidator;
       }
       return validateRecipientResult as GeneratedValidator;
     default:

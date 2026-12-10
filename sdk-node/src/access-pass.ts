@@ -34,7 +34,7 @@ export class AccessPassAuthError extends Error {
 }
 
 export type AccessPassBinding =
-  | { kind: "session"; runtime: "claude" | "codex"; session: string }
+  | { kind: "session"; runtime: string; session: string }
   | { kind: "profile"; profile: string }
   | { kind: "default" };
 
@@ -46,6 +46,7 @@ export type AccessPassMetadata = {
   purpose?: string | null;
   profile_hint?: string | null;
   mcp_url?: string | null;
+  manage_url?: string | null;
   api_base_url: string;
   expires_at: string;
   slice_summary: string | null;
@@ -172,14 +173,53 @@ export function defaultPrimitiveConfigDir(
   return join(homedir(), ".config", "primitive");
 }
 
+const SAFE_SESSION_ID_PATTERN = /^[a-z0-9][a-z0-9._-]{3,63}$/;
+
+const EXTRA_SESSION_VARS: ReadonlyArray<{
+  runtime: string;
+  variables: readonly string[];
+}> = [
+  {
+    runtime: "antigravity",
+    variables: ["ANTIGRAVITY_CONVERSATION_ID", "ANTIGRAVITY_SESSION_ID"],
+  },
+  { runtime: "cursor", variables: ["CURSOR_SESSION_ID", "CURSOR_TRACE_ID"] },
+  {
+    runtime: "windsurf",
+    variables: ["WINDSURF_SESSION_ID", "CODEIUM_SESSION_ID"],
+  },
+  {
+    runtime: "gemini",
+    variables: ["GEMINI_SESSION_ID", "GEMINI_CLI_SESSION_ID"],
+  },
+  { runtime: "opencode", variables: ["OPENCODE_SESSION_ID"] },
+  {
+    runtime: "agent",
+    variables: ["AIDER_SESSION_ID", "GOOSE_SESSION_ID", "AMP_THREAD_ID"],
+  },
+];
+
+function sanitizeSessionId(raw: string): string {
+  const lower = raw.trim().toLowerCase();
+  if (SAFE_SESSION_ID_PATTERN.test(lower)) return lower;
+  return createHash("sha256").update(lower).digest("hex").slice(0, 32);
+}
+
 function detectSession(
   env: Record<string, string | undefined>,
 ):
-  | { kind: "detected"; runtime: "claude" | "codex"; session: string }
+  | { kind: "detected"; runtime: string; session: string }
   | { kind: "none" }
   | { kind: "ambiguous" } {
-  const candidates: Array<{ runtime: "claude" | "codex"; session: string }> =
-    [];
+  const explicitPrimitive = env.PRIMITIVE_SESSION_ID?.trim();
+  if (explicitPrimitive) {
+    return {
+      kind: "detected",
+      runtime: "primitive",
+      session: sanitizeSessionId(explicitPrimitive),
+    };
+  }
+  const candidates: Array<{ runtime: string; session: string }> = [];
   const claude = env.CLAUDE_CODE_SESSION_ID?.trim().toLowerCase();
   if (claude && SESSION_UUID_PATTERN.test(claude)) {
     candidates.push({ runtime: "claude", session: claude });
@@ -190,10 +230,34 @@ function detectSession(
   if (codex && SESSION_UUID_PATTERN.test(codex)) {
     candidates.push({ runtime: "codex", session: codex });
   }
-  const [only] = candidates;
-  if (!only) return { kind: "none" };
   if (candidates.length > 1) return { kind: "ambiguous" };
-  return { kind: "detected", ...only };
+  if (candidates[0]) return { kind: "detected", ...candidates[0] };
+  for (const entry of EXTRA_SESSION_VARS) {
+    for (const variable of entry.variables) {
+      const value = env[variable]?.trim();
+      if (!value) continue;
+      return {
+        kind: "detected",
+        runtime: entry.runtime,
+        session: sanitizeSessionId(value),
+      };
+    }
+  }
+  return { kind: "none" };
+}
+
+function isGlobalCliAuthLocked(configDir: string, now: () => number): boolean {
+  const lockPath = join(configDir, "cli-lock.json");
+  const loaded = readJsonIfPresent(lockPath, false);
+  if (!loaded.exists) return false;
+  if (!isRecord(loaded.value) || loaded.value.locked !== true) return false;
+  const unlockedUntil =
+    typeof loaded.value.unlocked_until === "string" &&
+    !Number.isNaN(Date.parse(loaded.value.unlocked_until))
+      ? loaded.value.unlocked_until
+      : null;
+  if (unlockedUntil && Date.parse(unlockedUntil) > now()) return false;
+  return true;
 }
 
 function validateProfile(profile: string): string {
@@ -400,7 +464,7 @@ function parsePassRecord(raw: unknown): StoredAccessPassRecord {
   let binding: AccessPassBinding = { kind: "default" };
   if (
     bindingRaw?.kind === "session" &&
-    (bindingRaw.runtime === "claude" || bindingRaw.runtime === "codex") &&
+    typeof bindingRaw.runtime === "string" &&
     typeof bindingRaw.session === "string"
   ) {
     binding = {
@@ -429,6 +493,9 @@ function parsePassRecord(raw: unknown): StoredAccessPassRecord {
       ? { profile_hint: raw.profile_hint }
       : {}),
     ...(typeof raw.mcp_url === "string" ? { mcp_url: raw.mcp_url } : {}),
+    ...(typeof raw.manage_url === "string" && raw.manage_url.trim()
+      ? { manage_url: raw.manage_url.trim() }
+      : {}),
     expires_at: raw.expires_at,
     slice_summary:
       typeof raw.slice_summary === "string" ? raw.slice_summary : null,
@@ -451,13 +518,6 @@ function toMetadata(record: StoredAccessPassRecord): AccessPassMetadata {
     ...meta
   } = record;
   return meta;
-}
-
-function isExpired(
-  record: Pick<StoredAccessPassRecord, "expires_at" | "revoked_at">,
-  now: () => number,
-): boolean {
-  return Boolean(record.revoked_at) || Date.parse(record.expires_at) <= now();
 }
 
 function resolveSlot(
@@ -517,7 +577,6 @@ export function resolveAccessPassAuth(
   options: ResolveAccessPassOptions = {},
 ): ResolvedAccessPassAuth {
   const env = options.env ?? process.env;
-  const now = options.now ?? Date.now;
   const configDir = options.configDir ?? defaultPrimitiveConfigDir(env);
 
   const explicitKey = options.apiKey?.trim();
@@ -546,9 +605,9 @@ export function resolveAccessPassAuth(
       );
     }
     const record = parsePassRecord(loaded.value);
-    if (isExpired(record, now)) {
+    if (record.revoked_at) {
       throw new AccessPassAuthError(
-        `Access Pass "${record.label}" for profile "${explicitPassProfile}" has expired or been revoked.`,
+        `Access Pass "${record.label}" for profile "${explicitPassProfile}" has been revoked.`,
       );
     }
     return {
@@ -596,9 +655,9 @@ export function resolveAccessPassAuth(
   const loaded = readJsonIfPresent(slot.path, true);
   if (loaded.exists) {
     const record = parsePassRecord(loaded.value);
-    if (isExpired(record, now)) {
+    if (record.revoked_at) {
       throw new AccessPassAuthError(
-        `The bound Primitive Access Pass "${record.label}" has expired or been revoked. Request a fresh pass and reconnect.`,
+        `The bound Primitive Access Pass "${record.label}" has been revoked. Request a fresh pass and reconnect.`,
       );
     }
     return {
@@ -613,6 +672,11 @@ export function resolveAccessPassAuth(
 
   const envKey = env.PRIMITIVE_API_KEY?.trim();
   if (envKey) {
+    if (isGlobalCliAuthLocked(configDir, options.now ?? Date.now)) {
+      throw new AccessPassAuthError(
+        "Global Primitive credentials are locked (`primitive lock` is active). Claim a scoped Access Pass with `primitive connect <url>`, or ask the user to run `primitive unlock` in their terminal.",
+      );
+    }
     return {
       apiKey: envKey,
       apiBaseUrl: normalizeBaseUrl(
@@ -730,7 +794,7 @@ export async function claimAccessPass(
   if (cachedLoaded.exists) {
     try {
       const cached = parsePassRecord(cachedLoaded.value);
-      if (!isExpired(cached, now)) {
+      if (!cached.revoked_at) {
         const effective: StoredAccessPassRecord = slot
           ? { ...cached, binding: slot.binding }
           : cached;
@@ -841,6 +905,9 @@ export async function claimAccessPass(
       : {}),
     ...(typeof data.mcp_url === "string" && data.mcp_url.trim()
       ? { mcp_url: data.mcp_url.trim() }
+      : {}),
+    ...(typeof data.manage_url === "string" && data.manage_url.trim()
+      ? { manage_url: data.manage_url.trim() }
       : {}),
     expires_at: expiresAt,
     slice_summary: deriveSliceSummary(data, grantSummary),

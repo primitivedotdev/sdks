@@ -6,6 +6,7 @@ import {
   TIME_FLAG_DESCRIPTION,
   writeErrorWithHints,
 } from "../api-command.js";
+import { JSON_OUTPUT_FLAG } from "../json-output.js";
 import {
   orgSecretsAuthHeaders,
   runOrgSecretsRequest,
@@ -19,11 +20,10 @@ class OrgSecretsRemoveCommand extends Command {
 
   static summary = "Delete a global secret";
 
-  static aliases = ["org:secrets:delete"];
-
-  static examples = ["<%= config.bin %> org secrets remove --key STRIPE_KEY"];
+  static examples = ["<%= config.bin %> org secrets delete --key MY_API_KEY"];
 
   static flags = {
+    json: JSON_OUTPUT_FLAG,
     "api-key": Flags.string({
       description:
         "Primitive API key override (defaults to PRIMITIVE_API_KEY or saved OAuth login credentials)",

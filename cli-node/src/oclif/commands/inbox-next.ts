@@ -33,6 +33,18 @@ import {
   type AutomationHeaders,
 } from "../automated-mail.js";
 import {
+  countFromMeta,
+  type FocusMeta,
+  type FocusOutcome,
+  focusEmptyHint,
+  focusFlags,
+  focusFlagValues,
+  NO_FOCUS,
+  resolveFocus,
+  withoutFocus,
+  writeFocusLine,
+} from "../focus.js";
+import {
   type EmailInteraction,
   interactionHumanLine,
   interactionNextActions,
@@ -52,6 +64,7 @@ import {
   ReplyStateUnsupportedError,
 } from "../reply-state.js";
 import { followUpCommandPrefix } from "../send-outcome.js";
+import { sanitizeForTerminal } from "../terminal-text.js";
 import { retryingOperation, WaitDeadlineReached } from "../transient-retry.js";
 
 // `primitive inbox next` is the agent-loop verb: hand me the one email
@@ -89,11 +102,14 @@ const SCAN_PAGE_SIZE = 100;
 const DEFAULT_WAIT_TIMEOUT_SECONDS = 300;
 const MAX_LONG_POLL_SECONDS = 30;
 
+// The id half of a forward-tail cursor that marks only a time: it has to be
+// a well-formed UUID, and sorts before any real id at the same time.
+export const TIME_CURSOR_ID = "00000000-0000-4000-8000-000000000000";
+
 // The forward tail (`GET /emails?since=`) returns rows strictly after
 // this cursor, oldest first, so starting at the epoch walks awaiting
-// mail from the oldest. The id only has to be a well-formed UUID.
-export const EPOCH_CURSOR =
-  "1970-01-01T00:00:00.000000Z|00000000-0000-4000-8000-000000000000";
+// mail from the oldest.
+export const EPOCH_CURSOR = `1970-01-01T00:00:00.000000Z|${TIME_CURSOR_ID}`;
 
 type LooseRecord = Record<string, unknown>;
 
@@ -169,6 +185,10 @@ export type InboxNextJson = {
   /** The commands that answer `email`, best first; empty when none is needed. */
   next_actions: NextAction[];
   automated_awaiting: InboxNextAutomatedAwaiting | null;
+  /** `meta.focus`: the domain focus this answer was read under (see `primitive focus`). */
+  meta?: { focus: FocusMeta };
+  /** How much awaits a reply on the other domains, when a focused answer is empty. */
+  summary?: string;
   error?: { code: string; message: string };
 };
 
@@ -279,55 +299,8 @@ function authSummary(
   };
 }
 
-// Strip terminal control sequences (ANSI CSI/OSC escapes, other C0 and
-// C1 controls) from sender-supplied text before printing it, keeping
-// newlines and tabs. Email content must not be able to rewrite the
-// terminal an operator or agent is reading.
-export function sanitizeForTerminal(value: string): string {
-  const ESC = 0x1b;
-  const BEL = 0x07;
-  let out = "";
-  let i = 0;
-  while (i < value.length) {
-    const code = value.charCodeAt(i);
-    if (code === ESC) {
-      const next = value.charCodeAt(i + 1);
-      if (next === 0x5b) {
-        // CSI: ESC [ params... final byte in 0x40-0x7e.
-        i += 2;
-        while (i < value.length) {
-          const c = value.charCodeAt(i);
-          i += 1;
-          if (c >= 0x40 && c <= 0x7e) break;
-        }
-      } else if (next === 0x5d) {
-        // OSC: ESC ] ... terminated by BEL or ESC \.
-        i += 2;
-        while (i < value.length) {
-          const c = value.charCodeAt(i);
-          if (c === BEL) {
-            i += 1;
-            break;
-          }
-          if (c === ESC && value.charCodeAt(i + 1) === 0x5c) {
-            i += 2;
-            break;
-          }
-          i += 1;
-        }
-      } else {
-        i += 2;
-      }
-      continue;
-    }
-    const isControl =
-      (code < 0x20 && code !== 0x0a && code !== 0x09) ||
-      (code >= 0x7f && code <= 0x9f);
-    if (!isControl) out += value[i];
-    i += 1;
-  }
-  return out;
-}
+// Kept exported here for the commands and tests that import it from this file.
+export { sanitizeForTerminal };
 
 export function formatTrust(email: InboxNextEmail): string {
   const known =
@@ -356,6 +329,26 @@ export type InboxNextApi = {
 };
 
 const DEFAULT_API: InboxNextApi = { getConversation, getEmail, listEmails };
+
+/**
+ * The API with the domain focus's fields added to every listing. Reads by id
+ * are left as they are.
+ */
+export function focusedInboxApi(
+  api: InboxNextApi | undefined,
+  params: Record<string, unknown>,
+): InboxNextApi {
+  const base = api ?? DEFAULT_API;
+  if (Object.keys(params).length === 0) return base;
+  return {
+    ...base,
+    listEmails: ((input: Parameters<typeof listEmails>[0]) =>
+      base.listEmails({
+        ...input,
+        query: { ...(input?.query ?? {}), ...params },
+      } as Parameters<typeof listEmails>[0])) as typeof listEmails,
+  };
+}
 
 /**
  * The API for a wait: a rate limit, gateway failure or network error backs
@@ -645,12 +638,27 @@ export async function countAutomatedAwaiting(params: {
   };
 }
 
+/** Pages of the forward tail `baselineCursor` reads to catch up, at most. */
+const BASELINE_CATCH_UP_PAGES = 5;
+
 /**
- * The wake-up cursor for --wait: the newest email's position, read
- * BEFORE the first state check. Anything that becomes visible after it
- * is returned by the long-poll, so there is no gap between "checked,
- * nothing awaits" and "started waiting". Built from the newest row the
- * way the API documents bootstrapping `since`; no client clock involved.
+ * The wake-up cursor for --wait (and for `primitive wait`): the end of the
+ * forward tail, the position of the email made visible most recently, read
+ * BEFORE the first state check. Anything that becomes visible after it is
+ * returned by the long-poll, so there is no gap between "checked, nothing
+ * awaits" and "started waiting". Taken from the server's answers alone, with
+ * no client clock involved.
+ *
+ * The tail orders and cursors on when an email became visible, which the
+ * API stamps when it accepts the email: after the created_at a list row
+ * carries, and to the microsecond where that created_at is truncated to the
+ * millisecond. So a cursor built from the newest row's created_at sits
+ * before that row on the tail, and the tail would hand it back, with any
+ * older email made visible after it, as new mail. From that cursor the tail
+ * is read forward without waiting until it is caught up, and the position it
+ * gives is the baseline. The read stops after BASELINE_CATCH_UP_PAGES pages;
+ * mail past that would still be handed back, which needs more than that many
+ * pages of mail made visible after the newest row's created_at.
  */
 export async function baselineCursor(params: {
   apiClient: PrimitiveApiClient;
@@ -661,7 +669,17 @@ export async function baselineCursor(params: {
   const newest = page.rows[0];
   const createdAt = str(newest?.created_at);
   const id = str(newest?.id);
-  return createdAt && id ? `${createdAt}|${id}` : EPOCH_CURSOR;
+  let cursor = createdAt && id ? `${createdAt}|${id}` : EPOCH_CURSOR;
+  for (let read = 0; read < BASELINE_CATCH_UP_PAGES; read += 1) {
+    const tail = await listPage(api, params.apiClient, {
+      limit: SCAN_PAGE_SIZE,
+      since: cursor,
+    });
+    if (tail.rows.length === 0 || !tail.cursor) break;
+    cursor = tail.cursor;
+    if (tail.rows.length < SCAN_PAGE_SIZE) break;
+  }
+  return cursor;
 }
 
 /**
@@ -739,7 +757,8 @@ function formatTimestamp(value: string | null | undefined): string {
 function formatMessage(message: ConversationMessage, index: number): string {
   const who = message.role === "user" ? "them" : "you";
   const header = `--- [${index + 1}] ${message.role} (${who}) ${message.from ?? "unknown"} -> ${message.to ?? "unknown"}, ${formatTimestamp(message.timestamp)}`;
-  const body = message.text.trim() === "" ? "(no text body)" : message.text;
+  const text = message.text ?? "";
+  const body = text.trim() === "" ? "(no text body)" : text;
   return sanitizeForTerminal(`${header}\n${body.replace(/\s+$/, "")}`);
 }
 
@@ -815,7 +834,7 @@ function transcriptFooter(
     case "answer_with_command":
       return [
         "Answer with:",
-        ...commands(["inspect_payment", "pay", "accept_contact"]),
+        ...commands(["accept_contact"]),
         "A plain reply does not complete it. Optional, to also write to the sender:",
         reply,
       ];
@@ -906,6 +925,7 @@ class InboxNextCommand extends Command {
       description:
         "Do not skip automated mail (bounces, mailer-daemon, own addresses, reports, Auto-Submitted, bulk and list mail): drops the server-side `automated=false` filter.",
     }),
+    ...focusFlags(),
   };
 
   async run(): Promise<void> {
@@ -953,7 +973,25 @@ class InboxNextCommand extends Command {
         ? Date.now() + flags.timeout * 1000
         : null;
 
-    const api = flags.wait ? waitingInboxApi(deadline) : undefined;
+    // Only mail on the focused domains (see `primitive focus`).
+    const focus = await resolveFocus({
+      surface: "inbound",
+      configDir: this.config.configDir,
+      auth,
+      client: apiClient.client,
+      flags: focusFlagValues(flags),
+    });
+    writeFocusLine(focus, flags.json);
+    const api = focus.focused
+      ? focusedInboxApi(
+          flags.wait ? waitingInboxApi(deadline) : undefined,
+          focus.params,
+        )
+      : flags.wait
+        ? waitingInboxApi(deadline)
+        : undefined;
+    const print = (result: InboxNextResult) =>
+      this.printResult(result, bin, flags, apiClient, { api, focus });
 
     try {
       // Taken before the first check so the wait cannot miss mail that
@@ -969,7 +1007,7 @@ class InboxNextCommand extends Command {
         });
 
         if (result.outcome === "email" || !flags.wait || since === null) {
-          await this.printResult(result, bin, flags, apiClient);
+          await print(result);
           return;
         }
 
@@ -978,7 +1016,7 @@ class InboxNextCommand extends Command {
             ? MAX_LONG_POLL_SECONDS * 1000
             : deadline - Date.now();
         if (remainingMs <= 0) {
-          await this.printResult(result, bin, flags, apiClient);
+          await print(result);
           return;
         }
         if (!announcedWait && !flags.json) {
@@ -1014,12 +1052,7 @@ class InboxNextCommand extends Command {
       if (error instanceof WaitDeadlineReached) {
         // The API stayed rate limited or unavailable until --timeout: the
         // same outcome as a wait that saw nothing.
-        await this.printResult(
-          { outcome: "empty", automated_awaiting: null },
-          bin,
-          flags,
-          apiClient,
-        );
+        await print({ outcome: "empty", automated_awaiting: null });
         return;
       }
       if (
@@ -1046,6 +1079,9 @@ class InboxNextCommand extends Command {
     bin: string,
     flags: { json: boolean; "include-automated": boolean },
     apiClient: PrimitiveApiClient,
+    scope: { api?: InboxNextApi | undefined; focus: FocusOutcome } = {
+      focus: NO_FOCUS,
+    },
   ): Promise<void> {
     // Nothing from a person awaits: say how much automated mail does,
     // from the server's bounded count (one request, never a scan). The
@@ -1057,7 +1093,13 @@ class InboxNextCommand extends Command {
       try {
         result = {
           ...found,
-          automated_awaiting: await countAutomatedAwaiting({ apiClient }),
+          // One request: the focus filter, never the wait's retries.
+          automated_awaiting: await countAutomatedAwaiting({
+            apiClient,
+            api: scope.focus.focused
+              ? focusedInboxApi(undefined, scope.focus.params)
+              : undefined,
+          }),
         };
       } catch (error) {
         const detail = error instanceof Error ? error.message : String(error);
@@ -1066,8 +1108,41 @@ class InboxNextCommand extends Command {
         );
       }
     }
+    // Focused and empty: how much awaits a reply on the other domains.
+    const elsewhere =
+      result.outcome === "empty"
+        ? await focusEmptyHint(scope.focus, async () => {
+            const query = {
+              awaiting: "you" as const,
+              exclude_fyi: "true" as const,
+              ...(flags["include-automated"]
+                ? {}
+                : { automated: "false" as const }),
+              limit: 1,
+              count: "true" as const,
+            };
+            const counted = await listEmails({
+              client: apiClient.client,
+              query: withoutFocus(query, scope.focus) as typeof query,
+              responseStyle: "fields",
+            });
+            // Mail needing no reply is skipped by the listing, not the count.
+            return counted.error ? null : countFromMeta(counted.data, "upTo");
+          })
+        : null;
     if (flags.json) {
-      this.log(JSON.stringify(toJson(result, bin), null, 2));
+      const document = toJson(result, bin);
+      this.log(
+        JSON.stringify(
+          {
+            ...document,
+            ...(scope.focus.meta ? { meta: { focus: scope.focus.meta } } : {}),
+            ...(elsewhere ? { summary: elsewhere } : {}),
+          },
+          null,
+          2,
+        ),
+      );
     } else if (result.outcome === "email") {
       this.log(formatTranscript(result, bin));
     } else {
@@ -1079,6 +1154,7 @@ class InboxNextCommand extends Command {
       process.stderr.write(
         `Nothing awaits your reply.${pending && pending.total > 0 ? ` ${count} automated email${one ? "" : "s"} also await${one ? "s" : ""} a reply; pass --include-automated to see ${one ? "it" : "them"}.` : ""}\n`,
       );
+      if (elsewhere) process.stderr.write(`${elsewhere}\n`);
     }
     process.exitCode =
       result.outcome === "email"

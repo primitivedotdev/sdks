@@ -3,15 +3,16 @@ import { defineConfig } from "tsdown";
 export default defineConfig({
   entry: [
     "src/index.ts",
+    "src/client/index.ts",
     "src/webhook/index.ts",
     "src/api/index.ts",
     "src/openapi/index.ts",
     "src/contract/index.ts",
     "src/parser/index.ts",
     "src/parser/address.ts",
-    "src/x402/index.ts",
     "src/payloads/index.ts",
     "src/interactions/index.ts",
+    "src/testing/index.ts",
   ],
   format: ["esm"],
   // Keep `.js` / `.d.ts` extensions so the existing `package.json` exports map

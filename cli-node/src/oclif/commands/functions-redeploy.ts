@@ -1,7 +1,7 @@
 import { Command, Flags } from "@oclif/core";
 import type {
-  FunctionDetail,
   FunctionSecretWriteResult,
+  UpdateFunctionResult,
 } from "@primitivedotdev/api-core";
 import {
   getFunction,
@@ -32,7 +32,7 @@ import {
 } from "../secret-flags.js";
 
 // `primitive functions:redeploy` is the agent-grade shortcut for
-// `functions:update-function`. Same file-reading ergonomic as
+// `functions:update`. Same file-reading ergonomic as
 // functions:deploy but for an existing function. Use this to push a
 // new bundle, OR to refresh secret bindings: passing the
 // previously-deployed bundle (or any equivalent file) re-runs the
@@ -41,14 +41,14 @@ import {
 //
 // Secret source flags are the one-call shortcut for "write secrets
 // AND redeploy in the same command." Secrets are written FIRST so a
-// single update-function call picks up every new binding; this is the
+// single update call picks up every new binding; this is the
 // inverse order of functions:deploy where the function must exist
 // before secrets can be written.
 
 // Final payload runRedeployWithSecrets produces on the happy path.
 // `secrets` is omitted when no --secret flags were passed.
 export type RedeployWithSecretsResult = {
-  redeploy: FunctionDetail;
+  redeploy: UpdateFunctionResult;
   secrets?: FunctionSecretWriteResult[];
 };
 
@@ -65,7 +65,7 @@ export type RedeployApiSurface = {
     code: string;
     sourceMap?: string;
   }) => Promise<{
-    data?: { data?: FunctionDetail };
+    data?: { data?: UpdateFunctionResult };
     error?: unknown;
   }>;
 };
@@ -92,7 +92,7 @@ export type RunRedeployWithSecretsResult =
       succeededKeys: string[];
     };
 
-// Pure-ish orchestration of (optional secrets +) update-function.
+// Pure-ish orchestration of (optional secrets +) update.
 // Writes every secret first, then re-deploys with the new bundle so
 // a single updateFunction call refreshes every binding the user
 // wrote. Pulled out as a named export so the unit test can drive
@@ -185,7 +185,7 @@ export async function runRedeployWithSecrets(
 
 class FunctionsRedeployCommand extends Command {
   static description =
-    `Update or redeploy a function from a bundled handler file. Agent-grade shortcut for functions:update-function.
+    `Update or redeploy a function from a bundled handler file. Agent-grade shortcut for functions:update.
 
   Use to push a new bundle OR to refresh secret bindings into the
   running handler. The same file is fine for both: the deploy reads
@@ -193,11 +193,11 @@ class FunctionsRedeployCommand extends Command {
   bundle picks up any secret writes since the last deploy.
 
   Pass secret source flags to write secrets BEFORE the redeploy fires;
-  one update-function call then refreshes every new binding. Keys must
+  one update call then refreshes every new binding. Keys must
   match \`^[A-Z_][A-Z0-9_]*$\` (uppercase letters, digits, underscores;
   first character is a letter or underscore). With one or more secrets
   the redeploy fans out to multiple API calls (set-secret per pair,
-  then update-function). ${SECRET_SOURCE_FLAGS_DESCRIPTION}`;
+  then update). ${SECRET_SOURCE_FLAGS_DESCRIPTION}`;
 
   static summary = "Redeploy a function from a bundled handler file";
 
@@ -205,9 +205,9 @@ class FunctionsRedeployCommand extends Command {
     "<%= config.bin %> functions redeploy --id <fn-id> --file ./bundle.js",
     "<%= config.bin %> functions redeploy --id <fn-id> --file ./bundle.js --wait",
     "<%= config.bin %> functions redeploy --id <fn-id> --file ./bundle.js --source-map-file ./bundle.js.map",
-    "<%= config.bin %> functions redeploy --id <fn-id> --file ./bundle.js --secret OPENAI_KEY=sk-... --secret OWNER_EMAIL=me@example.com",
-    "<%= config.bin %> functions redeploy --id <fn-id> --file ./bundle.js --secret-from-env OPENAI_KEY --secret-from-file PRIVATE_KEY=./private-key.pem",
-    "printf '%s' \"$OPENAI_KEY\" | <%= config.bin %> functions redeploy --id <fn-id> --file ./bundle.js --secret-from-stdin OPENAI_KEY",
+    "<%= config.bin %> functions redeploy --id <fn-id> --file ./bundle.js --secret MY_API_KEY=sk-... --secret OWNER_EMAIL=me@example.com",
+    "<%= config.bin %> functions redeploy --id <fn-id> --file ./bundle.js --secret-from-env MY_API_KEY --secret-from-file PRIVATE_KEY=./private-key.pem",
+    "printf '%s' \"$MY_API_KEY\" | <%= config.bin %> functions redeploy --id <fn-id> --file ./bundle.js --secret-from-stdin MY_API_KEY",
   ];
 
   static flags = {
@@ -236,12 +236,12 @@ class FunctionsRedeployCommand extends Command {
         "Optional path to a source map for the bundle. Used to symbolicate stack traces in the function's logs.",
     }),
     secret: Flags.string({
-      description: `Secret KEY=VALUE to write on the function before the redeploy fires. Repeatable. KEY must match \`^[A-Z_][A-Z0-9_]*$\`; VALUE may contain \`=\` (only the first \`=\` is treated as a delimiter). Each KEY may only appear once per command. Passing one or more --secret flags fans out to set-secret per pair then a single update-function call so the new bindings land in the same redeploy. ${SECRET_FLAG_SECURITY_NOTE}`,
+      description: `Secret KEY=VALUE to write on the function before the redeploy fires. Repeatable. KEY must match \`^[A-Z_][A-Z0-9_]*$\`; VALUE may contain \`=\` (only the first \`=\` is treated as a delimiter). Each KEY may only appear once per command. Passing one or more --secret flags fans out to set-secret per pair then a single update call so the new bindings land in the same redeploy. ${SECRET_FLAG_SECURITY_NOTE}`,
       multiple: true,
     }),
     "secret-from-env": Flags.string({
       description:
-        "Secret KEY to read from the environment and write before the redeploy. Repeatable. Example: --secret-from-env OPENAI_KEY reads process.env.OPENAI_KEY.",
+        "Secret KEY to read from the environment and write before the redeploy. Repeatable. Example: --secret-from-env MY_API_KEY reads process.env.MY_API_KEY.",
       multiple: true,
     }),
     "secret-from-file": Flags.string({
@@ -251,7 +251,7 @@ class FunctionsRedeployCommand extends Command {
     }),
     "secret-from-env-file": Flags.string({
       description:
-        "Secret FILE:KEY to read from a dotenv-style file and write before the redeploy. Repeatable. Example: --secret-from-env-file .env.local:OPENAI_KEY.",
+        "Secret FILE:KEY to read from a dotenv-style file and write before the redeploy. Repeatable. Example: --secret-from-env-file .env.local:MY_API_KEY.",
       multiple: true,
     }),
     "secret-from-stdin": Flags.string({

@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
   createAuthenticatedCliApiClient: vi.fn(),
+  listDomains: vi.fn(),
   searchEmails: vi.fn(),
   semanticSearch: vi.fn(),
 }));
@@ -12,6 +13,7 @@ vi.mock("@primitivedotdev/api-core", async (importOriginal) => {
     await importOriginal<typeof import("@primitivedotdev/api-core")>();
   return {
     ...actual,
+    listDomains: mocks.listDomains,
     searchEmails: mocks.searchEmails,
     semanticSearch: mocks.semanticSearch,
   };
@@ -142,7 +144,7 @@ describe("search --thread-id, --prefix, --no-count", () => {
     expect(sentQuery()).not.toHaveProperty("count");
   });
 
-  it("prints a null total as not counted with --envelope", async () => {
+  it("prints a null total as not counted below the table", async () => {
     mocks.searchEmails.mockResolvedValue({
       data: {
         success: true,
@@ -150,11 +152,42 @@ describe("search --thread-id, --prefix, --no-count", () => {
         meta: { total: null, total_capped: false, cursor: "next-page" },
       },
     });
-    const result = await runSearch(["invoice", "--no-count", "--envelope"]);
+    const result = await runSearch(["invoice", "--no-count"]);
     expect(result.exitCode).toBeUndefined();
     expect(result.stdout).toContain("quarterly invoice");
     expect(result.stderr).toContain("Total: not counted (--no-count)");
     expect(result.stderr).toContain("Next page: pass --cursor next-page");
+  });
+
+  it("prints a null total as unavailable when a count was requested", async () => {
+    mocks.searchEmails.mockResolvedValue({
+      data: {
+        success: true,
+        data: [row()],
+        meta: {
+          total: null,
+          total_capped: false,
+          total_unavailable: true,
+          cursor: null,
+        },
+      },
+    });
+    const result = await runSearch(["invoice"]);
+    expect(result.exitCode).toBeUndefined();
+    expect(result.stderr).toContain("Total: unavailable\n");
+    expect(result.stderr).not.toContain("--no-count");
+
+    // A null total without the flag is still not described as --no-count.
+    mocks.searchEmails.mockResolvedValue({
+      data: {
+        success: true,
+        data: [row()],
+        meta: { total: null, total_capped: false, cursor: null },
+      },
+    });
+    const bare = await runSearch(["invoice", "--count"]);
+    expect(bare.stderr).toContain("Total: unavailable\n");
+    expect(bare.stderr).not.toContain("not counted");
   });
 
   it("passes a null total through unchanged with --json", async () => {
@@ -175,14 +208,22 @@ describe("search --thread-id, --prefix, --no-count", () => {
     expect(parsed.data[0]?.direction).toBe("inbound");
   });
 
-  it("keeps the unfinished word last when --domain is combined with --prefix", async () => {
+  it("sends --domain as the domain id and leaves the query, and --prefix, as typed", async () => {
+    mocks.listDomains.mockResolvedValueOnce({
+      data: {
+        data: [
+          { id: "d-1", org_id: "org-1", domain: "example.com", verified: true },
+          { id: "d-2", org_id: "org-1", domain: "other.test", verified: true },
+        ],
+      },
+    });
     await runSearch(["quarterly invoi", "--prefix", "--domain", "example.com"]);
-    const q = String(sentQuery().q);
-    expect(q.startsWith("domain:")).toBe(true);
-    expect(q.endsWith("quarterly invoi")).toBe(true);
+    expect(sentQuery().q).toBe("quarterly invoi");
+    expect(sentQuery().domain_ids).toBe("d-1");
+    expect(sentQuery().prefix).toBe("true");
   });
 
-  it("prints the total footer for an empty result with --envelope", async () => {
+  it("prints the total footer for an empty result", async () => {
     mocks.searchEmails.mockResolvedValue({
       data: {
         success: true,
@@ -190,7 +231,7 @@ describe("search --thread-id, --prefix, --no-count", () => {
         meta: { total: 0, total_capped: false, cursor: null },
       },
     });
-    const counted = await runSearch(["invoice", "--envelope"]);
+    const counted = await runSearch(["invoice"]);
     expect(counted.stderr).toContain("No matching mail.");
     expect(counted.stderr).toContain("Total: 0\n");
 
@@ -201,25 +242,13 @@ describe("search --thread-id, --prefix, --no-count", () => {
         meta: { total: null, total_capped: false, cursor: null },
       },
     });
-    const uncounted = await runSearch(["invoice", "--no-count", "--envelope"]);
+    const uncounted = await runSearch(["invoice", "--no-count"]);
     expect(uncounted.stderr).toContain("No matching mail.");
     expect(uncounted.stderr).toContain("Total: not counted (--no-count)");
   });
 
-  it("prints only the empty notice for an empty result without --envelope", async () => {
-    mocks.searchEmails.mockResolvedValue({
-      data: {
-        success: true,
-        data: [],
-        meta: { total: 0, total_capped: false, cursor: null },
-      },
-    });
+  it("prints a counted total below the table", async () => {
     const result = await runSearch(["invoice"]);
-    expect(result.stderr).toBe("No matching mail.\n");
-  });
-
-  it("prints a counted total with --envelope", async () => {
-    const result = await runSearch(["invoice", "--envelope"]);
     expect(result.stderr).toContain("Total: 1\n");
   });
 
@@ -245,9 +274,39 @@ describe("formatSearchTotal", () => {
     expect(formatSearchTotal({ total: 1000, total_capped: true })).toBe(
       "Total: 1000+",
     );
-    expect(formatSearchTotal({ total: null, total_capped: false })).toBe(
-      "Total: not counted (--no-count)",
-    );
+    expect(
+      formatSearchTotal(
+        { total: null, total_capped: false },
+        { countRequested: false },
+      ),
+    ).toBe("Total: not counted (--no-count)");
     expect(formatSearchTotal(undefined)).toBe("Total: unknown");
+  });
+
+  it("reports a null total as unavailable unless --no-count was passed", () => {
+    // A count was requested (the default) but the server returned none.
+    expect(formatSearchTotal({ total: null, total_capped: false })).toBe(
+      "Total: unavailable",
+    );
+    expect(
+      formatSearchTotal(
+        { total: null, total_capped: false },
+        { countRequested: true },
+      ),
+    ).toBe("Total: unavailable");
+    // The server says the requested count did not fit its time budget.
+    expect(
+      formatSearchTotal(
+        { total: null, total_capped: false, total_unavailable: true },
+        { countRequested: true },
+      ),
+    ).toBe("Total: unavailable");
+    // total_unavailable wins even if the caller believes it skipped counting.
+    expect(
+      formatSearchTotal(
+        { total: null, total_capped: false, total_unavailable: true },
+        { countRequested: false },
+      ),
+    ).toBe("Total: unavailable");
   });
 });

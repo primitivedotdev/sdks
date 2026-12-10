@@ -1,5 +1,5 @@
 {
-  "$comment": "Shared send / reply / forward wire-payload conformance fixtures. Tests build native input shapes from `input`, invoke the corresponding client method against a captured fake transport, and assert the captured JSON request body matches `expected_body`. The Idempotency-Key request header (when present) is asserted against `expected_idempotency_key`. Forward bodies use `expected_body_contains` because they include rendered free-form text that is not stable for exact-match comparison.",
+  "$comment": "Shared send / reply / forward wire-payload conformance fixtures. Tests build native input shapes from `input`, invoke the corresponding client method against a captured fake transport, and assert the captured JSON request body matches `expected_body`. The Idempotency-Key request header (when present) is asserted against `expected_idempotency_key`.",
   "canonical_inbound": {
     "id": "00000000-0000-0000-0000-000000000001",
     "event_id": "evt-1",
@@ -130,36 +130,48 @@
       "expected_idempotency_key": null
     }
   ],
+  "$forward_comment": "Forward test cases. The SDK's forward() now POSTs to /emails/{id}/forward instead of synthesizing a /send-mail payload client-side; forwarded headers, plain text and HTML bodies, subject defaults, and source attachment carrying are composed server-side.",
   "forward": [
     {
-      "name": "default from and subject with intro",
-      "input": { "to": "ops@example.com", "body_text": "Take a look" },
-      "expected_body_match": {
-        "from": "support@example.com",
-        "to": "ops@example.com",
-        "subject": "Fwd: Hello"
+      "name": "minimal recipient only",
+      "input": { "to": "ops@example.com" },
+      "expected_path": "/emails/00000000-0000-0000-0000-000000000001/forward",
+      "expected_body": {
+        "to": "ops@example.com"
       },
-      "expected_body_text_contains": [
-        "Take a look",
-        "---------- Forwarded message ----------",
-        "From: Alice <alice@example.com>",
-        "To: support@example.com",
-        "Subject: Hello"
-      ],
       "expected_idempotency_key": null
     },
     {
-      "name": "from override",
-      "input": { "to": "ops@example.com", "body_text": "Heads up", "from": "notifications@example.com" },
-      "expected_body_match": {
-        "from": "notifications@example.com",
+      "name": "default from and subject with intro",
+      "input": { "to": "ops@example.com", "body_text": "Take a look" },
+      "expected_path": "/emails/00000000-0000-0000-0000-000000000001/forward",
+      "expected_body": {
         "to": "ops@example.com",
-        "subject": "Fwd: Hello"
+        "body_text": "Take a look"
       },
-      "expected_body_text_contains": [
-        "Heads up",
-        "---------- Forwarded message ----------"
-      ],
+      "expected_idempotency_key": null
+    },
+    {
+      "name": "from, subject, and include_attachments override",
+      "input": {
+        "to": ["ops@example.com", "oncall@example.com"],
+        "cc": "lead@example.com",
+        "body_text": "Heads up",
+        "from": "notifications@example.com",
+        "subject": "Fwd: Escalation",
+        "include_attachments": false,
+        "wait": true
+      },
+      "expected_path": "/emails/00000000-0000-0000-0000-000000000001/forward",
+      "expected_body": {
+        "to": ["ops@example.com", "oncall@example.com"],
+        "cc": "lead@example.com",
+        "body_text": "Heads up",
+        "from": "notifications@example.com",
+        "subject": "Fwd: Escalation",
+        "include_attachments": false,
+        "wait": true
+      },
       "expected_idempotency_key": null
     }
   ]

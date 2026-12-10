@@ -64,6 +64,18 @@ jobs:
               - 'scripts/signal-retry/**'
               - 'scripts/parser-differential/**'
               - 'sdk-node/src/interactions/**'
+              - 'sdk-node/src/api/conversation-sync.ts'
+
+  versions:
+    # Runs on every change, not behind the path filter: a bump to one package
+    # version without the others is exactly the change this catches.
+    name: Package versions match
+    runs-on: blacksmith-2vcpu-ubuntu-2404
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+
+      - name: Check the SDK and CLI versions are equal
+        run: make versions-check
 
   node:
     name: Node (${{ matrix.node-version }})
@@ -191,19 +203,17 @@ jobs:
         with:
           node-version: 22
 
-      - name: Read the bundled skill's source commit
-        id: skill-source
-        run: printf 'commit=%s\n' "$(node -p "require('./cli-node/vendor/skills/primitive-connect.source.json').commit")" >> "$GITHUB_OUTPUT"
-
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-        with:
-          repository: primitivedotdev/skills
-          ref: ${{ steps.skill-source.outputs.commit }}
-          path: skills-source
-          persist-credentials: false
-
-      - name: Check the bundled skill matches its source commit
-        run: node cli-node/scripts/vendor-connect-skill.mjs --from skills-source --check
+      - name: Check each bundled skill matches its recorded source commit
+        run: |
+          set -euo pipefail
+          git clone --quiet --filter=blob:none --no-checkout https://github.com/primitivedotdev/skills skills-source
+          for source in cli-node/vendor/skills/*.source.json; do
+            name=$(basename "$source" .source.json)
+            commit=$(node -p "require('./$source').commit")
+            git -C skills-source fetch --quiet --depth 1 origin "$commit"
+            git -C skills-source checkout --quiet --detach "$commit"
+            node cli-node/scripts/vendor-skill.mjs --skill "$name" --from skills-source --check
+          done
 
   shared:
     name: Shared
@@ -239,13 +249,13 @@ jobs:
 
   ci:
     name: CI
-    needs: [changes, node, cli, cli-smoke, bundled-skill, shared]
+    needs: [changes, versions, node, cli, cli-smoke, bundled-skill, shared]
     if: always()
     runs-on: ubuntu-latest
     steps:
       - name: Check results
         run: |
-          results=("${{ needs.changes.result }}" "${{ needs.node.result }}" "${{ needs.cli.result }}" "${{ needs.cli-smoke.result }}" "${{ needs.bundled-skill.result }}" "${{ needs.shared.result }}")
+          results=("${{ needs.changes.result }}" "${{ needs.versions.result }}" "${{ needs.node.result }}" "${{ needs.cli.result }}" "${{ needs.cli-smoke.result }}" "${{ needs.bundled-skill.result }}" "${{ needs.shared.result }}")
           for r in "${results[@]}"; do
             if [[ "$r" != "success" && "$r" != "skipped" ]]; then
               echo "Job failed with result: $r"

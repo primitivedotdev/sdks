@@ -100,7 +100,7 @@ class ReplyCommand extends Command {
   the email being answered is itself a signal or interaction.
 
   A plain reply to an email the server classifies as an interaction
-  (for example a payment or contact request) does not complete that
+  (for example a contact request) does not complete that
   interaction, and an informational (fyi) email or status signal needs
   no reply. In those cases the reply is still sent, and a one-line
   warning naming the command that answers the interaction goes to
@@ -157,8 +157,9 @@ class ReplyCommand extends Command {
       exclusive: ["fyi"],
     }),
     body: Flags.string({
+      aliases: ["text"],
       description:
-        "Plain-text reply body. Either --body or --html (or both) is required, except with --fyi.",
+        "Plain-text reply body (--text is the same flag). Either --body or --html (or both) is required, except with --fyi.",
     }),
     "body-file": Flags.string({
       description:
@@ -204,6 +205,14 @@ class ReplyCommand extends Command {
     header: Flags.string({
       description: HEADER_FLAG_DESCRIPTION,
       multiple: true,
+    }),
+    "unsubscribe-url": Flags.string({
+      description:
+        "HTTPS URL for List-Unsubscribe (supports one-click POST unsubscribe).",
+    }),
+    "unsubscribe-mailto": Flags.string({
+      description:
+        "Email address for mailto: List-Unsubscribe (without the mailto: prefix).",
     }),
     json: Flags.boolean({
       description:
@@ -463,6 +472,23 @@ class ReplyCommand extends Command {
         }
       }
 
+      if (
+        flags["unsubscribe-mailto"] !== undefined &&
+        flags["unsubscribe-url"] === undefined
+      ) {
+        throw new Errors.CLIError(
+          "--unsubscribe-mailto requires --unsubscribe-url.",
+        );
+      }
+      const unsubscribe =
+        flags["unsubscribe-url"] !== undefined
+          ? {
+              url: flags["unsubscribe-url"],
+              ...(flags["unsubscribe-mailto"] !== undefined
+                ? { mailto: flags["unsubscribe-mailto"] }
+                : {}),
+            }
+          : undefined;
       const replyBody = {
         ...content,
         ...(flags.from !== undefined ? { from: flags.from } : {}),
@@ -470,6 +496,7 @@ class ReplyCommand extends Command {
         ...(flags.all ? { reply_all: true } : {}),
         ...(repeat !== undefined ? { repeat } : {}),
         ...(customHeaders !== undefined ? { headers: customHeaders } : {}),
+        ...(unsubscribe !== undefined ? { unsubscribe } : {}),
         ...(flags["if-latest-message-id"] !== undefined
           ? { if_latest_message_id: flags["if-latest-message-id"] }
           : {}),

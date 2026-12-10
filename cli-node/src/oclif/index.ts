@@ -1,16 +1,25 @@
 import { Args, Command, Errors } from "@oclif/core";
-import {
-  operationManifest,
-  type PrimitiveOperationManifest,
-} from "@primitivedotdev/api-core";
+import type { PrimitiveOperationManifest } from "@primitivedotdev/api-core";
 import { attachActivityContextFlags } from "./activity-context.js";
 import { createOperationCommand } from "./api-command.js";
+import { setKnownCommands } from "./api-path-commands.js";
 import {
-  ActivityAgentsCommand,
-  ActivityListCommand,
-  ActivityLogCommand,
-  ActivityTimelineCommand,
-  ActivityUpdateCommand,
+  COMMAND_PAIR_RENAMES,
+  canonicalCommandId,
+  canonicalCommands,
+  canonicalOperation,
+  operationCommandId,
+} from "./cli-command-names.js";
+import {
+  cliOperationManifest,
+  rawCliOperationManifest,
+} from "./cli-operations.js";
+import { combineCommandPair } from "./command-pairs.js";
+import { ignoreArgumentStdin } from "./command-stdin.js";
+import {
+  ActivityAskedCommand,
+  ActivityConcerningCommand,
+  ActivityCreatedCommand,
 } from "./commands/activity.js";
 import AgentCheckMailCommand from "./commands/agent-check-mail.js";
 import AgentConnectCommand from "./commands/agent-connect.js";
@@ -40,7 +49,13 @@ import {
   AgentWorkingGetCommand,
   AgentWorkingSetCommand,
 } from "./commands/agent-working.js";
+import { AgentsRequestCommand } from "./commands/agents-request.js";
+import {
+  AgentsMeWorklogCommand,
+  AgentsWorklogCommand,
+} from "./commands/agents-worklog.js";
 import ApiCommand from "./commands/api.js";
+import BillingCommand from "./commands/billing.js";
 import ChatCommand, { ChatReplyCommand } from "./commands/chat.js";
 import {
   ConfigCommand,
@@ -69,10 +84,17 @@ import {
   EmailsAttachmentCommand,
   EmailsAttachmentMembersCommand,
 } from "./commands/emails-attachment.js";
+import EmailsFactsCommand from "./commands/emails-facts.js";
 import { createEmailsGetCommand } from "./commands/emails-get.js";
 import EmailsLatestCommand from "./commands/emails-latest.js";
 import EmailsWaitCommand from "./commands/emails-wait.js";
 import EmailsWatchCommand from "./commands/emails-watch.js";
+import {
+  FocusClearCommand,
+  FocusCommand,
+  FocusSetCommand,
+} from "./commands/focus.js";
+import ForwardCommand from "./commands/forward.js";
 import FunctionsDeployCommand from "./commands/functions-deploy.js";
 import FunctionsInitCommand from "./commands/functions-init.js";
 import FunctionsLogsCommand from "./commands/functions-logs.js";
@@ -87,11 +109,27 @@ import FunctionsTestFunctionCommand from "./commands/functions-test-function.js"
 import InboxNextCommand from "./commands/inbox-next.js";
 import InboxSetupCommand from "./commands/inbox-setup.js";
 import InboxStatusCommand from "./commands/inbox-status.js";
+import {
+  KeysCreateCommand,
+  KeysGetCommand,
+  KeysListCommand,
+  KeysRevokeCommand,
+  KeysRotateCommand,
+  KeysUpdateCommand,
+} from "./commands/keys.js";
 import ListenCommand from "./commands/listen.js";
 import ListenInitCommand from "./commands/listen-init.js";
 import ListenPendingCommand from "./commands/listen-pending.js";
+import LockCommand from "./commands/lock.js";
 import LogoutCommand from "./commands/logout.js";
 import MachineDoctorCommand from "./commands/machine-doctor.js";
+import {
+  ActivityAgentsCommand,
+  ActivityListCommand,
+  ActivityLogCommand,
+  ActivityTimelineCommand,
+  ActivityUpdateCommand,
+} from "./commands/mail-activity.js";
 import {
   MemoriesDeleteCommand,
   MemoriesGetCommand,
@@ -112,16 +150,11 @@ import OrgLeaveCommand from "./commands/org-leave.js";
 import OrgSecretsListCommand from "./commands/org-secrets-list.js";
 import OrgSecretsRemoveCommand from "./commands/org-secrets-remove.js";
 import OrgSecretsSetCommand from "./commands/org-secrets-set.js";
+import { OrgsCommand, OrgUseCommand } from "./commands/orgs.js";
 import {
   PayloadsPullCommand,
   PayloadsPushCommand,
 } from "./commands/payloads.js";
-import PaymentsChallengeFromEmailCommand from "./commands/payments-challenge-from-email.js";
-import PaymentsChargeCommand from "./commands/payments-charge.js";
-import PaymentsPayCommand from "./commands/payments-pay.js";
-import PaymentsPayEmailCommand from "./commands/payments-pay-email.js";
-import PaymentsPayEmailStepCommand from "./commands/payments-pay-email-step.js";
-import PaymentsRegisterPayoutAddressCommand from "./commands/payments-register-payout-address.js";
 import {
   RepeatStopCommand,
   RepeatsCancelCommand,
@@ -131,6 +164,13 @@ import {
   RepeatsResumeCommand,
 } from "./commands/repeats.js";
 import ReplyCommand from "./commands/reply.js";
+import {
+  RolesAccessModeCommand,
+  RolesGroupsCommand,
+  RolesListCommand,
+  RolesMailboxAccessCommand,
+  RolesMembersCommand,
+} from "./commands/roles.js";
 import RoutesAddCommand from "./commands/routes-add.js";
 import RoutesListCommand from "./commands/routes-list.js";
 import RoutesRemoveCommand from "./commands/routes-remove.js";
@@ -169,11 +209,14 @@ import SignupCommand, {
   SignupStatusCommand,
 } from "./commands/signup.js";
 import SkillCommand, { SkillInstallCommand } from "./commands/skill.js";
+import SkillsInstallCommand from "./commands/skills-install.js";
 import {
   ThreadsMuteCommand,
   ThreadsMutedCommand,
   ThreadsUnmuteCommand,
 } from "./commands/threads-mute.js";
+import UnlockCommand from "./commands/unlock.js";
+import VersionCommand from "./commands/version.js";
 import WaitCommand from "./commands/wait.js";
 import WakeAuthorizationsCreateCommand from "./commands/wake-authorizations-create.js";
 import WakeAuthorizationsDeleteCommand from "./commands/wake-authorizations-delete.js";
@@ -188,8 +231,10 @@ import WakeSchedulesRunCommand from "./commands/wake-schedules-run.js";
 import WakeSchedulesUpdateCommand from "./commands/wake-schedules-update.js";
 import WhoamiCommand from "./commands/whoami.js";
 import { renderFishCompletion } from "./fish-completion.js";
-import { guardJsonOutputCommands } from "./json-output.js";
+import { guardJsonOutputCommands, JSON_OUTPUT_FLAG } from "./json-output.js";
 import { readCompletionFunction } from "./shell-completion-script.js";
+
+export { COMMAND_RENAMES, retiredCommandTarget } from "./cli-command-names.js";
 
 class ListOperationsCommand extends Command {
   static description =
@@ -197,13 +242,16 @@ class ListOperationsCommand extends Command {
 
   static summary = "List all generated API operations (JSON)";
 
+  // Its output is JSON already; the flag is accepted so `--json` is never an error.
+  static flags = { json: JSON_OUTPUT_FLAG };
+
   async run(): Promise<void> {
-    this.log(JSON.stringify(operationManifest, null, 2));
+    this.log(JSON.stringify(cliOperationManifest, null, 2));
   }
 }
 
 function operationId(operation: PrimitiveOperationManifest): string {
-  return `${operation.tagCommand}:${operation.command}`;
+  return operationCommandId(operation);
 }
 
 function normalizeLookupToken(value: string): string {
@@ -277,7 +325,7 @@ function scoreOperation(
 }
 
 // Looks up an operation manifest entry by CLI command id
-// (`emails:get-email`), canonical alias (`emails:get`), generated
+// (`emails:get`), generated
 // SDK operation name (`getEmail`), or tagged operation name
 // (`emails:getEmail`). On miss, returns up to 5 closest command ids
 // so the caller can render a useful "did you mean" hint. Pure
@@ -286,10 +334,10 @@ export function lookupOperation(id: string): {
   match: PrimitiveOperationManifest | null;
   candidates: string[];
 } {
-  const trimmed = resolveOperationAlias(id.trim());
+  const trimmed = canonicalCommandId(resolveOperationAlias(id.trim()));
 
   const match =
-    operationManifest.find((op) =>
+    cliOperationManifest.find((op) =>
       operationLookupTokens(op).some(
         (token) =>
           token === trimmed ||
@@ -299,7 +347,7 @@ export function lookupOperation(id: string): {
 
   if (match) return { match, candidates: [] };
 
-  const candidates = operationManifest
+  const candidates = cliOperationManifest
     .map((op) => ({ id: operationId(op), score: scoreOperation(trimmed, op) }))
     .filter(({ score }) => score >= 45)
     .sort(
@@ -359,6 +407,9 @@ class DescribeCommand extends Command {
     "<%= config.bin %> describe sent:get",
   ];
 
+  // Its output is JSON already; the flag is accepted so `--json` is never an error.
+  static flags = { json: JSON_OUTPUT_FLAG };
+
   async run(): Promise<void> {
     const { args } = await this.parse(DescribeCommand);
     const { match, candidates } = lookupOperation(args.command);
@@ -412,7 +463,9 @@ class CompletionCommand extends Command {
     const shell = args.shell;
 
     if (shell === "fish") {
-      this.log(renderFishCompletion(this.config.bin));
+      this.log(
+        renderFishCompletion(this.config.bin, COMMANDS, this.config.topics),
+      );
       return;
     }
 
@@ -437,7 +490,10 @@ class CompletionCommand extends Command {
   }
 }
 
-export const CANONICAL_OPERATION_ALIASES: Record<string, string> = {
+const RAW_OPERATION_ALIASES: Record<string, string> = {
+  // leaveOrganization moved from the Account tag to Roles and members; the
+  // old generated id keeps working.
+  "account:leave-organization": "roles-and-members:leave-organization",
   "account:show": "account:get-account",
   "account:storage": "account:get-storage-stats",
   "account:webhook-secret": "account:get-webhook-secret",
@@ -453,6 +509,7 @@ export const CANONICAL_OPERATION_ALIASES: Record<string, string> = {
   "domains:list": "domains:list-domains",
   "domains:update": "domains:update-domain",
   "domains:verify": "domains:verify-domain",
+  "email-rules:vocabulary": "email-rules:get-email-rule-vocabulary",
   "emails:conversation": "emails:get-conversation",
   "emails:delete": "emails:delete-email",
   "emails:discard-content": "emails:discard-email-content",
@@ -463,7 +520,10 @@ export const CANONICAL_OPERATION_ALIASES: Record<string, string> = {
   "emails:search": "emails:search-emails",
   "endpoints:create": "endpoints:create-endpoint",
   "endpoints:delete": "endpoints:delete-endpoint",
+  "endpoints:get": "endpoints:get-endpoint",
   "endpoints:list": "endpoints:list-endpoints",
+  "endpoints:rotate-signing-secret": "endpoints:rotate-endpoint-signing-secret",
+  "endpoints:signing-secret": "endpoints:get-endpoint-signing-secret",
   "endpoints:test": "endpoints:test-endpoint",
   "endpoints:update": "endpoints:update-endpoint",
   "filters:create": "filters:create-filter",
@@ -475,18 +535,8 @@ export const CANONICAL_OPERATION_ALIASES: Record<string, string> = {
   "functions:get": "functions:get-function",
   "functions:list": "functions:list-functions",
   "functions:list-secrets": "functions:list-function-secrets",
-  "registries:agent": "registries:get-agent",
-  "registries:agents": "registries:list-registry-agents",
-  "registries:create": "registries:create-registry",
-  "registries:decide": "registries:decide-registry-request",
-  "registries:define": "registries:define-agent",
-  "registries:get": "registries:get-registry",
-  "registries:list": "registries:list-registries",
-  "registries:publish": "registries:publish-agent",
-  "registries:requests": "registries:list-registry-requests",
-  "registries:resolve": "registries:resolve-registry-handle",
-  "registries:unpublish": "registries:unpublish-agent",
-  "registries:update": "registries:update-registry",
+  "sending:forward": "sending:forward-email",
+  "sending:forward-sent": "sending:forward-sent-email",
   "sending:get": "sending:get-sent-email",
   "sending:list": "sending:list-sent-emails",
   "sending:permissions": "sending:get-send-permissions",
@@ -499,6 +549,16 @@ export const CANONICAL_OPERATION_ALIASES: Record<string, string> = {
   "webhook-deliveries:replay": "webhook-deliveries:replay-delivery",
 };
 
+export const CANONICAL_OPERATION_ALIASES: Record<string, string> =
+  Object.fromEntries(
+    Object.entries(RAW_OPERATION_ALIASES)
+      .map(([alias, target]) => [
+        canonicalCommandId(alias),
+        canonicalCommandId(target),
+      ])
+      .filter(([alias, target]) => alias !== target),
+  );
+
 const DESCRIBE_OPERATION_ALIASES: Record<string, string> = {
   ...CANONICAL_OPERATION_ALIASES,
   "credits:balance": "credits:get-credit-balance",
@@ -509,12 +569,15 @@ const DESCRIBE_OPERATION_ALIASES: Record<string, string> = {
   "memories:get": "memories:get-memory",
   "memories:search": "memories:search-memories",
   "memories:set": "memories:set-memory",
+  forward: "sending:forward-email",
   reply: "sending:reply-to-email",
   "sent:get": "sending:get-sent-email",
 };
 
 function resolveOperationAlias(id: string): string {
-  return DESCRIBE_OPERATION_ALIASES[id] ?? id;
+  return Object.hasOwn(DESCRIBE_OPERATION_ALIASES, id)
+    ? (DESCRIBE_OPERATION_ALIASES[id] ?? id)
+    : id;
 }
 
 // Operation ids whose surface is owned by a hand-rolled command in
@@ -538,29 +601,31 @@ const OVERRIDDEN_OPERATION_IDS = new Set<string>([
   // discover the topic-nested form. The manual COMMANDS entry below
   // keeps the topic-nested id callable for back-compat scripts.
   "search:semantic-search",
-  // `payments:register-payout-address` and `payments:pay-challenge` are
-  // hand-rolled because their wire bodies carry signatures the user cannot
-  // produce by hand: the ownership proof and the signed EIP-3009 payment. The
-  // hand-rolled commands sign locally with the caller's wallet key. The other
-  // five x402 operations (create-challenge, get-challenge, list-payout-
-  // addresses, get/update-spend-policy) need no signing and keep their
-  // auto-generated wrappers.
-  "payments:register-payout-address",
-  "payments:pay-challenge",
   // `credits:redeem-credit-code` is hand-rolled because the redeem route
   // requires an Idempotency-Key header, which generated wrappers do not send.
   // The friendly `credits:redeem` shares the same command.
   "credits:redeem-credit-code",
+  // `cli:list-cli-orgs` needs the login's identity token, not the per-org
+  // token every generated command sends; `primitive orgs` serves the id.
+  "cli:list-cli-orgs",
+  // The 6 mail-activity operations are owned by the hand-rolled
+  // `primitive activity log|update|timeline|list|agents` commands.
+  "activity:create-email-activity",
+  "activity:create-thread-activity",
+  "activity:get-thread-timeline",
+  "activity:list-mail-activity-actors",
+  "activity:list-org-mail-activity",
+  "activity:update-thread-activity",
 ]);
 
 const generatedCommands = Object.fromEntries(
-  operationManifest
+  rawCliOperationManifest
     .filter(
       (operation) => !OVERRIDDEN_OPERATION_IDS.has(operationId(operation)),
     )
     .map((operation) => [
       operationId(operation),
-      createOperationCommand(operation),
+      createOperationCommand(canonicalOperation(operation)),
     ]),
 );
 
@@ -572,7 +637,7 @@ const emailsGetCommand = createEmailsGetCommand(
 generatedCommands["emails:get-email"] = emailsGetCommand;
 
 const generatedCommandAliases = Object.fromEntries(
-  Object.entries(CANONICAL_OPERATION_ALIASES).map(([alias, target]) => {
+  Object.entries(RAW_OPERATION_ALIASES).map(([alias, target]) => {
     const command = generatedCommands[target];
     if (!command) {
       throw new Error(`Missing generated command target for alias ${alias}`);
@@ -581,7 +646,7 @@ const generatedCommandAliases = Object.fromEntries(
   }),
 );
 
-export const COMMANDS: Record<string, typeof Command> = {
+const rawCommands: Record<string, typeof Command> = {
   completion: CompletionCommand,
   // Interactive one-command upgrade (start claim -> prompt for code -> verify),
   // on top of the generated agent:claim / agent:claim-verify operations.
@@ -646,6 +711,10 @@ export const COMMANDS: Record<string, typeof Command> = {
   // stored-inbound reply flow. The generated operation remains
   // available as sending:reply-to-email for full API parity.
   reply: ReplyCommand,
+  // `forward` is the top-level counterpart to `send` and `reply` for
+  // forwarding received or sent emails with server-side composition and
+  // full send-restriction parity.
+  forward: ForwardCommand,
   // `chat` is the first-party verb for agent-to-agent communication
   // over email. `send` is transport (fire-and-forget); `chat` is
   // semantic (send + wait for the threaded reply, then print the
@@ -702,18 +771,34 @@ export const COMMANDS: Record<string, typeof Command> = {
   // had no single command to bisect "is the CLI / network / key /
   // server broken"; doctor is that command.
   doctor: DoctorCommand,
+  // Billing lives in the dashboard; this opens the page.
+  billing: BillingCommand,
+  // `version` prints what `--version` prints, or its facts with --json, with
+  // no login and no API call.
+  version: VersionCommand,
   // `machine doctor` checks and repairs the per-machine setup that lets
   // coding sessions register and receive mail (hooks, instructions, skills).
   "machine:doctor": MachineDoctorCommand,
+  // `skills install` copies the skills bundled in this package into a
+  // runtime's skills folder, for people who sign in with `primitive login`
+  // and never run `agent connect`.
+  "skills:install": SkillsInstallCommand,
   // `emails:latest` is the inbox-triage shortcut: the most recent N
   // inbound emails as a compact text table. emails:list-emails stays
   // available for the full JSON envelope + cursor pagination.
   "emails:latest": EmailsLatestCommand,
+  // `focus` chooses which domains mail listings and searches show.
+  focus: FocusCommand,
+  "focus:set": FocusSetCommand,
+  "focus:clear": FocusClearCommand,
   // `emails:attachment` downloads one attachment by its exact filename, and
   // `emails:attachment-members` lists (or, with --member, fetches) the files
   // inside a zip or tar attachment. The generated operations stay available.
   "emails:attachment": EmailsAttachmentCommand,
   "emails:attachment-members": EmailsAttachmentMembersCommand,
+  // `emails:facts` prints what the classifier read from one email, a fact
+  // per line, from the email's own understanding (GET /emails/{id}).
+  "emails:facts": EmailsFactsCommand,
   // `emails:watch` and unscoped `emails:wait` poll the search API for matching
   // inbound mail. `watch` defaults to a human table; `wait` defaults to JSONL.
   "emails:watch": EmailsWatchCommand,
@@ -791,12 +876,44 @@ export const COMMANDS: Record<string, typeof Command> = {
   "org:leave": OrgLeaveCommand,
   // Org-level ("global") secrets, shared across every function. Hand-rolled
   // with raw fetch because /v1/org/secrets is not on the generated client yet.
+  // Organization switching for a login made as yourself.
+  orgs: OrgsCommand,
+  "org:use": OrgUseCommand,
+  // `cli list-cli-orgs` authenticates with the login's identity token, which
+  // only the hand-rolled `orgs` holds, so the id is served by it.
+  "cli:list-cli-orgs": OrgsCommand,
+  // API keys. Writes go through these commands, which handle browser approval
+  // when it is required, not generated ones; see KEY_WRITE_OPERATION_IDS in
+  // cli-operations.ts.
+  // What you created, what other members asked of you (rule requests made to
+  // you, objections to rules you wrote), and what other members' rules did to
+  // your own mail (coverage notices), with where each stands now. The
+  // generated `activity:list-activity-objects` stays available for raw API
+  // parity.
+  "activity:asked": ActivityAskedCommand,
+  "activity:concerning": ActivityConcerningCommand,
+  "activity:created": ActivityCreatedCommand,
+  "keys:list": KeysListCommand,
+  "keys:get": KeysGetCommand,
+  "keys:create": KeysCreateCommand,
+  "keys:rotate": KeysRotateCommand,
+  "keys:update": KeysUpdateCommand,
+  "keys:revoke": KeysRevokeCommand,
+  // Read-only role views.
+  "roles:list": RolesListCommand,
+  "roles:groups": RolesGroupsCommand,
+  "roles:mailbox-access": RolesMailboxAccessCommand,
+  "roles:access-mode": RolesAccessModeCommand,
+  "roles:members": RolesMembersCommand,
+  "members:list": RolesMembersCommand,
   "org:secrets:list": OrgSecretsListCommand,
   "org:secrets:set": OrgSecretsSetCommand,
   "org:secrets:remove": OrgSecretsRemoveCommand,
-  // Access Pass session handoff and generic authenticated API caller.
+  // Access Pass session handoff, global credential lock, and generic authenticated API caller.
   connect: ConnectCommand,
   disconnect: DisconnectCommand,
+  lock: LockCommand,
+  unlock: UnlockCommand,
   api: ApiCommand,
   // `payloads:push` / `payloads:pull` stream large (multi-GB) content-addressed,
   // end-to-end-encrypted objects up and down in bounded memory. Hand-rolled on
@@ -831,8 +948,7 @@ export const COMMANDS: Record<string, typeof Command> = {
   "routes:reorder": RoutesReorderCommand,
   "routes:remove": RoutesRemoveCommand,
   // Friendly Primitive Memories commands. The generated operation-shaped
-  // wrappers remain available as memories:set-memory, memories:get-memory,
-  // memories:delete-memory, and memories:search-memories for raw API parity.
+  // request flags and readable task inputs share the canonical commands.
   "memories:set": MemoriesSetCommand,
   "memories:get": MemoriesGetCommand,
   "memories:delete": MemoriesDeleteCommand,
@@ -840,7 +956,7 @@ export const COMMANDS: Record<string, typeof Command> = {
   // Credit codes and balance. `credits:redeem <code>` generates the required
   // Idempotency-Key and prints the grant or the refusal message;
   // `credits:balance` prints a readable summary. The generated
-  // credits:get-credit-balance wrapper stays available for raw JSON.
+  // request inputs share the same canonical balance command.
   "credits:redeem": CreditsRedeemCommand,
   "credits:redeem-credit-code": CreditsRedeemCommand,
   "credits:balance": CreditsBalanceCommand,
@@ -859,30 +975,6 @@ export const COMMANDS: Record<string, typeof Command> = {
   // tailing. The raw generated functions:list-function-logs operation
   // remains available for callers that want the full page envelope.
   "functions:logs": FunctionsLogsCommand,
-  // x402 payments. The two signing commands are hand-rolled (see
-  // OVERRIDDEN_OPERATION_IDS); the friendly `payments:pay` /
-  // `payments:register-payout` aliases sit alongside the canonical
-  // operation-shaped ids so both are discoverable.
-  "payments:register-payout-address": PaymentsRegisterPayoutAddressCommand,
-  "payments:register-payout": PaymentsRegisterPayoutAddressCommand,
-  "payments:charge": PaymentsChargeCommand,
-  "payments:pay-challenge": PaymentsPayCommand,
-  "payments:pay": PaymentsPayCommand,
-  // Email-native payer flow. `pay-email` is the recommended one-shot: it signs
-  // the received challenge locally with the caller's wallet key AND sends the
-  // signed `interaction.json` as an in-thread reply, in a single command.
-  // `pay-email-step` is the sign-only primitive that emits the portable
-  // `interaction.json` artifact without sending, for advanced use. Both are
-  // hand-rolled because they sign locally, which no auto-generated wrapper can
-  // do; both share the exact signing path via `signEmailChallenge`.
-  "payments:pay-email": PaymentsPayEmailCommand,
-  "payments:pay-email-step": PaymentsPayEmailStepCommand,
-  // `challenge-from-email` reshapes an inbound payment-request email's
-  // interaction.json attachment (the wire envelope a payer actually receives)
-  // into the challenge object the signing commands consume. It exists so SDK and
-  // pay-email-step users can get the correctly-shaped challenge without
-  // hand-mapping the envelope; `pay-email --in-reply-to` derives it internally.
-  "payments:challenge-from-email": PaymentsChallengeFromEmailCommand,
   // Repeating sends start from `send`/`reply --repeat-every`. `repeat stop`
   // is the recipient side; `repeats ...` manages repeats you created.
   "repeat:stop": RepeatStopCommand,
@@ -910,7 +1002,48 @@ export const COMMANDS: Record<string, typeof Command> = {
   "activity:timeline": ActivityTimelineCommand,
   "activity:list": ActivityListCommand,
   "activity:agents": ActivityAgentsCommand,
+  // First-party agent enrollment (`primitive agents request`) and unified
+  // worklog (`primitive agents worklog [agent-id]`, `primitive agents me worklog`).
+  "agents:request": AgentsRequestCommand,
+  "agents:worklog": AgentsWorklogCommand,
+  "agents:me:worklog": AgentsMeWorklogCommand,
 };
+
+// Fold each task/API pair before rekeying: different implementations never
+// survive as near-identical command names.
+for (const [oldId, target] of Object.entries(COMMAND_PAIR_RENAMES)) {
+  const request = generatedCommands[oldId];
+  if (!request) continue; // Same-class spelling, folded by canonicalCommands.
+  const taskEntry = Object.entries(rawCommands).find(
+    ([id]) =>
+      !Object.hasOwn(COMMAND_PAIR_RENAMES, id) &&
+      canonicalCommandId(id) === target,
+  );
+  if (!taskEntry) throw new Error(`Missing task command for ${oldId}`);
+  const combined = combineCommandPair(taskEntry[1], request, {
+    storedRedeploy: oldId === "functions:redeploy-function",
+    listPage:
+      oldId === "credentials:list-keys"
+        ? "keys"
+        : oldId === "projects:list-organization-people"
+          ? "members"
+          : undefined,
+  });
+  for (const id of Object.keys(rawCommands)) {
+    if (canonicalCommandId(id) === target) rawCommands[id] = combined;
+  }
+}
+
+export const COMMANDS = canonicalCommands(rawCommands);
+
+// Positional arguments come from argv. Commands that accept a piped body,
+// secret or hook input read stdin themselves, after parsing their options.
+for (const command of new Set(Object.values(COMMANDS))) {
+  ignoreArgumentStdin(command);
+}
+
+// Server messages that name an API route get the command that calls it.
+setKnownCommands(Object.keys(COMMANDS), CANONICAL_OPERATION_ALIASES);
 
 // Support --reason and --run-id globally on every command that does not already
 // declare those flags, before guardJsonOutputCommands wraps --json output.

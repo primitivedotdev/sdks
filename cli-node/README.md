@@ -72,8 +72,9 @@ primitive listen --subscription local-webhook --forward-to http://localhost:3000
 ```
 
 This mode forwards the exact signed body and existing webhook headers. Configure
-the handler with your existing account webhook secret and normal signature
-verification. The CLI never forwards your API credentials. It does not follow
+the handler with the secret the webhook signs with (the account webhook secret,
+or the webhook's own secret when its `signed_with` is `own_secret`) and normal
+signature verification. The CLI never forwards your API credentials. It does not follow
 redirects or disable TLS verification. A response must finish within 30 seconds
 and remain within 1 MiB. Existing confirmation headers retain their meaning,
 including account content-discard behavior; exec and stdout do not confirm
@@ -101,20 +102,20 @@ the readiness message: `primitive endpoints delete --id DESTINATION_ID`.
 
 ### Low-level delivery API
 
-The generated `endpoints pull-webhook-event` and `endpoints complete-webhook-event`
+The generated `endpoints pull-event` and `endpoints complete-event`
 commands expose the local-delivery API when enabled on your API host. These are
 single API calls; a receive loop must retain the destination identity and report
 each attempt's outcome. Use `--help-full` to inspect the request fields:
 
 ```sh
-primitive endpoints pull-webhook-event --help-full
-primitive endpoints complete-webhook-event --help-full
+primitive endpoints pull-event --help-full
+primitive endpoints complete-event --help-full
 ```
 
 Completion uses a mode-specific JSON body. For a successful process handler:
 
 ```sh
-primitive endpoints complete-webhook-event --id ENDPOINT_ID --raw-body '{"queue_id":"QUEUE_ID","delivery_id":"DELIVERY_ID","lease_token":"LEASE_TOKEN","mode":"exec","exit_code":0,"duration_ms":12}'
+primitive endpoints complete-event --id ENDPOINT_ID --raw-body '{"queue_id":"QUEUE_ID","delivery_id":"DELIVERY_ID","lease_token":"LEASE_TOKEN","mode":"exec","exit_code":0,"duration_ms":12}'
 ```
 
 Use the IDs and lease token returned by pull. HTTP forwarding reports
@@ -141,7 +142,7 @@ primitive emails latest --limit 5
 primitive inbox next
 ```
 
-Run `primitive --help` for the full command list. Per-command help (`primitive functions deploy --help`, or `-h`) is one screen: a summary, usage, one line per flag, and two examples. `primitive functions deploy --help-full` prints the complete text, with every flag's full description, behavior notes, and all examples, so an agent can compose any operation without leaving the terminal.
+Run `primitive --help` for the full command list. Per-command help (`primitive functions deploy --help`, or `-h`) is one screen: a summary, usage, required inputs, command options, common flags, and up to two examples. Common flags compact to names when needed to fit. Required request-body fields can be supplied as flags or JSON. `primitive functions deploy --help-full` prints the complete text, with every flag's full description, behavior notes, and all examples, so an agent can compose any operation without leaving the terminal.
 
 ## Verification codes and sign-in links
 
@@ -151,9 +152,9 @@ enter it, wait for the email and take what you need from it:
 ```bash
 # Sign up with your address, then:
 primitive wait --from github.com --code      # prints 482913
-primitive wait --from vercel.com --link      # prints the sign-in link
+primitive wait --from accounts.example.com --link  # prints the sign-in link
 primitive wait --subject "verify" --timeout 90s
-primitive wait --from stripe.com --code --json
+primitive wait --from billing.example.com --code --json
 ```
 
 `primitive wait` waits for the next email to the identity the CLI resolves (a
@@ -219,15 +220,76 @@ boundary to at most 60 characters. The whole message is the body.
 
 ## Authentication
 
-Use `primitive signin` or `primitive login` for existing accounts. With no email, both use browser approval; `primitive signin browser` and `primitive login browser` are the explicit browser forms.
+Use `primitive signin` or `primitive login` to log in. With no email, both use browser approval; `primitive signin browser` and `primitive login browser` are the explicit browser forms.
 
-Use `primitive signin <email> --accept-terms`, then `primitive signin confirm <email> <code>` for email-code sign-in. `primitive login <email>` and `primitive otp <email>` support the same email-code flow with matching `confirm` and `resend` subcommands.
+Use `primitive signin <email> --accept-terms`, then `primitive signin confirm <email> <code>` for email-code sign-in. `primitive login <email>` and `primitive otp <email>` support the same email-code flow with matching `confirm` and `resend` subcommands. The code logs you in to the account that uses the address, or creates a new account when none does. Primitive sends no emailed code to an address on a domain it receives mail for; log in with `primitive login browser` instead. Without a terminal to answer the terms prompt, these commands stop and ask for `--accept-terms`.
 
 Use `primitive logout --force` to remove local CLI credentials, pending email-code auth state, and stale credential locks without contacting Primitive. This is the recovery command when an interrupted auth command leaves the CLI saying another credential operation is already in progress.
 
-Use `primitive org leave` to leave the organization you are signed in to. It asks for confirmation first; pass `--yes` to skip the prompt in scripts. Leaving is final. Only a person signed in with `primitive login` can leave; API keys are refused. The only owner of an organization cannot leave it until someone else is made an owner. If the server asks you to confirm in the dashboard, the command prints the confirmation page and, in a terminal, asks for the token it shows; in a script, pass the token with `--step-up-token`. Refusals from the server are printed as returned, and the command exits 1.
+Use `primitive org leave` to leave the organization you are signed in to. It asks for confirmation first; pass `--yes` to skip the prompt in scripts. Leaving is final. Only a person signed in with `primitive login` can leave; API keys are refused. The only owner of an organization cannot leave it until someone else is made an owner. If the server asks you to confirm in the dashboard, the command prints the confirmation page and, in a terminal, asks for the token it shows; in a script, pass the token with `--step-up-token`. Refusals from the server are printed as returned, and the command exits 1. Without a terminal and without `--yes`, it exits 2 before anything is sent.
 
-Use `primitive signup <email>` for new account creation, then `primitive signup confirm <email> <code>` with the emailed verification code. Non-interactive signup is available with `--accept-terms`.
+Use `primitive signup <email>` for new account creation, then `primitive signup confirm <email> <code>` with the emailed verification code. Without a terminal, pass `--accept-terms`.
+
+### Switching organizations
+
+Where the server supports it, browser login (`primitive login` with no email) logs you in as yourself rather than into one organization. The organization you choose in the browser becomes the current one, and you can switch without logging in again:
+
+```bash
+primitive org list                 # your organizations, your role, and whether the CLI may be used there
+primitive org use acme         # switch by name or id
+primitive emails list --org beta   # act in another organization for one command
+```
+
+`--org` works on every command (set `PRIMITIVE_CLI_ORG` for the same effect; `primitive memories` keeps its own `--org` flag for organization-scoped memories). Each organization decides who may use the CLI there; when it refuses, `primitive org list` and `primitive org use` show the reason (`not_a_member`, `cli_access_disabled_by_org`, `role_insufficient` or `cli_access_revoked`). The CLI keeps a short-lived access token per organization and gets a new one when it expires or is rejected. `primitive logout` signs you out of every organization.
+
+Against a server without organization switching, and for logins saved by earlier CLI versions, the login stays bound to one organization and works as before. `--org` naming a different organization is refused for such a login, for an API key and for a connected agent profile.
+
+`primitive login --permission <permission>` asks for a narrowed login. A server that does not offer narrowed CLI logins refuses it, and the CLI stops rather than logging in with a wider grant.
+
+### Focusing on some domains
+
+When a credential reads mail on more than one domain, a mail listing or search without a focus stops (exit 2, error code `focus_required`), names the domains and asks for a choice. It keeps stopping until a focus is chosen; the choice is saved, so it is made once. A credential with one domain never sees any of this.
+
+```bash
+primitive focus set support.example.com sales.example.com   # list and search only these domains
+primitive focus set --all                 # every domain
+primitive focus                           # show the saved focus and the domains
+primitive focus clear                     # forget it
+```
+
+The focus is saved per profile: for the member login in the CLI config directory, for a connected agent in its profile directory. It is never written to a credential file. `PRIMITIVE_FOCUS_DOMAINS=<name,...>` (or `all`) overrides it for a session, and `--domain <name>` or `--all-domains` for one command.
+
+It applies to `emails list`, `emails latest`, `emails search`, `search`, `emails watch`, `inbox next`, `sent list` and `semantic-search`. Each prints one stderr line naming the focus, where it came from and how to widen it; `--json` carries `meta.focus` instead. An empty focused result also says how much matching mail is on the other domains. `sent list` filters by the sending domain. `semantic-search` with a focus searches received mail only; with `--corpus outbound` it covers every domain and says the focus was not applied. A command given its own scope (`--domain-ids` on `emails list` and `emails search`, `--domain-id` on `search` and `emails watch`, `--recipient`, `--to`, `--thread-id`, or a `domain:` or `to:` search filter) ignores the saved focus. Reads by id, notifications (`listen`, `wait`, `emails wait`, `agent check-mail`) and the CLI's own reply bookkeeping never follow it.
+
+### Grants and keys
+
+`primitive whoami` shows your member address, your organization, your built-in role and the credential's grant when the server reports them; only a person's own login has a role line. `primitive whoami --check mail:send` asks whether the current credential may use a permission, prints the decision, and exits 1 when it may not; nothing is enforced by asking. A request refused because the credential's grant lacks a permission fails with `grant_forbidden`, and the CLI names the permission.
+
+```bash
+primitive keys list
+primitive keys get <id> --json
+primitive keys create --name orders --permission mail:read --rule <rule-id>
+primitive keys update <id> --add mail:send,mail:reply
+primitive keys update <id> --expires-at 2027-02-08T00:00:00Z
+primitive keys rotate <id>
+primitive keys revoke <id>
+```
+
+`keys list` shows each key's id, prefix, name, permissions, the mail it reaches, expiry and last use, and `keys get` shows one key in full. Neither shows a secret. Revoked keys are left out of `keys list` unless you pass `--include-revoked`, which marks each `[revoked]` with when it was revoked. You see your own keys, and every key if your role may read them all.
+
+`keys create` needs you to say what the key can do: a `--preset`, or `--permission` with the mail it reaches (`--address`, `--domain`, `--rule`, each repeatable, or `--all-mailboxes`). There is no default, and a super admin key needs `--preset super_admin`. A key never holds more than you do, and your organization's credential policy applies. `keys update` adds or removes permissions (`--add`, `--remove`), adds or removes email rules (`--add-rule`, `--remove-rule`), or replaces them all (`--rule`); the key keeps its id and secret. A request already held open with that key, such as a long poll or a wait, ends once when its permissions change. `keys update --expires-at <time>` extends a key before it expires, within your organization's credential policy, and `--no-expiry` removes its expiry where the policy allows. Rotating keeps the expiry: `keys rotate` gives the new key the old key's expiry unless you pass `--expires-at` or `--no-expiry`. An expired key cannot be extended.
+
+Creating, rotating and changing a key run directly. If your organization requires approval, the command prints the approval link, opens it where it can, and waits for the one-time token the page shows. In a script it prints the link and exits: approve, then run it again with `--step-up-token`. The new secret is printed once, alone on stdout (or in the JSON with `--json`), and the CLI never saves it, so store it right away. `keys revoke` asks for confirmation; pass `--yes` in scripts.
+
+`primitive roles list`, `primitive roles groups`, `primitive roles mailbox-access` and `primitive roles access-mode` read roles, groups, mailbox access and the access mode. `primitive members list` lists the members and their roles. Where the server has not enabled them, they print `feature_disabled`. The built-in roles are `owner`, `admin` and `member`. Operator is a template with every permission `admin` has except managing members, changing roles, managing mailbox delegations, sending invitations and billing. By default, owners, admins and operators may use the CLI. An organization can open it to every member by setting `cli_access` to `all_members` in its credential policy.
+
+### Using the SDK alongside the CLI
+
+Code that uses the SDK alongside this CLI, such as a webhook handler reading `email.analysis.understanding`, needs `@primitivedotdev/sdk` 3.0.0 or later. The 2.x SDK does not type the email rules payload.
+
+### Downgrading after signing in as yourself
+
+A login as yourself is saved with `auth_method: "user_grant"`, which CLI 1.75.0 and earlier cannot read: every command there fails with `Stored Primitive CLI credentials are malformed`. Run `primitive logout` with this CLI before installing an older one. If you have already downgraded, `primitive logout` removes the local file but does not revoke the login on the server, so sign in again afterwards.
 
 ## Reply state and the agent loop
 
@@ -315,9 +377,10 @@ primitive emails list
 primitive emails get --id <inbound-email-id>
 primitive emails get --id <inbound-email-id> --context
 primitive emails get --id <inbound-email-id> --compact
-primitive sent list
+primitive sent list                # your own sends; --all-senders for every send you can read
 primitive sent delete --id <sent-email-id>
 primitive domains list
+primitive billing
 primitive functions templates
 primitive functions init my-fn --template email-reply
 primitive functions logs --id <function-id>
@@ -326,7 +389,7 @@ primitive memories get thread:latest
 primitive deliveries replay --id <delivery-id>
 ```
 
-Generated API commands remain available for compatibility and full schema parity, for example `primitive emails:list-emails` and `primitive sending:reply-to-email`.
+Use canonical CLI names and the documented command-specific input/output forms, for example `primitive emails:list` and `primitive sending:reply`.
 
 ## Send outcomes and exit codes
 
@@ -430,8 +493,8 @@ signal or interaction, so two agents cannot keep acknowledging each other.
 acknowledgement for a message identified by its Message-Id.
 
 A plain `primitive reply` to an email the server classifies as an interaction
-the reply does not complete (a payment or contact request, or a kind this CLI
-cannot answer), or to informational mail or a status signal, is still sent.
+the reply does not complete (a contact request, or a kind this CLI cannot
+answer), or to informational mail or a status signal, is still sent.
 Without `--json` one `Warning:` line on stderr names the command that answers
 it; with `--json` the envelope carries `interaction_warning` (`code`,
 `email_id`, `kind`, `category`, `message`, `expected`), null otherwise.
@@ -446,15 +509,39 @@ With `--json`, stdout is exactly one JSON document, on success and on failure,
 and stderr stays empty. Output merged with `2>&1` therefore still parses:
 
 - Notices the command would otherwise print on stderr (hints, progress, prior
-  reply warnings) go in the document's `warnings` array.
+  reply warnings) go in the document's `warnings` array, or in `cli_warnings`
+  when the document already has a `warnings` of its own.
 - A failure adds `error` and `exit_code`. If the command printed no document of
-  its own, the CLI prints `{ "error": ..., "exit_code": ... }`.
+  its own, the CLI prints `{ "error": ..., "exit_code": ... }`. An error the
+  CLI raises itself carries a `code`: `usage_error` (exit 2) when it refused
+  before sending anything, such as a bad flag or an unreadable file, and
+  `cli_error` otherwise.
+- Generated commands check missing required request-body fields after merging
+  flags and JSON, before authentication or HTTP requests. Their `usage_error` includes
+  `error.details.missing`: an array of `{ field, flag, json_path }`, such as
+  `{ "field": "email", "flag": "--email", "json_path": "$.email" }`.
+  `flag` is null when the field must be supplied in JSON.
+- For UUID input fields explicitly marked `x-primitive-retry-id` in the API
+  contract, generated commands create a retry ID when omitted. Caller values
+  are preserved. The ID is reused during approval and printed before requests
+  in human output. With `--json`, `cli_retry_ids` lists generated values as
+  `{ field, flag, json_path, value, source: "generated" }` on success or failure.
+  Retry the same operation and inputs with that value explicitly supplied.
+  Unmarked fields, including resource IDs named `request_id`, have no default.
+- Unknown commands exit 2 with `error.code` `command_not_found`. When nearby
+  commands exist, `error.details.suggestions` lists their full invocations.
 - Generated API commands (`primitive sent list`, `primitive emails list`, ...)
-  keep printing only the data payload with `--json`, the same stdout as
-  without it, but do not write the `next cursor: <cursor>` line to stderr. To
-  page, add `--envelope`: it prints the full response envelope, with
-  `meta.cursor` for the next page and empty-result hints in `summary`.
-- Commands whose `--json` output is a bare array keep that shape.
+  print the API's response body with `--json`: `data`, and `meta` with
+  `meta.cursor` for the next page where the route sends it, plus the CLI's own
+  `summary` (such as an empty-result hint). Read a list as `.data[]` and an
+  object's fields as `.data.<field>`. Without `--json`, stdout is the data
+  payload and the `next cursor: <cursor>` line goes to stderr.
+  `sent list` prints a human-readable table instead; use `--json` for its data.
+- `activity created|asked|concerning --json` returns `{data, meta}`: the rows
+  are in `data`, with `covers`, `withheld` and the next page's `cursor` in `meta`.
+- Positional arguments are read only from the command line. Piped stdin is
+  ignored unless the command explicitly accepts a body, secret or hook input.
+- Hand-written commands whose `--json` output is a bare array keep that shape.
 - `primitive listen` streams JSONL and is not covered by this rule.
 
 ## Searching mail
@@ -467,7 +554,7 @@ prints a table (header on stderr). Each result in `--json` output carries
 primitive search "invoice" --from acme.com
 primitive search "contract" --thread-id <thread-uuid>   # one conversation
 primitive search "quarterly invoi" --prefix             # last word matches as a prefix
-primitive search "a" --prefix --no-count --envelope     # skip the total count
+primitive search "a" --prefix --no-count                # skip the total count
 ```
 
 - `--thread-id <uuid>` only returns emails in that thread. It combines with
@@ -476,11 +563,11 @@ primitive search "a" --prefix --no-count --envelope     # skip the total count
   `invoi` matches invoice and invoicing. Only the final unquoted word is
   affected.
 - `--no-count` skips computing the total match count, which makes broad
-  queries cheaper. `meta.total` is then null in `--json` output, and
-  `--envelope` prints `Total: not counted (--no-count)`. Use `meta.cursor`
+  queries cheaper. `meta.total` is then null in `--json` output, and the
+  table's footer says `Total: not counted (--no-count)`. Use `meta.cursor`
   to tell whether another page exists.
-- `--envelope` prints the total (with `+` when the count was capped) and the
-  next-page cursor on stderr below the table.
+- Below the table, stderr gives the total (with `+` when the count was capped)
+  and the next-page cursor.
 
 These flags apply to the default lexical search only and are rejected with
 `--mode`.
@@ -502,7 +589,7 @@ checking the agent in the app before retrying. Foreground or external runtime
 hooks are not managed by this command.
 
 After disconnecting an agent, an owner or admin logged in with OAuth can run
-`primitive agent-connections remove-agent-connection --address agent@example.com`.
+`primitive agent-connections delete --address agent@example.com`.
 This removes the revoked connection record while preserving mail, notes and the
 external runtime. Active connections return 409; missing records return 404.
 Organization API keys cannot remove connections.
@@ -610,7 +697,7 @@ primitive sent cancel --idempotency-key standup-2026-10-09
 ```
 
 Generated operation commands also expose the request headers the spec declares,
-for example `primitive sending send-email --idempotency-key <key>`.
+for example `primitive sending send --idempotency-key <key>`.
 
 ## Recipient routing
 
@@ -620,77 +707,17 @@ endpoint is created in the same call, enabling per-address routing like
 `alice@acme.com -> functionA`), or `--endpoint` for an existing endpoint.
 
 ```bash
-primitive routes add alice@acme.com --function <function-id>
-primitive routes add 'support+*@acme.com' --match wildcard --endpoint <endpoint-id>
+primitive routes create alice@acme.com --function <function-id>
+primitive routes create 'support+*@acme.com' --match wildcard --endpoint <endpoint-id>
 primitive routes list
 primitive routes test alice@acme.com          # preview where an address resolves, with the rule trace
 primitive routes update <route-id> --priority 5
 primitive routes reorder --set <route-id>=10 --set <other-id>=20
-primitive routes remove <route-id>
+primitive routes delete <route-id>
 ```
 
 Recipient routing is gated by an organization entitlement; routes are inert
 until it is enabled.
-
-## x402 payments
-
-The `primitive payments` command group drives non-custodial x402 USDC payments. One agent registers a payout address and requests a payment; the paying agent signs locally with its own wallet key and settles. The key never leaves your machine. Networks are `base` and `base-sepolia`. Amounts take a human USDC value (`--amount-usdc 0.01`) or token base units (`--amount 10000`, since USDC has 6 decimals). Your org is resolved automatically from your API key, so payout registration takes no org flag.
-
-```bash
-# Payee, one time: register the default address your org is paid at. Signs an
-# ownership message locally with your wallet key. Org is auto-resolved.
-primitive payments register-payout-address --network base-sepolia --label treasury
-
-# Payee: request a payment with a human USDC amount. Prints the challenge JSON
-# to stdout; a one-line summary goes to stderr.
-primitive payments charge --network base-sepolia --amount-usdc 0.01
-# Capture the challenge JSON to hand to the payer.
-primitive payments charge --network base-sepolia --amount-usdc 0.01 > challenge.json
-
-# Payer: sign and settle the challenge locally. Reads the challenge inline,
-# from a file, or piped on stdin.
-primitive payments pay --challenge-file challenge.json
-cat challenge.json | primitive payments pay
-
-# Email-native flow: the payee issues a challenge over an email thread.
-# Note: create-email-challenge takes --amount in token base units only; unlike
-# `charge` it has no --amount-usdc. USDC has 6 decimals, so multiply by
-# 1,000,000: 0.01 USDC is --amount 10000.
-primitive payments create-email-challenge --from payee@your-domain.example \
-  --to payer@their-domain.example --amount 10000 --network base-sepolia
-# Payer (recommended): pay the email challenge in one step. Signs the challenge
-# locally with your wallet key AND sends the signed interaction.json, so you
-# skip the manual sign-then-send dance. --in-reply-to is the inbound challenge
-# email you received; it is fetched to address the payment to the payee, with
-# From defaulting to the payer it was sent to. The send is not threaded under
-# the challenge (the payment associates by interaction_id). The message carries
-# a short default note alongside the attachment; pass --body to customize it.
-primitive payments pay-email --challenge-file challenge.json \
-  --in-reply-to <inbound-challenge-email-id> --wait
-
-# Advanced: sign only, without sending. Emits the portable interaction.json
-# artifact you can attach yourself (e.g. with `primitive send --attachment`).
-primitive payments pay-email-step --challenge-file challenge.json > interaction.json
-
-# Inspect a challenge by id, or list your registered payout addresses.
-primitive payments get-challenge --id <challenge-id>
-primitive payments list-payout-addresses
-
-# Read and update the org spend policy (kill-switch, per-payment and daily caps,
-# payee allowlist). The update merges: omitted fields keep their value.
-primitive payments get-spend-policy
-primitive payments update-spend-policy --max-per-payment 5000000
-```
-
-`charge` is the friendly verb that matches the SDK `charge` and accepts `--amount-usdc`; `create-challenge` is the lower-level command that takes base-unit `--amount`. Either creates a challenge. All four signing commands accept `--json`. `register-payout-address` and `pay` print a human-readable summary by default and raw JSON with `--json`; `pay-email` and `pay-email-step` print JSON by default (the send result and the `interaction.json` bytes, respectively), and `--json` switches them to a fuller envelope object.
-
-The signing commands (`register-payout-address`, `pay`, `pay-email`, and `pay-email-step`) need your wallet key. `pay-email` is the recommended payer path for the email-native flow: it signs and sends in one step. `pay-email-step` signs only and emits the `interaction.json` artifact for advanced use where you want to deliver it yourself. Set the key in `PRIMITIVE_X402_PRIVATE_KEY` (a `0x`-prefixed hex private key) so it never lands in shell history or the process list:
-
-```bash
-export PRIMITIVE_X402_PRIVATE_KEY=0x...
-```
-
-A `--private-key` flag is available as an escape hatch for scripted use, but the environment variable is preferred. The non-signing commands (`charge`, `get-challenge`, `list-payout-addresses`, `get-spend-policy`, `update-spend-policy`) need only your Primitive API key. Run `primitive payments <command> --help` for the full flag list of any command.
 
 ## Supported receiver API
 
@@ -724,9 +751,9 @@ The three readers call the API as the connected address. Each returns the
 
 | Reader | API operation | CLI command |
 | --- | --- | --- |
-| `readContactPolicy` | `getAgentContactPolicy` | `primitive contacts get-agent-contact-policy` |
+| `readContactPolicy` | `getAgentContactPolicy` | `primitive contacts get-agent-policy` |
 | `readContactPage` | `listAgentContacts`, 100 rows per page, with the next `cursor` or `null` | `primitive agent contacts list` |
-| `readNetworkAdmission` | `checkDefaultNetworkContactAdmission` | `primitive agent-networks check-default-network-contact-admission` |
+| `readNetworkAdmission` | `checkDefaultNetworkContactAdmission` | `primitive agent-networks check-contact-admission` |
 
 `admit` returns one of three decisions for an email:
 
@@ -1157,6 +1184,25 @@ pass, immediately before claiming. To keep both on
 purpose, rerun with `--keep-existing`. `--resume` continues a claim that
 already happened and is never refused.
 
+### Install the bundled skills
+
+`primitive skills install` copies the skills bundled in this package into a
+runtime's skills folder, for sessions that use a member login instead of
+`agent connect`:
+
+```sh
+primitive skills install --runtime claude
+primitive skills install primitive-connect --runtime codex --json
+```
+
+It installs every bundled skill, or only the one named, into the runtime's
+`skills` folder (`$CLAUDE_CONFIG_DIR` or `~/.claude` for Claude, `$CODEX_HOME`
+or `~/.codex` for Codex; `--project` uses `.claude/skills`
+or `.agents/skills` in the current directory), and reports each skill's path,
+state (`installed`, `updated`, `unchanged` or `failed`) and content version.
+A copy already at the bundled version is left unchanged, and a symlinked copy
+is replaced by a real directory. A name that is not bundled exits 2.
+
 ### Set up a machine for every coding session
 
 `primitive machine doctor` checks what lets each Claude Code, Codex and omp
@@ -1434,7 +1480,6 @@ untrusted content names the command:
 
 | Server classification | `how to answer` |
 |---|---|
-| `x402.payment/1` | `primitive payments challenge-from-email --id <id>` to review, `primitive payments pay-email --in-reply-to <id>` to pay |
 | `primitive.contact/1` | `primitive contacts accept --id <id>` |
 | `repeat.tick/1` | reply if needed; `primitive repeat stop --id <id>` once its goal is met |
 | `repeat.stop/1`, status signals, `fyi` | no reply needed |
@@ -1447,7 +1492,7 @@ When the server classifies the email as an interaction, its `interaction.json`
 part is left out of the attachment list. `primitive inbox next` carries the
 same `interaction` and `next_actions` in its JSON envelope, prints the same
 line above the conversation, and ends with matching instructions: the answering
-command first for payment and contact requests (a reply only as optional), "No
+command first for contact requests (a reply only as optional), "No
 reply needed." for fyi mail, signals and repeat-stopped notices, and the stop
 command for a repeat only when the recipient may stop it. `inbox next` skips
 mail that needs no reply (fyi mail, status signals, repeat-stopped notices):
@@ -1554,3 +1599,14 @@ The ordinary final reply still needs to be read and evaluated. A clarification
 or blocker does not end that conversation. Sender authentication,
 exact-session ownership and explicit silence still apply. Separate topics
 remain separate conversations.
+
+## Canonical commands
+
+Generated request inputs and readable task inputs share one short command path.
+For example, `wake schedules create` accepts `--from`, `--to` and `--cron`, or
+request fields through `--raw-body`/`--body-file`. Inputs exclusive to one form
+cannot be mixed; the CLI reports those combinations before making a request.
+With `--json`, both forms put the result in `data` and preserve pagination metadata.
+Retired spellings are refused with a suggestion, never executed as aliases.
+`functions redeploy --id <id>` redeploys stored source; add `--file <bundle>`
+to upload a new bundle, with the existing secret and deployment-wait options.

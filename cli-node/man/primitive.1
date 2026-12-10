@@ -35,16 +35,20 @@ array; a failure adds
 .B error
 and
 .BR exit_code .
-Generated API commands keep their usual stdout shape with
+Generated API commands print the API's response body with
 .BR --json :
-the data payload only. They do not print the
-.B next cursor:
-line then; add
-.B --envelope
-to get the full response envelope, with the pagination cursor in
+.BR data ,
+and
+.B meta
+with the pagination cursor in
 .B meta.cursor
-and empty-result hints in
+where the route sends it, plus the CLI's own
 .BR summary .
+Without
+.BR --json ,
+stdout is the data payload and the
+.B next cursor:
+line goes to stderr.
 .B primitive listen
 streams JSONL and is not covered by this rule.
 .SH LOCAL WEBHOOK EVENTS
@@ -116,9 +120,9 @@ Remove a destination using
 .SH LOCAL WEBHOOK API
 .PP
 The generated commands
-.B endpoints pull-webhook-event
+.B endpoints pull-event
 and
-.B endpoints complete-webhook-event
+.B endpoints complete-event
 expose local webhook delivery on API hosts where it is enabled. Each command
 makes one API request. Use their --help-full output for the input fields. Consumers
 deduplicate event IDs and report the outcome with the returned attempt and lease.
@@ -190,6 +194,44 @@ Run
 .B primitive logout --force
 to remove local credentials, pending email-code auth state, and stale credential locks without contacting Primitive.
 .PP
+Where the server supports it, browser login logs you in as yourself. Run
+.B primitive org list
+to list your organizations and whether the CLI may be used in each, and
+.B primitive org use ORG
+to switch by name or id. Pass
+.B --org ORG
+to any command, or set
+.BR PRIMITIVE_CLI_ORG ,
+to act in another organization for that command.
+.B primitive memories
+keeps its own boolean
+.B --org
+flag. A login saved by an earlier CLI, an API key and a connected agent
+profile are bound to one organization and refuse a different one.
+.PP
+Run
+.B primitive keys list
+or
+.B primitive keys get ID
+to see API keys and their permissions; neither shows a secret.
+.BR "primitive keys create" ,
+.B rotate
+and
+.B update
+run directly. If your organization requires approval, the command prints the
+approval link and waits for the one-time token the page shows, or takes it with
+.BR --step-up-token .
+A new secret is printed once and never saved.
+.B primitive keys update ID --expires-at TIME
+extends a key before it expires; rotating keeps its expiry unless
+.B rotate
+is given
+.BR --expires-at .
+.B primitive keys revoke ID
+revokes a key.
+.B primitive whoami --check PERMISSION
+reports whether the current credential may use a permission.
+.PP
 Run
 .B primitive org leave
 to leave the organization you are signed in to. It asks for confirmation first;
@@ -199,7 +241,8 @@ signed in with
 can leave; API keys are refused. The only owner of an organization cannot leave
 it. If the server asks for a dashboard confirmation, open the page it names and
 paste the token at the prompt, or pass it with --step-up-token. Refusals from
-the server are printed as returned.
+the server are printed as returned. Without a terminal and without --yes, it
+exits 2 before anything is sent.
 .PP
 Run
 .B primitive whoami
@@ -223,7 +266,7 @@ server decides which header names are allowed.
 Schedule the send for TIME (ISO 8601 with Z or a UTC offset). Cancel it before
 then with primitive sent cancel --id ID or --idempotency-key KEY.
 .TP
-.B primitive domains add DOMAIN
+.B primitive domains create DOMAIN
 Start a custom-domain claim.
 .TP
 .B primitive domains verify --id DOMAIN_ID
@@ -279,6 +322,11 @@ Manage the repeating sends you created.
 .B primitive repeat stop --id ID [--reason TEXT]
 As the recipient, stop a repeat. ID is the repeat id from the message footer
 or the id of a received message of the repeat.
+.TP
+.B primitive skills install [NAME] --runtime claude|codex
+Install the skills bundled with this CLI, or only NAME, into the runtime's
+skills folder (--project for the current directory's). A copy already at the
+bundled version is left unchanged.
 .TP
 .B primitive list-operations
 Print the generated API operation manifest.

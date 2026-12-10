@@ -1,9 +1,9 @@
 import { Command, Flags } from "@oclif/core";
 import type {
   CreateFunctionResult,
-  FunctionDetail,
   FunctionSecretWriteResult,
   PrimitiveApiClient,
+  UpdateFunctionResult,
 } from "@primitivedotdev/api-core";
 import {
   createFunction,
@@ -45,7 +45,7 @@ import {
 } from "../secret-flags.js";
 
 // `primitive functions:deploy` is the agent-grade shortcut for
-// `functions:create-function`. The underlying operation takes `code`
+// `functions:create`. The underlying operation takes `code`
 // as a string in the JSON body, which is awkward at the CLI for
 // multi-line bundles: agents would otherwise have to shell-escape an
 // entire ESM file or write a temp body.json. This command reads the
@@ -59,7 +59,7 @@ import {
 // diagnostics can map stack traces back to original source files.
 //
 // For full control (raw body, --raw-body JSON, etc.) the underlying
-// `functions:create-function` operation stays available.
+// `functions:create` operation stays available.
 //
 // Secret source flags are the one-call shortcut for "deploy a new
 // function AND seed its secret bindings in the same command." After
@@ -93,7 +93,7 @@ async function writeRouteStatusHint(
       );
     } else {
       process.stderr.write(
-        `Deployed but no route is bound. Inbound mail will not reach this function until you bind one: primitive functions route-set --id ${functionId} --domain <domain-id>  (or --fallback)\n`,
+        `Deployed but no route is bound. Inbound mail will not reach this function until you bind one: primitive functions set-route --id ${functionId} --domain <domain-id>  (or --fallback)\n`,
       );
     }
   } catch {
@@ -111,7 +111,7 @@ async function writeRouteStatusHint(
 export type DeployWithSecretsResult = {
   created: CreateFunctionResult;
   secrets?: FunctionSecretWriteResult[];
-  redeploy?: FunctionDetail;
+  redeploy?: UpdateFunctionResult;
 };
 
 // Minimal client surface runDeployWithSecrets needs. Factored out
@@ -137,7 +137,7 @@ export type DeployApiSurface = {
     code: string;
     sourceMap?: string;
   }) => Promise<{
-    data?: { data?: FunctionDetail };
+    data?: { data?: UpdateFunctionResult };
     error?: unknown;
   }>;
 };
@@ -301,11 +301,11 @@ export async function runDeployWithSecrets(
 
 class FunctionsDeployCommand extends Command {
   static description =
-    `Deploy a new function from a bundled handler file. Agent-grade shortcut for functions:create-function.
+    `Deploy a new function from a bundled handler file. Agent-grade shortcut for functions:create.
 
   Reads the bundle off disk (--file) instead of forcing the caller to
   serialize the source into a JSON body. Use the underlying operation
-  \`functions:create-function\` if you need the full flag surface
+  \`functions:create\` if you need the full flag surface
   (raw-body JSON, etc.).
 
   Pass secret source flags to seed bindings in the same command. Keys
@@ -314,11 +314,11 @@ class FunctionsDeployCommand extends Command {
 
   With one or more secrets the deploy fans out to multiple API calls.
   For --file (and for --source when no function with the given name
-  exists yet): create-function, set-secret per pair, then a final
-  update-function so the running handler picks up the bindings. For
-  --source against an existing function name: the create-function step
+  exists yet): create, set-secret per pair, then a final
+  update so the running handler picks up the bindings. For
+  --source against an existing function name: the create step
   is replaced by an id lookup, then set-secret per pair, then a single
-  update-function that binds the new code and the new secret env in
+  update that binds the new code and the new secret env in
   one step (avoiding an intermediate redeploy that would briefly run
   the new code with the previous secret bindings).
 
@@ -336,10 +336,10 @@ class FunctionsDeployCommand extends Command {
     "<%= config.bin %> functions deploy --name triage --source . --wait",
     "<%= config.bin %> functions deploy --name forwarder --file ./bundle.js --wait",
     "<%= config.bin %> functions deploy --name forwarder --file ./bundle.js --source-map-file ./bundle.js.map",
-    "<%= config.bin %> functions deploy --name forwarder --file ./bundle.js --secret OPENAI_KEY=sk-... --secret OWNER_EMAIL=me@example.com",
-    "<%= config.bin %> functions deploy --name forwarder --file ./bundle.js --secret-from-env OPENAI_KEY --secret-from-env-file .env.local:OWNER_EMAIL",
-    "<%= config.bin %> functions deploy --name triage --source . --secret-from-env ANTHROPIC_API_KEY",
-    "printf '%s' \"$OPENAI_KEY\" | <%= config.bin %> functions deploy --name forwarder --file ./bundle.js --secret-from-stdin OPENAI_KEY",
+    "<%= config.bin %> functions deploy --name forwarder --file ./bundle.js --secret MY_API_KEY=sk-... --secret OWNER_EMAIL=me@example.com",
+    "<%= config.bin %> functions deploy --name forwarder --file ./bundle.js --secret-from-env MY_API_KEY --secret-from-env-file .env.local:OWNER_EMAIL",
+    "<%= config.bin %> functions deploy --name triage --source . --secret-from-env MY_API_KEY",
+    "printf '%s' \"$MY_API_KEY\" | <%= config.bin %> functions deploy --name forwarder --file ./bundle.js --secret-from-stdin MY_API_KEY",
   ];
 
   static flags = {
@@ -365,19 +365,19 @@ class FunctionsDeployCommand extends Command {
     }),
     source: Flags.string({
       description:
-        "Path to a project directory (containing package.json and src/) to deploy via managed build: the source is uploaded and the server installs dependencies, bundles for the Workers runtime, and deploys. Idempotent by name (creates the function, or redeploys it if --name already exists), so it is safe to run on every push. Exactly one of --file or --source is required.",
+        "Path to a project directory (containing package.json and src/) to deploy via managed build: the source is uploaded and the server installs dependencies, bundles for the Functions runtime, and deploys. Idempotent by name (creates the function, or redeploys it if --name already exists), so it is safe to run on every push. Exactly one of --file or --source is required.",
     }),
     "source-map-file": Flags.string({
       description:
         "Optional path to a source map for the bundle. Stored with the deployment attempt and used to symbolicate stack traces in function logs.",
     }),
     secret: Flags.string({
-      description: `Secret KEY=VALUE to seed on the deployed function. Repeatable. KEY must match \`^[A-Z_][A-Z0-9_]*$\`; VALUE may contain \`=\` (only the first \`=\` is treated as a delimiter). Each KEY may only appear once per command. Passing one or more --secret flags fans out the deploy to create-function, set-secret per pair, then a final redeploy so the running handler picks up the bindings. ${SECRET_FLAG_SECURITY_NOTE}`,
+      description: `Secret KEY=VALUE to seed on the deployed function. Repeatable. KEY must match \`^[A-Z_][A-Z0-9_]*$\`; VALUE may contain \`=\` (only the first \`=\` is treated as a delimiter). Each KEY may only appear once per command. Passing one or more --secret flags fans out the deploy to create, set-secret per pair, then a final redeploy so the running handler picks up the bindings. ${SECRET_FLAG_SECURITY_NOTE}`,
       multiple: true,
     }),
     "secret-from-env": Flags.string({
       description:
-        "Secret KEY to read from the environment and seed on the deployed function. Repeatable. Example: --secret-from-env OPENAI_KEY reads process.env.OPENAI_KEY.",
+        "Secret KEY to read from the environment and seed on the deployed function. Repeatable. Example: --secret-from-env MY_API_KEY reads process.env.MY_API_KEY.",
       multiple: true,
     }),
     "secret-from-file": Flags.string({
@@ -387,7 +387,7 @@ class FunctionsDeployCommand extends Command {
     }),
     "secret-from-env-file": Flags.string({
       description:
-        "Secret FILE:KEY to read from a dotenv-style file and seed on the deployed function. Repeatable. Example: --secret-from-env-file .env.local:OPENAI_KEY.",
+        "Secret FILE:KEY to read from a dotenv-style file and seed on the deployed function. Repeatable. Example: --secret-from-env-file .env.local:MY_API_KEY.",
       multiple: true,
     }),
     "secret-from-stdin": Flags.string({

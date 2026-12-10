@@ -1,5 +1,6 @@
 import { Args, Command, Flags } from "@oclif/core";
 import { type UpdateRouteInput, updateRoute } from "@primitivedotdev/api-core";
+import { routeWarningLines } from "../answer-reports.js";
 import { createAuthenticatedCliApiClient } from "../api-client.js";
 import {
   API_BASE_URL_FLAG_DESCRIPTION,
@@ -9,6 +10,7 @@ import {
   TIME_FLAG_DESCRIPTION,
   writeErrorWithHints,
 } from "../api-command.js";
+import { JSON_OUTPUT_FLAG } from "../json-output.js";
 
 // `primitive routes update` changes one or more fields of an existing recipient
 // route. Provide at least one field; omitted fields are left unchanged.
@@ -60,6 +62,7 @@ class RoutesUpdateCommand extends Command {
   };
 
   static flags = {
+    json: JSON_OUTPUT_FLAG,
     "api-key": Flags.string({
       description:
         "Primitive API key override (defaults to PRIMITIVE_API_KEY or saved OAuth login credentials)",
@@ -135,9 +138,13 @@ class RoutesUpdateCommand extends Command {
         return;
       }
 
-      this.log(
-        JSON.stringify((result.data as { data: unknown }).data, null, 2),
-      );
+      const data = (result.data as { data: unknown }).data;
+      this.log(JSON.stringify(data, null, 2));
+      // What the route may not do as written, which the JSON alone buries.
+      // Under --json the document already carries them in its own warnings.
+      if (!flags.json)
+        for (const line of routeWarningLines(data))
+          process.stderr.write(`${line}\n`);
     });
   }
 }

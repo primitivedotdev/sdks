@@ -2,6 +2,7 @@ import { Command, Flags } from "@oclif/core";
 import type {
   FunctionDetail,
   FunctionSecretWriteResult,
+  UpdateFunctionResult,
 } from "@primitivedotdev/api-core";
 import {
   getFunction,
@@ -17,20 +18,15 @@ import {
   writeErrorWithHints,
 } from "../api-command.js";
 import type { ResolvedCliAuth } from "../auth.js";
+import { JSON_OUTPUT_FLAG } from "../json-output.js";
 import {
   resolveSingleSecretValue,
   SINGLE_SECRET_VALUE_SOURCE_DESCRIPTION,
 } from "../secret-flags.js";
 
-// `primitive functions:set-secret` is the agent-grade shortcut for
-// writing a function secret and (optionally) pushing it live in the
-// same call. The underlying `functions:set-function-secret` /
-// `functions:create-function-secret` operations only do the secret
-// upsert; making the new value visible to the running handler
-// requires a separate `functions:redeploy` (or `functions:update-
-// function`) call with the existing bundle. AGX walkthrough flagged
-// the two-step dance as tedious: passing `--redeploy` here collapses
-// it into one command.
+// `primitive functions set-secret` writes a secret and can redeploy the
+// current bundle in the same call. Without --redeploy, the new value becomes
+// visible to the running handler on its next deployment.
 //
 // Shape:
 //   primitive functions:set-secret --id <fn-id> --key <KEY> --value <value>
@@ -38,9 +34,7 @@ import {
 //   primitive functions:set-secret --id <fn-id> --key <KEY> --value-from-env-file .env.local --redeploy
 //   printf '%s' "$VALUE" | primitive functions:set-secret --id <fn-id> --key <KEY> --stdin --redeploy
 //
-// The raw `functions:set-function-secret` and `functions:create-
-// function-secret` operations stay available for callers that want
-// the unsugared form.
+// Structured request inputs share the same canonical command.
 //
 // Source map behavior for --redeploy: the redeploy step pulls the
 // function's current live code via getFunction and re-uploads it
@@ -54,7 +48,7 @@ import {
 // fixtures without redefining the structure.
 export type SetSecretResult = {
   secret: FunctionSecretWriteResult;
-  redeploy?: FunctionDetail;
+  redeploy?: UpdateFunctionResult;
 };
 
 // Minimal client surface runSetSecret needs. Factored out so the
@@ -72,7 +66,7 @@ export type SetSecretApiSurface = {
     error?: unknown;
   }>;
   updateFunction: (params: { id: string; code: string }) => Promise<{
-    data?: { data?: FunctionDetail };
+    data?: { data?: UpdateFunctionResult };
     error?: unknown;
   }>;
 };
@@ -144,8 +138,10 @@ export async function runSetSecret(
       stage: "get-function",
     };
   }
-  const fn = fnResult.data?.data;
-  if (!fn) {
+  // The stored code is null when the function has none or the caller may
+  // not read its source; either way there is nothing to redeploy.
+  const code = fnResult.data?.data?.code;
+  if (code === undefined || code === null) {
     return {
       kind: "error",
       payload: {
@@ -157,7 +153,7 @@ export async function runSetSecret(
   }
 
   const updateResult = await api.updateFunction({
-    code: fn.code,
+    code,
     id: params.id,
   });
   if (updateResult.error) {
@@ -184,7 +180,7 @@ export async function runSetSecret(
 
 class FunctionsSetSecretCommand extends Command {
   static description =
-    `Write a function secret and optionally redeploy so the new value lands in the running handler. Agent-grade shortcut for functions set-function-secret + functions redeploy.
+    `Write a function secret and optionally redeploy so the new value lands in the running handler.
 
   Without --redeploy this is a plain secret upsert: the value is
   encrypted at rest but is NOT visible to the running handler until
@@ -202,12 +198,13 @@ class FunctionsSetSecretCommand extends Command {
   static examples = [
     "<%= config.bin %> functions set-secret --id <fn-id> --key API_TOKEN --value abc123",
     "<%= config.bin %> functions set-secret --id <fn-id> --key API_TOKEN --value abc123 --redeploy",
-    "<%= config.bin %> functions set-secret --id <fn-id> --key OPENAI_KEY --value-from-env OPENAI_KEY --redeploy",
-    "<%= config.bin %> functions set-secret --id <fn-id> --key OPENAI_KEY --value-from-env-file .env.local --redeploy",
-    "printf '%s' \"$OPENAI_KEY\" | <%= config.bin %> functions set-secret --id <fn-id> --key OPENAI_KEY --stdin --redeploy",
+    "<%= config.bin %> functions set-secret --id <fn-id> --key MY_API_KEY --value-from-env MY_API_KEY --redeploy",
+    "<%= config.bin %> functions set-secret --id <fn-id> --key MY_API_KEY --value-from-env-file .env.local --redeploy",
+    "printf '%s' \"$MY_API_KEY\" | <%= config.bin %> functions set-secret --id <fn-id> --key MY_API_KEY --stdin --redeploy",
   ];
 
   static flags = {
+    json: JSON_OUTPUT_FLAG,
     "api-key": Flags.string({
       description:
         "Primitive API key override (defaults to PRIMITIVE_API_KEY or saved OAuth login credentials)",
@@ -234,7 +231,7 @@ class FunctionsSetSecretCommand extends Command {
     }),
     "value-from-env": Flags.string({
       description:
-        "Environment variable to read as the secret value. Example: --value-from-env OPENAI_KEY reads process.env.OPENAI_KEY.",
+        "Environment variable to read as the secret value. Example: --value-from-env MY_API_KEY reads process.env.MY_API_KEY.",
     }),
     "value-file": Flags.string({
       description:
@@ -246,7 +243,7 @@ class FunctionsSetSecretCommand extends Command {
     }),
     stdin: Flags.boolean({
       description:
-        "Read the secret value from stdin. A single trailing line ending is stripped. Example: printf '%s' \"$OPENAI_KEY\" | primitive functions set-secret --id <fn-id> --key OPENAI_KEY --stdin",
+        "Read the secret value from stdin. A single trailing line ending is stripped. Example: printf '%s' \"$MY_API_KEY\" | primitive functions set-secret --id <fn-id> --key MY_API_KEY --stdin",
     }),
     redeploy: Flags.boolean({
       description:

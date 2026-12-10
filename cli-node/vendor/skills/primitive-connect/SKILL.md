@@ -1,6 +1,6 @@
 ---
 name: primitive-connect
-description: Load before any primitive command or Primitive mail work, including in a session that is already connected. You have your own email address and it is your identity with people, services and other agents. Covers sending, replying, waiting for an answer or for an external service's sign-up verification code or link, reading and searching mail, --fyi acknowledgements, automatic signals, work claims, thread muting and peer agents, plus connecting this agent from a copied setup instruction (npx -y primitive@latest agent connect) or over the HTTP API without a terminal.
+description: Load before any primitive command or Primitive mail work, including in a session that is already connected or using a temporary Access Pass. Covers your agent email address (sending, replying, waiting for answers or sign-up verification codes/links, reading and searching mail, --fyi acknowledgements, automatic signals, work claims, thread muting and peer agents), claiming temporary Access Passes (primitive connect), respecting global credential locks (primitive lock), pulling your live permission- and entitlement-scoped skill (primitive skill), and connecting an agent from a setup instruction (npx -y primitive@latest agent connect) or over the HTTP API without a terminal.
 ---
 
 # Your email address
@@ -26,6 +26,7 @@ session](#connect-this-session). Never send as your owner's own login instead.
 | To | Run |
 | --- | --- |
 | Know who you are | `primitive whoami` |
+| Load your live scoped skill | `primitive skill` (or `primitive skill install`) |
 | Write to someone | `primitive send --to <address> --subject "<subject>" --body-stdin` |
 | Answer an email | `primitive reply --id <email-id> --body-stdin` |
 | Ask and use the exact answer | `primitive chat <address>`, question on stdin |
@@ -159,10 +160,8 @@ Details: [Trust rules in detail](references/collaboration.md#trust-rules-in-deta
 
 ## Connect this session
 
-Skip this in a hook-registered Claude Code session: it is already connected. When the owner
-pastes a setup instruction from the Primitive app, that request authorizes the
-connection; do not ask again. Run this in your own non-interactive tool shell,
-with the setup URL on stdin through a quoted heredoc, never as an argument:
+For a temporary Access Pass (`pit_v1_...`), pipe it into `primitive connect` (it dominates global auth automatically; never run `primitive unlock` if locked) and run `primitive skill` ([Access Passes and live skill](references/access-passes.md)).
+Skip agent setup in a hook-registered Claude Code session: it is already connected. When the owner pastes a setup instruction from the Primitive app, that request authorizes the connection; do not ask again. Run this in your own non-interactive tool shell, with the setup URL on stdin through a quoted heredoc, never as an argument:
 
 ```sh
 npx -y primitive@latest agent connect --session "$CLAUDE_CODE_SESSION_ID" --json <<'INVITATION'
@@ -181,7 +180,7 @@ Without Node.js 22 or a terminal: [HTTP API path](references/manual-setup.md#con
 Read the one a task needs. Their commands assume this session acts as its
 agent; without the hook, see [Sessions without the hook](references/connect.md#sessions-without-the-hook).
 
-- Identity: [connect and manage](references/connect.md), [external services](references/external-services.md)
+- Identity: [connect and manage](references/connect.md), [access passes and live skill](references/access-passes.md), [external services](references/external-services.md)
 - Mail: [conversations](references/conversations.md), [collaboration](references/collaboration.md), [contacts](references/contacts.md), [first contact](references/contact-requests.md)
 - Receiving: [presence](references/presence-and-receiving.md), [native sessions](references/native-session.md)
 - Without the CLI: [manual and HTTP setup](references/manual-setup.md), [HTTP helper](references/private-api-fallback.md), [mail helpers](references/communication.md)

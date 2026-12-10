@@ -40,6 +40,12 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const SMOKES = [
+  ["smoke-command-pairs.mjs"],
+  ["smoke-member-roles.mjs"],
+  ["smoke-recent-mail-pagination.mjs"],
+  ["smoke-cli-input-output.mjs"],
+  ["smoke-help-groups.mjs"],
+  ["smoke-command-suggestions.mjs"],
   ["smoke-inbox-next.mjs"],
   ["smoke-connected-agent-commands.mjs"],
   ["smoke-agent-enroll.mjs"],
@@ -55,6 +61,7 @@ const SMOKES = [
   ["smoke-late-contact-notices.mjs"],
   ["smoke-attachment-parts.mjs"],
   ["smoke-pull-commands.mjs"],
+  ["smoke-required-body-fields.mjs"],
   ["smoke-mail-deletion.mjs"],
   ["smoke-listen.mjs"],
   ["smoke-session-notifications.mjs"],

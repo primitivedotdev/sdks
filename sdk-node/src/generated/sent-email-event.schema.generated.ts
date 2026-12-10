@@ -28,6 +28,9 @@ export const sentEmailEventJsonSchema = {
           "$ref": "#/definitions/SentEmailLegacyMessageResultEvent"
         },
         {
+          "$ref": "#/definitions/SentEmailNotAcceptedEvent"
+        },
+        {
           "$ref": "#/definitions/SentEmailCompletedEvent"
         }
       ]
@@ -225,9 +228,10 @@ export const sentEmailEventJsonSchema = {
       "type": "string",
       "enum": [
         "rejected",
-        "expired"
+        "expired",
+        "not_accepted"
       ],
-      "description": "rejected: the receiving server refused the message permanently. expired: it kept asking to retry until the retry period ran out. Closed for this version."
+      "description": "rejected: the receiving server refused the message permanently. expired: it kept asking to retry until the retry period ran out. not_accepted: the send was accepted by the API but gave up before it reached the outbound relay, so nothing was sent."
     },
     "SentEmailRecipient": {
       "type": "object",
@@ -397,11 +401,51 @@ export const sentEmailEventJsonSchema = {
         }
       }
     },
+    "SentEmailNotAcceptedOutcome": {
+      "type": "object",
+      "description": "Outcome for a send that gave up before reaching the outbound relay. Carries no SMTP answer.",
+      "required": [
+        "result",
+        "failure_kind",
+        "smtp_response_code",
+        "smtp_enhanced_status_code",
+        "smtp_response_text",
+        "at"
+      ],
+      "properties": {
+        "result": {
+          "type": "string",
+          "const": "failed"
+        },
+        "failure_kind": {
+          "type": "string",
+          "const": "not_accepted"
+        },
+        "smtp_response_code": {
+          "type": "null"
+        },
+        "smtp_enhanced_status_code": {
+          "type": "null"
+        },
+        "smtp_response_text": {
+          "type": "null"
+        },
+        "at": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "date-time",
+          "description": "When the result was recorded."
+        }
+      }
+    },
     "SentEmailFailedByKind": {
       "type": "object",
       "required": [
         "rejected",
-        "expired"
+        "expired",
+        "not_accepted"
       ],
       "properties": {
         "rejected": {
@@ -409,6 +453,10 @@ export const sentEmailEventJsonSchema = {
           "minimum": 0
         },
         "expired": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "not_accepted": {
           "type": "integer",
           "minimum": 0
         }
@@ -769,6 +817,88 @@ export const sentEmailEventJsonSchema = {
         },
         "outcome": {
           "$ref": "#/definitions/SentEmailOutcome"
+        }
+      },
+      "not": {
+        "anyOf": [
+          {
+            "required": [
+              "recipients"
+            ]
+          },
+          {
+            "required": [
+              "summary"
+            ]
+          }
+        ]
+      }
+    },
+    "SentEmailNotAcceptedEvent": {
+      "type": "object",
+      "description": "A send the API accepted (queued or scheduled) that gave up before reaching the outbound relay: one message-level failed event for all its recipients, with no accepted event before it. outcome.failure_kind is not_accepted and its smtp_* fields are null.",
+      "required": [
+        "id",
+        "event",
+        "version",
+        "created_at",
+        "delivery",
+        "sent_email",
+        "scope",
+        "recipient",
+        "recipient_count",
+        "reason",
+        "error_code",
+        "outcome"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "The event id. The same on every retry and at every endpoint, and equal to the X-Webhook-Id header. Deduplicate on it."
+        },
+        "event": {
+          "type": "string",
+          "const": "sent_email.failed"
+        },
+        "version": {
+          "type": "string",
+          "description": "The version of the sent_email.* payload family. Not an event date."
+        },
+        "created_at": {
+          "type": "string",
+          "format": "date-time",
+          "description": "When the event happened, as far as Primitive knows it: a result's time for result events, the last result's time for sent_email.completed."
+        },
+        "delivery": {
+          "$ref": "#/definitions/SentEmailEventDelivery"
+        },
+        "sent_email": {
+          "$ref": "#/definitions/SentEmailRecord"
+        },
+        "scope": {
+          "type": "string",
+          "const": "message"
+        },
+        "recipient": {
+          "type": "null"
+        },
+        "recipient_count": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "reason": {
+          "type": "string",
+          "enum": [
+            "relay_unavailable",
+            "sending_ip_warmup_cap"
+          ]
+        },
+        "error_code": {
+          "type": "string",
+          "description": "The error code the send ended with: outbound_relay_unavailable or sending_ip_warmup_cap."
+        },
+        "outcome": {
+          "$ref": "#/definitions/SentEmailNotAcceptedOutcome"
         }
       },
       "not": {

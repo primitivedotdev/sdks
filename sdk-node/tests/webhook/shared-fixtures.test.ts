@@ -8,14 +8,19 @@ import {
   decodeRawEmail,
   type EmailReceivedEvent,
   type EmailRelay,
+  type EmailUnderstanding,
   handleWebhook,
   isRawIncluded,
   isTrustedSender,
+  matchedRules,
+  normalizeReceivedEmail,
   PrimitiveWebhookError,
   parseHeaderAddress,
   parseWebhookEvent,
   RawEmailDecodeError,
+  type SenderAnalysis,
   safeValidateEmailReceivedEvent,
+  type UnderstandingRule,
   validateEmailAuth,
   validateEmailReceivedEvent,
   verifyRawEmailDownload,
@@ -50,9 +55,13 @@ describe("shared compatibility fixtures", () => {
           valid: boolean;
           id?: string;
           error_code?: string;
+          field?: string;
+          message?: string;
           relay?: EmailRelay | null;
           automated?: boolean | null;
           automated_reasons?: string[] | null;
+          understanding?: EmailUnderstanding | null;
+          sender?: SenderAnalysis | null;
           bounce?: {
             sent_email_id: string | null;
             failed_recipients: string[] | null;
@@ -80,6 +89,17 @@ describe("shared compatibility fixtures", () => {
             testCase.expected.automated_reasons,
           );
         }
+        if (testCase.expected.understanding !== undefined) {
+          expect(
+            event.email.analysis.understanding ?? null,
+            testCase.name,
+          ).toEqual(testCase.expected.understanding);
+        }
+        if (testCase.expected.sender !== undefined) {
+          expect(event.email.analysis.sender ?? null, testCase.name).toEqual(
+            testCase.expected.sender,
+          );
+        }
         if (testCase.expected.bounce !== undefined) {
           const bounce = event.email.analysis.bounce;
           expect(
@@ -103,6 +123,16 @@ describe("shared compatibility fixtures", () => {
           expect(safeResult.error.code, testCase.name).toBe(
             testCase.expected.error_code,
           );
+          if (testCase.expected.field !== undefined) {
+            expect(safeResult.error.field, testCase.name).toBe(
+              testCase.expected.field,
+            );
+          }
+          if (testCase.expected.message !== undefined) {
+            expect(safeResult.error.message, testCase.name).toBe(
+              testCase.expected.message,
+            );
+          }
         }
       }
     }
@@ -180,6 +210,41 @@ describe("shared compatibility fixtures", () => {
       expect(result.confidence, testCase.name).toBe(
         testCase.expected.confidence,
       );
+    }
+  });
+
+  it("reads shared matched-rules fixtures from the event and the received email", () => {
+    const baseEvent = loadJson<EmailReceivedEvent>(
+      "webhook",
+      "valid-email-received.json",
+    );
+    const fixtures = loadJson<{
+      cases: Array<{
+        name: string;
+        analysis: EmailReceivedEvent["email"]["analysis"];
+        rule_id?: string;
+        expected_rule_ids: string[];
+      }>;
+    }>("understanding", "matched-rules.json");
+
+    for (const testCase of fixtures.cases) {
+      const input = structuredClone(baseEvent);
+      input.email.analysis = testCase.analysis;
+      const event = validateEmailReceivedEvent(input);
+      const rules: UnderstandingRule[] =
+        testCase.analysis.understanding?.rules ?? [];
+      const expected = testCase.expected_rule_ids.map((id) =>
+        rules.find((rule) => rule.id === id),
+      );
+
+      for (const email of [event, normalizeReceivedEmail(event)]) {
+        const matched = matchedRules(email, testCase.rule_id);
+        expect(
+          matched.map((rule) => rule.id),
+          testCase.name,
+        ).toEqual(testCase.expected_rule_ids);
+        expect(matched, testCase.name).toEqual(expected);
+      }
     }
   });
 

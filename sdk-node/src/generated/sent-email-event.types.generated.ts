@@ -8,15 +8,15 @@
 /**
  * The body of a sent_email.* webhook delivery: events about mail you send through Primitive. A separate payload family from the inbound email.* events, with its own version. Keys that do not apply to an event are absent, not null. Fields marked open take values beyond the ones listed; treat unknown values as newer additions.
  */
-export type SentEmailEvent = (SentEmailAcceptedEvent | SentEmailRecipientResultEvent | SentEmailRollupResultEvent | SentEmailLegacyMessageResultEvent | SentEmailCompletedEvent)
+export type SentEmailEvent = (SentEmailAcceptedEvent | SentEmailRecipientResultEvent | SentEmailRollupResultEvent | SentEmailLegacyMessageResultEvent | SentEmailNotAcceptedEvent | SentEmailCompletedEvent)
 /**
  * The list that names the recipient. On a mail relay send every hidden recipient is bcc.
  */
 export type SentEmailRecipientType = ("to" | "cc" | "bcc")
 /**
- * rejected: the receiving server refused the message permanently. expired: it kept asking to retry until the retry period ran out. Closed for this version.
+ * rejected: the receiving server refused the message permanently. expired: it kept asking to retry until the retry period ran out. not_accepted: the send was accepted by the API but gave up before it reached the outbound relay, so nothing was sent.
  */
-export type SentEmailFailureKind = ("rejected" | "expired")
+export type SentEmailFailureKind = ("rejected" | "expired" | "not_accepted")
 
 /**
  * Exactly once for every send Primitive accepted, whatever state the send has reached when the event is created.
@@ -245,6 +245,49 @@ reason: "legacy_message_result"
 outcome: SentEmailOutcome
 }
 /**
+ * A send the API accepted (queued or scheduled) that gave up before reaching the outbound relay: one message-level failed event for all its recipients, with no accepted event before it. outcome.failure_kind is not_accepted and its smtp_* fields are null.
+ */
+export interface SentEmailNotAcceptedEvent {
+/**
+ * The event id. The same on every retry and at every endpoint, and equal to the X-Webhook-Id header. Deduplicate on it.
+ */
+id: string
+event: "sent_email.failed"
+/**
+ * The version of the sent_email.* payload family. Not an event date.
+ */
+version: string
+/**
+ * When the event happened, as far as Primitive knows it: a result's time for result events, the last result's time for sent_email.completed.
+ */
+created_at: string
+delivery: SentEmailEventDelivery
+sent_email: SentEmailRecord
+scope: "message"
+recipient: null
+recipient_count: number
+reason: ("relay_unavailable" | "sending_ip_warmup_cap")
+/**
+ * The error code the send ended with: outbound_relay_unavailable or sending_ip_warmup_cap.
+ */
+error_code: string
+outcome: SentEmailNotAcceptedOutcome
+}
+/**
+ * Outcome for a send that gave up before reaching the outbound relay. Carries no SMTP answer.
+ */
+export interface SentEmailNotAcceptedOutcome {
+result: "failed"
+failure_kind: "not_accepted"
+smtp_response_code: null
+smtp_enhanced_status_code: null
+smtp_response_text: null
+/**
+ * When the result was recorded.
+ */
+at: (string | null)
+}
+/**
  * Once per send, after its last result event, when every recipient has a final result.
  */
 export interface SentEmailCompletedEvent {
@@ -285,4 +328,5 @@ not_relayed_recipients: (SentEmailRecipient[] | null)
 export interface SentEmailFailedByKind {
 rejected: number
 expired: number
+not_accepted: number
 }

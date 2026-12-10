@@ -2,13 +2,20 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+// These tests pin each command's requests without a domain focus;
+// focus.test.ts covers the focus and the GET /domains read it makes.
+vi.mock("../../src/oclif/focus.js", async (original) => {
+  const actual = await original<typeof import("../../src/oclif/focus.js")>();
+  return { ...actual, resolveFocus: async () => actual.NO_FOCUS };
+});
+
 import { saveConnectedAgentProfile } from "../../src/oclif/connected-agent-profile.js";
 import {
   suggestFlag,
   withFlagSuggestion,
 } from "../../src/oclif/flag-suggestions.js";
 import { COMMANDS } from "../../src/oclif/index.js";
-import { sentListOtherSendersNote } from "../../src/oclif/sent-list-labels.js";
 
 const CLI_ROOT = resolve(import.meta.dirname, "../..");
 const self = "agent@example.test";
@@ -67,7 +74,11 @@ async function run(id: string, argv: string[]): Promise<RunResult> {
         : 0
       : ((thrown as { oclif?: { exit?: number } }).oclif?.exit ?? 1);
   process.exitCode = previousExitCode;
-  const errorText = thrown instanceof Error ? `${thrown.message}\n` : "";
+  const errorText =
+    thrown instanceof Error &&
+    !(thrown as { skipOclifErrorHandling?: boolean }).skipOclifErrorHandling
+      ? `${thrown.message}\n`
+      : "";
   return {
     exitCode,
     stderr: (stderr.join("") + errorText)
@@ -196,6 +207,73 @@ describe("unknown flags", () => {
     expect(suggestFlag("--query", ["from", "to"])).toBeNull();
   });
 
+  it("suggests renamed and distinct sample flags only when the target is available", () => {
+    for (const [input, target] of [
+      ["evaluation-scope", "scope"],
+      ["expectation-samples-file", "samples-file"],
+      ["add-expectation-samples-file", "add-samples-file"],
+      ["samples-file", "expect-samples-file"],
+      ["expect-samples-file", "samples-file"],
+    ]) {
+      expect(suggestFlag(`--${input}`, [target]), input).toBe(target);
+      expect(suggestFlag(`--${input}`, ["id", "json"]), input).toBeNull();
+    }
+    expect(
+      suggestFlag("--samples-file", ["samples-file", "expect-samples-file"]),
+    ).toBe("samples-file");
+    expect(
+      suggestFlag("--expect-samples-file", [
+        "samples-file",
+        "expect-samples-file",
+      ]),
+    ).toBe("expect-samples-file");
+  });
+
+  it("rejects repaired flags and prints the available replacement in parser JSON", async () => {
+    for (const [id, input, value, target, meaning] of [
+      ["email-rules:create", "evaluation-scope", "author", "scope", ""],
+      [
+        "email-rules:create",
+        "expectation-samples-file",
+        "absent.json",
+        "samples-file",
+        "samples saved on the rule",
+      ],
+      [
+        "email-rules:update",
+        "add-expectation-samples-file",
+        "absent.json",
+        "add-samples-file",
+        "",
+      ],
+      [
+        "email-rules:test",
+        "samples-file",
+        "absent.json",
+        "expect-samples-file",
+        "one-off test samples",
+      ],
+      [
+        "email-rules:create",
+        "expect-samples-file",
+        "absent.json",
+        "samples-file",
+        "samples saved on the rule",
+      ],
+    ]) {
+      const result = await run(id, [`--${input}`, value, "--json"]);
+      expect(result.exitCode, id).toBe(2);
+      expect(result.stderr, id).toBe("");
+      const document = JSON.parse(result.stdout);
+      expect(document.error.message, id).toContain(
+        `Nonexistent flag: --${input}`,
+      );
+      expect(document.error.message, id).toContain(`did you mean --${target}`);
+      if (meaning) expect(document.error.message, id).toContain(meaning);
+    }
+    expect(fetchCalls).toEqual([]);
+  });
+
   it("leaves other errors unchanged", () => {
     const error = new Error("Missing required flag id");
     expect(withFlagSuggestion(error, ["id"])).toBe(error);
@@ -203,35 +281,65 @@ describe("unknown flags", () => {
   });
 });
 
-describe("sent list under a connected profile", () => {
+describe("sent list", () => {
   const rows = [
-    { id: "s1", from_address: self, status: "delivered" },
-    { id: "s2", from_address: peer, status: "delivered" },
+    {
+      id: "s1",
+      from_address: self,
+      to_address: "pat@example.test",
+      status: "delivered",
+      created_at: "2026-11-10T12:34:56.000Z",
+      subject: "Hello\u001b[2J there",
+    },
   ];
+  const answer = (applied: boolean) =>
+    jsonResponse(200, {
+      success: true,
+      data: rows,
+      meta: {
+        cursor: null,
+        mine: { applied, addresses: applied ? [self] : [] },
+      },
+    });
 
-  it("labels rows another address sent to this one", async () => {
-    responder = () => jsonResponse(200, { success: true, data: rows });
+  it("asks for your own sends unless --all-senders, and keeps a mine given", async () => {
+    responder = () => answer(true);
+    await run("sent:list", []);
+    await run("sent:list", ["--all-senders"]);
+    await run("sending:list", ["--mine", "false"]);
+    expect(fetchCalls.map((url) => url.searchParams.get("mine"))).toEqual([
+      "true",
+      null,
+      "false",
+    ]);
+  });
+
+  it("prints whose sends these are and a table, sender first, on stdout", async () => {
+    responder = () => answer(true);
     const result = await run("sent:list", []);
-    expect(result.exitCode).toBe(0);
-    expect(JSON.parse(result.stdout)).toEqual(rows);
-    expect(result.stderr).toContain(
-      `1 of 2 rows were sent by another address in this organization (${peer}) to ${self}; they are mail ${self} received, not its own sends. Rows with from_address ${self} are this address's sends; pass --from ${self} to list only those.`,
-    );
-  });
-
-  it("carries the label in the envelope summary under --json", async () => {
-    responder = () => jsonResponse(200, { success: true, data: rows });
-    const result = await run("sent:list", ["--json", "--envelope"]);
-    expect(result.exitCode).toBe(0);
     expect(result.stderr).toBe("");
-    expect(JSON.parse(result.stdout).summary).toContain(
-      `pass --from ${self} to list only those.`,
+    const lines = result.stdout.trimEnd().split("\n");
+    expect(lines[0]).toBe(
+      `Sends from your own addresses (${self}). --all-senders lists every send you can read.`,
     );
+    expect(lines[1]).toMatch(
+      /^FROM\s+TO\s+STATUS\s+WHEN \(UTC\)\s+SUBJECT\s+ID$/,
+    );
+    expect(lines[2]).toMatch(
+      /^agent@example\.test\s+pat@example\.test\s+delivered\s+2026-11-10 12:34\s+Hello there\s+s1$/,
+    );
+    responder = () => answer(false);
+    const all = await run("sent:list", []);
+    expect(all.stdout).not.toContain("Sends from your own addresses");
   });
 
-  it("says nothing when every row is this address's own send", () => {
-    expect(sentListOtherSendersNote([rows[0]], self)).toBeNull();
-    expect(sentListOtherSendersNote(rows, undefined)).toBeNull();
-    expect(sentListOtherSendersNote([], self)).toBeNull();
+  it("adds nothing under --json, where meta.mine and from_address say it", async () => {
+    responder = () => answer(true);
+    const result = await run("sent:list", ["--json"]);
+    expect(result.stderr).toBe("");
+    expect(JSON.parse(result.stdout)).toMatchObject({
+      data: rows,
+      meta: { mine: { applied: true } },
+    });
   });
 });

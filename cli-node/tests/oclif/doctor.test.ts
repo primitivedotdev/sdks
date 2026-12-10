@@ -13,6 +13,8 @@ import {
   saveConnectedAgentProfile,
 } from "../../src/oclif/connected-agent-profile.js";
 import { COMMANDS } from "../../src/oclif/index.js";
+import { startBackgroundListen } from "../../src/oclif/listen-background.js";
+import { notificationScope } from "../../src/oclif/notify-session.js";
 import { writeMailJson } from "../../src/oclif/shared-mail-files.js";
 
 describe("doctor command registration", () => {
@@ -359,13 +361,62 @@ describe("checkApiKey on a machine with only connected agent profiles", () => {
         env: {},
       });
       expect(outcome.status).toBe("warn");
-      if (outcome.status === "ok") return;
+      if (outcome.status !== "warn") return;
       expect(outcome.message).toContain("session-a, session-b");
       expect(outcome.hint).toBe(
         "Select one to check it: PRIMITIVE_AGENT_PROFILE=session-a primitive doctor",
       );
       expect(outcome.hint).not.toMatch(/signin/);
     } finally {
+      rmSync(directory, { recursive: true, force: true });
+    }
+  });
+});
+
+describe("doctor's output", () => {
+  it("prints the checklist alone, or with --json the JSON alone, naming the failed checks in error", async () => {
+    const directory = mkdtempSync(join(tmpdir(), "primitive-doctor-fail-"));
+    const stderr: string[] = [];
+    const write = vi
+      .spyOn(process.stderr, "write")
+      .mockImplementation((chunk: string | Uint8Array) => {
+        stderr.push(String(chunk));
+        return true;
+      });
+    const logged: string[] = [];
+    const log = vi.spyOn(console, "log").mockImplementation((line) => {
+      logged.push(String(line));
+    });
+    const previousExitCode = process.exitCode;
+    try {
+      vi.stubEnv("PRIMITIVE_CONFIG_DIR", directory);
+      vi.stubEnv("PRIMITIVE_AGENT_PROFILE", undefined);
+      vi.stubEnv("PRIMITIVE_API_KEY", undefined);
+      vi.stubEnv("PRIMITIVE_KEY", undefined);
+      const root = resolve(import.meta.dirname, "../..");
+      // No login and no key: the Auth check fails.
+      await DoctorCommand.run([], { root });
+      const text = logged.join("\n");
+      expect(text).toMatch(/^\[FAIL\] Auth: /m);
+      expect(text).not.toContain('"checks"');
+      expect(stderr.join("")).toBe("");
+      expect(process.exitCode).toBe(1);
+
+      logged.length = 0;
+      process.exitCode = undefined;
+      await DoctorCommand.run(["--json"], { root });
+      const summary = JSON.parse(logged.join("\n"));
+      expect(summary).toMatchObject({
+        ok: false,
+        error: { message: "1 check failed: Auth." },
+      });
+      expect(stderr.join("")).toBe("");
+      expect(process.exitCode).toBe(1);
+    } finally {
+      process.exitCode = previousExitCode;
+      write.mockRestore();
+      log.mockRestore();
+      vi.unstubAllEnvs();
       rmSync(directory, { recursive: true, force: true });
     }
   });
@@ -408,7 +459,8 @@ describe("doctor with a saved connected profile", () => {
       await DoctorCommand.run([], {
         root: resolve(import.meta.dirname, "../.."),
       });
-      const text = stderr.join("");
+      // The checklist alone, on stdout, and no JSON after it.
+      const text = logged.join("\n");
       expect(text).toContain(
         "`primitive agent connect --profile hooked --status --json` for this profile's receiver",
       );
@@ -417,20 +469,172 @@ describe("doctor with a saved connected profile", () => {
       expect(text).toContain(
         "`PRIMITIVE_AGENT_PROFILE=hooked primitive whoami --json` for saved identity",
       );
-      // A warning is not a failure: `ok` agrees with the zero exit code.
-      const summary = JSON.parse(logged.join("\n"));
-      expect(summary.ok).toBe(true);
-      expect(summary.warnings).toBeGreaterThanOrEqual(1);
+      expect(text).not.toContain('"checks"');
+      expect(stderr.join("")).toBe("");
       expect(process.exitCode ?? 0).toBe(0);
-      // --json is accepted; stdout is the same JSON summary.
+      // --json: the same checks as one JSON document, and no checklist.
       logged.length = 0;
       await DoctorCommand.run(["--json"], {
         root: resolve(import.meta.dirname, "../.."),
       });
-      expect(JSON.parse(logged.join("\n")).ok).toBe(true);
+      // A warning is not a failure: `ok` agrees with the zero exit code.
+      const summary = JSON.parse(logged.join("\n"));
+      expect(summary.ok).toBe(true);
+      expect(summary.warnings).toBeGreaterThanOrEqual(1);
+      expect(stderr.join("")).toBe("");
     } finally {
       write.mockRestore();
       log.mockRestore();
+      vi.unstubAllEnvs();
+      rmSync(directory, { recursive: true, force: true });
+    }
+  });
+
+  it("reports a native receiver's failed background start offline", async () => {
+    const directory = mkdtempSync(join(tmpdir(), "primitive-doctor-native-"));
+    const session = "22222222-2222-4222-8222-222222222222";
+    const stderr: string[] = [];
+    const write = vi
+      .spyOn(process.stderr, "write")
+      .mockImplementation((chunk: string | Uint8Array) => {
+        stderr.push(String(chunk));
+        return true;
+      });
+    const logged: string[] = [];
+    const log = vi.spyOn(console, "log").mockImplementation((line) => {
+      logged.push(String(line));
+    });
+    try {
+      vi.stubEnv("PRIMITIVE_CONFIG_DIR", directory);
+      vi.stubEnv("PRIMITIVE_AGENT_PROFILE", "native");
+      vi.stubEnv("PRIMITIVE_API_KEY", undefined);
+      const apiKey = ["pconn", "c".repeat(48)].join("_");
+      saveConnectedAgentProfile(directory, "native", {
+        version: 1,
+        auth_method: "agent_connection",
+        api_key: apiKey,
+        api_base_url: "https://api.primitive.dev/v1",
+        org_id: session,
+        agent_address: "native@example.com",
+        owner_address: "owner@example.com",
+        invitation_hash: "d".repeat(64),
+        created_at: new Date().toISOString(),
+      });
+      writeMailJson(
+        join(agentProfileDirectory(directory, "native"), "setup.json"),
+        { session, receiverMode: "native" },
+      );
+      const root = resolve(import.meta.dirname, "../..");
+      // A healthy or never-started receiver adds no row.
+      await DoctorCommand.run(["--json"], { root });
+      expect(JSON.parse(logged.join("\n")).checks).not.toContainEqual(
+        expect.objectContaining({ label: "Receiver" }),
+      );
+      // A start whose supervisor exits before the receiver is ready.
+      const exits = join(directory, "exits.mjs");
+      writeFileSync(exits, "process.exit(0);");
+      await expect(
+        startBackgroundListen({
+          configDir: directory,
+          scope: notificationScope("https://api.primitive.dev/v1", apiKey),
+          threadId: session,
+          argv: [exits],
+          startupTimeoutMs: 5000,
+        }),
+      ).rejects.toThrow("did not become ready");
+      logged.length = 0;
+      stderr.length = 0;
+      await DoctorCommand.run(["--json"], { root });
+      const receiver = JSON.parse(logged.join("\n")).checks.find(
+        (check: { label: string }) => check.label === "Receiver",
+      );
+      expect(receiver).toMatchObject({ status: "warn" });
+      expect(receiver.message).toMatch(
+        /^This profile's receiver is not receiving, and its last background start failed at \d{4}-\d\d-\d\dT[\d:.]+Z \(supervisor-exited\)$/,
+      );
+      expect(receiver.hint).toContain(
+        "its supervisor exited before the receiver was ready",
+      );
+      expect(receiver.hint).toContain(
+        `listen --status --notify-session ${session}`,
+      );
+      logged.length = 0;
+      await DoctorCommand.run([], { root });
+      expect(logged.join("\n")).toContain("[WARN] Receiver:");
+      // A warning only: doctor still exits 0.
+      expect(process.exitCode ?? 0).toBe(0);
+    } finally {
+      write.mockRestore();
+      log.mockRestore();
+      vi.unstubAllEnvs();
+      rmSync(directory, { recursive: true, force: true });
+    }
+  }, 15_000);
+});
+
+describe("doctor's domains row", () => {
+  it("skips the row, without a warning, for a credential that cannot list domains", async () => {
+    const directory = mkdtempSync(join(tmpdir(), "primitive-doctor-domains-"));
+    const logged: string[] = [];
+    const log = vi.spyOn(console, "log").mockImplementation((line) => {
+      logged.push(String(line));
+    });
+    const write = vi
+      .spyOn(process.stderr, "write")
+      .mockImplementation(() => true);
+    const json = (status: number, body: unknown) =>
+      new Response(JSON.stringify(body), {
+        headers: { "content-type": "application/json" },
+        status,
+      });
+    vi.stubGlobal(
+      "fetch",
+      vi.fn<typeof globalThis.fetch>(async (input, init) => {
+        const url = new URL(new Request(input, init).url);
+        if (url.pathname.endsWith("/account"))
+          return json(200, {
+            success: true,
+            data: { id: "acct", email: "me@example.test", plan: "free" },
+          });
+        if (url.pathname.endsWith("/domains"))
+          return json(403, {
+            success: false,
+            error: { code: "forbidden", message: "Insufficient permissions" },
+          });
+        return json(404, { success: false, error: { code: "not_found" } });
+      }),
+    );
+    try {
+      vi.stubEnv("PRIMITIVE_CONFIG_DIR", directory);
+      vi.stubEnv("PRIMITIVE_AGENT_PROFILE", undefined);
+      const args = [
+        "--api-key",
+        "prim_test_key",
+        "--api-base-url",
+        "https://api.example.test/v1",
+      ];
+      const root = resolve(import.meta.dirname, "../..");
+      await DoctorCommand.run(args, { root });
+      expect(logged.join("\n")).toContain(
+        "[SKIP] Domains: not checked: this credential cannot list domains (forbidden)",
+      );
+      logged.length = 0;
+      await DoctorCommand.run([...args, "--json"], { root });
+      const summary = JSON.parse(logged.join("\n"));
+      expect(summary.ok).toBe(true);
+      expect(
+        summary.checks.find(
+          (check: { label: string }) => check.label === "Domains",
+        ),
+      ).toEqual({
+        label: "Domains",
+        status: "skip",
+        message: "not checked: this credential cannot list domains (forbidden)",
+      });
+    } finally {
+      write.mockRestore();
+      log.mockRestore();
+      vi.unstubAllGlobals();
       vi.unstubAllEnvs();
       rmSync(directory, { recursive: true, force: true });
     }

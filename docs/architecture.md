@@ -41,7 +41,7 @@ The shared fixtures define behavioral expectations, including:
 
 ### API
 
-The HTTP API contract lives at `openapi/primitive-api.yaml`.
+The HTTP API contract lives at `openapi/primitive-api.yaml`. It is generated from the OpenAPI document the API serves by `make openapi-sync`, not edited by hand.
 
 That source is transformed into a normalized codegen artifact (`openapi/primitive-api.codegen.json`) used to generate the TypeScript API client, while Node also publishes the raw OpenAPI document for JavaScript consumers. Callers in other languages can consume the REST API or generate clients directly from the OpenAPI spec.
 
@@ -98,7 +98,7 @@ When changing shared webhook behavior:
 
 When changing the HTTP API contract:
 
-1. update `openapi/primitive-api.yaml`
+1. sync `openapi/primitive-api.yaml` from the served API document with `make openapi-sync SERVED=<path>` (see `RELEASE.md`)
 2. regenerate the TypeScript API client with `make node-generate`
 3. run `make node-check cli-check`
 4. verify the Node smoke test still exposes `api` and `openapi` (and still confirms the SDK tarball installs no `primitive` bin; the CLI bin is exercised by the separate CLI smoke test)

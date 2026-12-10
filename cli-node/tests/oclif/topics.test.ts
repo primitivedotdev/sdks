@@ -1,7 +1,8 @@
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { openapiDocument } from "@primitivedotdev/api-core";
+import { openapiDocument, operationManifest } from "@primitivedotdev/api-core";
 import { describe, expect, it } from "vitest";
+import { cliOperationManifest } from "../../src/oclif/cli-operations.js";
 import { CANONICAL_OPERATION_ALIASES } from "../../src/oclif/index.js";
 
 function normalize(value: string): string {
@@ -16,9 +17,16 @@ const HAND_ROLLED_VISIBLE_TOPICS = new Set([
   "agent:runtime",
   "login",
   "listen",
+  // Read-only key and role views over the credentials and roles operations.
+  "keys",
+  "roles",
+  // `members list` is the canonical member listing.
+  "members",
   "network",
   "otp",
   "signin",
+  // `skills install`, which installs the skills bundled in the package.
+  "skills",
   // Hand-rolled org-level secret commands; /v1/org/secrets is not a generated
   // operation, so these topics have no spec tag.
   "org",
@@ -35,7 +43,7 @@ const HAND_ROLLED_VISIBLE_TOPICS = new Set([
 ]);
 
 describe("oclif topics", () => {
-  it("has a topic entry for every spec tag", () => {
+  it("has a topic entry for every spec tag the CLI offers a command under", () => {
     const packageJsonPath = fileURLToPath(
       new URL("../../package.json", import.meta.url),
     );
@@ -47,11 +55,28 @@ describe("oclif topics", () => {
       (tag) => tag.name,
     );
 
+    // Tags with no generated commands below them need no visible topic.
+    // semantic-search is offered at the root; its API tag remains Search.
+    const offered = new Set(
+      cliOperationManifest.flatMap((op) => {
+        const parts = op.tagCommand.split(":");
+        return parts.map((_, index) => parts.slice(0, index + 1).join(":"));
+      }),
+    );
+    const unoffered = new Set(
+      operationManifest
+        .map((op) => op.tagCommand)
+        .filter((tag) => !offered.has(tag)),
+    );
+
     const missing = specTags
       .map((tag) => normalize(tag))
+      .filter((normalizedTag) => !unoffered.has(normalizedTag))
       .filter((normalizedTag) => !topicKeys.includes(normalizedTag));
 
     expect(missing).toEqual([]);
+    expect([...unoffered]).toEqual(["email-notifications", "search"]);
+    expect(topicKeys).not.toContain("email-notifications");
   });
 
   it("has a spec tag or canonical alias for every topic entry", () => {

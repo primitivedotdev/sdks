@@ -5,7 +5,6 @@ import {
   agentPassMetadata,
   agentPassTokenSha256,
   claimAccessPassRemote,
-  isAgentPassExpired,
   loadCachedAgentPassByToken,
   parseAccessPassInput,
   readAgentPassFile,
@@ -13,6 +12,7 @@ import {
   type StoredAgentPass,
   saveAgentPass,
 } from "../agent-pass.js";
+import { hasStoredCliLogin } from "../auth.js";
 
 async function readStdinText(): Promise<string> {
   if (process.stdin.isTTY) return "";
@@ -61,7 +61,6 @@ export default class ConnectCommand extends Command {
     "api-base-url": Flags.string({
       description:
         "Override the API base URL when claiming a bare pit_v1_ token",
-      env: "PRIMITIVE_API_BASE_URL",
       hidden: true,
     }),
     json: Flags.boolean({
@@ -74,9 +73,13 @@ export default class ConnectCommand extends Command {
     const { args, flags } = await this.parse(ConnectCommand);
     try {
       const rawInput = args.pass ?? (await readStdinText());
+      const hasExplicitUrl = /https?:\/\//i.test(rawInput);
+      const effectiveBaseUrlOverride =
+        flags["api-base-url"] ??
+        (hasExplicitUrl ? undefined : process.env.PRIMITIVE_API_BASE_URL);
       const { token, apiBaseUrl } = parseAccessPassInput(
         rawInput,
-        flags["api-base-url"],
+        effectiveBaseUrlOverride,
       );
       const slot = resolveAgentPassSlot({
         configDir: this.config.configDir,
@@ -88,12 +91,12 @@ export default class ConnectCommand extends Command {
           : "primitive disconnect";
       const tokenHash = agentPassTokenSha256(token);
 
-      // Warn when overwriting an active, non-expired pass in this slot.
+      // Warn when overwriting an active, non-revoked pass in this slot.
       try {
         const existing = readAgentPassFile(slot.path);
         if (
           existing &&
-          !isAgentPassExpired(existing) &&
+          !existing.revoked_at &&
           existing.token_sha256 !== tokenHash
         ) {
           process.stderr.write(
@@ -102,6 +105,16 @@ export default class ConnectCommand extends Command {
         }
       } catch {
         // Malformed or unreadable existing slot will be replaced below.
+      }
+
+      if (
+        slot.binding.kind === "default" &&
+        (hasStoredCliLogin(this.config.configDir) ||
+          Boolean(process.env.PRIMITIVE_API_KEY?.trim()))
+      ) {
+        process.stderr.write(
+          "Note: No agent session ID was detected, so this Access Pass is active as the default local binding and overrides your global CLI auth until cleared. Use `--profile <name>` to isolate it, or `primitive disconnect --local-only` when done.\n",
+        );
       }
 
       const cached = loadCachedAgentPassByToken({
@@ -124,6 +137,7 @@ export default class ConnectCommand extends Command {
             JSON.stringify({
               status: "reused",
               pass: meta,
+              skill_command: "primitive skill",
               revoke_command: revokeCommand,
             }),
           );
@@ -133,7 +147,14 @@ export default class ConnectCommand extends Command {
         this.log(`Bound to: ${formatBinding(rebound)}`);
         this.log(`Expires at: ${meta.expires_at}`);
         if (meta.slice_summary) this.log(`Scope: ${meta.slice_summary}`);
-        this.log(`Run \`${revokeCommand}\` when finished to revoke this pass.`);
+        if (meta.manage_url)
+          this.log(`Manage / extend / promote: ${meta.manage_url}`);
+        this.log(
+          "Live scoped skill: `primitive skill` (or `primitive skill install`)",
+        );
+        this.log(
+          `This pass expires automatically. Only run \`${revokeCommand}\` if explicitly asked to revoke access early.`,
+        );
         return;
       }
 
@@ -150,6 +171,7 @@ export default class ConnectCommand extends Command {
         ...(claimed.purpose ? { purpose: claimed.purpose } : {}),
         ...(claimed.profile_hint ? { profile_hint: claimed.profile_hint } : {}),
         ...(claimed.mcp_url ? { mcp_url: claimed.mcp_url } : {}),
+        ...(claimed.manage_url ? { manage_url: claimed.manage_url } : {}),
         expires_at: claimed.expires_at,
         slice_summary: claimed.slice_summary,
         claimed_at: new Date().toISOString(),
@@ -172,6 +194,7 @@ export default class ConnectCommand extends Command {
             pass: meta,
             preview: claimed.preview,
             guide: claimed.guide,
+            skill_command: "primitive skill",
             revoke_command: revokeCommand,
           }),
         );
@@ -182,6 +205,11 @@ export default class ConnectCommand extends Command {
       this.log(`Bound to: ${formatBinding(stored)}`);
       this.log(`Expires at: ${meta.expires_at}`);
       if (meta.slice_summary) this.log(`Scope: ${meta.slice_summary}`);
+      if (meta.manage_url)
+        this.log(`Manage / extend / promote: ${meta.manage_url}`);
+      this.log(
+        "Live scoped skill: `primitive skill` (or `primitive skill install`)",
+      );
       if (typeof claimed.guide === "string" && claimed.guide.trim()) {
         this.log("");
         this.log(claimed.guide.trim());
@@ -194,7 +222,9 @@ export default class ConnectCommand extends Command {
         this.log(`Preview: ${JSON.stringify(claimed.preview)}`);
       }
       this.log("");
-      this.log(`When finished, revoke this pass with: ${revokeCommand}`);
+      this.log(
+        `This pass expires automatically. Do not auto-revoke after answering; only run \`${revokeCommand}\` if the user explicitly asks to end access.`,
+      );
     } catch (error) {
       const message =
         error instanceof AgentPassAuthError || error instanceof Error

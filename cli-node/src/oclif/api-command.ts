@@ -1,5 +1,5 @@
 import { readFileSync, writeFileSync } from "node:fs";
-import { Command, Errors, Flags } from "@oclif/core";
+import { Args, Command, Errors, Flags } from "@oclif/core";
 import type {
   AgentSignupVerifyResult,
   ErrorResponse,
@@ -7,7 +7,10 @@ import type {
   PrimitiveParameterManifest,
 } from "@primitivedotdev/api-core";
 import { operations } from "@primitivedotdev/api-core";
+import { AGENT_CLAIM_LEASE_EXTENSIONS } from "./agent-claim-leases.js";
+import { ANSWER_REPORT_EXTENSIONS } from "./answer-reports.js";
 import { createAuthenticatedCliApiClient } from "./api-client.js";
+import { cliCommandLines } from "./api-path-commands.js";
 import {
   ATTACHMENT_WAIT_FLAG_DESCRIPTION,
   ATTACHMENT_WAIT_MAX_MS,
@@ -28,7 +31,25 @@ import {
   expectedAutomatedVerdicts,
   isAutomatedRejectedError,
 } from "./automated-filter.js";
+import { withBooleanFlagValues } from "./boolean-flag-values.js";
+import { fetchBoundedPages } from "./bounded-pages.js";
+import {
+  canonicalBodyFlagName,
+  canonicalCliText,
+} from "./cli-command-names.js";
 import { requireDefaultLoginProfile } from "./connected-agent-profile.js";
+import { EMAIL_RULE_OPERATION_EXTENSIONS } from "./email-rule-authoring.js";
+import {
+  EMAIL_RULE_LISTING_EXTENSIONS,
+  emptyRuleListHint,
+  listEmailRulesErrorHint,
+} from "./email-rule-listings.js";
+import { EMAIL_RULE_SHARE_EXTENSIONS } from "./email-rule-shares.js";
+import {
+  emptyEmailListHint,
+  listFilters,
+  readCallerMailFor,
+} from "./empty-mail-hint.js";
 import {
   bodyHasRules,
   currentEndpointRules,
@@ -36,21 +57,50 @@ import {
   EVENT_TYPES_FLAG_OPERATIONS,
   EventTypesFlagError,
   parseEventTypesFlag,
-  unknownEventTypes,
-  unknownEventTypesWarning,
+  withDefaultEventTypes,
   withEventTypes,
 } from "./endpoint-event-types.js";
+import {
+  ENDPOINT_HEADER_EXTENSIONS,
+  headersNeedUrl,
+} from "./endpoint-headers.js";
 import {
   type ListEndpointsFn,
   maybeWriteFunctionEndpointRedirect,
 } from "./endpoints-test-redirect.js";
 import { withFlagSuggestion } from "./flag-suggestions.js";
 import {
+  countFromMeta,
+  FOCUS_SERVER_SUPPORT,
+  type FocusOutcome,
+  type FocusSurface,
+  focusEmptyHint,
+  focusFlags,
+  focusFlagValues,
+  NO_FOCUS,
+  queryScopesItself,
+  resolveFocus,
+  withFocusMeta,
+  withoutFocus,
+  writeFocusLine,
+} from "./focus.js";
+import {
   assertFromVerifiedRows,
   FromVerifiedFilterUnsupportedError,
   fromVerifiedExpectation,
 } from "./from-verified-filter.js";
+import { operationHelpInputs } from "./help-inputs.js";
 import { writeIdempotentReplayBannerIfReplay } from "./idempotent-replay-banner.js";
+import {
+  inviteRefusalHint,
+  readRoles,
+  roleReadsAllMailWarning,
+} from "./member-role-mail.js";
+import { metaExplainsEmptyList, metaNoteLines } from "./meta-notes.js";
+import type {
+  OperationExtension,
+  OperationReport,
+} from "./operation-extension.js";
 import { explainPendingMailNotFound } from "./pending-mail-miss.js";
 import {
   assertAwaitingFilterRows,
@@ -60,7 +110,28 @@ import {
   ReplyStateUnsupportedError,
   replyStateSurfaceForOperation,
 } from "./reply-state.js";
-import { sentListOtherSendersNote } from "./sent-list-labels.js";
+import { assertRequiredBodyFields } from "./required-body-fields.js";
+import {
+  prepareRetryIds,
+  rememberRetryIds,
+  retryIdFields,
+  writeRetryIdNotice,
+} from "./retry-ids.js";
+import { RULE_NOTES_TAGS, ruleNotesReport } from "./rule-notes.js";
+import {
+  ALL_SENDERS_FLAG,
+  ALL_SENDERS_FLAG_DESCRIPTION,
+  sentListLines,
+  withMineDefault,
+} from "./sent-list.js";
+import {
+  approveThenRerunHint,
+  BROWSER_FLAG_DESCRIPTION,
+  STEP_UP_HEADER,
+  STEP_UP_TOKEN_FLAG_DESCRIPTION,
+  terminalApprovalIo,
+  withApproval,
+} from "./step-up-approval.js";
 import { parseRetryAfter } from "./transient-retry.js";
 
 type OperationName = keyof typeof operations;
@@ -70,11 +141,25 @@ export const API_ERROR_CODES = {
   accessDenied: "access_denied",
   authorizationPending: "authorization_pending",
   expiredToken: "expired_token",
+  forbidden: "forbidden",
+  grantForbidden: "grant_forbidden",
   invalidDeviceCode: "invalid_device_code",
+  keyRevoked: "key_revoked",
   notFound: "not_found",
   slowDown: "slow_down",
   unauthorized: "unauthorized",
 } as const satisfies Record<string, ApiErrorCode>;
+
+/**
+ * Whether an error code says the credential itself is not accepted: unknown
+ * or invalid (`unauthorized`), or a full API key that was revoked
+ * (`key_revoked`, which carries its own message and gets no sign-in hint).
+ */
+export function refusesCredential(code: string | undefined): boolean {
+  return (
+    code === API_ERROR_CODES.unauthorized || code === API_ERROR_CODES.keyRevoked
+  );
+}
 
 type OperationExecutor = (options: Record<string, unknown>) => Promise<{
   data?: Blob | File | Record<string, unknown> | Record<string, unknown>[];
@@ -135,6 +220,185 @@ export function collectHeaderFlags(
 
 function flagDescription(parameter: PrimitiveParameterManifest): string {
   return parameter.description ?? parameter.name;
+}
+
+// Operations the server may ask a person to approve in the browser although
+// the published spec does not list the Primitive-Step-Up header for them. None
+// today: every such operation declares the header. The header is sent only
+// with a token the person passes or pastes from the approval page.
+export const STEP_UP_OPERATIONS: ReadonlySet<string> = new Set<string>([]);
+
+/**
+ * Whether the API answers an operation only in a dashboard session, so the CLI
+ * is always refused (the spec's x-primitive-person-only access `session`).
+ */
+export function isDashboardOnly(
+  operation: Pick<PrimitiveOperationManifest, "access">,
+): boolean {
+  return operation.access === "session";
+}
+
+/** Added to the summary, which is what short help prints. */
+export const DASHBOARD_ONLY_SUMMARY =
+  " (dashboard only: the API refuses the CLI here; use the dashboard)";
+
+export const DASHBOARD_ONLY_NOTE =
+  "Dashboard only: the API answers this only in a dashboard session, so the CLI, API keys and agents are refused. Open the dashboard to do it.";
+
+/** Whether an operation takes the browser approval token. */
+export function takesStepUp(
+  operation: Pick<PrimitiveOperationManifest, "headerParams" | "sdkName">,
+): boolean {
+  return (
+    STEP_UP_OPERATIONS.has(operation.sdkName) ||
+    operation.headerParams.some((p) => p.name === STEP_UP_HEADER)
+  );
+}
+
+/** A path or query flag a command names or describes differently from the spec. */
+export type PathFlagOverride = {
+  /** The flag's name, when not the parameter's; the parameter's name stays as an alias. */
+  flag?: string;
+  description?: string;
+  /** The values it takes, when not the spec's. */
+  options?: readonly string[];
+  /**
+   * A query parameter whose spec values are "true" and "false", taken as a
+   * plain switch: given, it sends true; left out, nothing.
+   */
+  boolean?: true;
+};
+
+const EMAIL_ID_NOT_SENT =
+  "The id of the received email (from `primitive emails list`), not a sent email id. --id is accepted too.";
+
+// Path flags renamed where `--id` would name a different resource from the
+// rest of the topic, keyed by operation.sdkName then parameter name. No other
+// email-rules command's --id is an email id (they name a rule, a request or a
+// share), and the sending topic's other ids are sent emails.
+export const OPERATION_PATH_FLAGS: Record<
+  string,
+  Record<string, PathFlagOverride>
+> = {
+  listEmailRuleResults: {
+    id: {
+      flag: "email-id",
+      description:
+        "The id of the email (from `primitive emails list`), not a rule id: lists what every rule you can see decided about this email, and why a rule did not run. --id is accepted too.",
+    },
+  },
+  replyToEmail: { id: { flag: "email-id", description: EMAIL_ID_NOT_SENT } },
+  forwardEmail: { id: { flag: "email-id", description: EMAIL_ID_NOT_SENT } },
+  signalEmail: { id: { flag: "email-id", description: EMAIL_ID_NOT_SENT } },
+  stopRepeatFromEmail: {
+    id: { flag: "email-id", description: EMAIL_ID_NOT_SENT },
+  },
+  listEmailRules: {
+    all: {
+      boolean: true,
+      description:
+        "List every rule in the organization, whoever wrote it, each with who receives what it matches (RECEIVERS). For owners and admins signed in themselves. Not with --matched-email-id.",
+    },
+  },
+};
+
+/** End a description with a full stop when it has no closing punctuation. */
+function sentence(text: string): string {
+  const trimmed = text.trim();
+  return /[.!?]$/.test(trimmed) ? trimmed : `${trimmed}.`;
+}
+
+/**
+ * The path parameter a command also takes as its first argument: the only
+ * one, when the operation has exactly one (`emails get <id>`). Its flag stays
+ * and is no longer required on its own.
+ */
+export function positionalPathParameter(
+  operation: Pick<PrimitiveOperationManifest, "pathParams">,
+): PrimitiveParameterManifest | undefined {
+  return operation.pathParams.length === 1
+    ? operation.pathParams[0]
+    : undefined;
+}
+
+/** The most rows a paged --limit fetches, in pages of the server's own cap. */
+export const PAGED_LIMIT_MAX = 1000;
+
+/**
+ * The server's per-request cap on --limit for a list the CLI can page itself
+ * (array data, a cursor in meta.cursor, a limit with a maximum), else
+ * undefined. A larger --limit, up to PAGED_LIMIT_MAX, is then fetched in
+ * pages of that size.
+ */
+export function pagedLimitMaximum(
+  operation: Pick<
+    PrimitiveOperationManifest,
+    "headerParams" | "queryParams" | "responseSchema" | "sdkName"
+  >,
+): number | undefined {
+  // A browser approval is for one request, so such a list is never paged.
+  if (takesStepUp(operation)) return undefined;
+  const limit = operation.queryParams.find((p) => p.name === "limit");
+  if (!limit || typeof limit.maximum !== "number") return undefined;
+  if (!pagingFlagOverride(operation, limit)) return undefined;
+  return limit.maximum < PAGED_LIMIT_MAX ? limit.maximum : undefined;
+}
+
+/** The flag a path or query parameter is read from. */
+export function parameterFlagName(
+  sdkName: string | undefined,
+  parameterName: string,
+): string {
+  return (
+    (sdkName
+      ? OPERATION_PATH_FLAGS[sdkName]?.[parameterName]?.flag
+      : undefined) ?? flagName(parameterName)
+  );
+}
+
+/**
+ * Paging help for a list operation whose data is an array and whose next
+ * cursor is meta.cursor: the page cap on --limit, and where the next cursor is
+ * printed, since the --json output of such a list is the data array alone.
+ * The spec's own text is kept. A list that returns its cursor inside the data
+ * (next_cursor) prints it already and is left as the spec describes it.
+ */
+export function pagingFlagOverride(
+  operation: Pick<PrimitiveOperationManifest, "queryParams" | "responseSchema">,
+  parameter: PrimitiveParameterManifest,
+): PathFlagOverride | undefined {
+  if (!operation.queryParams.some((p) => p.name === "cursor")) return undefined;
+  const data = operation.responseSchema as
+    | { type?: unknown }
+    | null
+    | undefined;
+  if (data?.type !== "array") return undefined;
+  const described = flagDescription(parameter).trim().replace(/\.$/, "");
+  if (parameter.name === "cursor") {
+    return {
+      description: `${described}. The next page's cursor is meta.cursor, null on the last page: without --json it is printed on stderr as \`next cursor: <value>\`; with --json it is meta.cursor in the document.`,
+    };
+  }
+  if (parameter.name === "limit" && typeof parameter.maximum === "number") {
+    if (parameter.maximum < PAGED_LIMIT_MAX) {
+      const single = operation.queryParams.some((p) => p.name === "wait")
+        ? " (not with --wait or --since)"
+        : "";
+      return {
+        description: `${described}. The API returns at most ${parameter.maximum} per request; a larger --limit, up to ${PAGED_LIMIT_MAX}, is fetched in pages of ${parameter.maximum}${single}. For more, page with --cursor.`,
+      };
+    }
+    const cap = described.includes(String(parameter.maximum))
+      ? ""
+      : ` At most ${parameter.maximum} per page;`;
+    return {
+      description: `${described}.${cap} for more, page with --cursor.`.replace(
+        ". for more",
+        ". For more",
+      ),
+    };
+  }
+  return undefined;
 }
 
 type NumericFlagOptions = {
@@ -198,9 +462,18 @@ interface BodyFieldDescriptor {
   // Either a CLI flag-able scalar kind or "complex" (array, object,
   // mixed-non-nullable, unknown). Complex fields cannot be
   // expressed as a single CLI flag and must go through --raw-body.
-  kind: "string" | "integer" | "number" | "boolean" | "complex";
+  kind:
+    | "string"
+    | "string-or-list"
+    | "integer"
+    | "number"
+    | "boolean"
+    | "complex";
   maximum?: number;
   minimum?: number;
+  // The most characters a free-text field takes, when the schema says (not
+  // for a string held to a pattern or format, such as a number written out).
+  maxLength?: number;
   // Restricted-string enum, when the schema had `enum: [...]` and
   // the type is string. Used to bound the generated flag.
   enumValues?: readonly string[];
@@ -264,6 +537,41 @@ function extractBodyFields(
         displayType = nonNull.join("|");
         kind = "complex";
       }
+    } else if (
+      Array.isArray(propSchema.oneOf) ||
+      Array.isArray(propSchema.anyOf)
+    ) {
+      const branches = (
+        Array.isArray(propSchema.oneOf) ? propSchema.oneOf : propSchema.anyOf
+      ) as unknown[];
+      const nonNull = branches.filter(
+        (b) =>
+          !(
+            b &&
+            typeof b === "object" &&
+            (b as Record<string, unknown>).type === "null"
+          ),
+      );
+      const hasString = nonNull.some(
+        (b) =>
+          b &&
+          typeof b === "object" &&
+          (b as Record<string, unknown>).type === "string",
+      );
+      const hasStringArray = nonNull.some((b) => {
+        if (!b || typeof b !== "object") return false;
+        const obj = b as Record<string, unknown>;
+        return (
+          obj.type === "array" &&
+          obj.items !== null &&
+          typeof obj.items === "object" &&
+          (obj.items as Record<string, unknown>).type === "string"
+        );
+      });
+      if (nonNull.length === 2 && hasString && hasStringArray) {
+        displayType = "string|array<string>";
+        kind = "string-or-list";
+      }
     }
 
     // Pull the first paragraph of the schema description for use
@@ -304,6 +612,11 @@ function extractBodyFields(
       ...(typeof propSchema.minimum === "number"
         ? { minimum: propSchema.minimum }
         : {}),
+      ...(typeof propSchema.maxLength === "number" &&
+      propSchema.pattern === undefined &&
+      propSchema.format === undefined
+        ? { maxLength: propSchema.maxLength }
+        : {}),
     });
   }
   return fields.sort((a, b) => {
@@ -330,11 +643,15 @@ function extractBodyFields(
  */
 function renderRequestSchemaSummary(
   schema: Record<string, unknown> | null,
+  setByFlags: readonly string[] = [],
 ): string | null {
   const fields = extractBodyFields(schema);
   if (fields.length === 0) return null;
 
-  const complex = fields.filter((f) => f.kind === "complex");
+  // A complex field a CLI extension's flags set is exposed as flags.
+  const complex = fields.filter(
+    (f) => f.kind === "complex" && !setByFlags.includes(f.name),
+  );
   if (complex.length === 0) return null;
 
   const nameWidth = Math.min(
@@ -363,13 +680,15 @@ function renderRequestSchemaSummary(
 
 export function flagForParameter(
   parameter: PrimitiveParameterManifest,
+  override?: PathFlagOverride,
 ): unknown {
   const common = {
-    description: flagDescription(parameter),
+    description: override?.description ?? flagDescription(parameter),
     required: parameter.required,
+    ...(override?.flag ? { aliases: [flagName(parameter.name)] } : {}),
   };
 
-  if (parameter.type === "boolean") {
+  if (parameter.type === "boolean" || override?.boolean) {
     return Flags.boolean(common);
   }
 
@@ -382,18 +701,29 @@ export function flagForParameter(
   }
 
   if (parameter.enum && parameter.enum.length > 0) {
-    return Flags.string({ ...common, options: parameter.enum });
+    const options = [...(override?.options ?? parameter.enum)];
+    return parameter.multiple
+      ? Flags.string({ ...common, options, multiple: true })
+      : Flags.string({ ...common, options });
   }
 
-  return Flags.string(common);
+  return parameter.multiple
+    ? Flags.string({ ...common, multiple: true })
+    : Flags.string(common);
 }
 
 function coerceParameterValue(
   parameter: PrimitiveParameterManifest,
   value: unknown,
-): boolean | number | string | undefined {
+): boolean | number | string | string[] | undefined {
   if (value === undefined) {
     return undefined;
+  }
+
+  if (parameter.multiple && Array.isArray(value)) {
+    const items = value.map((item) => String(item));
+    if (items.length === 0) return undefined;
+    return items.length === 1 ? items[0] : items;
   }
 
   if (parameter.type === "number") {
@@ -422,8 +752,9 @@ function coerceParameterValue(
   throw new Errors.CLIError(`Unsupported flag value for --${parameter.name}`);
 }
 
+/** A refusal before anything is sent: exit 2, and usage_error under --json. */
 function cliError(message: string): Errors.CLIError {
-  return new Errors.CLIError(message, { exit: 1 });
+  return new Errors.CLIError(message, { exit: 2 });
 }
 
 function parseJson(source: string, flagLabel: string): unknown {
@@ -565,6 +896,18 @@ export function extractErrorCode(payload: unknown): string | undefined {
 const ERROR_CODE_HINTS = {
   [API_ERROR_CODES.unauthorized]:
     "Hint: run `primitive signin`, pass --api-key explicitly, or set PRIMITIVE_API_KEY in your environment. `primitive whoami` is the fastest way to verify auth is live.",
+  access_reason_required:
+    'Hint: this organization requires an access reason on mail requests. Pass --reason "..." or set PRIMITIVE_REASON.',
+  activity_header_invalid:
+    "Hint: X-Primitive-Reason must be 1 to 500 printable ASCII characters without newlines; X-Primitive-Run-Id must be 1 to 128 characters matching [A-Za-z0-9._:/-].",
+  agent_binding_required:
+    "Hint: this credential is not bound to a durable agent identity. Bind an API key or OAuth grant first with `primitive agents bind-credential <agent-id> --kind api_key --credential-id <id>`.",
+  agent_paused:
+    "Hint: this agent identity is paused. Hold your /v1/changes cursor and do not rotate or discard your credential; wait for the agent owner or an org admin to resume it (`primitive agents resume <agent-id>`).",
+  agent_retired:
+    "Hint: this agent identity has been permanently retired and its bound credentials can no longer be used.",
+  display_name_mismatch:
+    "Hint: this address is claimed by an agent identity with a canonical From display name. Call `primitive agents me` for the exact display_name, or send with the bare email address so Primitive stamps it automatically.",
 } as const satisfies Partial<Record<ApiErrorCode, string>>;
 
 // Network-layer hints keyed by Node's `cause.code` on a fetch failure.
@@ -584,7 +927,16 @@ const NETWORK_ERROR_HINTS: Record<string, string> = {
     "Hint: the connection timed out. Check egress rules and proxy configuration; if you're behind a proxy, re-run with NODE_USE_ENV_PROXY=1 and HTTPS_PROXY set. `primitive doctor` reports the local environment in one shot.",
   EAI_AGAIN:
     "Hint: DNS lookup failed. Check /etc/resolv.conf inside containers, and try `curl -v https://api.primitive.dev/v1/account` to confirm the host resolves. `primitive doctor` reports the local environment in one shot.",
+  ENOTFOUND:
+    "Hint: the API host name did not resolve. Check PRIMITIVE_API_BASE_URL and any --api-base-url for a typo, and your DNS. `primitive doctor` reports the local environment in one shot.",
 };
+
+/** The hint for a network failure's code (`cause.code` on a failed fetch), if there is one. */
+export function networkErrorHint(code: string): string | undefined {
+  return Object.hasOwn(NETWORK_ERROR_HINTS, code)
+    ? NETWORK_ERROR_HINTS[code]
+    : undefined;
+}
 
 // The API's rate-limit codes: `rate_limited` (organization-wide limiter,
 // /send-mail) and `rate_limit_exceeded` (per-resource limiters and the
@@ -599,6 +951,95 @@ export function rateLimitHint(response?: Response): string {
     : `Hint: this request was rate limited. Retry in ${Math.max(1, Math.ceil(delay / 1000))} s.`;
 }
 
+/**
+ * True when the API refused because of the credential's grant or role. The
+ * credential itself was accepted, so this is not an authentication failure.
+ */
+export function isGrantRefusal(payload: unknown): boolean {
+  const code = extractErrorCode(payload);
+  return (
+    code === API_ERROR_CODES.grantForbidden ||
+    code === API_ERROR_CODES.forbidden
+  );
+}
+
+/** `details` of a refusal, whether the payload is the error or its envelope. */
+export function refusalDetails(payload: unknown): Record<string, unknown> {
+  const outer =
+    payload && typeof payload === "object"
+      ? (payload as { details?: unknown; error?: unknown })
+      : {};
+  const inner =
+    outer.error && typeof outer.error === "object"
+      ? (outer.error as { details?: unknown })
+      : {};
+  const details = outer.details ?? inner.details;
+  return details && typeof details === "object"
+    ? (details as Record<string, unknown>)
+    : {};
+}
+
+function nonEmptyString(value: unknown): string | null {
+  return typeof value === "string" && value ? value : null;
+}
+
+/**
+ * The hint for a `403 grant_forbidden`: which permission the credential's
+ * grant lacks, and how to check a credential before using it.
+ */
+export function grantForbiddenHint(payload: unknown): string {
+  const record = refusalDetails(payload);
+  const permission = nonEmptyString(record.permission);
+  const reason = nonEmptyString(record.reason);
+  const missing = nonEmptyString(record.missing);
+  const what = permission
+    ? `This credential's grant does not include ${missing ?? permission}${reason ? ` (${reason})` : ""}.`
+    : "This credential's grant does not allow this operation.";
+  const check = permission
+    ? ` Check a credential with \`primitive whoami --check ${missing ?? permission}\`.`
+    : "";
+  return `Hint: ${what} Use a credential whose grant includes it, or ask an owner or admin to widen it.${check}`;
+}
+
+/**
+ * The hint for a `403 forbidden` that names a permission, or null when it does
+ * not (a dashboard-only route, say, explains itself in its message). Unlike
+ * `grant_forbidden`, this refusal can come from a route closed to keys and the
+ * CLI altogether, so it never promises that a wider credential opens it.
+ */
+export function forbiddenHint(payload: unknown): string | null {
+  const record = refusalDetails(payload);
+  const permission = nonEmptyString(record.permission);
+  if (!permission || record.reason !== "permission_missing") return null;
+  return `Hint: This operation needs ${permission}, which this credential does not have. Some operations stay closed to keys and the CLI even with it. Check a credential with \`primitive whoami --check ${permission}\`.`;
+}
+
+export function agentPassErrorHint(
+  pass: NonNullable<ResolvedCliAuth["agentPass"]>,
+  code: string | undefined,
+): string | null {
+  const disconnectCmd =
+    pass.binding.kind === "profile"
+      ? `primitive disconnect --profile ${pass.binding.profile} --local-only`
+      : "primitive disconnect --local-only";
+  if (code === API_ERROR_CODES.unauthorized) {
+    const extendBit = pass.manage_url
+      ? ` Ask the owner to extend it at ${pass.manage_url}?action=extend&add=4h, or`
+      : " Request a fresh pass or";
+    return `Hint: The bound Access Pass "${pass.label}" was rejected (it may have expired or been revoked).${extendBit} run \`${disconnectCmd}\` to clear the local binding.`;
+  }
+  if (code === "key_revoked") {
+    return `Hint: The bound Access Pass "${pass.label}" has been revoked. Run \`${disconnectCmd}\` to clear the local binding, or ask the owner for a fresh pass.`;
+  }
+  if (
+    (code === "grant_forbidden" || code === API_ERROR_CODES.forbidden) &&
+    pass.manage_url
+  ) {
+    return `Hint: To expand this Access Pass in place, send the owner ${pass.manage_url}?action=expand`;
+  }
+  return null;
+}
+
 // Write a server / SDK error to stderr in the canonical envelope
 // shape, plus an actionable hint when the code is one we know how
 // to advise on. Replaces the bare
@@ -607,8 +1048,15 @@ export function rateLimitHint(response?: Response): string {
 export function writeErrorWithHints(
   payload: unknown,
   response?: Response,
+  /** codeHint false leaves out the hint for the error code, where the operation's own hint says what applies. */
+  options: { codeHint?: boolean; auth?: ResolvedCliAuth } = {},
 ): void {
-  process.stderr.write(`${formatErrorPayload(payload)}\n`);
+  const formatted = formatErrorPayload(payload);
+  process.stderr.write(`${formatted}\n`);
+  // A route the error names, given as the command that calls it.
+  for (const line of cliCommandLines(formatted)) {
+    process.stderr.write(`${line}\n`);
+  }
   const code = extractErrorCode(payload);
   if (
     response?.status === 429 ||
@@ -617,7 +1065,34 @@ export function writeErrorWithHints(
     process.stderr.write(`${rateLimitHint(response)}\n`);
     return;
   }
-  if (!code) return;
+  if (!code || options.codeHint === false) return;
+  if (options.auth?.source === "agent-pass" && options.auth.agentPass) {
+    const passHint = agentPassErrorHint(options.auth.agentPass, code);
+    if (code === "grant_forbidden") {
+      process.stderr.write(`${grantForbiddenHint(payload)}\n`);
+      if (passHint) process.stderr.write(`${passHint}\n`);
+      return;
+    }
+    if (code === API_ERROR_CODES.forbidden) {
+      const hint = forbiddenHint(payload);
+      if (hint) process.stderr.write(`${hint}\n`);
+      if (passHint) process.stderr.write(`${passHint}\n`);
+      return;
+    }
+    if (passHint) {
+      process.stderr.write(`${passHint}\n`);
+      return;
+    }
+  }
+  if (code === "grant_forbidden") {
+    process.stderr.write(`${grantForbiddenHint(payload)}\n`);
+    return;
+  }
+  if (code === API_ERROR_CODES.forbidden) {
+    const hint = forbiddenHint(payload);
+    if (hint) process.stderr.write(`${hint}\n`);
+    return;
+  }
   if (code in ERROR_CODE_HINTS) {
     const hint = ERROR_CODE_HINTS[code as keyof typeof ERROR_CODE_HINTS];
     process.stderr.write(`${hint}\n`);
@@ -775,13 +1250,13 @@ const RESERVED_FLAG_NAMES = new Set([
   "api-base-url",
   "raw-body",
   "body-file",
-  "envelope",
   "output",
 ]);
 
 function bodyFieldFlag(
   field: BodyFieldDescriptor,
   aliases?: string[],
+  generatedRetryId = false,
 ): unknown {
   // Pass the full first-line description through. oclif's --help
   // renderer wraps long values across multiple lines on its own,
@@ -799,22 +1274,60 @@ function bodyFieldFlag(
   // form. The runtime body merger validates the final assembled
   // body against the same server-side schema either way.
   const common = {
-    description: field.description || field.name,
+    description: generatedRetryId
+      ? `Retry ID, generated when omitted. ${field.description || field.name}`
+      : canonicalCliText(field.description || field.name),
     ...(aliases && aliases.length > 0 ? { aliases } : {}),
   };
+  // withBooleanFlagValues reads `--flag true|false` for it in run().
   if (field.kind === "boolean")
-    return Flags.boolean({ ...common, allowNo: true });
+    return Flags.boolean({
+      ...common,
+      description: `${sentence(common.description)} Takes true or false as its value; given alone, true.`,
+      allowNo: true,
+    });
   if (field.kind === "integer") {
     return Flags.integer({ ...common, ...numericFlagOptions(field) });
   }
   if (field.kind === "number") {
     return numberFlag({ ...common, ...numericFlagOptions(field) });
   }
+  if (field.kind === "string-or-list") {
+    return Flags.string({
+      ...common,
+      multiple: true,
+    });
+  }
   if (field.enumValues) {
     return Flags.string({ ...common, options: field.enumValues });
   }
-  return Flags.string(common);
+  return Flags.string({
+    ...common,
+    description:
+      withLengthLimit(
+        generatedRetryId
+          ? common.description
+          : canonicalCliText(field.description),
+        field.maxLength,
+      ) || field.name,
+  });
 }
+
+/**
+ * A text flag's help with the most characters it takes, when the schema has
+ * a limit its description does not already give so a long
+ * message is cut to fit before it is written rather than refused after.
+ */
+export function withLengthLimit(description: string, max?: number): string {
+  if (max === undefined || SAYS_A_LIMIT.test(description)) return description;
+  if (new RegExp(`\\b${max}\\b`).test(description)) return description;
+  const limit = `At most ${max} characters.`;
+  return description.trim() ? `${sentence(description)} ${limit}` : limit;
+}
+
+/** A description that already states a size limit of its own, in any unit. */
+const SAYS_A_LIMIT =
+  /\b(?:up to|at most|no more than)\b|\b[KMG]i?B\b|\bbytes?\b/i;
 
 function buildFlags(operation: PrimitiveOperationManifest): {
   flags: Record<string, unknown>;
@@ -849,17 +1362,29 @@ function buildFlags(operation: PrimitiveOperationManifest): {
 
   if (!operation.binaryResponse) {
     flags.json = Flags.boolean({
-      description:
-        "Print exactly one JSON document on stdout, on success and on failure, and nothing on stderr. Stdout keeps its usual shape: the data payload, or with --envelope the full response envelope (data plus meta, including meta.cursor, and empty-result hints in summary). The next-cursor line is not printed; use --envelope to page. A failure prints the error with exit_code. Without --json, the cursor and notices go to stderr.",
-    });
-    flags.envelope = Flags.boolean({
-      description:
-        "Print the full response envelope, including pagination metadata such as meta.cursor. Defaults to printing only the data payload for backward compatibility.",
+      description: `Print exactly one JSON document on stdout, on success and on failure, and nothing on stderr: the API's response body (data, and meta with meta.cursor where the route sends it) plus the CLI's own summary, warnings, error and exit_code. Without --json, stdout is ${operation.sdkName === "listSentEmails" ? "a table" : "the data payload"}, and notes and the next cursor go to stderr.`,
     });
   }
 
+  const positional = positionalPathParameter(operation);
+  const pageMaximum = pagedLimitMaximum(operation);
   for (const parameter of [...operation.pathParams, ...operation.queryParams]) {
-    flags[flagName(parameter.name)] = flagForParameter(parameter);
+    const override = OPERATION_PATH_FLAGS[operation.sdkName]?.[parameter.name];
+    flags[parameterFlagName(operation.sdkName, parameter.name)] =
+      flagForParameter(
+        parameter === positional
+          ? {
+              ...parameter,
+              required: false,
+              description: parameter.description
+                ? `${parameter.description.trim().replace(/[.!?]+$/, "")} (or pass as positional ${parameter.name.toUpperCase()}).`
+                : `Required unless passed as positional ${parameter.name.toUpperCase()}.`,
+            }
+          : pageMaximum !== undefined && parameter.name === "limit"
+            ? { ...parameter, maximum: PAGED_LIMIT_MAX }
+            : parameter,
+        override ?? pagingFlagOverride(operation, parameter),
+      );
   }
 
   const bodyFieldFlagToProperty = new Map<string, string>();
@@ -870,12 +1395,15 @@ function buildFlags(operation: PrimitiveOperationManifest): {
         "Full request body as raw JSON. Escape hatch for nested or complex fields (e.g. arrays); prefer per-field flags (e.g. --to, --from, --body-text) when available.",
     });
     flags["body-file"] = Flags.string({
-      description:
-        "Path to a JSON file used as the request body. Same role as --raw-body for callers passing a saved payload.",
+      description: `Path to a JSON file used as the request body. Same role as --raw-body for callers passing a saved payload.${
+        BODY_FILE_HELP[operation.sdkName]
+          ? ` ${BODY_FILE_HELP[operation.sdkName]}`
+          : ""
+      }`,
     });
 
     // Expand top-level scalar body fields into individual flags so
-    // `primitive sending:send-email --to alice@x --from support@x
+    // `primitive sending send --to alice@x --from support@x
     // --body-text "hi"` works without constructing JSON. Driven by
     // the requestSchema embedded on the manifest. Skip flags that
     // collide with reserved names or with path/query params already
@@ -887,13 +1415,23 @@ function buildFlags(operation: PrimitiveOperationManifest): {
     // pass would happily pick up the path param's value and
     // silently write it into the body.)
     const bodyFields = extractBodyFields(operation.requestSchema);
+    const generatedRetryIds = new Set(retryIdFields(operation.requestSchema));
     const aliasesForOperation = OPERATION_FLAG_ALIASES[operation.sdkName];
+    const fallbackDescriptions =
+      OPERATION_EXTENSIONS[operation.sdkName]?.bodyFieldDescriptions;
     for (const field of bodyFields) {
       if (field.kind === "complex") continue;
-      const name = flagName(field.name);
+      const name = canonicalBodyFlagName(operation.sdkName, field.name);
       if (RESERVED_FLAG_NAMES.has(name)) continue;
       if (flags[name] !== undefined) continue;
-      flags[name] = bodyFieldFlag(field, aliasesForOperation?.[field.name]);
+      const fallbackDescription = fallbackDescriptions?.[field.name];
+      flags[name] = bodyFieldFlag(
+        !field.description && fallbackDescription
+          ? { ...field, description: fallbackDescription }
+          : field,
+        aliasesForOperation?.[field.name],
+        generatedRetryIds.has(field.name),
+      );
       bodyFieldFlagToProperty.set(name, field.name);
     }
 
@@ -914,12 +1452,42 @@ function buildFlags(operation: PrimitiveOperationManifest): {
   // Idempotency-Key on send-email. A name already taken by another flag
   // keeps its existing meaning.
   const headerFlagToName = new Map<string, string>();
+  // An operation the person may be asked to approve in the browser takes
+  // the approval token as --step-up-token (--primitive-step-up, the
+  // header's own flag name, still works), and --no-browser.
+  if (takesStepUp(operation)) {
+    // Flags taken already would mean the spec added a field of that name;
+    // refuse to build rather than send it with a default value.
+    for (const name of ["step-up-token", "browser"]) {
+      if (flags[name] !== undefined)
+        throw new Error(
+          `${operation.sdkName}: --${name} is both a parameter and the approval flag`,
+        );
+    }
+    flags["step-up-token"] = Flags.string({
+      description: STEP_UP_TOKEN_FLAG_DESCRIPTION,
+      aliases: [headerFlagName(STEP_UP_HEADER)],
+    });
+    flags.browser = Flags.boolean({
+      allowNo: true,
+      default: true,
+      description: BROWSER_FLAG_DESCRIPTION,
+    });
+    headerFlagToName.set("step-up-token", STEP_UP_HEADER);
+  }
   for (const parameter of operation.headerParams) {
+    if (parameter.name === STEP_UP_HEADER) continue;
     const name = headerFlagName(parameter.name);
     if (RESERVED_FLAG_NAMES.has(name)) continue;
     if (flags[name] !== undefined) continue;
     flags[name] = flagForParameter(parameter);
     headerFlagToName.set(name, parameter.name);
+  }
+
+  if (operation.sdkName === "listSentEmails") {
+    flags[ALL_SENDERS_FLAG] = Flags.boolean({
+      description: ALL_SENDERS_FLAG_DESCRIPTION,
+    });
   }
 
   if (EVENT_TYPES_FLAG_OPERATIONS.has(operation.sdkName)) {
@@ -941,6 +1509,33 @@ function buildFlags(operation: PrimitiveOperationManifest): {
       default: true,
       description: ATTACHMENT_WAIT_FLAG_DESCRIPTION,
     });
+  }
+
+  // Listings and searches follow the domain focus (see focus.ts).
+  if (FOCUS_OPERATIONS[operation.sdkName]) {
+    const spec = FOCUS_OPERATIONS[operation.sdkName];
+    const unfiltered =
+      spec?.surface !== undefined &&
+      spec.surface !== "inbound" &&
+      FOCUS_SERVER_SUPPORT[spec.surface] === null;
+    for (const [name, flag] of Object.entries(focusFlags(unfiltered))) {
+      if (flags[name] !== undefined)
+        throw new Error(
+          `${operation.sdkName}: --${name} is both a generated flag and the focus flag`,
+        );
+      flags[name] = flag;
+    }
+  }
+
+  // A flag an extension adds would change meaning if the spec gained a
+  // parameter of the same name; refuse to build rather than guess.
+  const extension = OPERATION_EXTENSIONS[operation.sdkName];
+  for (const [name, flag] of Object.entries(extension?.flags ?? {})) {
+    if (flags[name] !== undefined)
+      throw new Error(
+        `${operation.sdkName}: --${name} is both a generated flag and a CLI extension flag`,
+      );
+    flags[name] = flag;
   }
 
   return { flags, bodyFieldFlagToProperty, headerFlagToName };
@@ -966,7 +1561,12 @@ function collectBodyFieldFlags(
   for (const [flag, property] of bodyFieldFlagToProperty) {
     const value = parsedFlags[flag];
     if (value === undefined) continue;
-    result[property] = value;
+    if (Array.isArray(value)) {
+      if (value.length === 0) continue;
+      result[property] = value.length === 1 ? value[0] : value;
+    } else {
+      result[property] = value;
+    }
   }
   return result;
 }
@@ -979,14 +1579,9 @@ async function applyEventTypesFlag(params: {
   values: string[];
   endpointId: string | undefined;
   listEndpoints: ListEndpointsFn;
-  quiet: boolean;
 }): Promise<Record<string, unknown>> {
   try {
     const eventTypes = parseEventTypesFlag(params.values);
-    const unknown = unknownEventTypes(eventTypes);
-    if (unknown.length > 0 && !params.quiet) {
-      process.stderr.write(unknownEventTypesWarning(unknown));
-    }
     const baseRules =
       params.endpointId !== undefined && !bodyHasRules(params.body)
         ? await currentEndpointRules(params.endpointId, params.listEndpoints)
@@ -994,22 +1589,64 @@ async function applyEventTypesFlag(params: {
     return withEventTypes(params.body, eventTypes, baseRules);
   } catch (error) {
     if (error instanceof EventTypesFlagError) {
-      throw new Errors.CLIError(error.message);
+      throw cliError(error.message);
     }
     throw error;
   }
 }
 
+/**
+ * A webhook's stored URL and whether it is on, read so an update that sets
+ * request headers can send the URL unchanged. Refused when it cannot be read,
+ * or the endpoint is not a webhook, so headers are never sent without the
+ * URL they are for.
+ */
+async function currentWebhook(
+  client: Parameters<typeof operations.getEndpoint>[0]["client"],
+  id: string | undefined,
+): Promise<{ url: string; enabled: unknown }> {
+  const refused = (why: string) =>
+    cliError(
+      `${why} Setting request headers needs the webhook's URL in the same request: pass it with --url.`,
+    );
+  if (!id) throw refused("No endpoint id was given.");
+  const read = await operations.getEndpoint({
+    client,
+    path: { id },
+    responseStyle: "fields",
+  });
+  if (read.error) {
+    const code = extractErrorCode(extractErrorPayload(read.error));
+    if (code === "not_found" || read.response?.status === 404)
+      throw new Errors.CLIError(
+        `No endpoint ${id} was found, so nothing was changed. List endpoints with \`primitive endpoints list\`.`,
+        { exit: 1 },
+      );
+    throw refused("Could not read the endpoint's current URL.");
+  }
+  const endpoint = (
+    read.data as { data?: { kind?: unknown; url?: unknown; enabled?: unknown } }
+  )?.data;
+  if (endpoint?.kind !== undefined && endpoint.kind !== "http")
+    throw cliError(
+      "Request headers are only for webhooks; this endpoint is not one.",
+    );
+  if (typeof endpoint?.url !== "string" || endpoint.url === "")
+    throw refused("The endpoint has no URL to send.");
+  return { url: endpoint.url, enabled: endpoint.enabled };
+}
+
 function collectValues(
   parameters: PrimitiveParameterManifest[],
   flags: Record<string, unknown>,
-): Record<string, boolean | number | string> {
-  const values: Record<string, boolean | number | string> = {};
+  sdkName?: string,
+): Record<string, boolean | number | string | string[]> {
+  const values: Record<string, boolean | number | string | string[]> = {};
 
   for (const parameter of parameters) {
     const value = coerceParameterValue(
       parameter,
-      flags[flagName(parameter.name)],
+      flags[parameterFlagName(sdkName, parameter.name)],
     );
     if (value !== undefined) {
       values[parameter.name] = value;
@@ -1026,9 +1663,8 @@ type OperationResponseEnvelope =
 
 export function operationOutputPayload(
   envelope: OperationResponseEnvelope,
-  includeEnvelope: boolean,
 ): unknown {
-  return includeEnvelope ? (envelope ?? null) : (envelope?.data ?? null);
+  return envelope?.data ?? null;
 }
 
 /**
@@ -1048,24 +1684,46 @@ export function operationJsonDocument(
   return document;
 }
 
-export function isIncompleteDomainVerification(
-  operation: PrimitiveOperationManifest,
-  envelope: OperationResponseEnvelope,
-): boolean {
-  if (operation.sdkName !== "verifyDomain") return false;
-  const data = envelope?.data;
-  if (!data || typeof data !== "object") return false;
-  return (data as { verified?: unknown }).verified === false;
-}
+// Record statuses that need no change before verification can pass.
+const SETTLED_DNS_RECORD_STATUSES = new Set(["found", "legacy"]);
 
-function writeIncompleteDomainVerificationHint(): void {
-  process.stderr.write(
-    "Domain verification is incomplete. Add or fix the DNS records shown above, or run `primitive domains zone-file --id <domain-id>` to download the complete zone file, then retry `primitive domains verify --id <domain-id>`.\n",
+/**
+ * The hint for a failed domain verification: the API answers 400
+ * `dns_verification_failed` with every expected record, each with its
+ * `status`, in `error.details.records`. Lists the records that still need
+ * work, then how to finish.
+ */
+export function domainVerificationFailedHint(payload: unknown): string {
+  // Commands pass the error object already unwrapped from its envelope.
+  const body = (
+    payload !== null && typeof payload === "object" ? payload : {}
+  ) as {
+    details?: { records?: unknown };
+    error?: { details?: { records?: unknown } };
+  };
+  const records = body.details?.records ?? body.error?.details?.records;
+  const pending = (Array.isArray(records) ? records : []).filter(
+    (record): record is Record<string, unknown> =>
+      record !== null &&
+      typeof record === "object" &&
+      !SETTLED_DNS_RECORD_STATUSES.has(
+        String((record as { status?: unknown }).status),
+      ),
   );
+  const lines = pending.map((record) => {
+    const name = record.fqdn ?? record.name ?? "?";
+    return `  ${String(record.type ?? "?")} ${String(name)} ${String(record.value ?? "")} (${String(record.status ?? "unknown")})`;
+  });
+  return [
+    "Domain verification is incomplete.",
+    ...(lines.length > 0 ? ["Records to add or fix:", ...lines] : []),
+    "Add or fix those DNS records, or run `primitive domains zone-file --id <domain-id>` to download the complete zone file, then retry `primitive domains verify --id <domain-id>`.",
+  ].join("\n");
 }
 
-// Discoverability hints for generated commands that have a
-// hand-rolled ergonomic shortcut. Keyed by the manifest's
+// Discoverability hints for generated commands: a hand-rolled ergonomic
+// shortcut, or a behaviour of the command an agent should know before it
+// runs it. Keyed by the manifest's
 // `sdkName` (camelCase, matches the generated SDK function). The
 // hint is appended to the operation's --help description so an
 // agent reading `<command> --help` finds the shortcut without
@@ -1106,10 +1764,54 @@ export const OPERATION_HINTS: Record<string, string> = {
     "Tip: prefer `primitive memories delete <key> [--function <function-id>]` for the common delete path.",
   searchMemories:
     "Tip: prefer `primitive memories search [prefix] [--metadata-only] [--function <function-id>]` for the common search path.",
+  listEmails:
+    "Tip: for a one-line-per-email table, `primitive emails latest --limit 100`.",
+  listEndpoints:
+    "Tip: without --json, a table on stderr after the JSON shows each endpoint's ENABLED and DELIVERING. DELIVERING is read from delivery.delivering, whether a webhook is being sent mail at all, not from enabled: an endpoint can be enabled and still not be delivering (its owner's key revoked, say), shown as no with the reason codes in parentheses. A webhook whose delivery could not be checked shows unknown, and a Function or pull endpoint shows -.",
   startAgentSignup:
-    "Tip: pass --terms-accepted. Capture the signup_token from the response and feed it to `primitive agent verify-agent-signup --signup-token <token> --verification-code <6-digit-code>` (the verify flag accepts --code as an alias). The high-level `primitive signup <email>` command walks an interactive user through both steps with friendlier prompts.",
+    "Tip: pass --terms-accepted. Capture the signup_token from the response and feed it to `primitive agent verify-signup --signup-token <token> --verification-code <6-digit-code>` (the verify flag accepts --code as an alias). The high-level `primitive signup <email>` command walks an interactive user through both steps with friendlier prompts.",
+  testEmailRule:
+    "Tip: --expect-match and --expect-no-match (or --expect-file) set expect; without it, a saved rule's own expectations are judged. Exit 0 when every expectation passed, 1 when one failed or is undecided for good (or the request failed), and 3 when the only ones not passed can be decided by testing again later; with --json, error.code is expectations_failed or expectations_undecided, and exit_code and error, not the API's success, say whether the expectations passed.",
   verifyAgentSignup:
     "Tip: pass --verification-code <code> (or --code; both work). The response carries OAuth tokens but not your assigned inbox domain; run `primitive domains list` (or `primitive whoami`) after success to see the managed *.primitive.email address that routes to this account.",
+};
+
+/**
+ * A top-level text field of `body` longer than the spec's maxLength for it,
+ * said as a refusal, or undefined. Counted after trimming the ends, by code
+ * point, which is never more than the API counts, so nothing the API would
+ * take is refused here; a message over the limit is refused before it is
+ * sent rather than by the API after typing it.
+ */
+export function overLongBodyField(
+  schema: unknown,
+  body: unknown,
+): string | undefined {
+  if (body === null || typeof body !== "object" || Array.isArray(body))
+    return undefined;
+  const properties = (
+    schema as { properties?: Record<string, { maxLength?: unknown }> } | null
+  )?.properties;
+  if (!properties) return undefined;
+  for (const [field, value] of Object.entries(body)) {
+    const max = properties[field]?.maxLength;
+    if (typeof value !== "string" || typeof max !== "number") continue;
+    // By code point, as the API counts these fields: never more than the API counts, so nothing it takes is refused.
+    const length = Array.from(value.trim()).length;
+    if (length > max)
+      return `${field} is ${length} characters; the API takes at most ${max}. Nothing was sent.`;
+  }
+  return undefined;
+}
+
+/** What a write that takes a compile answer reads from --body-file, said beside the generic help. */
+const COMPILE_RULE =
+  "the `rule` of a saved compile answer: `compile ... --json | jq .data.rule > rule.json`";
+export const BODY_FILE_HELP: Record<string, string> = {
+  createEmailRule: `For this command, ${COMPILE_RULE}, with --name.`,
+  updateEmailRule: `For a new version, ${COMPILE_RULE}; --name only to rename it.`,
+  createEmailRuleRequest: `For this command, ${COMPILE_RULE}, compiled without a scope (--scope, --scope-address or --scope-domain), with --name and --target-email.`,
+  acceptEmailRuleRequest: `To change the rule as you accept it, ${COMPILE_RULE}, compiled without a scope (--scope, --scope-address or --scope-domain).`,
 };
 
 // Per-operation flag aliases keyed by operation.sdkName and body
@@ -1148,18 +1850,46 @@ export const OPERATION_EXTRA_BODY_FLAGS: Record<
   },
 };
 
+// CLI additions to generated commands keyed by operation.sdkName: flags that
+// set request body fields, and a stderr report and exit code read from the
+// answer. See operation-extension.ts.
+export const OPERATION_EXTENSIONS: Record<string, OperationExtension> = {
+  ...EMAIL_RULE_OPERATION_EXTENSIONS,
+  ...EMAIL_RULE_LISTING_EXTENSIONS,
+  ...EMAIL_RULE_SHARE_EXTENSIONS,
+  ...ENDPOINT_HEADER_EXTENSIONS,
+  ...ANSWER_REPORT_EXTENSIONS,
+  ...AGENT_CLAIM_LEASE_EXTENSIONS,
+};
+
 export const MAIL_RELAY_NOT_ENABLED_MESSAGE =
   "Mail relay is not enabled for this account, so the domain was not added. Retry without --mail-relay to point the domain's MX at Primitive directly, or ask Primitive to enable mail relay for your account.";
 export const MAIL_RELAY_UNAVAILABLE_MESSAGE =
   "No mail relay is available on this API server right now, so the domain was not added. Retry later, or retry without --mail-relay to point the domain's MX at Primitive directly.";
 
 // Per-operation error explanations keyed by operation.sdkName. Called
-// with the error code and the request body that was sent; returns a
-// line to print after the error envelope, or undefined for none.
+// with the error code, the request body that was sent, the error payload
+// and the path parameters; returns a line to print after the error
+// envelope, or undefined for none.
 export const OPERATION_ERROR_HINTS: Record<
   string,
-  (code: string | undefined, body: unknown) => string | undefined
+  (
+    code: string | undefined,
+    body: unknown,
+    payload?: unknown,
+    path?: Record<string, unknown>,
+    flags?: Record<string, unknown>,
+  ) => string | undefined
 > = {
+  inviteOrganizationMember: (code, body, payload) =>
+    inviteRefusalHint(code, body, payload),
+  listEmailRules: (code, _body, payload, _path, flags) =>
+    listEmailRulesErrorHint(code, payload, flags),
+
+  verifyDomain: (code, _body, payload) =>
+    code === "dns_verification_failed"
+      ? domainVerificationFailedHint(payload)
+      : undefined,
   addDomain: (code, body) => {
     if (code === "mail_relay_unavailable")
       return MAIL_RELAY_UNAVAILABLE_MESSAGE;
@@ -1172,6 +1902,15 @@ export const OPERATION_ERROR_HINTS: Record<
     return undefined;
   },
 };
+
+// Operations whose error hint, when it applies, stands in for the generic
+// hint for the error code: inviting with Member (where members read all
+// mail) or a role above it is refused with grant_forbidden, whose generic
+// advice (widen the credential's grant) no CLI request can follow. So is
+// list --all from a member, or from an API key, which no grant
+// change lets list every rule.
+export const OPERATION_ERROR_HINTS_REPLACING_CODE_HINT: ReadonlySet<string> =
+  new Set(["inviteOrganizationMember", "listEmailRules"]);
 
 // Per-operation post-success hooks keyed by operation.sdkName. Fires
 // AFTER the API call returns a non-error response and BEFORE the
@@ -1215,6 +1954,48 @@ export const OPERATION_SUCCESS_HOOKS: Record<
   },
 };
 
+/**
+ * The generated listings that follow the domain focus, keyed by sdkName: the
+ * kind of listing, and the query parameters that give a request a scope of
+ * its own, which then wins over the session's and the profile's focus.
+ */
+export const FOCUS_OPERATIONS: Record<
+  string,
+  {
+    surface: FocusSurface;
+    scopeParams: readonly string[];
+    /** Whether `q` holds a filter that scopes the search by itself. */
+    scopeDsl?: boolean;
+    countParam?: string;
+  }
+> = {
+  listEmails: {
+    surface: "inbound",
+    scopeParams: ["domain_ids", "recipient", "thread_id"],
+    countParam: "count",
+  },
+  searchEmails: {
+    surface: "inbound",
+    scopeParams: ["domain_ids", "to", "thread_id", "reply_to_sent_email_id"],
+    scopeDsl: true,
+    countParam: "count",
+  },
+  listSentEmails: { surface: "sent", scopeParams: ["from", "domain_ids"] },
+};
+
+/** Whether a query already scopes itself to some domain or mailbox. */
+export function queryHasOwnScope(
+  sdkName: string,
+  query: Record<string, unknown>,
+): boolean {
+  const spec = FOCUS_OPERATIONS[sdkName];
+  if (!spec) return false;
+  if (spec.scopeParams.some((name) => query[name] !== undefined)) return true;
+  return Boolean(
+    spec.scopeDsl && typeof query.q === "string" && queryScopesItself(query.q),
+  );
+}
+
 export function createOperationCommand(
   operation: PrimitiveOperationManifest,
 ): typeof Command {
@@ -1226,12 +2007,17 @@ export function createOperationCommand(
   // Without this, `--help` only said "JSON request body" and agents
   // had to probe the server with malformed payloads to discover
   // required fields. (CLI agent walkthrough surfaced this.)
-  const baseDescription =
+  const dashboardOnly = isDashboardOnly(operation);
+  const baseDescription = `${dashboardOnly ? `${DASHBOARD_ONLY_NOTE}\n\n` : ""}${
     operation.description !== null && operation.description !== undefined
       ? canonicalizeCliReferences(operation.description)
-      : `${operation.method} ${operation.path}`;
+      : `${operation.method} ${operation.path}`
+  }`;
   const schemaSummary = operation.hasJsonBody
-    ? renderRequestSchemaSummary(operation.requestSchema)
+    ? renderRequestSchemaSummary(
+        operation.requestSchema,
+        OPERATION_EXTENSIONS[operation.sdkName]?.bodyProperties,
+      )
     : null;
   const hint = OPERATION_HINTS[operation.sdkName];
   const descriptionWithSchema = schemaSummary
@@ -1242,21 +2028,71 @@ export function createOperationCommand(
     : descriptionWithSchema;
 
   const flagNames = Object.keys(flags);
+  const extension = OPERATION_EXTENSIONS[operation.sdkName];
+  const positional = positionalPathParameter(operation);
+  const positionalFlag = positional
+    ? parameterFlagName(operation.sdkName, positional.name)
+    : undefined;
   class OperationCommand extends Command {
-    static description = fullDescription;
+    static description = canonicalCliText(fullDescription);
+
+    static helpInputs = operationHelpInputs(
+      operation,
+      bodyFieldFlagToProperty,
+      positionalFlag,
+    );
 
     static flags = flags as never;
 
-    static summary =
-      operation.summary ?? `${operation.method} ${operation.path}`;
+    // The only path parameter can come first, as an argument, or as its flag.
+    static args = (
+      positional && positionalFlag
+        ? {
+            [positionalFlag]: Args.string({
+              description: `${sentence(OPERATION_PATH_FLAGS[operation.sdkName]?.[positional.name]?.description ?? positional.description ?? positional.name)} The same as --${positionalFlag}; give one of the two.`,
+              required: false,
+            }),
+          }
+        : {}
+    ) as never;
+
+    static summary = `${
+      operation.summary ?? `${operation.method} ${operation.path}`
+    }${dashboardOnly ? DASHBOARD_ONLY_SUMMARY : ""}`;
 
     async run(): Promise<void> {
-      const { flags } = await this.parse(OperationCommand as never).catch(
-        (error: unknown) => {
-          throw withFlagSuggestion(error, flagNames);
-        },
-      );
-      const parsedFlags = flags as Record<string, unknown>;
+      // `--enabled false` is read as `--no-enabled`, never as an argument.
+      // argv is unset only when run() is called without oclif's own setup.
+      const argv = withBooleanFlagValues(this.argv ?? [], flags);
+      const { args, flags: parsed } = await this.parse(
+        OperationCommand as never,
+        argv,
+      ).catch((error: unknown) => {
+        throw withFlagSuggestion(error, flagNames);
+      });
+      const parsedFlags = parsed as Record<string, unknown>;
+      if (positionalFlag) {
+        const fromArgument = (args as Record<string, unknown>)[positionalFlag];
+        const fromFlag = parsedFlags[positionalFlag];
+        if (
+          fromArgument !== undefined &&
+          fromFlag !== undefined &&
+          String(fromArgument) !== String(fromFlag)
+        ) {
+          throw new Errors.CLIError(
+            `Give the ${positionalFlag} once: as the first argument or with --${positionalFlag}, not both with different values.`,
+            { exit: 2 },
+          );
+        }
+        const value = fromFlag ?? fromArgument;
+        if (value === undefined || value === "") {
+          throw new Errors.CLIError(
+            `Missing the ${positionalFlag}: pass it as the first argument or with --${positionalFlag}.`,
+            { exit: 2 },
+          );
+        }
+        parsedFlags[positionalFlag] = value;
+      }
       const headers = collectHeaderFlags(parsedFlags, headerFlagToName);
       if (
         [
@@ -1267,6 +2103,108 @@ export function createOperationCommand(
       ) {
         requireDefaultLoginProfile();
       }
+      // Two body sources, merged: explicit JSON via --raw-body /
+      // --body-file (the base) plus per-field flags (the
+      // overrides). Per-field flag values take precedence on key
+      // conflicts so a caller can pass a base payload via --raw-body
+      // and override one field on the command line.
+      let body: unknown;
+      if (operation.hasJsonBody) {
+        const explicit = readJsonBody(parsedFlags);
+        const overrides = collectBodyFieldFlags(
+          parsedFlags,
+          bodyFieldFlagToProperty,
+        );
+        // Fields an extension's flags set, merged like the per-field
+        // flags. Named by the flag that set them in the error below.
+        const extensionFlagFor = new Map<string, string>();
+        for (const field of extension?.bodyFields?.(parsedFlags, explicit) ??
+          []) {
+          overrides[field.property] = field.value;
+          extensionFlagFor.set(field.property, field.flag);
+        }
+
+        if (Object.keys(overrides).length > 0) {
+          if (explicit === undefined) {
+            body = overrides;
+          } else if (
+            explicit !== null &&
+            typeof explicit === "object" &&
+            !Array.isArray(explicit)
+          ) {
+            body = { ...(explicit as Record<string, unknown>), ...overrides };
+          } else {
+            // Caller passed --raw-body as null, an array, or a
+            // primitive AND also passed per-field flags. We can't
+            // merge per-field overrides into a non-object body
+            // shape, and silently dropping either source would
+            // leave the caller's actual intent unclear. Refuse
+            // loudly so the next attempt is unambiguous.
+            const explicitKind =
+              explicit === null
+                ? "null"
+                : Array.isArray(explicit)
+                  ? "array"
+                  : typeof explicit;
+            const overrideFlags = Object.keys(overrides)
+              .map(
+                (p) =>
+                  extensionFlagFor.get(p) ??
+                  `--${canonicalBodyFlagName(operation.sdkName, p)}`,
+              )
+              .join(", ");
+            throw cliError(
+              `--raw-body must be a JSON object when also passing per-field flags (got ${explicitKind}); supplied per-field flags: ${overrideFlags}. Either drop --raw-body and rely on the per-field flags, or move every field into the JSON --raw-body and drop the flags.`,
+            );
+          }
+        } else {
+          body = explicit;
+        }
+      }
+
+      // Prepare local event-type fields before checking requirements. An
+      // update still reads the current rules after authentication to retain
+      // fields that PATCH would otherwise replace.
+      const bodyBeforeEventTypes = body;
+      const eventTypes =
+        EVENT_TYPES_FLAG_OPERATIONS.has(operation.sdkName) &&
+        Array.isArray(parsedFlags["event-types"])
+          ? (parsedFlags["event-types"] as string[])
+          : undefined;
+      if (eventTypes) {
+        try {
+          body = withEventTypes(body, parseEventTypesFlag(eventTypes));
+        } catch (error) {
+          if (error instanceof EventTypesFlagError)
+            throw cliError(error.message);
+          throw error;
+        }
+      } else if (operation.sdkName === "createEndpoint") {
+        body = withDefaultEventTypes(body);
+      }
+      const bodyPropertyFlags = new Map(
+        [...bodyFieldFlagToProperty].map(([flag, property]) => [
+          property,
+          `--${flag}`,
+        ]),
+      );
+      const retry = prepareRetryIds(
+        operation.requestSchema,
+        body,
+        bodyFieldFlagToProperty,
+      );
+      body = retry.body;
+      assertRequiredBodyFields(
+        operation.requestSchema,
+        body,
+        bodyPropertyFlags,
+        operation.bodyRequired,
+      );
+      const tooLong = overLongBodyField(operation.requestSchema, body);
+      if (tooLong) throw cliError(tooLong);
+      if (parsedFlags.json === true) rememberRetryIds(this, retry.ids);
+      else writeRetryIdNotice(retry.ids);
+
       await runWithTiming(parsedFlags.time === true, async () => {
         const { apiClient, auth, baseUrlOverridden } =
           await createAuthenticatedCliApiClient({
@@ -1281,84 +2219,72 @@ export function createOperationCommand(
             configDir: this.config.configDir,
           });
 
-        // Two body sources, merged: explicit JSON via --body /
-        // --body-file (the base) plus per-field flags (the
-        // overrides). Per-field flag values take precedence on key
-        // conflicts so a caller can pass a base payload via --body
-        // and override one field on the command line.
-        let body: unknown;
-        if (operation.hasJsonBody) {
-          const explicit = readJsonBody(parsedFlags);
-          const overrides = collectBodyFieldFlags(
-            parsedFlags,
-            bodyFieldFlagToProperty,
-          );
-
-          if (Object.keys(overrides).length > 0) {
-            if (explicit === undefined) {
-              body = overrides;
-            } else if (
-              explicit !== null &&
-              typeof explicit === "object" &&
-              !Array.isArray(explicit)
-            ) {
-              body = { ...(explicit as Record<string, unknown>), ...overrides };
-            } else {
-              // Caller passed --raw-body as null, an array, or a
-              // primitive AND also passed per-field flags. We can't
-              // merge per-field overrides into a non-object body
-              // shape, and silently dropping either source would
-              // leave the caller's actual intent unclear. Refuse
-              // loudly so the next attempt is unambiguous.
-              const explicitKind =
-                explicit === null
-                  ? "null"
-                  : Array.isArray(explicit)
-                    ? "array"
-                    : typeof explicit;
-              const overrideFlags = Object.keys(overrides)
-                .map((p) => `--${flagName(p)}`)
-                .join(", ");
-              throw new Errors.CLIError(
-                `--raw-body must be a JSON object when also passing per-field flags (got ${explicitKind}); supplied per-field flags: ${overrideFlags}. Either drop --raw-body and rely on the per-field flags, or move every field into the JSON --raw-body and drop the flags.`,
-              );
-            }
-          } else {
-            body = explicit;
-          }
-        }
-
         if (
-          EVENT_TYPES_FLAG_OPERATIONS.has(operation.sdkName) &&
-          Array.isArray(parsedFlags["event-types"])
+          eventTypes &&
+          operation.sdkName === "updateEndpoint" &&
+          !bodyHasRules(bodyBeforeEventTypes)
         ) {
           body = await applyEventTypesFlag({
-            body,
-            values: parsedFlags["event-types"] as string[],
+            body: bodyBeforeEventTypes,
+            values: eventTypes,
             endpointId:
-              operation.sdkName === "updateEndpoint" &&
-              typeof parsedFlags.id === "string"
-                ? parsedFlags.id
-                : undefined,
+              typeof parsedFlags.id === "string" ? parsedFlags.id : undefined,
             listEndpoints: () =>
               operations.listEndpoints({
                 client: apiClient.client,
                 responseStyle: "fields",
               }) as ReturnType<ListEndpointsFn>,
-            quiet: parsedFlags.json === true,
           });
         }
 
-        if (operation.bodyRequired && body === undefined) {
-          throw new Errors.CLIError(
-            `Operation ${operation.operationId} requires a body. Pass each field as a --flag (see --help) or supply JSON via --raw-body / --body-file.`,
+        // The API takes request headers on an update only with the URL in
+        // the same request: without --url, send the webhook's current one.
+        // Giving a URL turns back on a webhook that was turned off, so a
+        // turned-off one is kept off unless the request says otherwise.
+        if (operation.sdkName === "updateEndpoint" && headersNeedUrl(body)) {
+          const current = await currentWebhook(
+            apiClient.client,
+            typeof parsedFlags.id === "string" ? parsedFlags.id : undefined,
           );
+          const given = body as Record<string, unknown>;
+          body = {
+            ...given,
+            url: current.url,
+            ...(current.enabled === false && given.enabled === undefined
+              ? { enabled: false }
+              : {}),
+          };
         }
 
         const operationFn = operations[
           operation.sdkName as OperationName
         ] as unknown as OperationExecutor;
-        const query = collectValues(operation.queryParams, parsedFlags);
+        const given = collectValues(
+          operation.queryParams,
+          parsedFlags,
+          operation.sdkName,
+        );
+        // sent list lists your own sends unless --all-senders.
+        const unfocused =
+          operation.sdkName === "listSentEmails"
+            ? withMineDefault(given, parsedFlags)
+            : given;
+        // The domain focus: refused once on a multi-domain credential that
+        // never chose, then sent as a filter.
+        const focusSpec = FOCUS_OPERATIONS[operation.sdkName];
+        const focus: FocusOutcome = focusSpec
+          ? await resolveFocus({
+              surface: focusSpec.surface,
+              configDir: this.config.configDir,
+              auth,
+              client: apiClient.client,
+              flags: focusFlagValues(parsedFlags),
+              explicitScope: queryHasOwnScope(operation.sdkName, unfocused),
+              conflictingFlag:
+                unfocused.domain_ids !== undefined ? "--domain-ids" : undefined,
+            })
+          : NO_FOCUS;
+        const query = { ...unfocused, ...focus.params };
         // Set when this list or search call asked for reply state, so an
         // older server that lacks it fails loudly instead of returning
         // unfiltered mail that looks filtered.
@@ -1374,42 +2300,146 @@ export function createOperationCommand(
         // And for `from_verified`, a trust filter: rows without the
         // requested value are refused, never printed.
         const fromVerified = fromVerifiedExpectation(operation.sdkName, query);
-        const callOperation = () =>
-          operationFn({
+        const callOperation = (
+          stepUpToken?: string,
+          pageQuery: Record<string, unknown> = query,
+        ) => {
+          const sent = stepUpToken
+            ? { ...headers, [STEP_UP_HEADER]: stepUpToken }
+            : headers;
+          return operationFn({
             body,
             client: apiClient.client,
-            ...(Object.keys(headers).length > 0 ? { headers } : {}),
+            ...(Object.keys(sent).length > 0 ? { headers: sent } : {}),
             parseAs: operation.binaryResponse ? "blob" : "auto",
-            path: collectValues(operation.pathParams, parsedFlags),
-            query,
+            path: collectValues(
+              operation.pathParams,
+              parsedFlags,
+              operation.sdkName,
+            ),
+            query: pageQuery,
             responseStyle: "fields",
           });
+        };
         // Attachment content can be briefly not ready after an email
         // arrives. Wait for it rather than making the caller poll. The
         // note goes to stderr: stdout carries only the downloaded bytes.
-        const result = ATTACHMENT_WAIT_OPERATIONS.has(operation.sdkName)
-          ? await withAttachmentWait(callOperation, {
-              wait: parsedFlags.wait !== false,
-              errorCode: (error) =>
-                extractErrorCode(extractErrorPayload(error)),
-              onFirstWait: () => {
-                process.stderr.write(
-                  `Attachment content is not ready yet; waiting up to ${ATTACHMENT_WAIT_MAX_MS / 1000}s. Pass --no-wait to return immediately.\n`,
-                );
-              },
-            })
-          : await callOperation();
+        // An operation the person may be asked to approve: on
+        // step_up_required, show the link, wait for the token and send it
+        // once more. The token from --step-up-token is sent from the start.
+        let stepUpUrl: string | undefined;
+        const callWithApproval = async () => {
+          const approved = await withApproval(
+            async (token) => {
+              const attempt = await callOperation(token);
+              return {
+                ok: !attempt.error,
+                payload: attempt.error
+                  ? extractErrorPayload(attempt.error)
+                  : undefined,
+                attempt,
+              };
+            },
+            terminalApprovalIo({
+              stepUpToken:
+                typeof parsedFlags["step-up-token"] === "string"
+                  ? (parsedFlags["step-up-token"] as string)
+                  : undefined,
+              openBrowser: parsedFlags.browser !== false,
+              json: parsedFlags.json === true,
+            }),
+          );
+          stepUpUrl = approved.stepUpUrl;
+          return approved.attempt;
+        };
+        // A --limit above the API's per-request cap is fetched in pages of
+        // that cap and printed as one list, with the cursor of the last page.
+        // A long-poll --wait and a forward --since tail stay one request.
+        const pageMaximum = pagedLimitMaximum(operation);
+        const wanted = typeof query.limit === "number" ? query.limit : 0;
+        const paged = pageMaximum !== undefined && wanted > pageMaximum;
+        if (paged) {
+          const single =
+            typeof query.wait === "number" && query.wait > 0
+              ? "--wait"
+              : query.since !== undefined
+                ? "--since"
+                : undefined;
+          if (single)
+            throw new Errors.CLIError(
+              `${single} takes a --limit of at most ${pageMaximum}, since it reads one page; a larger --limit is fetched in several requests.`,
+              { exit: 2 },
+            );
+        }
+        // Set when the request budget ends paging before --limit is reached.
+        let pagingNote: string | undefined;
+        const callPaged = async () => {
+          const page = await fetchBoundedPages({
+            wanted,
+            maximum: pageMaximum ?? wanted,
+            cursor: typeof query.cursor === "string" ? query.cursor : undefined,
+            call: (limit, cursor) =>
+              callOperation(undefined, { ...query, limit, cursor }),
+          });
+          pagingNote = page.note;
+          return page.envelope
+            ? { ...page.result, data: page.envelope }
+            : page.result;
+        };
+        // Giving someone a role that reads every mailbox says so first, so
+        // the person approving the change sees it before the step-up link.
+        // Under --json the guard carries it in the document's warnings, on
+        // success and on failure (a step-up answer included).
+        if (operation.sdkName === "setMemberRole") {
+          const role =
+            body && typeof body === "object"
+              ? (body as { role?: unknown }).role
+              : undefined;
+          const warning =
+            typeof role === "string"
+              ? roleReadsAllMailWarning(role, await readRoles(apiClient.client))
+              : null;
+          if (warning) process.stderr.write(`${warning}\n`);
+        }
+        const send = async () =>
+          paged
+            ? await callPaged()
+            : takesStepUp(operation)
+              ? await callWithApproval()
+              : ATTACHMENT_WAIT_OPERATIONS.has(operation.sdkName)
+                ? await withAttachmentWait(callOperation, {
+                    wait: parsedFlags.wait !== false,
+                    errorCode: (error) =>
+                      extractErrorCode(extractErrorPayload(error)),
+                    onFirstWait: () => {
+                      process.stderr.write(
+                        `Attachment content is not ready yet; waiting up to ${ATTACHMENT_WAIT_MAX_MS / 1000}s. Pass --no-wait to return immediately.\n`,
+                      );
+                    },
+                  })
+                : await callOperation();
+        const result = await send();
 
         if (result.error) {
           const errorPayload = extractErrorPayload(result.error);
-          writeErrorWithHints(errorPayload, result.response);
           const operationErrorHint = OPERATION_ERROR_HINTS[operation.sdkName]?.(
             extractErrorCode(errorPayload),
             body,
+            errorPayload,
+            collectValues(operation.pathParams, parsedFlags, operation.sdkName),
+            parsedFlags,
           );
+          writeErrorWithHints(errorPayload, result.response, {
+            auth,
+            codeHint: !(
+              operationErrorHint &&
+              OPERATION_ERROR_HINTS_REPLACING_CODE_HINT.has(operation.sdkName)
+            ),
+          });
           if (operationErrorHint) {
             process.stderr.write(`${operationErrorHint}\n`);
           }
+          if (stepUpUrl) process.stderr.write(approveThenRerunHint(stepUpUrl));
           if (replyStateSurface && isAwaitingRejectedError(errorPayload)) {
             process.stderr.write(
               `${awaitingRejectedError(replyStateSurface).message}\n`,
@@ -1533,15 +2563,18 @@ export function createOperationCommand(
             return;
           }
         }
-        // With --json stdout keeps its usual shape (the data payload, or
-        // the full envelope with --envelope, where meta.cursor travels) and
-        // stderr stays empty, so a merged stream parses as one document.
+        // With --json stdout is the response body, where meta.cursor
+        // travels, and stderr stays empty, so a merged stream parses as one
+        // document.
         const jsonOutput = parsedFlags.json === true;
-        const withEnvelope = parsedFlags.envelope === true;
+        if (jsonOutput && operation.sdkName === "listEndpoints" && envelope)
+          envelope.meta ??= {};
+        writeFocusLine(focus, jsonOutput);
         const cursor = envelope?.meta?.cursor;
         if (cursor && !jsonOutput) {
           process.stderr.write(`next cursor: ${cursor}\n`);
         }
+        if (pagingNote) process.stderr.write(`${pagingNote}\n`);
         const summary: string[] = [];
 
         // Empty-result hint. When a list-style operation returns
@@ -1552,26 +2585,81 @@ export function createOperationCommand(
         // AGX walkthrough flagged this: `list-deliveries` returning
         // `[]` left the agent unsure whether they had an empty
         // delivery log or no endpoints configured at all.
-        if (Array.isArray(envelope?.data) && envelope.data.length === 0) {
-          const hint = EMPTY_RESULT_HINTS[operation.sdkName];
-          // Under --json the hint rides in the envelope's summary when
-          // one is printed; a bare data payload has nowhere to carry it.
-          if (hint && jsonOutput) {
-            if (withEnvelope) summary.push(hint);
-          } else if (hint) process.stderr.write(`${hint}\n`);
+        // Under --json the hint rides in the document's summary.
+        if (
+          Array.isArray(envelope?.data) &&
+          envelope.data.length === 0 &&
+          // Without --json, a meta note below says why instead.
+          (jsonOutput || !metaExplainsEmptyList(envelope?.meta))
+        ) {
+          // An empty email list says what was asked and what this
+          // credential reads, not that the account has no mail.
+          // A --since tail is polled, so its empty pages do not each read
+          // the grant too, and nor does a page with more to read.
+          const tail = query.since !== undefined;
+          const more = envelope?.meta?.cursor ?? null;
+          const hint =
+            operation.sdkName === "listEmails"
+              ? emptyEmailListHint({
+                  filterFlags: listFilters(query).map(
+                    (name) => `--${parameterFlagName(operation.sdkName, name)}`,
+                  ),
+                  ...(tail
+                    ? { pastFlag: "--since" as const }
+                    : query.cursor !== undefined
+                      ? { pastFlag: "--cursor" as const }
+                      : {}),
+                  // A tail is caught up whatever cursor it carries: --since and --cursor do not mix.
+                  nextCursor: tail ? null : more,
+                  caller:
+                    tail || more
+                      ? null
+                      : await readCallerMailFor(auth, apiClient.client),
+                })
+              : operation.sdkName === "listEmailRules"
+                ? // A page filtered by mailbox can be empty with more to read.
+                  more
+                  ? undefined
+                  : emptyRuleListHint(query.all === true)
+                : (emptyDeliveriesHint(operation.sdkName, query) ??
+                  EMPTY_RESULT_HINTS[operation.sdkName]);
+          if (hint && jsonOutput) summary.push(hint);
+          else if (hint) process.stderr.write(`${hint}\n`);
         }
 
-        // A connected address's sent list also carries delivered sends
-        // other addresses made to it. Say so, so they are not read as this
-        // address's own sends.
-        if (operation.sdkName === "listSentEmails") {
-          const note = sentListOtherSendersNote(
-            envelope?.data,
-            auth.connectedAgent?.agentAddress,
-          );
-          if (note && jsonOutput) {
-            if (withEnvelope) summary.push(note);
-          } else if (note) process.stderr.write(`${note}\n`);
+        // An empty focused one-shot result says how much matching mail the
+        // other domains hold. A --since tail is polled, so it does not.
+        if (
+          Array.isArray(envelope?.data) &&
+          envelope.data.length === 0 &&
+          focus.focused &&
+          query.since === undefined &&
+          query.cursor === undefined &&
+          !envelope?.meta?.cursor
+        ) {
+          const countParam = focusSpec?.countParam;
+          const note = await focusEmptyHint(focus, async () => {
+            const counted = await callOperation(undefined, {
+              ...withoutFocus(query, focus),
+              limit: 1,
+              ...(countParam ? { [countParam]: "true" } : {}),
+            });
+            if (counted.error) return null;
+            // A total the server capped (as GET /emails does for --search,
+            // past the page it read) is worded as a lower bound.
+            return countFromMeta(counted.data);
+          });
+          if (note && jsonOutput) summary.push(note);
+          else if (note) process.stderr.write(`${note}\n`);
+        }
+
+        // What the answer's meta says about the data, such as a --recipient
+        // this credential does not read. Under --json the document's meta
+        // already carries these.
+        if (!jsonOutput) {
+          for (const line of metaNoteLines(envelope?.meta)) {
+            process.stderr.write(`${line}\n`);
+          }
         }
 
         // Idempotent-replay banner. Send-mail (and any future
@@ -1613,19 +2701,91 @@ export function createOperationCommand(
           }
         }
 
-        this.log(
-          JSON.stringify(
-            jsonOutput && withEnvelope
-              ? operationJsonDocument(envelope, summary)
-              : operationOutputPayload(envelope, withEnvelope),
-            null,
-            2,
-          ),
-        );
-        if (isIncompleteDomainVerification(operation, envelope)) {
-          writeIncompleteDomainVerificationHint();
-          process.exitCode = 1;
+        // An extension's reading of the answer: lines for stderr after the
+        // JSON, and an exit code. Under --json the lines are left out, and a
+        // non-zero exit code's reason travels in the document's `error`. Like
+        // a success hook, a report that throws never costs the JSON: one
+        // warning line is printed in its place.
+        let report: OperationReport | undefined;
+        let reportError: string | undefined;
+        try {
+          // The email rules tags' single-object answers print the server's
+          // notes when no extension reads them otherwise.
+          const reader =
+            extension?.report ??
+            (RULE_NOTES_TAGS.has(operation.tag) &&
+            envelope?.data !== null &&
+            typeof envelope?.data === "object" &&
+            !Array.isArray(envelope?.data)
+              ? ruleNotesReport
+              : undefined);
+          report = reader?.(envelope?.data, {
+            body,
+            path: collectValues(
+              operation.pathParams,
+              parsedFlags,
+              operation.sdkName,
+            ),
+            flags: parsedFlags,
+            meta: envelope?.meta,
+          });
+        } catch (error) {
+          reportError = error instanceof Error ? error.message : String(error);
+          let fallback: number | undefined;
+          try {
+            fallback = extension?.fallbackExitCode?.(envelope?.data, {
+              body,
+              flags: parsedFlags,
+            });
+          } catch {
+            fallback = 1;
+          }
+          if (fallback)
+            report = {
+              lines: [],
+              exitCode: fallback,
+              error: {
+                code: "expectations_failed",
+                message:
+                  "The answer's expectations were not all shown to pass; read their result in the answer.",
+              },
+            };
         }
+        let printed = jsonOutput
+          ? operationJsonDocument(withFocusMeta(envelope, focus), summary)
+          : operationOutputPayload(envelope);
+        if (
+          jsonOutput &&
+          report?.exitCode &&
+          report.error &&
+          printed !== null &&
+          typeof printed === "object" &&
+          !Array.isArray(printed)
+        ) {
+          printed = { ...printed, error: report.error };
+        }
+        if (operation.sdkName === "listSentEmails" && !jsonOutput) {
+          const lines = sentListLines(envelope);
+          this.log(
+            lines.length > 0 ? lines.join("\n") : "No sent emails to show.",
+          );
+        } else {
+          this.log(JSON.stringify(printed, null, 2));
+        }
+        if (reportError !== undefined) {
+          process.stderr.write(
+            `Warning: ${operation.sdkName} succeeded but its report could not be built (${reportError}). The JSON above is the full answer; read it rather than the exit code.\n`,
+          );
+        }
+        if (report && !jsonOutput) {
+          for (const line of report.lines) process.stderr.write(`${line}\n`);
+        }
+        if (reportError !== undefined && report?.exitCode && !jsonOutput) {
+          process.stderr.write(
+            `The answer's expectations were not all shown to pass, so the command exits ${report.exitCode}.\n`,
+          );
+        }
+        if (report?.exitCode) process.exitCode = report.exitCode;
       });
     }
   }
@@ -1644,17 +2804,48 @@ export const EMPTY_RESULT_HINTS: Record<string, string> = {
     "(no results) No webhook deliveries logged yet. If you have an endpoint configured but expected to see test fires here: test deliveries from `primitive endpoints test` are NOT logged in this list, they're synchronous and visible only in the test-endpoint command's response. Real deliveries are logged when an event fans out to your endpoints: an inbound `email.received`, or a `sent_email.*` event for an endpoint that lists it in rules.event_types (they arrive within a few minutes of the result). If you have no endpoints, run `primitive endpoints list` to check.",
   listEndpoints:
     "(no results) No webhook endpoints configured. Add one with `primitive endpoints create --url <your-url>`.",
-  listEmails:
-    "(no results) No inbound emails received yet on this account. Send one to a verified domain to populate this list. For a compact view, prefer `primitive emails latest`.",
   listDomains:
-    "(no results) No domains on this account. Add one with `primitive domains add --domain <yourdomain.example>`.",
+    "(no results) No domains on this account. Add one with `primitive domains create --domain <yourdomain.example>`.",
   listFilters: "(no results) No filter rules configured.",
+  listEmailRuleRequests:
+    "(no results) No rule requests match. Without --box and --status only pending requests made to you are listed; `--box all --status any` lists every one you can see.",
+  listEmailRuleShares:
+    "(no results) No shares match. Without --box and --live only live shares made with you are listed; `--box all --live any` lists every one you can see.",
+  listGivenEmailRuleShares:
+    "(no results) No shares match. Without --live only live shares of your mail are listed; `--live any` lists ended ones too.",
+  listEmailRuleObjections:
+    "(no results) No objections match. Without --box and --status only pending objections you made and those to rules you wrote are listed; `--box all --status any` lists every one you can see.",
   listFunctions:
     "(no results) No Functions configured yet. Start with `primitive functions templates`, then `primitive functions init --template <template>` and `primitive functions deploy --name <name> --file <bundle>`.",
 };
 
+/**
+ * An empty delivery list narrowed by a filter (--endpoint-id, --status,
+ * --event-type and the rest) names the filters given, in place of the general
+ * hint, which reads as if nothing was ever delivered, and keeps its point that
+ * test fires are not logged. Undefined for any other list, or when no filter
+ * was given.
+ */
+export function emptyDeliveriesHint(
+  sdkName: string,
+  query: Record<string, unknown>,
+): string | undefined {
+  if (sdkName !== "listDeliveries") return undefined;
+  const flags = listFilters(query).map(
+    (name) => `--${parameterFlagName(sdkName, name)}`,
+  );
+  if (flags.length === 0) return undefined;
+  if (query.cursor !== undefined)
+    return "(no results) No more deliveries match these filters.";
+  const named =
+    flags.length === 1
+      ? flags[0]
+      : `${flags.slice(0, -1).join(", ")} and ${flags[flags.length - 1]}`;
+  return `(no results) No deliveries match ${named}. Test fires from \`primitive endpoints test\` are not logged here; real deliveries are, when an event fans out to the endpoint. Leave out ${flags.length === 1 ? flags[0] : "a filter"} to list more.`;
+}
+
 function canonicalizeCliReferences(description: string): string {
-  return description
+  return canonicalCliText(description)
     .replaceAll("`primitive emails:latest`", "`primitive emails latest`")
     .replaceAll(
       "`primitive describe emails:get-email | jq '.responseSchema.properties'`",

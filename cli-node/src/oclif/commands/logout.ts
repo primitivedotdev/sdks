@@ -4,6 +4,7 @@ import type { CliLogoutResult } from "@primitivedotdev/api-core";
 import { cliLogout } from "@primitivedotdev/api-core";
 import {
   createAuthenticatedCliApiClient,
+  resolveCliApiRequestConfig,
   SAVED_CLI_OAUTH_SESSION_EXPIRED_MESSAGE,
 } from "../api-client.js";
 import {
@@ -22,6 +23,7 @@ import {
 } from "../auth.js";
 import { chatStatePath } from "../chat-state.js";
 import { requireDefaultLoginProfile } from "../connected-agent-profile.js";
+import { revokeUserLogin } from "../user-grant.js";
 import { deletePendingAgentSignup, pendingSignupPath } from "./signup.js";
 
 function cliError(message: string): Errors.CLIError {
@@ -41,6 +43,7 @@ type LogoutFlags = {
 type LogoutDeps = {
   cliLogout?: typeof cliLogout;
   createAuthenticatedCliApiClient?: typeof createAuthenticatedCliApiClient;
+  fetch?: typeof fetch;
 };
 
 function isSavedOAuthSessionExpiredError(error: unknown): boolean {
@@ -79,6 +82,35 @@ export async function runLogoutWithCredentialLock(params: {
     );
   }
 
+  if (credentials.auth_method === "user_grant") {
+    // A login as yourself: revoking its refresh token signs out of every
+    // organization at once, and needs no organization selected.
+    const requestConfig = resolveCliApiRequestConfig({
+      apiBaseUrl: params.flags["api-base-url"],
+      configDir: params.configDir,
+    });
+    const revoked = await revokeUserLogin({
+      apiBaseUrl: credentials.api_base_url,
+      credentials,
+      fetch: deps.fetch,
+      headers: requestConfig.headers,
+    });
+    if (!revoked.ok) {
+      process.stderr.write(
+        `Could not revoke the saved Primitive CLI login: ${revoked.message}\n`,
+      );
+      throw cliError(
+        "Could not revoke the saved Primitive CLI login. Retry, or run `primitive logout --force` to remove it locally without revoking it.",
+      );
+    }
+    deleteCliCredentials(params.configDir);
+    const loginId = credentials.user_grant?.user_grant_id;
+    process.stderr.write(
+      `Logged out of every organization and revoked CLI login${loginId ? ` ${loginId}` : ""}.\n`,
+    );
+    return;
+  }
+
   let authenticated: Awaited<
     ReturnType<typeof createAuthenticatedCliApiClient>
   >;
@@ -101,6 +133,18 @@ export async function runLogoutWithCredentialLock(params: {
     throw error;
   }
   const freshCredentials = authenticated.auth.credentials ?? credentials;
+  if (
+    authenticated.auth.source === "agent-pass" &&
+    authenticated.auth.agentPass
+  ) {
+    const disconnectCmd =
+      authenticated.auth.agentPass.binding.kind === "profile"
+        ? `primitive disconnect --profile ${authenticated.auth.agentPass.binding.profile}`
+        : "primitive disconnect";
+    throw cliError(
+      `An Access Pass ("${authenticated.auth.agentPass.label}") is active in this context. Run \`${disconnectCmd}\` to disconnect the Access Pass, or run \`primitive logout\` outside the bound session to log out of your saved Primitive CLI login.`,
+    );
+  }
 
   const result = await deps.cliLogout({
     body: { key_id: freshCredentials.oauth_grant_id },

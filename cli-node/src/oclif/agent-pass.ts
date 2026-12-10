@@ -43,6 +43,7 @@ export type StoredAgentPass = {
   purpose?: string | null;
   profile_hint?: string | null;
   mcp_url?: string | null;
+  manage_url?: string | null;
   expires_at: string;
   slice_summary: string | null;
   claimed_at: string;
@@ -63,6 +64,7 @@ export type ClaimAccessPassResponse = {
   purpose: string | null;
   profile_hint: string | null;
   mcp_url: string | null;
+  manage_url: string | null;
   expires_at: string;
   slice_summary: string | null;
   grant_summary: unknown;
@@ -237,6 +239,55 @@ export function agentPassClaimCachePath(
   return join(agentPassRootDir(configDir), "claims", `${tokenHash}.json`);
 }
 
+const SAFE_SESSION_ID_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._-]{3,63}$/;
+
+const EXTRA_AGENT_SESSION_VARS: ReadonlyArray<{
+  runtime: string;
+  variables: readonly string[];
+}> = [
+  { runtime: "primitive", variables: ["PRIMITIVE_SESSION_ID"] },
+  {
+    runtime: "antigravity",
+    variables: ["ANTIGRAVITY_CONVERSATION_ID", "ANTIGRAVITY_SESSION_ID"],
+  },
+  { runtime: "cursor", variables: ["CURSOR_SESSION_ID", "CURSOR_TRACE_ID"] },
+  {
+    runtime: "windsurf",
+    variables: ["WINDSURF_SESSION_ID", "CODEIUM_SESSION_ID"],
+  },
+  {
+    runtime: "gemini",
+    variables: ["GEMINI_SESSION_ID", "GEMINI_CLI_SESSION_ID"],
+  },
+  { runtime: "opencode", variables: ["OPENCODE_SESSION_ID"] },
+  {
+    runtime: "agent",
+    variables: ["AIDER_SESSION_ID", "GOOSE_SESSION_ID", "AMP_THREAD_ID"],
+  },
+];
+
+function sanitizeSessionTokenForFilename(raw: string): string {
+  const lower = raw.trim().toLowerCase();
+  if (SAFE_SESSION_ID_PATTERN.test(lower)) return lower;
+  return createHash("sha256").update(lower).digest("hex").slice(0, 32);
+}
+
+function detectExtraAgentSession(
+  env: Env,
+): { runtime: string; session: string } | null {
+  for (const entry of EXTRA_AGENT_SESSION_VARS) {
+    for (const variable of entry.variables) {
+      const value = env[variable]?.trim();
+      if (!value) continue;
+      return {
+        runtime: entry.runtime,
+        session: sanitizeSessionTokenForFilename(value),
+      };
+    }
+  }
+  return null;
+}
+
 export function resolveAgentPassSlot(params: {
   configDir: string;
   profile?: string;
@@ -257,6 +308,20 @@ export function resolveAgentPassSlot(params: {
     };
   }
 
+  // PRIMITIVE_SESSION_ID is an explicit universal override when multiple harnesses run.
+  const explicitPrimitiveSession = env.PRIMITIVE_SESSION_ID?.trim();
+  if (explicitPrimitiveSession) {
+    const session = sanitizeSessionTokenForFilename(explicitPrimitiveSession);
+    return {
+      path: join(
+        agentPassRootDir(params.configDir),
+        "sessions",
+        `primitive-${session}.json`,
+      ),
+      binding: { kind: "session", runtime: "primitive", session },
+    };
+  }
+
   const detected = detectRuntimeSession(env);
   if (detected.kind === "ambiguous") {
     throw new AgentPassAuthError(
@@ -274,6 +339,22 @@ export function resolveAgentPassSlot(params: {
         kind: "session",
         runtime: detected.runtime,
         session: detected.session,
+      },
+    };
+  }
+
+  const extra = detectExtraAgentSession(env);
+  if (extra) {
+    return {
+      path: join(
+        agentPassRootDir(params.configDir),
+        "sessions",
+        `${extra.runtime}-${extra.session}.json`,
+      ),
+      binding: {
+        kind: "session",
+        runtime: extra.runtime,
+        session: extra.session,
       },
     };
   }
@@ -425,6 +506,9 @@ function parseStoredAgentPass(raw: unknown): StoredAgentPass {
       ? { profile_hint: raw.profile_hint }
       : {}),
     ...(typeof raw.mcp_url === "string" ? { mcp_url: raw.mcp_url } : {}),
+    ...(typeof raw.manage_url === "string"
+      ? { manage_url: raw.manage_url }
+      : {}),
     expires_at: raw.expires_at,
     slice_summary:
       typeof raw.slice_summary === "string" ? raw.slice_summary : null,
@@ -499,11 +583,121 @@ export function loadCachedAgentPassByToken(params: {
   const cachePath = agentPassClaimCachePath(params.configDir, hash);
   try {
     const cached = readAgentPassFile(cachePath);
-    if (!cached || isAgentPassExpired(cached, params.now)) return null;
+    // Only skip locally-revoked cached passes; passes extended in place on the
+    // server past their initial claim-time expires_at must still reuse the cache
+    // rather than failing with 409 trying to re-claim a single-use pit_v1_ token.
+    if (!cached || cached.revoked_at) return null;
     return cached;
   } catch {
     return null;
   }
+}
+
+export function extractWhoamiGrantDetails(grantData: unknown): {
+  permissions: string[];
+  expiresAt: string | null;
+  accessPass: {
+    id: string | null;
+    name: string | null;
+    mode: string | null;
+    manageUrl: string | null;
+  } | null;
+} {
+  if (!isRecord(grantData)) {
+    return { permissions: [], expiresAt: null, accessPass: null };
+  }
+  const root = isRecord(grantData.data) ? grantData.data : grantData;
+  const grantObj = isRecord(root.grant) ? root.grant : null;
+  const rawPerms = Array.isArray(grantObj?.permissions)
+    ? grantObj.permissions
+    : Array.isArray(root.permissions)
+      ? root.permissions
+      : [];
+  const permissions = rawPerms.filter(
+    (p): p is string => typeof p === "string",
+  );
+  const rawExpires =
+    typeof grantObj?.expires_at === "string" &&
+    !Number.isNaN(Date.parse(grantObj.expires_at))
+      ? grantObj.expires_at
+      : null;
+  const rawPass = isRecord(root.access_pass) ? root.access_pass : null;
+  const accessPass = rawPass
+    ? {
+        id: typeof rawPass.id === "string" ? rawPass.id : null,
+        name:
+          typeof rawPass.name === "string" && rawPass.name.trim()
+            ? rawPass.name.trim()
+            : null,
+        mode:
+          typeof rawPass.mode === "string" && rawPass.mode.trim()
+            ? rawPass.mode.trim()
+            : null,
+        manageUrl:
+          typeof rawPass.manage_url === "string" && rawPass.manage_url.trim()
+            ? rawPass.manage_url.trim()
+            : null,
+      }
+    : null;
+  return { permissions, expiresAt: rawExpires, accessPass };
+}
+
+export function syncAgentPassMetadataFromGrant(params: {
+  configDir: string;
+  pass: AgentPassMetadata;
+  grantData: unknown;
+  env?: Env;
+}): { pass: AgentPassMetadata; permissions: string[] } {
+  const details = extractWhoamiGrantDetails(params.grantData);
+  const updatedMeta: AgentPassMetadata = {
+    ...params.pass,
+    ...(details.expiresAt ? { expires_at: details.expiresAt } : {}),
+    ...(details.accessPass?.id ? { pass_id: details.accessPass.id } : {}),
+    ...(details.accessPass?.name ? { label: details.accessPass.name } : {}),
+    ...(details.accessPass?.mode ? { mode: details.accessPass.mode } : {}),
+    ...(details.accessPass?.manageUrl
+      ? { manage_url: details.accessPass.manageUrl }
+      : {}),
+  };
+  const changed =
+    updatedMeta.expires_at !== params.pass.expires_at ||
+    updatedMeta.label !== params.pass.label ||
+    updatedMeta.mode !== params.pass.mode ||
+    updatedMeta.pass_id !== params.pass.pass_id ||
+    updatedMeta.manage_url !== params.pass.manage_url;
+  if (changed) {
+    try {
+      const explicitProfile =
+        params.pass.binding.kind === "profile"
+          ? params.pass.binding.profile
+          : undefined;
+      const slot = resolveAgentPassSlot({
+        configDir: params.configDir,
+        profile: explicitProfile,
+        env: params.env,
+      });
+      const existing = readAgentPassFile(slot.path);
+      if (existing && !existing.revoked_at) {
+        saveAgentPass({
+          configDir: params.configDir,
+          slotPath: slot.path,
+          pass: {
+            ...existing,
+            expires_at: updatedMeta.expires_at,
+            label: updatedMeta.label,
+            mode: updatedMeta.mode,
+            pass_id: updatedMeta.pass_id,
+            ...(updatedMeta.manage_url
+              ? { manage_url: updatedMeta.manage_url }
+              : {}),
+          },
+        });
+      }
+    } catch {
+      // Best-effort local metadata sync; never fail read commands on disk write errors.
+    }
+  }
+  return { pass: updatedMeta, permissions: details.permissions };
 }
 
 export function loadActiveAgentPass(params: {
@@ -529,7 +723,7 @@ export function loadActiveAgentPass(params: {
     }
     return null;
   }
-  if (isAgentPassExpired(pass, params.now)) {
+  if (pass.revoked_at) {
     const scopeHint =
       slot.binding.kind === "session"
         ? "this session"
@@ -537,9 +731,13 @@ export function loadActiveAgentPass(params: {
           ? `profile "${slot.binding.profile}"`
           : "this machine";
     throw new AgentPassAuthError(
-      `The Primitive Access Pass bound to ${scopeHint} (${pass.label}) has ${pass.revoked_at ? "been revoked" : `expired at ${pass.expires_at}`}. Refusing to fall back to any other login. Request a fresh Access Pass and run \`primitive connect <url>\`, or run \`primitive disconnect --local-only\` to clear the binding.`,
+      `The Primitive Access Pass bound to ${scopeHint} (${pass.label}) has been revoked. Refusing to fall back to any other login. Request a fresh Access Pass and run \`primitive connect <url>\`, or run \`primitive disconnect --local-only\` to clear the binding.`,
     );
   }
+  // Do not refuse locally when pass.expires_at is in the past: passes can be
+  // extended in place on the server without reconnecting. Returning the bound
+  // pass still prevents silent fallback to OAuth or ambient PRIMITIVE_API_KEY,
+  // while letting the API accept extended passes and reject genuinely expired ones.
   return { pass, path: slot.path };
 }
 
@@ -721,6 +919,10 @@ export async function claimAccessPassRemote(params: {
     mcp_url:
       typeof data.mcp_url === "string" && data.mcp_url.trim()
         ? data.mcp_url.trim()
+        : null,
+    manage_url:
+      typeof data.manage_url === "string" && data.manage_url.trim()
+        ? data.manage_url.trim()
         : null,
     expires_at: expiresAt,
     slice_summary: deriveSliceSummary(data, grantSummary),

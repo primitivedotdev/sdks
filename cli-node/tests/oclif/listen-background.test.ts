@@ -26,7 +26,9 @@ import {
   BACKGROUND_LISTEN_TARGET_ENV,
   BACKGROUND_LISTEN_TOKEN_ENV,
   type BackgroundListenFailureCode,
+  type BackgroundListenStatus,
   type BackgroundListenTarget,
+  backgroundListenConfiguration,
   backgroundListenRestartable,
   backgroundListenStatus,
   backgroundListenToken,
@@ -110,6 +112,9 @@ afterEach(async () => {
   rmSync(directory, { recursive: true, force: true });
 });
 
+const KEPT_WITH_OTHER_OPTIONS =
+  "started by an older version of the CLI or with different receiving options, so it was kept.";
+
 function deadPid(): number {
   return spawnSync(process.execPath, ["-e", ""]).pid as number;
 }
@@ -156,7 +161,42 @@ function running(
   return { token, controller, done };
 }
 
-function childFiles() {
+/** The synthetic relaunch's JSON lines: kills, starts and errors. */
+function relaunchRows(path: string): Array<Record<string, unknown>> {
+  if (!existsSync(path)) return [];
+  return readFileSync(path, "utf8")
+    .split("\n")
+    .filter(Boolean)
+    .map((line) => JSON.parse(line));
+}
+
+/**
+ * The listener modules of the last releases before the options fingerprint
+ * left out the CLI version, copied unchanged from the cli-node/v1.75.0 and
+ * cli-node/v3.0.0-preview.5 tags (identical in both). Supervisors running this
+ * code are what an upgrade onto the current version meets.
+ */
+const RELEASED_LISTENER = new Set([
+  "listen-background",
+  "listen-state",
+  "shared-mail-files",
+]);
+
+/**
+ * Write the synthetic CLI's files, as an install at the same path does. Its
+ * package.json carries the version a newly started process sees, and whether
+ * that release still hashed its version into the options fingerprint.
+ * `released` installs the released listener modules instead of the current
+ * ones.
+ */
+function installCli(
+  installed: {
+    version?: string;
+    legacyFingerprint?: boolean;
+    released?: boolean;
+  } = {},
+) {
+  const { released, ...packageJson } = installed;
   for (const name of [
     "listen-background",
     "listen-state",
@@ -169,7 +209,12 @@ function childFiles() {
     writeFileSync(
       join(directory, `${name}.js`),
       ts.transpileModule(
-        readFileSync(resolve(`src/oclif/${name}.ts`), "utf8"),
+        readFileSync(
+          released && RELEASED_LISTENER.has(name)
+            ? resolve(`tests/fixtures/released-listener/${name}.ts`)
+            : resolve(`src/oclif/${name}.ts`),
+          "utf8",
+        ),
         {
           compilerOptions: {
             target: ts.ScriptTarget.ES2022,
@@ -181,14 +226,26 @@ function childFiles() {
   }
   writeFileSync(
     join(directory, "package.json"),
-    JSON.stringify({ type: "module" }),
+    JSON.stringify({ type: "module", ...packageJson }),
   );
-  symlinkSync(resolve("node_modules"), join(directory, "node_modules"));
   const child = join(directory, "synthetic-child.mjs");
   writeFileSync(
     child,
     `
-    import { backgroundListenToken, runBackgroundListen } from './listen-background.js';
+    // A namespace import: the released modules export no backgroundListenConfiguration.
+    import * as listen from './listen-background.js';
+    const { backgroundListenToken, runBackgroundListen } = listen;
+    import { createHash } from 'node:crypto';
+    import { readFileSync as readInstalled } from 'node:fs';
+    // Like the CLI, a process reads its version once, when it starts, and
+    // derives the options fingerprint from its own command.
+    const installed = JSON.parse(readInstalled(new URL('./package.json', import.meta.url), 'utf8'));
+    const receiving = process.env.TEST_RECEIVING_OPTIONS ? JSON.parse(process.env.TEST_RECEIVING_OPTIONS) : null;
+    const configuration = !receiving
+      ? process.env.TEST_CONFIGURATION
+      : installed.legacyFingerprint
+        ? createHash('sha256').update(JSON.stringify({ version: installed.version, ...receiving })).digest('hex')
+        : listen.backgroundListenConfiguration(receiving);
     if (process.env.PRIMITIVE_LISTEN_SUPERVISOR === '1') {
       const { runBackgroundListenSupervisor } = await import('./listen-background.js');
       await runBackgroundListenSupervisor({
@@ -201,8 +258,33 @@ function childFiles() {
     // --background, as the real CLI does.
     if (process.argv.includes('--background')) {
       const { startBackgroundListen } = await import('./listen-background.js');
+      const { appendFileSync, readFileSync } = await import('node:fs');
       const relaunchTarget = JSON.parse(process.env.TEST_LISTEN_TARGET);
-      await startBackgroundListen({ ...relaunchTarget, argv: [process.argv[1]], startupTimeoutMs: 5000 });
+      const startedAt = Date.now();
+      // The test reads this to know the relaunch has finished, and why not.
+      const log = (row) => appendFileSync(process.env.TEST_RELAUNCH_LOG ?? '/dev/null', JSON.stringify({ after: Date.now() - startedAt, ...row }) + '\\n');
+      // Kill the replacement's new worker after it reported ready and before
+      // this start checks ownership, and wait until its supervisor reaped it.
+      const beforeStartupCheck = process.env.TEST_KILL_READY_WORKER ? async () => {
+        const { pid } = JSON.parse(readFileSync(process.env.TEST_KILL_READY_WORKER, 'utf8'));
+        process.kill(pid, 'SIGKILL');
+        const until = Date.now() + 5000;
+        for (;;) {
+          try { process.kill(pid, 0); } catch { break; }
+          if (Date.now() > until) throw new Error('killed worker was not reaped');
+          await new Promise(resolve => setTimeout(resolve, 5));
+        }
+        log({ killed: pid });
+      } : undefined;
+      try {
+        await startBackgroundListen({ ...relaunchTarget, argv: [process.argv[1]], configuration, startupTimeoutMs: 5000,
+          env: process.env.TEST_RELAUNCH_MODE ? { TEST_LISTEN_MODE: process.env.TEST_RELAUNCH_MODE } : undefined,
+          beforeStartupCheck });
+        log({ started: true });
+      } catch (error) {
+        log({ error: String(error?.message ?? error) });
+        throw error;
+      }
       process.exit(0);
     }
     import { appendFileSync, existsSync, writeFileSync } from 'node:fs';
@@ -231,14 +313,28 @@ function childFiles() {
         return send(...args);
       };
     }
+    // Workers that exit before reporting anything, every time or only once.
+    if (process.env.TEST_EXIT_ALWAYS) process.exit(1);
+    if (process.env.TEST_EXIT_ONCE && !existsSync(process.env.TEST_EXIT_ONCE)) {
+      writeFileSync(process.env.TEST_EXIT_ONCE, 'exited');
+      process.exit(1);
+    }
+    // A worker of a newer CLI that fails with a code this version does not know.
+    if (process.env.TEST_FUTURE_FAILURE && existsSync(process.env.TEST_FUTURE_FAILURE)) {
+      process.send({ type: 'primitive-listen-state', token: backgroundListenToken(), phase: 'failed', failureCode: 'some-future-code' }, () => process.exit(1));
+      await new Promise(() => {});
+    }
     let attempts = 0;
     await runBackgroundListen({ ...target, token: backgroundListenToken(), detached: true,
-      configuration: process.env.TEST_CONFIGURATION,
+      configuration,
       heartbeatMs: 30, retryDelayMs: 250,
       retryable: error => (policyModule && error instanceof policyModule.ContactPolicyReadRetryError) || error?.message === 'synthetic-preflight',
       failureCode: () => process.env.TEST_FAILURE_CODE,
       run: async (signal, ready) => {
         if (process.env.TEST_RUN_MARKER) writeFileSync(process.env.TEST_RUN_MARKER, 'ran');
+        // Which version received, under which parent selection.
+        if (process.env.TEST_VERSION_LOG) appendFileSync(process.env.TEST_VERSION_LOG, JSON.stringify({ pid: process.pid,
+          version: installed.version, expected: JSON.parse(process.env.PRIMITIVE_LISTEN_BACKGROUND_TARGET).configuration }) + '\\n');
         if (process.argv.some(arg => arg.startsWith('--background') || arg.startsWith('--api-key')))
           throw new Error('private argument reached child');
         if (process.env.TEST_EXPECT_KEY && process.env.PRIMITIVE_API_KEY !== process.env.TEST_EXPECT_KEY)
@@ -263,6 +359,11 @@ function childFiles() {
   `,
   );
   return child;
+}
+
+function childFiles(installed: Parameters<typeof installCli>[0] = {}) {
+  symlinkSync(resolve("node_modules"), join(directory, "node_modules"));
+  return installCli(installed);
 }
 
 describe("listener lifecycle state", () => {
@@ -397,10 +498,10 @@ describe("listener lifecycle state", () => {
         argv: ["unused"],
         configuration: "f".repeat(64),
       }),
-    ).rejects.toThrow("before changing receiving options");
+    ).rejects.toThrow(KEPT_WITH_OTHER_OPTIONS);
     await expect(
       startBackgroundListen({ ...target, argv: ["unused"] }),
-    ).rejects.toThrow("before changing receiving options");
+    ).rejects.toThrow(KEPT_WITH_OTHER_OPTIONS);
     expect(saved().configuration).toBe(configuration);
     expect(readFileSync(stateFile(), "utf8")).not.toContain(
       "synthetic delivery options",
@@ -468,6 +569,32 @@ describe("listener lifecycle state", () => {
     });
     writeSupervisor(f.token, "running", Date.now());
     expect(backgroundListenStatus(target)).toMatchObject({ healthy: true });
+  });
+
+  it("records an existing receiver it could neither verify nor stop, until that receiver recovers", async () => {
+    const f = running(undefined, undefined, { detached: true });
+    await vi.waitFor(() => expect(saved().phase).toBe("receiving"));
+    writeSupervisor(f.token, "running", Date.now() - 60_000);
+    await expect(
+      startBackgroundListen({ ...target, argv: ["unused"] }),
+    ).rejects.toThrow("stale or unverifiable");
+    const current = backgroundListenStatus(target);
+    expect(current).toMatchObject({
+      reason: "stale",
+      lastStartFailure: { reason: "existing-kept", failureCode: null },
+    });
+    expect(current.detail).toContain(
+      "could not be verified or stopped, so it was left in place.",
+    );
+    // A healthy, receiving receiver makes the failed start history.
+    writeSupervisor(f.token, "running", Date.now());
+    expect(backgroundListenStatus(target)).toMatchObject({ healthy: true });
+    expect(backgroundListenStatus(target)).not.toHaveProperty(
+      "lastStartFailure",
+    );
+    writeSupervisor(f.token, "stopped", Date.now());
+    f.controller.abort();
+    await f.done;
   });
 
   it("replaces a worker whose supervisor has failed instead of reusing it", async () => {
@@ -733,6 +860,43 @@ describe("listener lifecycle state", () => {
     });
     // A newer CLI's code may be a deliberate hold, so it is never auto-restarted.
     expect(backgroundListenRestartable(current)).toBe(false);
+  });
+
+  it("reads a start failure saved by a newer CLI and ignores an unreadable one", () => {
+    const path = join(stateFile(), "..", "start-failure.json");
+    writeMailJson(path, {
+      version: 1,
+      at: 1_700_000_000_000,
+      reason: "some-future-reason",
+      failureCode: "some-future-code",
+      extra: "ignored",
+    });
+    expect(backgroundListenStatus(target)).toMatchObject({
+      reason: "absent",
+      healthy: false,
+      lastStartFailure: {
+        at: 1_700_000_000_000,
+        reason: "unrecognized",
+        failureCode: "unrecognized",
+      },
+    });
+    expect(backgroundListenStatus(target).detail).toContain(
+      "The last background start, at 2023-11-14T22:13:20.000Z, failed",
+    );
+    // Past the latest time a Date can hold: ignored rather than fatal.
+    writeMailJson(path, {
+      version: 1,
+      at: 9e15,
+      reason: "timed-out",
+      failureCode: null,
+    });
+    expect(backgroundListenStatus(target)).not.toHaveProperty(
+      "lastStartFailure",
+    );
+    writeFileSync(path, "not json", { mode: 0o600 });
+    const unreadable = backgroundListenStatus(target);
+    expect(unreadable).toMatchObject({ reason: "absent" });
+    expect(unreadable).not.toHaveProperty("lastStartFailure");
   });
 
   it("allows one external restart per interval and refuses when the claim cannot be saved", () => {
@@ -1231,35 +1395,308 @@ describe("detached synthetic listener processes", () => {
     "replaces a supervisor that was killed while its worker kept receiving",
     async () => {
       const child = childFiles();
+      const relaunchLog = join(directory, "relaunch.log");
       const result = await startBackgroundListen({
         ...target,
         argv: [child],
-        env: { TEST_LISTEN_TARGET: JSON.stringify(target) },
+        env: {
+          TEST_LISTEN_TARGET: JSON.stringify(target),
+          TEST_RELAUNCH_LOG: relaunchLog,
+        },
         startupTimeoutMs: 5000,
       });
       const supervisorPid = result.status.supervisorPid as number;
       expect(supervisorPid).toBeGreaterThan(0);
+      const startedAt = Date.now();
+      // Everything that says why the replacement is not healthy. Built only
+      // once a check has failed: reading it on every poll shifts the timing
+      // this test depends on.
+      const diagnosis = () => {
+        const folder = join(stateFile(), "..");
+        const read = (name: string) => {
+          try {
+            return readFileSync(join(folder, name), "utf8");
+          } catch {
+            return null;
+          }
+        };
+        return JSON.stringify({
+          ms: Date.now() - startedAt,
+          status: backgroundListenStatus(target),
+          supervisor: read("supervisor.json"),
+          state: read("state.json"),
+          stop: read("stop.json"),
+          restart: read("restart.json"),
+          relaunch: existsSync(relaunchLog)
+            ? readFileSync(relaunchLog, "utf8")
+            : null,
+        });
+      };
+      const explained = (check: () => void) => () => {
+        try {
+          check();
+        } catch (error) {
+          throw new Error(`${(error as Error).message}\n${diagnosis()}`);
+        }
+      };
+      const relaunched = () =>
+        existsSync(relaunchLog) &&
+        readFileSync(relaunchLog, "utf8").includes('"started":true');
       process.kill(supervisorPid, "SIGKILL");
       await vi.waitFor(
-        () => {
+        explained(() => {
           const current = backgroundListenStatus(target);
           expect(current).toMatchObject({ phase: "receiving", healthy: true });
           expect(current.supervisorPid).toBeGreaterThan(0);
           expect(current.supervisorPid).not.toBe(supervisorPid);
-        },
+          // The relaunching command checks the new worker after it reports
+          // receiving, and stops the new supervisor if that worker is gone by
+          // then. Killing the worker before that check has finished tests the
+          // relaunch failing, not the replacement restarting its worker.
+          expect(relaunched()).toBe(true);
+        }),
         { timeout: 15_000 },
       );
       // The replacement is a normal supervisor: it restarts its own worker.
       const replaced = backgroundListenStatus(target);
       process.kill(replaced.pid as number, "SIGKILL");
       await vi.waitFor(
-        () => {
+        explained(() => {
           const current = backgroundListenStatus(target);
           expect(current).toMatchObject({ phase: "receiving", healthy: true });
           expect(current.pid).not.toBe(replaced.pid);
           expect(current.supervisorPid).toBe(replaced.supervisorPid);
+        }),
+        { timeout: 10_000 },
+      );
+      expect((await stopBackgroundListen(target)).phase).toBe("stopped");
+    },
+    40_000,
+  );
+
+  it.skipIf(process.platform === "win32")(
+    "keeps a supervised start whose worker dies between reporting ready and the ownership check",
+    async () => {
+      const child = childFiles();
+      let killed = 0;
+      const result = await startBackgroundListen({
+        ...target,
+        argv: [child],
+        env: { TEST_LISTEN_TARGET: JSON.stringify(target) },
+        startupTimeoutMs: 5000,
+        beforeStartupCheck: async () => {
+          killed = saved().pid;
+          process.kill(killed, "SIGKILL");
+          // Until its supervisor reaps it, a killed worker still looks alive.
+          for (;;) {
+            try {
+              process.kill(killed, 0);
+            } catch {
+              break;
+            }
+            await new Promise((resolve) => setTimeout(resolve, 5));
+          }
+        },
+      });
+      expect(killed).toBeGreaterThan(0);
+      // The supervisor owns the restart; the start no longer stops it.
+      expect(result).toMatchObject({
+        started: true,
+        status: { healthy: false, reason: "restarting" },
+      });
+      expect(result.status).not.toHaveProperty("lastStartFailure");
+      await vi.waitFor(
+        () => {
+          const current = backgroundListenStatus(target);
+          expect(current).toMatchObject({
+            phase: "receiving",
+            healthy: true,
+            supervisorPid: result.status.supervisorPid,
+          });
+          expect(current.pid).not.toBe(killed);
+        },
+        { timeout: 8000 },
+      );
+      expect((await stopBackgroundListen(target)).phase).toBe("stopped");
+    },
+    15_000,
+  );
+
+  it.skipIf(process.platform === "win32")(
+    "keeps a running supervisor when its records cannot be read to confirm the start",
+    async () => {
+      const child = childFiles();
+      let supervisorPid = 0;
+      const error = await startBackgroundListen({
+        ...target,
+        argv: [child],
+        env: { TEST_LISTEN_TARGET: JSON.stringify(target) },
+        startupTimeoutMs: 5000,
+        beforeStartupCheck: () => {
+          supervisorPid = JSON.parse(
+            readFileSync(join(stateFile(), "..", "supervisor.json"), "utf8"),
+          ).pid;
+          // Only this process's reads fail, as on a briefly failing disk.
+          storage.failReads = "EIO";
+        },
+      }).catch((caught: unknown) => caught);
+      storage.failReads = null;
+      expect(error).toBeInstanceOf(ListenStateError);
+      expect((error as Error).message).toContain(
+        "could not be confirmed because its records could not be read. Its supervisor is still running",
+      );
+      expect(existsSync(join(stateFile(), "..", "stop.json"))).toBe(false);
+      // The reason is saved even after a ready report, since ready can mean
+      // reconnecting or the worker can exit after it ...
+      expect(existsSync(join(stateFile(), "..", "start-failure.json"))).toBe(
+        true,
+      );
+      await vi.waitFor(
+        () =>
+          expect(backgroundListenStatus(target)).toMatchObject({
+            phase: "receiving",
+            healthy: true,
+            supervisorPid,
+          }),
+        { timeout: 5000 },
+      );
+      // ... and the supervisor clears it while its worker is receiving.
+      await vi.waitFor(
+        () =>
+          expect(
+            existsSync(join(stateFile(), "..", "start-failure.json")),
+          ).toBe(false),
+        { timeout: 5000 },
+      );
+      expect((await stopBackgroundListen(target)).phase).toBe("stopped");
+    },
+    15_000,
+  );
+
+  it.skipIf(process.platform === "win32")(
+    "keeps a replacement supervisor whose new worker dies right after it reports ready",
+    async () => {
+      const child = childFiles();
+      const relaunchLog = join(directory, "relaunch.log");
+      const result = await startBackgroundListen({
+        ...target,
+        argv: [child],
+        env: {
+          TEST_LISTEN_TARGET: JSON.stringify(target),
+          TEST_RELAUNCH_LOG: relaunchLog,
+          // Read only by the relaunch: kill its first worker inside the window.
+          TEST_KILL_READY_WORKER: stateFile(),
+        },
+        startupTimeoutMs: 5000,
+      });
+      const lostSupervisor = result.status.supervisorPid as number;
+      const firstWorker = result.status.pid;
+      process.kill(lostSupervisor, "SIGKILL");
+      let killed = 0;
+      await vi.waitFor(
+        () => {
+          const row = relaunchRows(relaunchLog).find((item) => item.killed);
+          expect(row, JSON.stringify(relaunchRows(relaunchLog))).toBeDefined();
+          killed = Number(row?.killed);
+        },
+        { timeout: 15_000 },
+      );
+      expect(killed).not.toBe(firstWorker);
+      await vi.waitFor(
+        () =>
+          expect(relaunchRows(relaunchLog)).toContainEqual(
+            expect.objectContaining({ started: true }),
+          ),
+        { timeout: 5000 },
+      );
+      await vi.waitFor(
+        () => {
+          const current = backgroundListenStatus(target);
+          expect(current, JSON.stringify(current)).toMatchObject({
+            phase: "receiving",
+            healthy: true,
+          });
+          expect(current.supervisorPid).not.toBe(lostSupervisor);
+          expect(current.pid).not.toBe(killed);
+          expect(current.pid).not.toBe(firstWorker);
         },
         { timeout: 10_000 },
+      );
+      expect(backgroundListenStatus(target)).not.toHaveProperty(
+        "lastStartFailure",
+      );
+      expect((await stopBackgroundListen(target)).phase).toBe("stopped");
+    },
+    40_000,
+  );
+
+  it.skipIf(process.platform === "win32")(
+    "records a failed relaunch where status shows it, and a later start clears it",
+    async () => {
+      const child = childFiles();
+      const relaunchLog = join(directory, "relaunch.log");
+      const privateText = `private-detail-${randomUUID()}`;
+      const result = await startBackgroundListen({
+        ...target,
+        argv: [child],
+        env: {
+          TEST_LISTEN_TARGET: JSON.stringify(target),
+          TEST_RELAUNCH_LOG: relaunchLog,
+          // Only the replacement's worker fails.
+          TEST_RELAUNCH_MODE: "failed",
+          TEST_FAILURE_CODE: "native-session-unavailable",
+          TEST_FAILURE_DETAIL: privateText,
+        },
+        startupTimeoutMs: 5000,
+      });
+      const lostAt = Date.now();
+      process.kill(result.status.supervisorPid as number, "SIGKILL");
+      // The relaunching process exits with its error unread; the record stays.
+      await vi.waitFor(
+        () =>
+          expect(relaunchRows(relaunchLog)).toContainEqual(
+            expect.objectContaining({
+              error: expect.stringContaining("did not become ready"),
+            }),
+          ),
+        { timeout: 15_000 },
+      );
+      await vi.waitFor(
+        () =>
+          expect(backgroundListenStatus(target)).toMatchObject({
+            healthy: false,
+            reason: "stopped",
+            lastStartFailure: {
+              reason: "worker-failed",
+              failureCode: "native-session-unavailable",
+            },
+          }),
+        { timeout: 5000 },
+      );
+      const current = backgroundListenStatus(target);
+      expect(current.lastStartFailure?.at).toBeGreaterThanOrEqual(lostAt);
+      expect(current.detail).toContain(
+        "failed: the receiver reported a failure while starting. Start it again with the same listen command",
+      );
+      expect(JSON.stringify(current)).not.toContain(privateText);
+      expect(
+        readFileSync(join(stateFile(), "..", "start-failure.json"), "utf8"),
+      ).not.toContain(privateText);
+      // A stopped receiver is not restarted on its own; the owner starts it.
+      expect(backgroundListenRestartable(current)).toBe(false);
+      const again = await startBackgroundListen({
+        ...target,
+        argv: [child],
+        env: { TEST_LISTEN_TARGET: JSON.stringify(target) },
+        startupTimeoutMs: 5000,
+      });
+      expect(again).toMatchObject({
+        started: true,
+        status: { phase: "receiving", healthy: true },
+      });
+      expect(again.status).not.toHaveProperty("lastStartFailure");
+      expect(existsSync(join(stateFile(), "..", "start-failure.json"))).toBe(
+        false,
       );
       expect((await stopBackgroundListen(target)).phase).toBe("stopped");
     },
@@ -1334,28 +1771,655 @@ describe("detached synthetic listener processes", () => {
         },
         startupTimeoutMs: 5000,
       }),
-    ).rejects.toThrow("without --background");
+    ).rejects.toThrow("profile and API origin");
     expect(existsSync(marker)).toBe(false);
     expect(backgroundListenStatus(changed).reason).toBe("absent");
-    expect(backgroundListenStatus(target).reason).toBe("absent");
+    // The child reports the changed target as a hold, so its supervisor
+    // ends instead of restarting a child that would refuse the same way.
+    const current = backgroundListenStatus(target);
+    expect(current).toMatchObject({
+      lastStartFailure: {
+        reason: "worker-failed",
+        failureCode: "connection-changed",
+      },
+    });
+    expect(["absent", "failed"]).toContain(current.reason);
+    expect(backgroundListenRestartable(current)).toBe(false);
   }, 10_000);
 
-  it("requests token-scoped cleanup when startup never reaches readiness", async () => {
-    const child = childFiles();
-    await expect(
-      startBackgroundListen({
+  it.each([
+    ["exits once and is then still starting", "once"],
+    ["keeps exiting before it reports anything", "always"],
+  ] as const)(
+    "never stops a supervisor that holds its start at the deadline when its worker %s",
+    async (_name, mode) => {
+      const child = childFiles();
+      const options = {
         ...target,
         argv: [child],
         env: {
           TEST_LISTEN_TARGET: JSON.stringify(target),
-          TEST_LISTEN_MODE: "blocked",
+          TEST_RESTART_DELAY_MS: "50",
+          ...(mode === "once"
+            ? {
+                TEST_LISTEN_MODE: "blocked",
+                TEST_EXIT_ONCE: join(directory, "exited-once"),
+              }
+            : { TEST_EXIT_ALWAYS: "1" }),
         },
-        startupTimeoutMs: 500,
-      }),
-    ).rejects.toThrow("stopped");
-    expect(backgroundListenStatus(target)).toMatchObject({
-      phase: "stopped",
-      healthy: false,
+        startupTimeoutMs: 3000,
+      };
+      const error = await startBackgroundListen(options).catch(
+        (caught: unknown) => caught,
+      );
+      // Not ready, so not a success, but the supervisor owns the restarts.
+      expect(error).toBeInstanceOf(ListenStateError);
+      expect((error as Error).message).toContain(
+        "not ready before the startup timeout. Its supervisor is still running and keeps the receiver, restarting it if it exits, so it was not stopped.",
+      );
+      expect((error as Error).message).toContain(
+        "exited without reporting a reason",
+      );
+      expect(existsSync(join(stateFile(), "..", "stop.json"))).toBe(false);
+      const current = backgroundListenStatus(target);
+      expect(current.supervisorPid).toBeGreaterThan(0);
+      // Neither stopped by the start nor held as a changed connection.
+      expect(["stopped", "failed"]).not.toContain(current.reason);
+      // The supervisor's own code is kept, not only the worker's.
+      expect(current.lastStartFailure).toMatchObject({
+        reason: "timed-out",
+        failureCode: "crashed",
+      });
+      expect(current.detail).toContain(
+        "failed: the receiver was not ready before the startup timeout.",
+      );
+      // Starting again neither hides the record behind a reuse of a receiver
+      // that is still starting, nor replaces it while its supervisor waits
+      // to restart the worker.
+      if (mode === "once")
+        expect(await startBackgroundListen(options)).toMatchObject({
+          started: false,
+          status: { phase: "starting" },
+        });
+      else
+        await expect(startBackgroundListen(options)).rejects.toThrow(
+          "stale or unverifiable",
+        );
+      expect(backgroundListenStatus(target).lastStartFailure).toMatchObject({
+        reason: "timed-out",
+        failureCode: "crashed",
+      });
+      await stopBackgroundListen(target);
+      expect(["stopped", "absent"]).toContain(
+        backgroundListenStatus(target).reason,
+      );
+    },
+    15_000,
+  );
+
+  it("requests token-scoped cleanup and records why when no supervisor holds the start at the deadline", async () => {
+    const pidFile = join(directory, "hang.pid");
+    const hang = join(directory, "hang.mjs");
+    // Stands in for a supervisor that never records ownership.
+    writeFileSync(
+      hang,
+      `import { writeFileSync } from 'node:fs';
+      writeFileSync(${JSON.stringify(pidFile)}, String(process.pid));
+      setInterval(() => {}, 1000);`,
+    );
+    const error = await startBackgroundListen({
+      ...target,
+      argv: [hang],
+      startupTimeoutMs: 500,
+    }).catch((caught: unknown) => caught);
+    try {
+      expect(error).toBeInstanceOf(ListenStateError);
+      expect((error as Error).message).toContain("did not become ready");
+      expect(readMailJson(join(stateFile(), "..", "stop.json"))).toMatchObject({
+        token: expect.any(String),
+      });
+      const current = backgroundListenStatus(target);
+      expect(current).toMatchObject({
+        reason: "absent",
+        lastStartFailure: { reason: "timed-out", failureCode: null },
+      });
+      expect(current.detail).toContain(
+        "failed: the receiver was not ready before the startup timeout.",
+      );
+    } finally {
+      await vi
+        .waitFor(() => expect(existsSync(pidFile)).toBe(true), {
+          timeout: 5000,
+        })
+        .catch(() => {});
+      if (existsSync(pidFile))
+        process.kill(Number(readFileSync(pidFile, "utf8")), "SIGKILL");
+    }
+  }, 15_000);
+
+  it("saves why it stopped even when the worker record cannot be read", async () => {
+    const pidFile = join(directory, "hang.pid");
+    const hang = join(directory, "hang.mjs");
+    // A supervisor that never records ownership. After the start has given
+    // up and asked it to stop, the worker record stops parsing.
+    writeFileSync(
+      hang,
+      `import { mkdirSync, writeFileSync } from 'node:fs';
+      writeFileSync(${JSON.stringify(pidFile)}, String(process.pid));
+      setTimeout(() => {
+        mkdirSync(${JSON.stringify(join(stateFile(), ".."))}, { recursive: true });
+        writeFileSync(${JSON.stringify(stateFile())}, '{not json');
+      }, 900);
+      setInterval(() => {}, 1000);`,
+    );
+    const error = await startBackgroundListen({
+      ...target,
+      argv: [hang],
+      startupTimeoutMs: 500,
+    }).catch((caught: unknown) => caught);
+    try {
+      expect(error).toBeInstanceOf(ListenStateError);
+      expect((error as Error).message).toContain("did not become ready");
+      expect(
+        readMailJson(join(stateFile(), "..", "start-failure.json")),
+      ).toMatchObject({ reason: "timed-out", failureCode: null });
+    } finally {
+      await vi
+        .waitFor(() => expect(existsSync(pidFile)).toBe(true), {
+          timeout: 5000,
+        })
+        .catch(() => {});
+      if (existsSync(pidFile))
+        process.kill(Number(readFileSync(pidFile, "utf8")), "SIGKILL");
+    }
+  }, 15_000);
+});
+
+describe("upgrading the CLI in place under a background listener", () => {
+  const socketPath =
+    "/home/agent/.codex/app-server-control/app-server-control.sock";
+  const receiving = {
+    contacts: true,
+    contactRequests: false,
+    senders: [] as string[],
+    socketPath,
+  };
+  const upgradeEnv = () => ({
+    TEST_LISTEN_TARGET: JSON.stringify(target),
+    TEST_RECEIVING_OPTIONS: JSON.stringify(receiving),
+    TEST_VERSION_LOG: join(directory, "versions.jsonl"),
+    TEST_RELAUNCH_LOG: join(directory, "relaunch.jsonl"),
+    TEST_RESTART_DELAY_MS: "50",
+  });
+  /** The CLI before the fingerprint left out its version. */
+  const releasedCli = {
+    version: "3.0.0-preview.5",
+    legacyFingerprint: true,
+    released: true,
+  };
+  const legacy = createHash("sha256")
+    .update(JSON.stringify({ version: "3.0.0-preview.5", ...receiving }))
+    .digest("hex");
+  /**
+   * `listen --background` of the released CLI: its start, in a process of its
+   * own, spawns a supervisor of that release, which spawns its worker.
+   */
+  async function releasedStart(
+    child: string,
+    env: NodeJS.ProcessEnv,
+  ): Promise<{ started: boolean; status: BackgroundListenStatus }> {
+    // The installed modules are the released ones, not the current ones.
+    expect(
+      readFileSync(join(directory, "listen-background.js"), "utf8"),
+    ).not.toContain("backgroundListenConfiguration");
+    const start = join(directory, "released-start.mjs");
+    writeFileSync(
+      start,
+      `
+      import { startBackgroundListen } from './listen-background.js';
+      const result = await startBackgroundListen({ ...JSON.parse(process.env.TEST_LISTEN_TARGET),
+        argv: [${JSON.stringify(child)}], configuration: ${JSON.stringify(legacy)}, startupTimeoutMs: 5000 });
+      process.stdout.write(JSON.stringify(result), () => process.exit(0));
+    `,
+    );
+    const { stdout } = await promisify(execFile)(process.execPath, [start], {
+      env: { ...process.env, ...env },
     });
-  }, 10_000);
+    return JSON.parse(stdout);
+  }
+  afterEach(async () => {
+    // A detached relaunch must not outlive a failed test and start a
+    // supervisor after the directory is gone: let it finish, then stop it.
+    if (!existsSync(join(stateFile(), "..", "restart.json"))) return;
+    await vi
+      .waitFor(
+        () =>
+          expect(
+            relaunchRows(join(directory, "relaunch.jsonl")).length,
+          ).toBeGreaterThan(0),
+        { timeout: 8000 },
+      )
+      .catch(() => {});
+    await stopBackgroundListen(target).catch(() => {});
+  });
+
+  it("keeps the released listener modules exactly as released", () => {
+    // A rewrite, even a reformat, would make the tests that start a
+    // released receiver run code that was never released. Line endings are
+    // read as released, so a checkout that writes CRLF still matches.
+    const digests = Object.fromEntries(
+      [...RELEASED_LISTENER].map((name) => [
+        name,
+        createHash("sha256")
+          .update(
+            readFileSync(
+              resolve(`tests/fixtures/released-listener/${name}.ts`),
+              "utf8",
+            ).replaceAll("\r\n", "\n"),
+          )
+          .digest("hex"),
+      ]),
+    );
+    expect(digests).toEqual({
+      "listen-background":
+        "3dbc72deceeaf0880916fd04c85b9542c49e4b757e869715082ba74a6d942cae",
+      "listen-state":
+        "74159fd4652c99a8bc30736d0a4dbcb3c1296707c4b821285072f09304507770",
+      "shared-mail-files":
+        "b79b68b87b982b0fb8995789eb1878ce264397f4486ddce2f39aa6adb781e795",
+    });
+  });
+
+  it("fingerprints the receiving options alone, with the same value in every release", () => {
+    // Pinned: a changed value makes every running supervisor's next worker
+    // hand its receiver over once instead of restarting under it.
+    expect(backgroundListenConfiguration(receiving)).toBe(
+      "d223e3b5064fd3b950f30f80b62c1c4c29d8bb777c3af5de17d498320a0b6177",
+    );
+    const listed = {
+      contacts: false,
+      contactRequests: false,
+      senders: ["owner@example.com", "a@example.com"],
+      socketPath,
+      events: [" email.received"],
+    };
+    expect(backgroundListenConfiguration(listed)).toBe(
+      "206065042058d0a7a73e6f9de8fba165c77ec0774e2af88f42ea38bd4c7bcc76",
+    );
+    expect(
+      backgroundListenConfiguration({
+        ...listed,
+        senders: ["a@example.com", "owner@example.com"],
+        events: ["email.received "],
+      }),
+    ).toBe(backgroundListenConfiguration(listed));
+  });
+
+  it("still refuses a start that changes receiving options, and reuses one that does not", async () => {
+    const configuration = backgroundListenConfiguration(receiving);
+    running(undefined, undefined, { detached: true, configuration });
+    await vi.waitFor(() => expect(saved().phase).toBe("receiving"));
+    expect(
+      await startBackgroundListen({
+        ...target,
+        argv: ["unused"],
+        configuration,
+      }),
+    ).toMatchObject({ started: false, status: { healthy: true } });
+    for (const change of [
+      { contacts: false, senders: ["owner@example.com"] },
+      { contactRequests: true },
+      { socketPath: "/home/agent/other/app-server-control.sock" },
+      { events: ["email.received"] },
+    ])
+      await expect(
+        startBackgroundListen({
+          ...target,
+          argv: ["unused"],
+          configuration: backgroundListenConfiguration({
+            ...receiving,
+            ...change,
+          }),
+        }),
+      ).rejects.toThrow(KEPT_WITH_OTHER_OPTIONS);
+    // The stop it names reaches the same connection: the flags that chose
+    // it, never their values.
+    const refusal = await startBackgroundListen({
+      ...target,
+      argv: [
+        "unused",
+        "listen",
+        "--api-key",
+        "listen-test-secret",
+        "--api-base-url=https://api.example.test",
+        "--background",
+      ],
+      configuration: backgroundListenConfiguration({
+        ...receiving,
+        contactRequests: true,
+      }),
+    }).catch((error: Error) => error.message);
+    expect(refusal).toContain(
+      `run \`primitive listen --notify-session ${target.threadId} --api-key <the same key> --api-base-url <the same URL> --stop\` with the same profile and environment`,
+    );
+    expect(refusal).not.toContain("listen-test-secret");
+    expect(refusal).not.toContain("api.example.test");
+    expect(saved().configuration).toBe(configuration);
+  });
+
+  it.skipIf(process.platform === "win32")(
+    "keeps the same supervisor and receives with the new version after its worker restarts",
+    async () => {
+      const child = childFiles({ version: "3.0.0-preview.6" });
+      const env = upgradeEnv();
+      const configuration = backgroundListenConfiguration(receiving);
+      const result = await startBackgroundListen({
+        ...target,
+        argv: [child],
+        configuration,
+        env,
+        startupTimeoutMs: 5000,
+      });
+      expect(result.status).toMatchObject({
+        phase: "receiving",
+        healthy: true,
+      });
+      const { pid, supervisorPid } = result.status;
+      // The restarted worker sees the new version, as after an install at the
+      // same path, and derives its fingerprint the way listen does. That
+      // listen leaves the version out is pinned in listen-command.test.ts.
+      installCli({ version: "3.0.0-preview.7" });
+      process.kill(pid as number, "SIGKILL");
+      await vi.waitFor(
+        () => {
+          const current = backgroundListenStatus(target);
+          expect(current).toMatchObject({
+            phase: "receiving",
+            healthy: true,
+            failureCode: null,
+            supervisorPid,
+          });
+          expect(current.pid).not.toBe(pid);
+        },
+        { timeout: 8000 },
+      );
+      expect(relaunchRows(env.TEST_VERSION_LOG)).toEqual([
+        expect.objectContaining({
+          version: "3.0.0-preview.6",
+          expected: configuration,
+        }),
+        expect.objectContaining({
+          version: "3.0.0-preview.7",
+          expected: configuration,
+        }),
+      ]);
+      // Nothing was handed over, and the same command still reuses it.
+      expect(relaunchRows(env.TEST_RELAUNCH_LOG)).toEqual([]);
+      expect(
+        await startBackgroundListen({
+          ...target,
+          argv: [child],
+          configuration,
+        }),
+      ).toMatchObject({
+        started: false,
+        status: { healthy: true, supervisorPid },
+      });
+      // Other options than the supervised receiver runs with are refused.
+      await expect(
+        startBackgroundListen({
+          ...target,
+          argv: [child],
+          configuration: backgroundListenConfiguration({
+            ...receiving,
+            contacts: false,
+            senders: ["owner@example.com"],
+          }),
+        }),
+      ).rejects.toThrow(KEPT_WITH_OTHER_OPTIONS);
+      expect((await stopBackgroundListen(target)).phase).toBe("stopped");
+    },
+    15_000,
+  );
+
+  it.skipIf(process.platform === "win32")(
+    "hands a receiver started by a release that fingerprinted its version from that release's supervisor to one of the new version",
+    async () => {
+      const child = childFiles(releasedCli);
+      const env = upgradeEnv();
+      const result = await releasedStart(child, env);
+      expect(result.status).toMatchObject({
+        phase: "receiving",
+        healthy: true,
+      });
+      const { pid, supervisorPid } = result.status;
+      installCli({ version: "3.0.0-preview.6" });
+      process.kill(pid as number, "SIGKILL");
+      await vi.waitFor(
+        () => {
+          const current = backgroundListenStatus(target);
+          expect(current).toMatchObject({
+            phase: "receiving",
+            healthy: true,
+            failureCode: null,
+          });
+          expect(current.supervisorPid).not.toBe(supervisorPid);
+        },
+        { timeout: 12_000 },
+      );
+      // The old supervisor stopped and exited, so it neither restarts the
+      // refusing worker nor competes with its replacement.
+      await vi.waitFor(
+        () => expect(() => process.kill(supervisorPid as number, 0)).toThrow(),
+        { timeout: 5000 },
+      );
+      const configuration = backgroundListenConfiguration(receiving);
+      // The worker that refused never received; the new version receives
+      // only with the options its own supervisor's start selected.
+      expect(relaunchRows(env.TEST_VERSION_LOG)).toEqual([
+        expect.objectContaining({
+          version: "3.0.0-preview.5",
+          expected: legacy,
+        }),
+        expect.objectContaining({
+          version: "3.0.0-preview.6",
+          expected: configuration,
+        }),
+      ]);
+      // The relaunch logs once its start returns, after the receiver is up.
+      await vi.waitFor(() =>
+        expect(relaunchRows(env.TEST_RELAUNCH_LOG)).toEqual([
+          expect.objectContaining({ started: true }),
+        ]),
+      );
+      const current = backgroundListenStatus(target);
+      expect(current).not.toHaveProperty("lastStartFailure");
+      expect(
+        await startBackgroundListen({
+          ...target,
+          argv: [child],
+          configuration,
+        }),
+      ).toMatchObject({
+        started: false,
+        status: { healthy: true, supervisorPid: current.supervisorPid },
+      });
+      expect((await stopBackgroundListen(target)).phase).toBe("stopped");
+    },
+    20_000,
+  );
+
+  it.skipIf(process.platform === "win32")(
+    "explains a start refused while a receiver of an earlier release is still healthy, and its remedy restarts it on the new version",
+    async () => {
+      const child = childFiles(releasedCli);
+      const env = upgradeEnv();
+      const { status } = await releasedStart(child, env);
+      expect(status).toMatchObject({ phase: "receiving", healthy: true });
+      // The same command on the new version, before that receiver's worker
+      // next restarts and hands it over.
+      installCli({ version: "3.0.0-preview.6" });
+      const configuration = backgroundListenConfiguration(receiving);
+      await expect(
+        startBackgroundListen({ ...target, argv: [child], configuration }),
+      ).rejects.toThrow(
+        `A background listener for this session is still running, started by an older version of the CLI or with different receiving options, so it was kept. To restart it with this command, run \`primitive listen --notify-session ${target.threadId} --stop\` with the same profile and environment, then run this command again.`,
+      );
+      const kept = backgroundListenStatus(target);
+      expect(kept).toMatchObject({
+        phase: "receiving",
+        healthy: true,
+        pid: status.pid,
+        supervisorPid: status.supervisorPid,
+      });
+      expect(kept).not.toHaveProperty("lastStartFailure");
+      // What the message says to do: the new CLI stops the released
+      // supervisor, and the same command then starts one of its own.
+      expect((await stopBackgroundListen(target)).phase).toBe("stopped");
+      // Its start process has exited, so init reaps it.
+      await vi.waitFor(
+        () =>
+          expect(() =>
+            process.kill(status.supervisorPid as number, 0),
+          ).toThrow(),
+        { timeout: 5000 },
+      );
+      const restarted = await startBackgroundListen({
+        ...target,
+        argv: [child],
+        configuration,
+        env,
+        startupTimeoutMs: 5000,
+      });
+      expect(restarted).toMatchObject({
+        started: true,
+        status: { phase: "receiving", healthy: true, failureCode: null },
+      });
+      expect(restarted.status.supervisorPid).not.toBe(status.supervisorPid);
+      expect(relaunchRows(env.TEST_VERSION_LOG)).toEqual([
+        expect.objectContaining({
+          version: "3.0.0-preview.5",
+          expected: legacy,
+        }),
+        expect.objectContaining({
+          version: "3.0.0-preview.6",
+          expected: configuration,
+        }),
+      ]);
+      expect(relaunchRows(env.TEST_RELAUNCH_LOG)).toEqual([]);
+      expect((await stopBackgroundListen(target)).phase).toBe("stopped");
+    },
+    20_000,
+  );
+
+  it.skipIf(process.platform === "win32")(
+    "never receives with options its parent did not select, and a relaunch starts nothing once the owner stopped that receiver",
+    async () => {
+      const child = childFiles();
+      const env = {
+        ...upgradeEnv(),
+        TEST_RECEIVING_OPTIONS: "",
+        TEST_CONFIGURATION: "b".repeat(64),
+      };
+      // The start under the parent's selection is never ready; the
+      // replacement waits for it to give up the start lock.
+      await expect(
+        startBackgroundListen({
+          ...target,
+          argv: [child],
+          configuration: "a".repeat(64),
+          env,
+          startupTimeoutMs: 2000,
+        }),
+      ).rejects.toThrow("not ready before the startup timeout");
+      await vi.waitFor(
+        () =>
+          expect(backgroundListenStatus(target)).toMatchObject({
+            phase: "receiving",
+            healthy: true,
+          }),
+        { timeout: 10_000 },
+      );
+      expect(
+        relaunchRows(env.TEST_VERSION_LOG).map((row) => row.expected),
+      ).toEqual(["b".repeat(64)]);
+      // The relaunch logs once its start returns, after the receiver is up.
+      await vi.waitFor(() =>
+        expect(relaunchRows(env.TEST_RELAUNCH_LOG)).toEqual([
+          expect.objectContaining({ started: true }),
+        ]),
+      );
+      // A relaunch for this generation, still under way when its owner
+      // asked it to stop, starts nothing and stops nothing.
+      const { supervisorPid } = backgroundListenStatus(target);
+      const { token } = readMailJson(
+        join(stateFile(), "..", "supervisor.json"),
+      ) as { token: string };
+      writeMailJson(join(stateFile(), "..", "owner-stop.json"), {
+        version: 1,
+        token,
+      });
+      vi.stubEnv("PRIMITIVE_LISTEN_RELAUNCH_FOR", token);
+      await expect(
+        startBackgroundListen({ ...target, argv: [child], env }),
+      ).rejects.toThrow("so nothing was started");
+      expect(backgroundListenStatus(target)).toMatchObject({
+        healthy: true,
+        supervisorPid,
+      });
+      // And so does one that arrives after the stop.
+      expect((await stopBackgroundListen(target)).phase).toBe("stopped");
+      await expect(
+        startBackgroundListen({ ...target, argv: [child], env }),
+      ).rejects.toThrow("so nothing was started");
+      expect(backgroundListenStatus(target)).toMatchObject({
+        reason: "stopped",
+        supervisorPid,
+      });
+    },
+    20_000,
+  );
+
+  it.skipIf(process.platform === "win32")(
+    "holds a receiver whose newer worker reports a failure code this version does not know",
+    async () => {
+      const child = childFiles();
+      const future = join(directory, "future-failure");
+      const result = await startBackgroundListen({
+        ...target,
+        argv: [child],
+        env: {
+          TEST_LISTEN_TARGET: JSON.stringify(target),
+          TEST_FUTURE_FAILURE: future,
+          TEST_RESTART_DELAY_MS: "50",
+        },
+        startupTimeoutMs: 5000,
+      });
+      const { pid, supervisorPid } = result.status;
+      writeFileSync(future, "");
+      process.kill(pid as number, "SIGKILL");
+      await vi.waitFor(
+        () =>
+          expect(backgroundListenStatus(target)).toMatchObject({
+            phase: "failed",
+            reason: "failed",
+            healthy: false,
+            failureCode: "unrecognized",
+          }),
+        { timeout: 5000 },
+      );
+      expect(backgroundListenRestartable(backgroundListenStatus(target))).toBe(
+        false,
+      );
+      // The code keeps its name for the newer CLI that knows it.
+      expect(
+        readMailJson(join(stateFile(), "..", "supervisor.json")),
+      ).toMatchObject({ phase: "failed", failureCode: "some-future-code" });
+      await vi.waitFor(
+        () => expect(() => process.kill(supervisorPid as number, 0)).toThrow(),
+        { timeout: 5000 },
+      );
+    },
+    15_000,
+  );
 });

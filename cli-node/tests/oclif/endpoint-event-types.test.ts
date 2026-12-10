@@ -9,7 +9,7 @@ import {
   currentEndpointRules,
   EventTypesFlagError,
   parseEventTypesFlag,
-  unknownEventTypes,
+  withDefaultEventTypes,
   withEventTypes,
 } from "../../src/oclif/endpoint-event-types.js";
 
@@ -93,30 +93,49 @@ afterEach(() => {
 });
 
 describe("parseEventTypesFlag", () => {
-  it("splits, trims, dedupes and expands sent_email.*", () => {
+  it("splits, trims and dedupes, and leaves family names for the API to expand", () => {
     expect(
       parseEventTypesFlag([
         "email.received, sent_email.*",
-        "sent_email.failed",
+        "sent_email.*",
+        "email_rule_objection.*,email.bouncd",
         "",
       ]),
-    ).toEqual(["email.received", ...SENT_EMAIL_EVENTS]);
+    ).toEqual([
+      "email.received",
+      "sent_email.*",
+      "email_rule_objection.*",
+      "email.bouncd",
+    ]);
   });
 
-  it("rejects an empty list and more than 50 names", () => {
+  it("rejects an empty list", () => {
     expect(() => parseEventTypesFlag([" , "])).toThrow(EventTypesFlagError);
-    const many = Array.from({ length: 51 }, (_, i) => `custom.${i}`);
-    expect(() => parseEventTypesFlag([many.join(",")])).toThrow(/at most 50/);
   });
+});
 
-  it("names the event types it does not know", () => {
+describe("withDefaultEventTypes", () => {
+  it("adds email.received to a create that names no event types, and leaves any other body alone", () => {
+    expect(withDefaultEventTypes(undefined)).toBeUndefined();
+    expect(withDefaultEventTypes({ kind: "http", url: "u" })).toEqual({
+      kind: "http",
+      url: "u",
+      rules: { event_types: ["email.received"] },
+    });
+    for (const other of [
+      { kind: "function", function_id: "f" },
+      { kind: "pull", name: "p" },
+    ])
+      expect(withDefaultEventTypes(other)).toBe(other);
     expect(
-      unknownEventTypes([
-        "sent_email.failed",
-        "email.bouncd",
-        "email.received",
-      ]),
-    ).toEqual(["email.bouncd"]);
+      withDefaultEventTypes({ url: "u", rules: { max_size_bytes: 1 } }),
+    ).toEqual({
+      url: "u",
+      rules: { max_size_bytes: 1, event_types: ["email.received"] },
+    });
+    const named = { rules: { event_types: ["sent_email.*"] } };
+    expect(withDefaultEventTypes(named)).toBe(named);
+    expect(withDefaultEventTypes([])).toEqual([]);
   });
 });
 
@@ -169,13 +188,41 @@ describe("currentEndpointRules", () => {
 });
 
 describe("endpoints create/update --event-types", () => {
+  it.each([
+    ["createEndpoint", []],
+    ["updateEndpoint", ["--id", ENDPOINT_ID]],
+    ["updateEndpoint", ["--id", ENDPOINT_ID, "--raw-body", '{"rules":{}}']],
+  ])(
+    "rejects empty event types with exit 2 before auth for %s %j",
+    async (name, argv) => {
+      const calls = fixture();
+      await expect(
+        command(name).run([...argv, "--event-types", " , "], { root }),
+      ).rejects.toMatchObject({ oclif: { exit: 2 } });
+      expect(auth.create).not.toHaveBeenCalled();
+      expect(calls).toEqual([]);
+    },
+  );
+
+  it("uses exit 2 when event-type preparation cannot read existing rules after auth", async () => {
+    const calls = fixture({ body: { success: true, data: [] } });
+    await expect(
+      command("updateEndpoint").run(
+        ["--id", ENDPOINT_ID, "--event-types", "email.received"],
+        { root },
+      ),
+    ).rejects.toMatchObject({ oclif: { exit: 2 } });
+    expect(auth.create).toHaveBeenCalledOnce();
+    expect(calls.map((call) => call.method)).toEqual(["GET"]);
+  });
+
   it("is only offered on endpoint create and update", () => {
     expect(command("createEndpoint").flags["event-types"]).toBeDefined();
     expect(command("updateEndpoint").flags["event-types"]).toBeDefined();
     expect(command("listEndpoints").flags["event-types"]).toBeUndefined();
   });
 
-  it("creates an endpoint subscribed to the sent_email events", async () => {
+  it("sends a family name as given on create", async () => {
     const calls = fixture({
       body: {
         success: true,
@@ -196,8 +243,35 @@ describe("endpoints create/update --event-types", () => {
     expect(calls[0]?.method).toBe("POST");
     expect(calls[0]?.body).toEqual({
       url: "https://hooks.example.test/primitive",
-      rules: { event_types: SENT_EMAIL_EVENTS },
+      rules: { event_types: ["sent_email.*"] },
     });
+  });
+
+  it("sends email.received on a create that names no event types", async () => {
+    const calls = fixture({ body: { success: true, data: endpointRow({}) } });
+    vi.spyOn(process.stdout, "write").mockImplementation(() => true);
+    await command("createEndpoint").run(
+      ["--url", "https://hooks.example.test/primitive"],
+      { root },
+    );
+    expect(calls[0]?.body).toEqual({
+      url: "https://hooks.example.test/primitive",
+      rules: { event_types: ["email.received"] },
+    });
+  });
+
+  it("never fills in the URL when an update adds rule events", async () => {
+    const calls = fixture(
+      { body: { success: true, data: [endpointRow({})] } },
+      { body: { success: true, data: endpointRow({}) } },
+    );
+    vi.spyOn(process.stdout, "write").mockImplementation(() => true);
+    await command("updateEndpoint").run(
+      ["--id", ENDPOINT_ID, "--event-types", "email_rule_request.*"],
+      { root },
+    );
+    const patch = calls.find((call) => call.method === "PATCH");
+    expect(patch?.body).not.toHaveProperty("url");
   });
 
   it("keeps the endpoint's other rules on update", async () => {
@@ -240,7 +314,7 @@ describe("endpoints create/update --event-types", () => {
     expect(calls[1]?.body).toEqual({
       rules: {
         sender_whitelist: ["alerts@example.test"],
-        event_types: ["email.received", ...SENT_EMAIL_EVENTS],
+        event_types: ["email.received", "sent_email.*"],
       },
     });
   });
@@ -265,25 +339,5 @@ describe("endpoints create/update --event-types", () => {
     expect(calls[0]?.body).toEqual({
       rules: { max_size_bytes: 100, event_types: ["sent_email.completed"] },
     });
-  });
-
-  it("warns about an unknown event type on stderr", async () => {
-    fixture({ body: { success: true, data: endpointRow({}) } });
-    vi.spyOn(process.stdout, "write").mockImplementation(() => true);
-    const stderr = vi
-      .spyOn(process.stderr, "write")
-      .mockImplementation(() => true);
-    await command("createEndpoint").run(
-      [
-        "--url",
-        "https://hooks.example.test/primitive",
-        "--event-types",
-        "sent_email.faild",
-      ],
-      { root },
-    );
-    expect(stderr.mock.calls.map((call) => String(call[0])).join("")).toContain(
-      "sent_email.faild is not an event type this CLI knows",
-    );
   });
 });

@@ -1,5 +1,6 @@
 import { Args, Command, Flags } from "@oclif/core";
 import { createRoute } from "@primitivedotdev/api-core";
+import { routeWarningLines } from "../answer-reports.js";
 import { createAuthenticatedCliApiClient } from "../api-client.js";
 import {
   API_BASE_URL_FLAG_DESCRIPTION,
@@ -9,8 +10,9 @@ import {
   TIME_FLAG_DESCRIPTION,
   writeErrorWithHints,
 } from "../api-command.js";
+import { JSON_OUTPUT_FLAG } from "../json-output.js";
 
-// `primitive routes add` creates a recipient route. Pass --function to route an
+// `primitive routes create` creates a recipient route. Pass --function to route an
 // address to a function (its dedicated route-target endpoint is minted in the
 // same call, enabling per-address function routing like alice@d -> functionA),
 // or --endpoint to target an existing endpoint. Inbound mail resolves to a
@@ -43,9 +45,9 @@ class RoutesAddCommand extends Command {
   static summary = "Add a recipient route";
 
   static examples = [
-    "<%= config.bin %> routes add alice@acme.com --function <fn-id>",
-    "<%= config.bin %> routes add 'support+*@acme.com' --match wildcard --function <fn-id>",
-    "<%= config.bin %> routes add billing@acme.com --endpoint <endpoint-id> --priority 10",
+    "<%= config.bin %> routes create alice@acme.com --function <fn-id>",
+    "<%= config.bin %> routes create 'support+*@acme.com' --match wildcard --function <fn-id>",
+    "<%= config.bin %> routes create billing@acme.com --endpoint <endpoint-id> --priority 10",
   ];
 
   static args = {
@@ -57,6 +59,7 @@ class RoutesAddCommand extends Command {
   };
 
   static flags = {
+    json: JSON_OUTPUT_FLAG,
     "api-key": Flags.string({
       description:
         "Primitive API key override (defaults to PRIMITIVE_API_KEY or saved OAuth login credentials)",
@@ -138,9 +141,13 @@ class RoutesAddCommand extends Command {
         return;
       }
 
-      this.log(
-        JSON.stringify((result.data as { data: unknown }).data, null, 2),
-      );
+      const data = (result.data as { data: unknown }).data;
+      this.log(JSON.stringify(data, null, 2));
+      // What the route may not do as written, which the JSON alone buries.
+      // Under --json the document already carries them in its own warnings.
+      if (!flags.json)
+        for (const line of routeWarningLines(data))
+          process.stderr.write(`${line}\n`);
     });
   }
 }

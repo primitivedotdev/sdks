@@ -210,10 +210,9 @@ but nothing guarantees it. The community Pi receiver imports exactly this
 export and pins `primitive` to `1.73.0` for that reason.
 
 The function's inputs are public. It calls three API operations through the
-CLI: `getAgentContactPolicy` (`primitive contacts get-agent-contact-policy`),
+CLI: `getAgentContactPolicy` (`primitive contacts get-agent-policy`),
 `listAgentContacts` (`primitive agent contacts list`), and
-`checkDefaultNetworkContactAdmission` (`primitive agent-networks
-check-default-network-contact-admission`). The rules that combine them are not
+`checkDefaultNetworkContactAdmission` (`primitive agent-networks check-contact-admission`). The rules that combine them are not
 public. A supported interface would need to cover:
 
 - Admission for one email from its recipient, sender, received time, and email
@@ -226,12 +225,6 @@ public. A supported interface would need to cover:
   mail.
 - How long a policy read stays valid. The CLI rereads after 30 seconds
   (`CONTACT_POLICY_MAX_AGE_MS`).
-
-### Some email fields are not in the API spec
-
-`wake-context.ts` reads `muted` and a `collaboration` object
-(`sender_relationship`, `muted`) from the email detail. Neither is
-in `openapi/primitive-api.yaml`, so generated SDK types do not include them.
 
 ### CLI state files are private
 

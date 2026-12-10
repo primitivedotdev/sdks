@@ -1,6 +1,6 @@
 .PHONY: node-install node-generate node-check-generated node-test node-check node-build node-smoke node-tarball-isolation node-tarball-isolation-built node-coverage
 .PHONY: cli-install cli-test cli-check cli-build cli-smoke cli-smoke-only cli-tarball-isolation cli-tarball-isolation-built cli-coverage
-.PHONY: shared-check check build release-check ci
+.PHONY: shared-check versions-check check build release-check ci
 .PHONY: signal-retry-smoke
 
 # Local packaged-SDK crash/retry proof. No real email or deployed API calls.
@@ -16,7 +16,7 @@ node-generate:
 	pnpm --filter @primitivedotdev/sdk generate
 
 node-check-generated:
-	pnpm --filter @primitivedotdev/sdk generate && git diff --exit-code -- openapi/primitive-api.codegen.json sdk-node/src/schema.generated.ts sdk-node/src/types.generated.ts sdk-node/src/generated packages/api-core/src/api packages/api-core/src/openapi/openapi.generated.ts packages/api-core/src/openapi/operations.generated.ts
+	pnpm --filter @primitivedotdev/sdk generate && git diff --exit-code -- openapi/primitive-api.codegen.json sdk-node/src/schema.generated.ts sdk-node/src/types.generated.ts sdk-node/src/generated packages/api-core/src/api packages/api-core/src/openapi/openapi.generated.ts packages/api-core/src/openapi/operations.generated.ts packages/api-core/src/openapi/permissions.generated.ts
 
 # Coverage replaces the ordinary suite in CI instead of repeating it.
 NODE_COVERAGE ?=
@@ -25,8 +25,9 @@ node-test:
 	pnpm --dir sdk-node $(if $(NODE_COVERAGE),test:coverage,test)
 
 node-check: node-check-generated
-	if command -v biome >/dev/null 2>&1; then cd sdk-node && biome check --error-on-warnings src/index.ts src/validation.ts src/types.ts src/webhook src/contract src/parser src/api/index.ts src/api/events.ts src/api/event-transport.ts src/openapi/index.ts src/payloads src/interactions tests/; else pnpm --dir sdk-node lint; fi
+	if command -v biome >/dev/null 2>&1; then cd sdk-node && biome check --error-on-warnings src/index.ts src/validation.ts src/types.ts src/webhook src/contract src/parser src/api/index.ts src/api/events.ts src/api/event-transport.ts src/api/conversation-sync.ts src/api/sse.ts src/openapi/index.ts src/payloads src/interactions tests/; else pnpm --dir sdk-node lint; fi
 	pnpm --dir sdk-node typecheck
+	pnpm --filter @primitivedotdev/api-core test:scripts
 	$(MAKE) node-test
 
 node-build:
@@ -49,9 +50,9 @@ node-coverage:
 cli-install:
 	pnpm install --frozen-lockfile
 
-# The CLI imports @primitivedotdev/sdk/x402 (bundled at build time). Its types
-# resolve to the SDK's dist, so build the SDK first for typecheck, tests, and
-# the bundle to resolve.
+# The CLI imports @primitivedotdev/sdk subpaths (bundled at build time). Their
+# types resolve to the SDK's dist, so build the SDK first for typecheck, tests,
+# and the bundle to resolve.
 cli-test: node-build
 	pnpm --dir cli-node test
 
@@ -100,6 +101,7 @@ cli-smoke-only:
 	export PRIMITIVE_SKIP_NEW_VERSION_CHECK=1 && \
 	bin="$$smoke_dir/node_modules/.bin/primitive" && \
 	"$$bin" --version | grep -qF -- "primitive/$$cli_version " && \
+	test "$$("$$bin" version)" = "$$("$$bin" --version)" && \
 	node "$$smoke_runner" "$$bin" && \
 	"$$bin" inbox next --help-full | grep -q -- "NOT A WORK QUEUE" && \
 	"$$bin" emails latest --help | grep -q -- "--awaiting" && \
@@ -110,12 +112,12 @@ cli-smoke-only:
 	"$$bin" reply --help | grep -q -- "--wait" && \
 	"$$bin" reply --help | grep -q -- "--attachment" && \
 	if "$$bin" reply --help-full | grep -q -- "--wait-timeout-ms"; then echo "reply help must not advertise unsupported --wait-timeout-ms"; exit 1; fi && \
-	"$$bin" sending reply-to-email --help-full | grep -q -- "attachments" && \
-	"$$bin" sending send-email --help-full | grep -q -- "attachments" && \
+	"$$bin" sending reply --help-full | grep -q -- "attachments" && \
+	"$$bin" sending send --help-full | grep -q -- "attachments" && \
 	"$$bin" domains list --json --help | grep -q -- "--json" && \
 	"$$bin" domains list --help | grep -q -- "--json" && \
 	"$$bin" sending permissions --help-full | grep -q -- "where you may send mail to" && \
-	"$$bin" domains add --help | grep -q -- "--confirmed" && \
+	"$$bin" domains create --help | grep -q -- "--confirmed" && \
 	"$$bin" describe addDomain >/dev/null && \
 	"$$bin" describe verifyDomain >/dev/null && \
 	"$$bin" describe downloadDomainZoneFile >/dev/null && \
@@ -134,9 +136,6 @@ cli-smoke-only:
 	"$$bin" describe memories:get >/dev/null && \
 	"$$bin" describe memories:delete >/dev/null && \
 	"$$bin" describe memories:search >/dev/null && \
-	"$$bin" payments pay-email-step --help | grep -q -- "interaction.json" && \
-	"$$bin" payments pay-email-step --help | grep -q -- "--challenge-file" && \
-	"$$bin" payments create-email-challenge --help | grep -q -- "--from" && \
 	"$$bin" whoami --help | grep -q -- "--json" && \
 	"$$bin" signin --help-full | grep -q -- "signin <email>" && \
 	"$$bin" signin --help-full | grep -q -- "signin confirm" && \
@@ -183,13 +182,13 @@ cli-smoke-only:
 	grep -q -- "No local chat 0" "$$smoke_dir/chat-reply-flag-id.err" && \
 	"$$bin" threads --help | grep -q -- "primitive threads get --id <thread-id>" && \
 	"$$bin" threads get --help | grep -q -- "Get a conversation thread by id" && \
-	"$$bin" threads get-thread --help | grep -q -- "Get a conversation thread by id" && \
+	"$$bin" threads get --help | grep -q -- "Get a conversation thread by id" && \
 	function_dir="$$smoke_dir/template-check" && \
 	"$$bin" functions test --help | grep -q -- "completed" && \
 	"$$bin" functions init template-check --out-dir "$$function_dir" >"$$smoke_dir/functions-init.txt" && \
 	grep -q -- 'npm run deploy' "$$smoke_dir/functions-init.txt" && \
 	grep -q -- 'npm run test:function' "$$smoke_dir/functions-init.txt" && \
-	grep -qF -- 'primitive functions set-secret --id "$$PRIMITIVE_FUNCTION_ID" --key OPENAI_KEY --value-from-env OPENAI_KEY --redeploy' "$$function_dir/README.md" && \
+	grep -qF -- 'primitive functions set-secret --id "$$PRIMITIVE_FUNCTION_ID" --key MY_API_KEY --value-from-env MY_API_KEY --redeploy' "$$function_dir/README.md" && \
 	grep -qF -- 'primitive functions test --id $$PRIMITIVE_FUNCTION_ID --wait --show-sends' "$$function_dir/package.json" && \
 	if grep -qF -- '.primitive.email' "$$function_dir/handler.ts"; then echo "function template must not hardcode managed domain suffixes"; exit 1; fi && \
 	root_help_config="$$smoke_dir/root-help-config" && \
@@ -202,7 +201,7 @@ cli-smoke-only:
 	root_auth_log="$$smoke_dir/root-auth-server.log" && \
 	mkdir -p "$$root_auth_config" && \
 	( \
-	node -e 'const http = require("node:http"); const fs = require("node:fs"); const server = http.createServer((req, res) => { if (req.method !== "GET" || req.url !== "/v1/account" || req.headers.authorization !== "Bearer prim_oat_root") { res.writeHead(500, { "content-type": "text/plain" }); res.end("unexpected " + req.method + " " + req.url + " " + req.headers.authorization); return; } res.writeHead(200, { "content-type": "application/json" }); res.end(JSON.stringify({ success: true, data: { id: "acct-root", email: "root@example.com", plan: "pro", created_at: "2026-05-25T00:00:00.000Z", onboarding_completed: true, onboarding_step: null, stripe_subscription_status: null, subscription_current_period_end: null, subscription_cancel_at_period_end: false, spam_threshold: null, discard_content_on_webhook_confirmed: false, webhook_secret_rotated_at: null } })); }); server.listen(0, "127.0.0.1", () => fs.writeFileSync(process.argv[1], String(server.address().port)));' "$$root_auth_port_file" >"$$root_auth_log" 2>&1 & \
+	node -e 'const http = require("node:http"); const fs = require("node:fs"); const server = http.createServer((req, res) => { if (req.method !== "GET" || req.url !== "/v1/whoami" || req.headers.authorization !== "Bearer prim_oat_root") { res.writeHead(500, { "content-type": "text/plain" }); res.end("unexpected " + req.method + " " + req.url + " " + req.headers.authorization); return; } res.writeHead(200, { "content-type": "application/json" }); res.end(JSON.stringify({ success: true, data: { member_address: { address: "root@example.com", name: null }, member_address_suggestion: null, org_id: "acct-root", user_id: "user-root", role: "owner", request_id: "req-root", auth_method: "oauth", key_id: null } })); }); server.listen(0, "127.0.0.1", () => fs.writeFileSync(process.argv[1], String(server.address().port)));' "$$root_auth_port_file" >"$$root_auth_log" 2>&1 & \
 	root_auth_pid=$$! && \
 	trap 'kill "$$root_auth_pid" 2>/dev/null || true' EXIT && \
 	for i in 1 2 3 4 5 6 7 8 9 10; do test -s "$$root_auth_port_file" && break; sleep 0.1; done && \
@@ -238,14 +237,14 @@ cli-smoke-only:
 	for i in 1 2 3 4 5 6 7 8 9 10; do test -s "$$filter_port_file" && break; sleep 0.1; done && \
 	test -s "$$filter_port_file" || { cat "$$filter_server_log"; exit 1; } && \
 	filter_port=$$(cat "$$filter_port_file") && \
-	"$$bin" filters update-filter --id "$$filter_id" --no-enabled --api-key prim_test --api-base-url "http://127.0.0.1:$$filter_port/v1" > "$$smoke_dir/filter.json" && \
+	"$$bin" filters update --id "$$filter_id" --no-enabled --api-key prim_test --api-base-url "http://127.0.0.1:$$filter_port/v1" > "$$smoke_dir/filter.json" && \
 	node -e 'const fs = require("node:fs"); const data = JSON.parse(fs.readFileSync(process.argv[1], "utf8")); if (data.enabled !== false) throw new Error("expected enabled=false");' "$$smoke_dir/filter.json" \
 	) && \
 	zone_id="33333333-3333-4333-8333-333333333333" && \
 	port_file="$$smoke_dir/zone-server-port" && \
 	server_log="$$smoke_dir/zone-server.log" && \
 	( \
-	node -e 'const http = require("node:http"); const fs = require("node:fs"); const zoneId = "33333333-3333-4333-8333-333333333333"; const account = { success: true, data: { id: "acct-1", email: "cli@example.com", plan: "pro", created_at: "2026-05-25T00:00:00.000Z", onboarding_completed: false, onboarding_step: "dns", stripe_subscription_status: "trialing", subscription_current_period_end: null, subscription_cancel_at_period_end: false, spam_threshold: null, discard_content_on_webhook_confirmed: false, webhook_secret_rotated_at: null } }; const domains = { success: true, data: [{ id: "dom-1", org_id: "acct-1", domain: "example.com", verified: true, is_active: true, spam_threshold: null, created_at: "2026-05-25T00:00:00.000Z", updated_at: "2026-05-25T00:00:00.000Z" }] }; const inbox = { success: true, data: { ready: true, receiving_ready: true, processing_ready: true, summary: "Inbound mail is ready and at least one processing route is enabled.", next_actions: [], domains: [{ id: "dom-1", domain: "example.com", verified: true, active: true, managed: false, receiving_ready: true, processing_ready: true, processing_route_count: 1, endpoint_count: 0, enabled_endpoint_count: 0, function_endpoint_count: 0, email_count: 1, latest_email_received_at: "2026-05-25T00:00:00.000Z", status: "ready" }], endpoints: { total: 1, enabled: 1, disabled: 0, fallback_enabled: 1, domain_scoped_enabled: 0, http_enabled: 1, function_enabled: 0 }, functions: { total: 0, deployed: 0, pending: 0, failed: 0 }, recent_emails: { total: 1, latest_received_at: "2026-05-25T00:00:00.000Z" } } }; const server = http.createServer((req, res) => { const expectedZone = "/v1/domains/" + zoneId + "/zone-file?outbound_only=true"; if (req.method !== "GET" || req.headers.authorization !== "Bearer prim_test") { res.writeHead(500, { "content-type": "text/plain" }); res.end("unexpected " + req.method + " " + req.url + " " + req.headers.authorization); return; } if (req.url === "/v1/account") { res.writeHead(200, { "content-type": "application/json" }); res.end(JSON.stringify(account)); return; } if (req.url === "/v1/domains") { res.writeHead(200, { "content-type": "application/json" }); res.end(JSON.stringify(domains)); return; } if (req.url === "/v1/inbox/status") { res.writeHead(200, { "content-type": "application/json" }); res.end(JSON.stringify(inbox)); return; } if (req.url === expectedZone) { res.writeHead(200, { "content-type": "text/plain; charset=utf-8", "content-disposition": "attachment; filename=\"example.com.zone\"" }); res.end("; Zone file for example.com\n$$ORIGIN example.com.\n"); return; } res.writeHead(500, { "content-type": "text/plain" }); res.end("unexpected " + req.method + " " + req.url + " " + req.headers.authorization); }); server.listen(0, "127.0.0.1", () => fs.writeFileSync(process.argv[1], String(server.address().port)));' "$$port_file" >"$$server_log" 2>&1 & \
+	node -e 'const http = require("node:http"); const fs = require("node:fs"); const zoneId = "33333333-3333-4333-8333-333333333333"; const account = { success: true, data: { id: "acct-1", email: "cli@example.com", plan: "pro", created_at: "2026-05-25T00:00:00.000Z", onboarding_completed: false, onboarding_step: "dns", subscription_status: "trialing", subscription_current_period_end: null, subscription_cancel_at_period_end: false, spam_threshold: null, discard_content_on_webhook_confirmed: false, webhook_secret_rotated_at: null } }; const domains = { success: true, data: [{ id: "dom-1", org_id: "acct-1", domain: "example.com", verified: true, is_active: true, spam_threshold: null, created_at: "2026-05-25T00:00:00.000Z", updated_at: "2026-05-25T00:00:00.000Z" }] }; const inbox = { success: true, data: { ready: true, receiving_ready: true, processing_ready: true, summary: "Inbound mail is ready and at least one processing route is enabled.", next_actions: [], domains: [{ id: "dom-1", domain: "example.com", verified: true, active: true, managed: false, receiving_ready: true, processing_ready: true, processing_route_count: 1, endpoint_count: 0, enabled_endpoint_count: 0, function_endpoint_count: 0, email_count: 1, latest_email_received_at: "2026-05-25T00:00:00.000Z", status: "ready" }], endpoints: { total: 1, enabled: 1, disabled: 0, fallback_enabled: 1, domain_scoped_enabled: 0, http_enabled: 1, function_enabled: 0 }, functions: { total: 0, deployed: 0, pending: 0, failed: 0 }, recent_emails: { total: 1, latest_received_at: "2026-05-25T00:00:00.000Z" } } }; const server = http.createServer((req, res) => { const expectedZone = "/v1/domains/" + zoneId + "/zone-file?outbound_only=true"; if (req.method !== "GET" || req.headers.authorization !== "Bearer prim_test") { res.writeHead(500, { "content-type": "text/plain" }); res.end("unexpected " + req.method + " " + req.url + " " + req.headers.authorization); return; } if (req.url === "/v1/account") { res.writeHead(200, { "content-type": "application/json" }); res.end(JSON.stringify(account)); return; } if (req.url.startsWith("/v1/whoami")) { res.writeHead(200, { "content-type": "application/json" }); res.end(JSON.stringify({ success: true, data: { member_address: null, member_address_suggestion: null, org_id: "acct-1", user_id: "system", role: "member", request_id: "req-1", auth_method: "api_key", key_id: "key-1" } })); return; } if (req.url === "/v1/domains") { res.writeHead(200, { "content-type": "application/json" }); res.end(JSON.stringify(domains)); return; } if (req.url === "/v1/inbox/status") { res.writeHead(200, { "content-type": "application/json" }); res.end(JSON.stringify(inbox)); return; } if (req.url === expectedZone) { res.writeHead(200, { "content-type": "text/plain; charset=utf-8", "content-disposition": "attachment; filename=\"example.com.zone\"" }); res.end("; Zone file for example.com\n$$ORIGIN example.com.\n"); return; } res.writeHead(500, { "content-type": "text/plain" }); res.end("unexpected " + req.method + " " + req.url + " " + req.headers.authorization); }); server.listen(0, "127.0.0.1", () => fs.writeFileSync(process.argv[1], String(server.address().port)));' "$$port_file" >"$$server_log" 2>&1 & \
 	server_pid=$$! && \
 	trap 'kill "$$server_pid" 2>/dev/null || true' EXIT && \
 	for i in 1 2 3 4 5 6 7 8 9 10; do test -s "$$port_file" && break; sleep 0.1; done && \
@@ -258,7 +257,9 @@ cli-smoke-only:
 	"$$bin" inbox status --domain example.com --api-key prim_test --api-base-url "http://127.0.0.1:$$port/v1" > "$$smoke_dir/inbox-domain.txt" && \
 	grep -q -- 'example.com can receive mail' "$$smoke_dir/inbox-domain.txt" && \
 	"$$bin" whoami --api-key prim_test --api-base-url "http://127.0.0.1:$$port/v1" > "$$smoke_dir/whoami.txt" && \
-	grep -q -- 'Authenticated as cli@example.com' "$$smoke_dir/whoami.txt" && \
+	grep -qF -- 'Authenticated (API keys have no member address)' "$$smoke_dir/whoami.txt" && \
+	grep -qF -- 'Account email: cli@example.com' "$$smoke_dir/whoami.txt" && \
+	if grep -q -- 'Authenticated as cli@example.com' "$$smoke_dir/whoami.txt"; then cat "$$smoke_dir/whoami.txt"; exit 1; fi && \
 	grep -q -- 'Plan: pro' "$$smoke_dir/whoami.txt" && \
 	if grep -q -- 'onboarding' "$$smoke_dir/whoami.txt"; then cat "$$smoke_dir/whoami.txt"; exit 1; fi && \
 	"$$bin" whoami --json --api-key prim_test --api-base-url "http://127.0.0.1:$$port/v1" > "$$smoke_dir/whoami.json" && \
@@ -272,15 +273,20 @@ cli-coverage:
 	pnpm --dir cli-node test:coverage
 
 shared-check:
-	cd sdk-node && pnpm exec vitest run tests/webhook/shared-fixtures.test.ts tests/webhook/sent-email-events.test.ts tests/api/send-payloads.test.ts tests/api/attachment-parts.test.ts tests/api/sent-email-recipients.test.ts tests/api/events.test.ts tests/interactions/envelopes.test.ts tests/interactions/signals.test.ts tests/interactions/classify.test.ts tests/interactions/presence.test.ts tests/interactions/repeats.test.ts
+	cd sdk-node && pnpm exec vitest run tests/webhook/shared-fixtures.test.ts tests/webhook/schema-agreement.test.ts tests/webhook/formats.test.ts tests/webhook/sent-email-events.test.ts tests/api/send-payloads.test.ts tests/api/attachment-parts.test.ts tests/api/sent-email-recipients.test.ts tests/api/events.test.ts tests/interactions/envelopes.test.ts tests/interactions/signals.test.ts tests/interactions/classify.test.ts tests/interactions/presence.test.ts tests/interactions/repeats.test.ts tests/api/conversation-sync.test.ts
 
-check: node-check cli-check shared-check
+# The SDK and the CLI share one version; see RELEASE.md.
+versions-check:
+	scripts/check-release-versions.sh
+
+check: versions-check node-check cli-check shared-check
 
 build: node-build cli-build
 
-release-check: node-check node-build node-smoke cli-check cli-build cli-smoke shared-check
+release-check: versions-check node-check node-build node-smoke cli-check cli-build cli-smoke shared-check
 
 ci:
+	$(MAKE) versions-check
 	$(MAKE) node-install
 	$(MAKE) cli-install
 	$(MAKE) node-check
@@ -290,6 +296,24 @@ ci:
 	$(MAKE) cli-check CLI_COVERAGE=1
 	$(MAKE) cli-smoke
 	$(MAKE) shared-check
+
+# Rewrite openapi/primitive-api.yaml from the OpenAPI document the API serves,
+# then run `make regen`. SERVED is a path to that document as JSON.
+openapi-sync:
+	@test -n "$(SERVED)" || { echo "usage: make openapi-sync SERVED=path/to/openapi.json"; exit 2; }
+	pnpm --filter @primitivedotdev/api-core sync:openapi "$(abspath $(SERVED))"
+
+.PHONY: openapi-sync
+
+# Report where openapi/primitive-api.yaml differs from the served document,
+# beyond the blocks it keeps on purpose (PREVIEW_ONLY in the script). SERVED is
+# a URL or a path; it defaults to the production API's document. Exit 1 means
+# there is drift to resync, 2 that the comparison could not run.
+# SERVED must not contain spaces or quotes.
+openapi-drift:
+	pnpm --filter @primitivedotdev/api-core drift:openapi $(if $(SERVED),"$(if $(findstring ://,$(SERVED)),$(SERVED),$(abspath $(SERVED)))")
+
+.PHONY: openapi-drift
 
 # Regenerate every artifact derived from the JSON schemas and the OpenAPI spec.
 # Run after editing json-schema/ or openapi/primitive-api.yaml; the pre-commit

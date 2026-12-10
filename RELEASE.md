@@ -5,7 +5,27 @@ This repository publishes the TypeScript/Node.js SDK and the CLI from one shared
 - Node SDK: `@primitivedotdev/sdk`
 - Node CLI: `primitive` (also mirrored as `primcli` and the legacy scoped `@primitivedotdev/cli`)
 
-Use this process when cutting a release for one or both packages.
+## One version for every package
+
+Every release bumps both packages to the same version, in the same PR:
+
+- `sdk-node/package.json`
+- `cli-node/package.json`
+
+The reason is that there is one source: both are generated from the one
+OpenAPI spec in `openapi/primitive-api.yaml` and the shared webhook schemas, so
+a change to that spec changes both packages at once. One version means that
+`3.1.0` of the SDK was built from the same spec as `3.1.0` of the CLI,
+and users can match them by number. Bump both even when only one package has code changes.
+
+`scripts/check-release-versions.sh` (`make versions-check`) fails when the two
+versions differ, or when `SDK_VERSION_RANGE` or `CLI_VERSION_RANGE` is on
+another major. It runs on every pull request in `SDK Checks`, outside the path
+filter, and in `make check`, `make release-check` and `make ci`.
+
+When the shared version crosses a major, also update `SDK_VERSION_RANGE` and
+`CLI_VERSION_RANGE` in `cli-node/src/oclif/function-templates.ts`, the ranges
+that `primitive functions init` writes into scaffolded projects.
 
 Releases are automated from `main`.
 
@@ -21,15 +41,15 @@ republished.
 ## Before Releasing
 
 1. Confirm the working tree is clean.
-2. Update the relevant SDK version metadata in a release PR.
+2. Bump both package versions to the new version in a release PR (see One version for every package).
 3. If the webhook contract or API contract changed, regenerate artifacts with `make regen`.
 4. Ensure the release PR passes the required `SDK Checks` workflow.
-5. Review the SDK README and changelog notes for any public API changes.
+5. Add the release's entry to `CHANGELOG.md`, and review the SDK READMEs for any public API changes.
 6. Merge the release PR into `main`.
 
 ## Node Release
 
-1. Open a PR that bumps `sdk-node/package.json` to the target version.
+1. Open a PR that bumps `sdk-node/package.json` to the target version, together with `cli-node/package.json`.
 2. Merge that PR into `main`.
 3. The `Node Release` workflow verifies the version bump, publishes to npm through trusted publishing/OIDC, and creates the `sdk-node/vX.Y.Z` tag plus a GitHub release.
 4. Verify the package contents with `npm view @primitivedotdev/sdk version`.
@@ -37,27 +57,27 @@ republished.
 
 ## CLI Release
 
-1. Open a PR that bumps `cli-node/package.json` to the target version.
+1. Open a PR that bumps `cli-node/package.json` to the target version, together with `sdk-node/package.json`.
 2. Merge that PR into `main`.
 3. The `CLI Release` workflow verifies the version bump, publishes to npm through trusted publishing/OIDC, and creates the `cli-node/vX.Y.Z` tag plus a GitHub release.
 4. Verify the package contents with `npm view primitive version`.
 5. Confirm the packed artifact exposes the `primitive` bin and that `primitive list-operations` succeeds in a fresh install.
 
-### Bundled primitive-connect skill
+### Bundled skills
 
-`primitive agent connect --session` installs the primitive-connect skill from files bundled in the CLI package, so an installed skill always matches the CLI that installed it. The skill's source is `skills/primitive-connect` in the public [skills repository](https://github.com/primitivedotdev/skills). Before a CLI release that should carry skill changes, vendor the merged commit from a clean checkout of that repository:
+The CLI package bundles the skills listed in `SKILL_NAMES` in `cli-node/scripts/skill-files.mjs`, so an installed skill always matches the CLI that installed it. `primitive agent connect --session` installs primitive-connect; `primitive skills install [name]` installs every bundled skill, or the one named. Each skill's source is `skills/<name>` in the public [skills repository](https://github.com/primitivedotdev/skills). Before a CLI release that should carry skill changes, vendor the merged commit from a clean checkout of that repository:
 
 ```bash
-node cli-node/scripts/vendor-connect-skill.mjs --from ../skills
+node cli-node/scripts/vendor-skill.mjs --skill primitive-connect --from ../skills
 ```
 
-This copies the skill (without its tests) into `cli-node/vendor/skills/primitive-connect` and records the commit and content version in `primitive-connect.source.json`. The build copies that snapshot into `dist/skills` with a manifest, and fails if the vendored files were edited by hand. CI checks out the recorded commit and fails if the vendored copy differs from it.
+This copies the skill (without its tests) into `cli-node/vendor/skills/<name>` and records the commit and content version in `<name>.source.json`. The build copies each snapshot into `dist/skills` with a manifest, and fails if any vendored file was edited by hand. CI checks out each recorded commit and fails if a vendored copy differs from it. To bundle another skill, add its name to `SKILL_NAMES`, then vendor it the same way.
 
 The same workflow also publishes the CLI under two mirror names (via `scripts/cli-mirror-publish.sh`): `primcli` and the legacy scoped `@primitivedotdev/cli` (kept so existing scoped installs keep receiving releases). Each mirror is the identical build with only the package `name` changed, locked to the same version, so `npm install -g primitive`, `npm install -g primcli`, and `npm install -g @primitivedotdev/cli` are interchangeable. The mirror publishes are no-ops when that version already exists, so a re-run is safe. After a release, verify with `npm view primcli version` and `npm view @primitivedotdev/cli version`.
 
 The unscoped name `primcli` is used because npm normalizes package names by stripping `-`/`_`/`.` before checking for collisions, so an all-one-word `primitivecli` collides with the unrelated existing `primitive-cli` and is rejected at publish.
 
-Coordinate Node SDK and CLI releases when both ship in the same cycle: cut the SDK first (so its npm version is available), then bump CLI's `@primitivedotdev/sdk` dep range if needed and ship CLI.
+The Node SDK and the CLI ship from the same release PR. The CLI bundles the SDK at build time (it is a `workspace:*` dev dependency, not a runtime one), but projects scaffolded by `primitive functions init` depend on the published SDK, so the `CLI Release` workflow waits until npm can install the matching SDK version before it publishes the CLI.
 
 Both npm packages use npm trusted publishing from GitHub Actions. Do not add npm API tokens; configure npmjs trusted publishers for `@primitivedotdev/sdk` with `.github/workflows/node-release.yml` and `primitive` with `.github/workflows/cli-release.yml`.
 
@@ -74,6 +94,25 @@ If a release includes schema or shared-fixture changes:
 
 If a release includes API spec changes:
 
-1. Update `openapi/primitive-api.yaml`.
-2. Regenerate the API client with `make node-generate`.
-3. Ensure the PR passes `SDK Checks` again before merging.
+1. Get the OpenAPI document the API serves, as JSON, and save it anywhere on
+   disk.
+2. Run `make openapi-sync SERVED=<path to that JSON>`. This rewrites
+   `openapi/primitive-api.yaml` from it. Do not edit that file by hand: the
+   next sync overwrites any hand edit.
+3. Run `make regen` (or `make node-generate`) to regenerate the TypeScript API
+   client.
+4. Fix any hand-written SDK or CLI code the new spec breaks, and run the
+   checks one target at a time.
+5. Ensure the PR passes `SDK Checks` again before merging.
+
+Re-running the sync on the same document is a no-op, so the diff after a sync
+is exactly what changed in the served document.
+
+The sync applies a fixed set of normalizations, listed and explained at the top
+of `packages/api-core/scripts/sync-openapi.ts`. It also carries a short list of
+corrections for places where the served document is known to disagree with
+what the API sends; each one prints a notice when the served document no longer
+needs it, and should then be deleted. Rewrites that only the code generators
+need, and that are not valid OpenAPI 3.1, are applied later, when
+`openapi/primitive-api.codegen.json` is derived, in
+`packages/api-core/scripts/generate-openapi-artifacts.ts`.

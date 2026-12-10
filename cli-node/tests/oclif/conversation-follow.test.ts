@@ -15,6 +15,7 @@ import {
   readConversationFollow,
 } from "../../src/oclif/conversation-follow.js";
 import { openSharedMailStore } from "../../src/oclif/shared-mail-state.js";
+import { parsedOf } from "./parsed-fixture.js";
 
 const directories: string[] = [];
 afterEach(() => {
@@ -46,12 +47,18 @@ function fixture() {
     received_at: new Date().toISOString(),
     created_at: new Date().toISOString(),
     replies: [],
+    from_verified: false,
+    from_header_email: null,
+    from_name: null,
+    snippet: null,
     reply_count: 0,
     last_replied_at: null,
     awaiting: "you",
     automated: false,
     automated_reasons: [],
     webhook_attempt_count: 0,
+    imported: null,
+    attachments: [],
     body_text: "I need owner approval first.",
     parsed: { status: "complete", attachments: [] },
     auth: {
@@ -188,7 +195,10 @@ describe("durable native conversation following", () => {
       await followEmailConversation(f.context, {
         ...f.detail,
         thread_id: null,
-        parsed: { ...f.detail.parsed, references: ["<original@example.net>"] },
+        parsed: {
+          ...parsedOf(f.detail),
+          references: ["<original@example.net>"],
+        },
       }),
     ).toBeNull();
     expect(

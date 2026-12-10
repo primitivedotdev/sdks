@@ -22,8 +22,10 @@ import {
 import { resolveMessageBodies } from "../message-body-sources.js";
 import {
   assertAgentFromAddress,
+  type DefaultFrom,
   deriveSubject,
-  pickDefaultFromAddress,
+  fromLine,
+  resolveDefaultFrom,
 } from "../outbound-defaults.js";
 import { warnIfSharedProfile } from "../profile-session-check.js";
 import {
@@ -53,26 +55,30 @@ import {
 } from "../send-outcome.js";
 
 // `primitive send` is the agent-grade shortcut for the most common
-// case: send a fresh outbound email. It wraps `sending:send-email`
+// case: send a fresh outbound email. It wraps `sending:send`
 // with two ergonomic defaults that the underlying operation can't
 // express through manifest-driven flag generation alone:
 //
-//   1. `--from` defaults to `agent@<first-verified-domain>` when
-//      omitted. Most agents don't know which domains their org has
-//      verified for outbound; making them list-domains first to
-//      derive a from-address is exactly the kind of email-ops cruft
-//      this command exists to hide. Customers with multiple
-//      domains, or who want a different local-part, pass --from
-//      explicitly.
+//   1. `--from` defaults by credential when omitted
+//      (resolveDefaultFrom in outbound-defaults.ts), as the API answers it
+//      (GET /v1/whoami/send-from) or, against an older API: a connected agent
+//      sends as its agent address, a person's own login as their member
+//      address when the API would let them send from it, and an org or
+//      function key whose grant names exactly one address as that
+//      address. Anything else gets no default: the command lists what
+//      the credential may send from and asks for --from, or, for a
+//      credential without mail:send, names that permission. The From is
+//      never guessed from the organization's domains, as agent@ at the
+//      first verified one used to be.
 //   2. `--subject` defaults to the first non-empty line of the body
 //      (capped). Empty subjects get spam-scored, so we always emit
 //      something. Callers who want full control pass --subject.
 //
-// `--body` here is the message body (text). The full `send-email`
+// `--body` here is the message body (text). The full `send`
 // operation distinguishes `body_text` and `body_html`; this
 // shortcut keeps it simple by exposing `--body` for text and
 // `--html` for the HTML alternative. Users who need both can pass
-// both flags or fall back to `sending:send-email` for the full
+// both flags or fall back to `sending:send` for the full
 // flag list.
 //
 // `--attachment` reads file bytes and sends them as MIME attachments.
@@ -89,7 +95,14 @@ class SendCommand extends Command {
   static description =
     `Send an outbound email. Agent-grade shortcut for \`sending send\` with sensible defaults.
 
-  --from defaults to agent@<your-first-verified-outbound-domain> when omitted.
+  --from defaults by credential when omitted: a connected agent sends as
+  its agent address; your own login sends as your member address (the one
+  \`primitive account whoami\` reports) when you may send from it; a key
+  whose grant names exactly one address sends from that address. Otherwise
+  there is no default: the command lists the addresses you may send from
+  and asks for --from. A credential without mail:send is refused with
+  grant_forbidden naming mail:send instead, since no --from would help.
+  Without --json, stderr names the From it used.
   --subject defaults to the first line of the body when omitted.
   --attachment attaches a file; repeat it to attach multiple files.
   --header adds a custom header such as "X-Campaign-Id: spring-sale";
@@ -104,12 +117,13 @@ class SendCommand extends Command {
   For the full flag set (custom message-id threading on the wire,
   references arrays, etc.), use \`primitive sending send\`.
 
-  Stdout is the send record as JSON. A one-line outcome summary goes to
-  stderr ("Message sent (queued for delivery, id X). Do not resend.").
+  Stdout is the send record as JSON. Stderr names the From used, then a
+  one-line outcome summary ("Message sent (queued for delivery, id X). Do
+  not resend.").
   A queued status means the message was accepted and is on its way;
   it is not a failure. --json replaces stdout with one envelope
   { outcome, exit_code, outcome_message, sent_email_id, idempotency_key,
-  sent, http_status, error, follow_up_commands } for every outcome,
+  sent, http_status, error, follow_up_commands, from } for every outcome,
   including failures, and leaves stderr empty, so output merged with
   2>&1 still parses. If the outcome is uncertain, reconcile with
   \`primitive sent get --idempotency-key <key>\` before retrying.
@@ -145,20 +159,23 @@ class SendCommand extends Command {
       hidden: true,
     }),
     to: Flags.string({
-      description: "Recipient address (e.g. alice@example.com).",
+      description:
+        "Recipient address (e.g. alice@example.com). Repeatable for multiple recipients.",
       required: true,
+      multiple: true,
     }),
     from: Flags.string({
       description:
-        "Sender address. Defaults to agent@<your-first-verified-outbound-domain>.",
+        "Sender address. Without it: a connected agent's own address, your member address on your own login, or a key's one granted address; otherwise the command asks for --from, except that a credential without mail:send is refused by that permission.",
     }),
     subject: Flags.string({
       description:
         "Subject line. Defaults to the first line of --body / --html when omitted.",
     }),
     body: Flags.string({
+      aliases: ["text"],
       description:
-        "Plain-text message body. Either --body or --html (or both) is required.",
+        "Plain-text message body (--text is the same flag). Either --body or --html (or both) is required.",
     }),
     "body-file": Flags.string({
       description:
@@ -195,9 +212,31 @@ class SendCommand extends Command {
         "Blind-carbon-copy recipient. Repeatable for multiple. Bcc recipients receive the message but are not disclosed to the other recipients.",
       multiple: true,
     }),
+    "reply-to": Flags.string({
+      description: "Reply-To address. Repeatable (up to 10 addresses).",
+      multiple: true,
+    }),
+    tag: Flags.string({
+      description:
+        "Key-value tag in key=value form (for example --tag campaign=q4). Repeatable.",
+      multiple: true,
+    }),
+    "unsubscribe-url": Flags.string({
+      description:
+        "HTTPS URL for List-Unsubscribe (supports one-click POST unsubscribe).",
+    }),
+    "unsubscribe-mailto": Flags.string({
+      description:
+        "Email address for mailto: List-Unsubscribe (without the mailto: prefix).",
+    }),
     "in-reply-to": Flags.string({
       description:
         "Message-Id of the parent email when threading a reply on the wire. For replying to an inbound message you received, prefer `primitive reply --id <inbound-id>`.",
+    }),
+    references: Flags.string({
+      description:
+        "Parent Message-Id values for the References header. Repeatable.",
+      multiple: true,
     }),
     "if-latest-message-id": Flags.string({
       description:
@@ -236,7 +275,7 @@ class SendCommand extends Command {
     }),
     json: Flags.boolean({
       description:
-        "Emit one outcome envelope { outcome, exit_code, outcome_message, sent_email_id, idempotency_key, sent, http_status, error, follow_up_commands } on stdout for every outcome, including failures, with nothing on stderr. Without --json, stdout is the send record as before.",
+        "Emit one outcome envelope { outcome, exit_code, outcome_message, sent_email_id, idempotency_key, sent, http_status, error, follow_up_commands, from } on stdout for every outcome, including failures, with nothing on stderr. Without --json, stdout is the send record as before.",
     }),
     time: Flags.boolean({
       description: TIME_FLAG_DESCRIPTION,
@@ -252,9 +291,12 @@ class SendCommand extends Command {
   private sendRequestStarted = false;
   /** Set when --wait-timeout-ms was shortened to the server's limit. */
   private waitNotice: string | null = null;
+  /** The From this send uses, once it is known; null before that. */
+  private resolvedFrom: string | null = null;
 
   async run(): Promise<void> {
     const { flags } = await this.parse(SendCommand);
+    this.resolvedFrom = flags.from ?? null;
     try {
       await this.sendMessage(flags);
     } catch (error) {
@@ -269,9 +311,10 @@ class SendCommand extends Command {
               idempotencyKey: this.idempotencyKey,
               noun: "Message",
               requestStarted: this.sendRequestStarted,
-              ...(this.waitNotice
-                ? { extraEnvelopeFields: { wait_notice: this.waitNotice } }
-                : {}),
+              extraEnvelopeFields: {
+                from: this.resolvedFrom,
+                ...(this.waitNotice ? { wait_notice: this.waitNotice } : {}),
+              },
             }),
             null,
             2,
@@ -313,6 +356,44 @@ class SendCommand extends Command {
     if (flags["idempotency-key"] !== undefined) {
       this.idempotencyKey = assertValidIdempotencyKey(flags["idempotency-key"]);
     }
+    const toRecipients = flags.to;
+    if (flags.fyi && toRecipients.length > 1) {
+      throw new Errors.CLIError("--fyi supports only a single --to recipient.");
+    }
+    const toWire: string | string[] =
+      toRecipients.length === 1 ? toRecipients[0] : toRecipients;
+    const replyToWire: string | string[] | undefined =
+      flags["reply-to"] === undefined || flags["reply-to"].length === 0
+        ? undefined
+        : flags["reply-to"].length === 1
+          ? flags["reply-to"][0]
+          : flags["reply-to"];
+    const tags = flags.tag?.map((raw) => {
+      const sep = raw.indexOf("=");
+      if (sep <= 0) {
+        throw new Errors.CLIError(
+          `Invalid --tag "${raw}". Expected key=value.`,
+        );
+      }
+      return { name: raw.slice(0, sep), value: raw.slice(sep + 1) };
+    });
+    if (
+      flags["unsubscribe-mailto"] !== undefined &&
+      flags["unsubscribe-url"] === undefined
+    ) {
+      throw new Errors.CLIError(
+        "--unsubscribe-mailto requires --unsubscribe-url.",
+      );
+    }
+    const unsubscribe =
+      flags["unsubscribe-url"] !== undefined
+        ? {
+            url: flags["unsubscribe-url"],
+            ...(flags["unsubscribe-mailto"] !== undefined
+              ? { mailto: flags["unsubscribe-mailto"] }
+              : {}),
+          }
+        : undefined;
     const customHeaders = parseHeaderFlags(flags.header);
     const scheduledAt =
       flags["scheduled-at"] === undefined
@@ -339,9 +420,17 @@ class SendCommand extends Command {
         configDir: this.config.configDir,
       };
       assertAgentFromAddress(flags.from, auth.connectedAgent);
-      const from =
-        flags.from ??
-        (await pickDefaultFromAddress(apiClient, authFailureContext));
+      const defaulted =
+        flags.from === undefined
+          ? await resolveDefaultFrom(apiClient, authFailureContext, {
+              to: flags.to,
+            })
+          : undefined;
+      const from = flags.from ?? (defaulted as DefaultFrom).address;
+      this.resolvedFrom = from;
+      // Always say which From this send uses, and where a default came from.
+      if (!flags.json)
+        process.stderr.write(`${fromLine(from, defaulted?.source)}\n`);
       const subject =
         flags.subject ??
         (bodies.body
@@ -360,11 +449,14 @@ class SendCommand extends Command {
       };
       const envelope = {
         from,
-        to: flags.to,
+        to: toWire,
         ...(flags.cc !== undefined ? { cc: flags.cc } : {}),
         ...(flags.bcc !== undefined ? { bcc: flags.bcc } : {}),
+        ...(replyToWire !== undefined ? { reply_to: replyToWire } : {}),
         subject,
         ...(customHeaders !== undefined ? { headers: customHeaders } : {}),
+        ...(tags !== undefined && tags.length > 0 ? { tags } : {}),
+        ...(unsubscribe !== undefined ? { unsubscribe } : {}),
       };
       // The server rejects a longer delivery wait outright, which would
       // cost a turn before anything is sent. Shorten it and say so.
@@ -385,6 +477,9 @@ class SendCommand extends Command {
       const threading = {
         ...(flags["in-reply-to"] !== undefined
           ? { in_reply_to: flags["in-reply-to"] }
+          : {}),
+        ...(flags.references !== undefined && flags.references.length > 0
+          ? { references: flags.references }
           : {}),
         ...(flags["if-latest-message-id"] !== undefined
           ? { if_latest_message_id: flags["if-latest-message-id"] }
@@ -422,7 +517,7 @@ class SendCommand extends Command {
           content = buildFyiMessageContent({
             parentMessageId: flags["in-reply-to"],
             senderAddress: from,
-            recipientAddress: flags.to,
+            recipientAddress: toRecipients[0],
             note: bodies.body,
             uuid: uuidsFromSeed(idempotencyKey),
           });
@@ -447,7 +542,7 @@ class SendCommand extends Command {
           ? await haltAutoWorking(
               this.config.configDir,
               {
-                peers: [flags.to],
+                peers: toRecipients,
                 profileName: auth.connectedAgent?.profileName,
               },
               flags.fyi ? "fyi" : "reply",
@@ -469,9 +564,10 @@ class SendCommand extends Command {
       // is summarised on stderr and in the exit code.
       const outcome = reportSendCommandResult({
         attemptStartedAtIso,
-        ...(this.waitNotice
-          ? { extraEnvelopeFields: { wait_notice: this.waitNotice } }
-          : {}),
+        extraEnvelopeFields: {
+          from,
+          ...(this.waitNotice ? { wait_notice: this.waitNotice } : {}),
+        },
         idempotencyKey,
         idempotencyKeyOrigin:
           flags["idempotency-key"] === undefined ? "cli_derived" : "caller",

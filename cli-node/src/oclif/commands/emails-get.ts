@@ -205,7 +205,7 @@ async function runBrief(command: Command, flags: BriefFlags): Promise<void> {
       isOwnSignal: (sentId) => isSentSignal(command.config.configDir, sentId),
       signal: AbortSignal.timeout(30_000),
     });
-    const activity = flags["with-activity"]
+    const activities = flags["with-activity"]
       ? await fetchEmailThreadActivity(
           command,
           detail.thread_id,
@@ -241,12 +241,12 @@ async function runBrief(command: Command, flags: BriefFlags): Promise<void> {
             {
               ...brief,
               ...(stop ? { working_signal: { stop_command: stop } } : {}),
-              ...(activity !== undefined ? { activity } : {}),
+              ...(activities !== undefined ? { activities } : {}),
             },
             null,
             2,
           )
-        : `${renderEmailBrief(brief)}${activity !== undefined ? renderThreadActivitySection(activity) : ""}${stop ? `\n${workingStopLine(stop)}` : ""}`,
+        : `${renderEmailBrief(brief)}${activities !== undefined ? renderThreadActivitySection(activities) : ""}${stop ? `\n${workingStopLine(stop)}` : ""}`,
     );
     await clearPendingAfterRead(command.config.configDir, detail.id, detail);
   });
@@ -293,7 +293,7 @@ async function runCompact(
       ...(flags.links !== undefined ? { links: flags.links } : {}),
     });
     if (readable.kind === "ok") {
-      const activity = flags["with-activity"]
+      const activities = flags["with-activity"]
         ? await fetchEmailThreadActivity(
             command,
             readable.data.thread_id,
@@ -303,8 +303,8 @@ async function runCompact(
         : undefined;
       command.log(
         JSON.stringify(
-          activity !== undefined
-            ? { ...readable.data, activity }
+          activities !== undefined
+            ? { ...readable.data, activities }
             : readable.data,
           null,
           2,
@@ -332,7 +332,7 @@ async function runCompact(
       await fail(result.error);
       return;
     }
-    const activity = flags["with-activity"]
+    const activities = flags["with-activity"]
       ? await fetchEmailThreadActivity(
           command,
           detail.thread_id,
@@ -343,8 +343,8 @@ async function runCompact(
     process.stderr.write(ROUTE_MISSING_NOTICE);
     command.log(
       JSON.stringify(
-        activity !== undefined
-          ? { ...buildEmailCompact(detail), activity }
+        activities !== undefined
+          ? { ...buildEmailCompact(detail), activities }
           : buildEmailCompact(detail),
         null,
         2,
@@ -363,6 +363,11 @@ export function createEmailsGetCommand(base: typeof Command): typeof Command {
   const baseFlags = (base as unknown as { flags: Record<string, unknown> })
     .flags;
   class EmailsGetCommand extends base {
+    // The id argument of the generated command, restated: without it here,
+    // `emails get <id>` is refused as an unexpected argument.
+    static args = (base as unknown as { args?: Record<string, unknown> })
+      .args as never;
+
     static description =
       `${base.description ?? ""}\n\nAdd --context for a trusted envelope followed by the fenced, untrusted sender text: the recommended way for an agent to read one received email. Add --compact for the smallest read: the server's readable text of the email, with links as [n] markers and quoted history, layout and the HTML body left out.`;
     static flags = {
@@ -411,7 +416,7 @@ export function createEmailsGetCommand(base: typeof Command): typeof Command {
           "Note: --brief is now --context; ran it as --context.\n",
         );
       }
-      const { flags } = await this.parse(EmailsGetCommand as never).catch(
+      const { args, flags } = await this.parse(EmailsGetCommand as never).catch(
         (error: unknown) => {
           if (
             error instanceof Error &&
@@ -433,8 +438,23 @@ export function createEmailsGetCommand(base: typeof Command): typeof Command {
         compact?: boolean;
         "no-signal"?: boolean;
       };
+      const idArgument = (args as { id?: unknown }).id;
+      if (
+        typeof parsed.id === "string" &&
+        typeof idArgument === "string" &&
+        parsed.id !== idArgument
+      )
+        throw new Errors.CLIError(
+          "Give the id once: as the first argument or with --id, not both with different values.",
+          { exit: 2 },
+        );
+      if (typeof parsed.id !== "string" && typeof idArgument === "string")
+        parsed.id = idArgument;
       if (typeof parsed.id !== "string")
-        throw new Errors.CLIError("Missing required flag --id.");
+        throw new Errors.CLIError(
+          "Missing the id: pass it as the first argument or with --id.",
+          { exit: 2 },
+        );
       // The API answers a malformed id with a misleading scope error, so
       // reject it here before any request is made.
       if (!EMAIL_ID.test(parsed.id))
@@ -494,20 +514,28 @@ export function createEmailsGetCommand(base: typeof Command): typeof Command {
             process.exitCode = 1;
             return;
           }
-          const activity = await fetchEmailThreadActivity(
+          const activities = await fetchEmailThreadActivity(
             this,
             detail.thread_id,
             parsed,
             authenticated,
           );
-          this.log(JSON.stringify({ ...detail, activity }, null, 2));
+          const enrichedDetail = { ...detail, activities };
+          const output = parsed.json
+            ? { ...result.data, success: true, data: enrichedDetail }
+            : enrichedDetail;
+          this.log(JSON.stringify(output, null, 2));
           await clearPendingAfterRead(this.config.configDir, detail.id, detail);
         });
         return;
       }
-      // The generated read parses its own flags, which do not include this one.
+      // The generated read parses its own flags, which do not include these.
       this.argv = this.argv.filter(
-        (arg) => arg !== "--no-signal" && arg !== "--with-activity",
+        (arg) =>
+          arg !== "--no-signal" &&
+          !arg.startsWith("--no-signal=") &&
+          arg !== "--with-activity" &&
+          !arg.startsWith("--with-activity="),
       );
       const before = process.exitCode;
       await (base.prototype as Command).run.call(this);

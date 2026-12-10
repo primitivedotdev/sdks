@@ -7,34 +7,44 @@ import {
   listDomains,
   type PrimitiveApiClient,
 } from "@primitivedotdev/api-core";
-import { receiverStatusCommand } from "../agent-connect.js";
+import { cliActivityHeadersFromEnv } from "../activity-context.js";
+import { receiverStatusCommand, savedReceiver } from "../agent-connect.js";
 import { cliInvocation } from "../agent-identity-suggestions.js";
-import { AgentPassAuthError } from "../agent-pass.js";
+import {
+  AgentPassAuthError,
+  type AgentPassMetadata,
+  syncAgentPassMetadataFromGrant,
+} from "../agent-pass.js";
 import { createAuthenticatedCliApiClient } from "../api-client.js";
+import { extractErrorPayload, isGrantRefusal } from "../api-command.js";
 import { detectPrimitiveKeyEnvMisname, resolveCliAuth } from "../auth.js";
+import { CliAuthLockedError, readCliLockState } from "../cli-lock.js";
 import {
   AGENT_PROFILE_ENV,
   agentProfilesDirectory,
   loadConnectedAgentProfile,
 } from "../connected-agent-profile.js";
+import { backgroundListenStatus } from "../listen-background.js";
+import { notificationScope } from "../notify-session.js";
 
 // `primitive doctor` is a one-command health check the AGX walkthrough
 // kept asking for. Before this command, a user with a misconfigured
-// environment had to triangulate across whoami, list-domains, and raw
+// environment had to triangulate across whoami, list, and raw
 // network probes to figure out which piece was off. The checklist
 // below covers the four things that fail in practice: stale Node, a
 // proxy env we don't pick up, a missing/wrong API key, and an org
 // with no verified domain.
 //
-// Designed as an interactive checklist on stderr (so a piped invocation
-// keeps the structured JSON on stdout). Each check prints its label,
-// runs, and reports OK/WARN/FAIL with a one-line hint when not OK. The
-// command exits 1 if any FAIL check fires; WARN doesn't fail the run.
+// Prints one thing: the readable checklist, or with --json the same checks
+// as one JSON document. Each check reports OK/SKIP/WARN/FAIL with a one-line hint
+// when not OK. The command exits 1 if any FAIL check fires; WARN doesn't
+// fail the run.
 
 const MIN_NODE_MAJOR = 22;
 
 type CheckOutcome =
   | { status: "ok"; message: string }
+  | { status: "skip"; message: string }
   | { status: "warn"; message: string; hint?: string }
   | { status: "fail"; message: string; hint?: string };
 
@@ -47,9 +57,11 @@ function renderRow({ label, outcome }: CheckRow): string {
   const tag =
     outcome.status === "ok"
       ? "[OK]  "
-      : outcome.status === "warn"
-        ? "[WARN]"
-        : "[FAIL]";
+      : outcome.status === "skip"
+        ? "[SKIP]"
+        : outcome.status === "warn"
+          ? "[WARN]"
+          : "[FAIL]";
   return `${tag} ${label}: ${outcome.message}`;
 }
 
@@ -163,6 +175,16 @@ function checkApiKey(opts: {
     }
 
     if (
+      parsed?.auth_method === "user_grant" &&
+      typeof parsed.refresh_token === "string" &&
+      parsed.refresh_token.length > 0
+    ) {
+      return {
+        status: "ok",
+        message: `loaded login as yourself from ${credsPath}`,
+      };
+    }
+    if (
       parsed?.auth_method === "oauth" &&
       typeof parsed.access_token === "string" &&
       parsed.access_token.length > 0
@@ -230,7 +252,7 @@ export function savedAgentProfiles(configDir: string): string[] {
   }
 }
 
-async function checkAccount(
+export async function checkAccount(
   client: PrimitiveApiClient,
 ): Promise<{ outcome: CheckOutcome; account: Account | null }> {
   try {
@@ -242,6 +264,16 @@ async function checkAccount(
     // typeof checks; result.error can resolve to never on the third
     // access when the generated union types collapse.
     const apiError: unknown = result.error;
+    if (apiError && isGrantRefusal(extractErrorPayload(apiError))) {
+      return {
+        outcome: {
+          status: "warn",
+          message: "credential accepted, but its grant cannot read the account",
+          hint: "Run `primitive whoami` to see what this credential can do.",
+        },
+        account: null,
+      };
+    }
     if (apiError) {
       const errorBody =
         typeof apiError === "object" && apiError !== null
@@ -251,7 +283,7 @@ async function checkAccount(
         outcome: {
           status: "fail",
           message: `API rejected the key (${errorBody})`,
-          hint: "Run `primitive whoami` for the full error envelope. If the key was rotated, regenerate it in the dashboard.",
+          hint: "Run `primitive whoami` for the full error envelope. If the key was rotated, use its new secret; if it was revoked, create a key with `primitive keys create` or in the dashboard.",
         },
         account: null,
       };
@@ -270,7 +302,7 @@ async function checkAccount(
     return {
       outcome: {
         status: "ok",
-        message: `${account.email} (plan: ${account.plan}, id: ${account.id})`,
+        message: `account email ${account.email ?? "not visible to this credential"} (plan: ${account.plan}, id: ${account.id})`,
       },
       account,
     };
@@ -308,6 +340,15 @@ async function checkDomains(client: PrimitiveApiClient): Promise<CheckOutcome> {
       responseStyle: "fields",
     });
     if (result.error) {
+      const status = result.response?.status;
+      if (status === 401 || status === 403) {
+        const code = (result.error as { error?: { code?: unknown } }).error
+          ?.code;
+        return {
+          status: "skip",
+          message: `not checked: this credential cannot list domains (${typeof code === "string" ? code : status})`,
+        };
+      }
       return {
         status: "warn",
         message: "could not list domains",
@@ -345,23 +386,64 @@ async function checkDomains(client: PrimitiveApiClient): Promise<CheckOutcome> {
   }
 }
 
-async function checkAgentPassGrant(
-  apiBaseUrl: string,
-  apiKey: string,
-): Promise<CheckOutcome> {
+/**
+ * A background start that gave up, such as a receiver replacing its lost
+ * supervisor, has no terminal to report to. Its saved reason is read
+ * offline here, and only while the receiver is not receiving.
+ */
+function checkReceiverStart(
+  configDir: string,
+  profileName: string,
+): CheckOutcome | null {
+  try {
+    const receiver = savedReceiver(configDir, profileName);
+    if (receiver?.mode !== "native" || !receiver.session) return null;
+    const profile = loadConnectedAgentProfile(configDir, profileName);
+    if (!profile) return null;
+    const listener = backgroundListenStatus({
+      configDir,
+      scope: notificationScope(profile.api_base_url, profile.api_key),
+      threadId: receiver.session,
+    });
+    // Status leaves the record out once the receiver is healthy and receiving.
+    const failure = listener.lastStartFailure;
+    if (!failure) return null;
+    return {
+      status: "warn",
+      message: `This profile's receiver is not receiving, and its last background start failed at ${new Date(failure.at).toISOString()} (${failure.reason}${failure.failureCode ? `, ${failure.failureCode}` : ""})`,
+      hint: `${listener.detail ? `${listener.detail} ` : ""}Inspect it with \`${receiverStatusCommand(configDir, profileName).command}\`.`,
+    };
+  } catch {
+    // Unreadable local state is for listen --status to explain.
+    return null;
+  }
+}
+
+async function checkAgentPassGrant(params: {
+  apiBaseUrl: string;
+  apiKey: string;
+  configDir: string;
+  pass: AgentPassMetadata;
+}): Promise<{ outcome: CheckOutcome; syncedPass: AgentPassMetadata }> {
+  const { apiBaseUrl, apiKey, configDir, pass } = params;
+  const disconnectCmd =
+    pass.binding.kind === "profile"
+      ? `primitive disconnect --profile ${pass.binding.profile} --local-only`
+      : "primitive disconnect --local-only";
   try {
     const response = await fetch(
       `${apiBaseUrl.replace(/\/+$/, "")}/whoami/grant`,
       {
         method: "GET",
         headers: {
+          ...cliActivityHeadersFromEnv(),
           authorization: `Bearer ${apiKey}`,
           accept: "application/json",
         },
       },
     );
     const payload = (await response.json().catch(() => null)) as {
-      data?: { permissions?: unknown };
+      data?: Record<string, unknown>;
       error?: unknown;
     } | null;
     if (!response.ok) {
@@ -369,28 +451,42 @@ async function checkAgentPassGrant(
         payload?.error && typeof payload.error === "object"
           ? JSON.stringify(payload.error).slice(0, 300)
           : `HTTP ${response.status}`;
+      const extendHint = pass.manage_url
+        ? ` Ask the owner to extend it at ${pass.manage_url}?action=extend&add=4h, or run \`${disconnectCmd}\` to clear the binding.`
+        : ` Run \`${disconnectCmd}\` and reconnect with a fresh pass.`;
       return {
-        status: "fail",
-        message: `Access Pass rejected by API (${detail})`,
-        hint: "The Access Pass may have expired or been revoked. Run `primitive disconnect --local-only` and reconnect with a fresh pass.",
+        syncedPass: pass,
+        outcome: {
+          status: "fail",
+          message: `Access Pass rejected by API (${detail})`,
+          hint: `The Access Pass may have expired or been revoked.${extendHint}`,
+        },
       };
     }
-    const perms = Array.isArray(payload?.data?.permissions)
-      ? payload.data.permissions.length
-      : null;
+    const { pass: syncedPass, permissions } = syncAgentPassMetadataFromGrant({
+      configDir,
+      pass,
+      grantData: payload?.data ?? null,
+    });
     return {
-      status: "ok",
-      message:
-        perms !== null
-          ? `verified via /whoami/grant (${perms} permission${perms === 1 ? "" : "s"})`
-          : "verified via /whoami/grant",
+      syncedPass,
+      outcome: {
+        status: "ok",
+        message:
+          permissions.length > 0
+            ? `verified via /whoami/grant (${permissions.length} permission${permissions.length === 1 ? "" : "s"})`
+            : "verified via /whoami/grant",
+      },
     };
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
     return {
-      status: "fail",
-      message: `Could not reach /whoami/grant: ${message}`,
-      hint: "Check network connectivity and proxy settings.",
+      syncedPass: pass,
+      outcome: {
+        status: "fail",
+        message: `Could not reach /whoami/grant: ${message}`,
+        hint: "Check network connectivity and proxy settings.",
+      },
     };
   }
 }
@@ -421,7 +517,7 @@ class DoctorCommand extends Command {
     }),
     json: Flags.boolean({
       description:
-        "Accepted for consistency: stdout is always the JSON summary, and the readable checklist goes to stderr",
+        "Print the checks as one JSON document on stdout (ok, warnings and each check's label, status, message and hint) instead of the readable checklist",
     }),
   };
 
@@ -433,6 +529,26 @@ class DoctorCommand extends Command {
     rows.push({ label: "Node version", outcome: checkNode() });
     rows.push({ label: "Proxy env", outcome: checkProxy() });
 
+    const lockState = readCliLockState(this.config.configDir);
+    if (lockState.status === "locked") {
+      rows.push({
+        label: "Global auth lock",
+        outcome: {
+          status: "ok",
+          message: `Locked since ${lockState.lockedAt} (only Access Passes and connected profiles allowed; unlock with \`primitive unlock --for 15m\`)`,
+        },
+      });
+    } else if (lockState.status === "temporarily_unlocked") {
+      rows.push({
+        label: "Global auth lock",
+        outcome: {
+          status: "warn",
+          message: `Temporarily unlocked until ${lockState.unlockedUntil} (auto-relocks)`,
+          hint: "Run `primitive lock` to re-lock earlier.",
+        },
+      });
+    }
+
     let resolvedAuth: ReturnType<typeof resolveCliAuth> | null = null;
     let authError: string | null = null;
     try {
@@ -442,7 +558,10 @@ class DoctorCommand extends Command {
         configDir: this.config.configDir,
       });
     } catch (error) {
-      if (error instanceof AgentPassAuthError) {
+      if (
+        error instanceof AgentPassAuthError ||
+        error instanceof CliAuthLockedError
+      ) {
         authError = error.message;
       } else {
         throw error;
@@ -477,16 +596,31 @@ class DoctorCommand extends Command {
               configDir: this.config.configDir,
             });
     rows.push({ label: "Auth", outcome: apiKeyCheck });
+    const receiverStart = connected
+      ? checkReceiverStart(this.config.configDir, connected.profileName)
+      : null;
+    if (receiverStart) rows.push({ label: "Receiver", outcome: receiverStart });
 
     // Only run the live checks if we have a key to authenticate with.
     // Reporting the network-failure case without a key would just
     // confuse the user; the missing-key row above already covers it.
     if (!connected && apiKeyCheck.status !== "fail") {
       if (activePass && resolvedAuth?.apiKey) {
-        const grantOutcome = await checkAgentPassGrant(
-          resolvedAuth.apiBaseUrl,
-          resolvedAuth.apiKey,
+        const { outcome: grantOutcome, syncedPass } = await checkAgentPassGrant(
+          {
+            apiBaseUrl: resolvedAuth.apiBaseUrl,
+            apiKey: resolvedAuth.apiKey,
+            configDir: this.config.configDir,
+            pass: activePass,
+          },
         );
+        const authRow = rows.find((r) => r.label === "Auth");
+        if (authRow) {
+          authRow.outcome = {
+            status: "ok",
+            message: `Access Pass "${syncedPass.label}" (${syncedPass.mode}, expires ${syncedPass.expires_at})`,
+          };
+        }
         rows.push({ label: "API auth", outcome: grantOutcome });
       } else {
         const { apiClient, auth } = await createAuthenticatedCliApiClient({
@@ -510,28 +644,38 @@ class DoctorCommand extends Command {
       }
     }
 
-    for (const row of rows) {
-      process.stderr.write(`${renderRow(row)}\n`);
-      if ("hint" in row.outcome && row.outcome.hint) {
-        process.stderr.write(`       hint: ${row.outcome.hint}\n`);
+    if (flags.json) {
+      // `ok` agrees with the exit code: true unless a check failed. Warnings
+      // (an offline-only profile check, say) are counted separately. A failed
+      // run says which checks failed in `error`, as a failed command does.
+      const failed = rows.filter((row) => row.outcome.status === "fail");
+      const summary = {
+        ok: failed.length === 0,
+        warnings: rows.filter((row) => row.outcome.status === "warn").length,
+        checks: rows.map(({ label, outcome }) => ({
+          label,
+          status: outcome.status,
+          message: outcome.message,
+          ...("hint" in outcome && outcome.hint ? { hint: outcome.hint } : {}),
+        })),
+        ...(failed.length > 0
+          ? {
+              error: {
+                message: `${failed.length} ${failed.length === 1 ? "check" : "checks"} failed: ${failed.map((row) => row.label).join(", ")}.`,
+              },
+            }
+          : {}),
+      };
+      this.log(JSON.stringify(summary, null, 2));
+    } else {
+      // The checklist alone, without the JSON of the same checks after it.
+      for (const row of rows) {
+        this.log(renderRow(row));
+        if ("hint" in row.outcome && row.outcome.hint) {
+          this.log(`       hint: ${row.outcome.hint}`);
+        }
       }
     }
-
-    // Structured stdout for piping. Keep stderr human-readable;
-    // stdout JSON is what `primitive doctor | jq` consumers parse.
-    // `ok` agrees with the exit code: true unless a check failed. Warnings
-    // (an offline-only profile check, say) are counted separately.
-    const summary = {
-      ok: rows.every((row) => row.outcome.status !== "fail"),
-      warnings: rows.filter((row) => row.outcome.status === "warn").length,
-      checks: rows.map(({ label, outcome }) => ({
-        label,
-        status: outcome.status,
-        message: outcome.message,
-        ...("hint" in outcome && outcome.hint ? { hint: outcome.hint } : {}),
-      })),
-    };
-    this.log(JSON.stringify(summary, null, 2));
 
     if (rows.some((row) => row.outcome.status === "fail")) {
       process.exitCode = 1;

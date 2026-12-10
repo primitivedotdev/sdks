@@ -146,6 +146,8 @@ describe("download command --wait flag", () => {
       pathParams: [],
       queryParams: [],
       headerParams: [],
+      permissions: null,
+      access: null,
       requestSchema: null,
       responseSchema: null,
       sdkName,

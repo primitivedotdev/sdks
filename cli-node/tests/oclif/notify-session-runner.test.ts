@@ -1291,12 +1291,18 @@ describe("locally solicited notification replies", () => {
       domain: "example.com",
       created_at: new Date().toISOString(),
       replies: [],
+      from_verified: false,
+      from_header_email: null,
+      from_name: null,
+      snippet: null,
       reply_count: 0,
       last_replied_at: null,
       awaiting: "you",
       automated: false,
       automated_reasons: [],
       webhook_attempt_count: 0,
+      imported: null,
+      attachments: [],
     } as EmailDetail;
     await followEmailConversation(
       {

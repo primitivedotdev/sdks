@@ -12,6 +12,8 @@ import { cliInvocation } from "./agent-identity-suggestions.js";
 import { extractErrorPayload } from "./api-command.js";
 import { AGENT_PROFILE_ENV } from "./connected-agent-profile.js";
 import { formatAlreadySentNotice } from "./idempotent-replay-banner.js";
+import { thrownErrorBody } from "./json-output.js";
+import { sanitizeForTerminal } from "./terminal-text.js";
 
 /**
  * One outcome vocabulary for every command that puts mail on the wire
@@ -53,11 +55,13 @@ export const DEFINITIVE_SEND_REJECTION_STATUSES: readonly number[] = [
   400, 401, 402, 403, 404, 413, 422, 429,
 ];
 
-export const SEND_OUTCOME_HELP = `Outcomes and exit codes, shared by chat, chat reply, send and reply (JSON output carries the name as "outcome"):
+export type SendNoun = "Forward" | "Message" | "Reply";
+
+export const SEND_OUTCOME_HELP = `Outcomes and exit codes, shared by chat, chat reply, send, reply and forward (JSON output carries the name as "outcome"):
   - exit 0 replied: chat only. The message was sent and a reply arrived.
   - exit 0 sent: accepted for delivery. A queued status counts as sent.
   - exit 0 already_sent: an identical earlier send exists (or was deleted: HTTP 410 sent_email_deleted). Nothing new went out. Do not resend.
-  - exit 1 not_sent: the API rejected the request (HTTP 400, 401, 402, 403, 404, 413, 422 or 429, or, from --if-latest-message-id, 409 latest_message_mismatch, 422 latest_message_thread_unresolved or 503 thread_busy), the command failed before sending, or the send record has status agent_failed, gate_denied or canceled. Nothing went out.
+  - exit 1 not_sent: the API rejected the request (HTTP 400, 401, 402, 403, 404, 413, 422 or 429; conditional 409 latest_message_mismatch or 503 thread_busy; or pre-send forward errors 409 attachment_changed, 502 attachment_integrity_failed, 503 email_not_ready / attachment_not_ready / attachment_storage_unavailable), the command failed before sending, or the send record has status agent_failed, gate_denied or canceled. Nothing went out.
   - exit 2: invalid flags or arguments. Nothing went out.
   - exit 3 sent_awaiting_reply: chat only. Sent, but no reply before the timeout. Wait; do not resend.
   - exit 4 uncertain: transport error, conflict, server error, or a send record with status unknown. It may or may not have gone out. Reconcile with primitive sent get --idempotency-key <key> (the key is in the --json envelope) before retrying.`;
@@ -92,6 +96,20 @@ const LATEST_MESSAGE_MISMATCH_CODE = "latest_message_mismatch";
 // request can be retried.
 const THREAD_BUSY_CODE = "thread_busy";
 
+// Pre-send forward failures that happen while reading/verifying source email
+// content or attachments, strictly before any outbound send is created.
+const PRE_SEND_409_CODES = new Set([
+  LATEST_MESSAGE_MISMATCH_CODE,
+  "attachment_changed",
+]);
+const PRE_SEND_502_CODES = new Set(["attachment_integrity_failed"]);
+const PRE_SEND_503_CODES = new Set([
+  THREAD_BUSY_CODE,
+  "email_not_ready",
+  "attachment_not_ready",
+  "attachment_storage_unavailable",
+]);
+
 function errorPayloadCode(payload: unknown): string | undefined {
   if (payload === null || typeof payload !== "object") return undefined;
   const code = (payload as { code?: unknown }).code;
@@ -114,15 +132,14 @@ export function classifySendError(
   errorPayload: unknown,
 ): FailedSendOutcome | "already_sent" {
   if (isDeletedEarlierSend(httpStatus, errorPayload)) return "already_sent";
-  // A conditional send whose condition no longer holds: the API refused it
-  // before anything was written, so it is a definite refusal, not a conflict
-  // of unknown outcome.
-  if (
-    httpStatus === 409 &&
-    errorPayloadCode(errorPayload) === LATEST_MESSAGE_MISMATCH_CODE
-  )
+  const code = errorPayloadCode(errorPayload);
+  // Conditional-send refusals and pre-send forward read/attachment errors all
+  // fail before any outbound message is created, so nothing went out.
+  if (httpStatus === 409 && code && PRE_SEND_409_CODES.has(code))
     return "not_sent";
-  if (httpStatus === 503 && errorPayloadCode(errorPayload) === THREAD_BUSY_CODE)
+  if (httpStatus === 502 && code && PRE_SEND_502_CODES.has(code))
+    return "not_sent";
+  if (httpStatus === 503 && code && PRE_SEND_503_CODES.has(code))
     return "not_sent";
   return sendFailureOutcome(httpStatus);
 }
@@ -175,7 +192,7 @@ export function successfulSendOutcome(
  * (`not_sent`) or that its result is indeterminate (`uncertain`).
  */
 export function formatSendRecordFailureSummary(
-  noun: "Message" | "Reply",
+  noun: SendNoun,
   outcome: FailedSendOutcome,
   sent: Pick<SendMailResult, "id" | "idempotent_replay" | "status">,
 ): string {
@@ -196,7 +213,7 @@ function describeSentStatus(status: string): string {
 }
 
 export function formatSentSummary(
-  noun: "Message" | "Reply",
+  noun: SendNoun,
   sent: Pick<SendMailResult, "id" | "status">,
 ): string {
   return `${noun} sent (${describeSentStatus(sent.status)}, id ${sent.id}). Do not resend.`;
@@ -207,7 +224,7 @@ export function formatSentSummary(
  * has gone out yet, and it can still be canceled.
  */
 export function formatScheduledSummary(
-  noun: "Message" | "Reply",
+  noun: SendNoun,
   sent: Pick<SendMailResult, "id" | "idempotent_replay" | "scheduled_at">,
   idempotencyKey?: string | null,
 ): string {
@@ -222,12 +239,42 @@ export function formatScheduledSummary(
   return `${noun} ${verb}${when} (id ${sent.id}). Nothing has gone out yet. Do not resend. To cancel it before then, run \`primitive sent cancel --id ${sent.id}\`${byKey}.`;
 }
 
+/**
+ * The API's own words for a refusal (`message` on its error), on one line and
+ * ending in a full stop, or undefined when it gave none.
+ */
+export function sendErrorMessage(payload: unknown): string | undefined {
+  const message =
+    payload !== null && typeof payload === "object"
+      ? (payload as { message?: unknown }).message
+      : undefined;
+  if (typeof message !== "string") return undefined;
+  const line = sanitizeForTerminal(message).replaceAll(/\s+/g, " ").trim();
+  if (!line) return undefined;
+  const cut =
+    line.length > SEND_ERROR_MESSAGE_MAX
+      ? `${line.slice(0, SEND_ERROR_MESSAGE_MAX - 3).trimEnd()}...`
+      : line;
+  return /[.!?]["')\]]*$/.test(cut) ? cut : `${cut}.`;
+}
+
+/** The longest API message the failure line repeats; the error itself follows in full. */
+const SEND_ERROR_MESSAGE_MAX = 300;
+
+/**
+ * The one line that says a send failed. A refusal leads with what the API
+ * said was wrong (`message`, from sendErrorMessage), so the first line read
+ * names the problem rather than only its status.
+ */
 export function formatSendFailureSummary(
-  noun: "Message" | "Reply",
+  noun: SendNoun,
   outcome: FailedSendOutcome,
   httpStatus: number | undefined,
+  message?: string,
 ): string {
   if (outcome === "not_sent") {
+    if (message)
+      return `${noun} not sent${httpStatus === undefined ? "" : ` (HTTP ${httpStatus})`}: ${message} Nothing went out; fix the problem before retrying.`;
     const reason =
       httpStatus === undefined
         ? "the request failed before sending"
@@ -597,7 +644,7 @@ export const DERIVED_IDEMPOTENCY_WINDOW_MS = 5 * 60 * 1000;
  * reconcile with, and to retry under with --idempotency-key.
  */
 export function deriveSendIdempotencyKey(
-  kind: "chat" | "reply" | "send",
+  kind: "chat" | "forward" | "reply" | "send",
   request: Record<string, unknown>,
   now: number = Date.now(),
 ): string {
@@ -734,7 +781,7 @@ export function reportSendCommandResult(params: {
   idempotencyKeyOrigin?: "caller" | "cli_derived";
   json: boolean;
   log: (line: string) => void;
-  noun: "Message" | "Reply";
+  noun: SendNoun;
   onApiError: (payload: unknown) => void;
   result: { data?: unknown; error?: unknown };
   writeStderr: (chunk: string) => void;
@@ -747,14 +794,20 @@ export function reportSendCommandResult(params: {
 
   if (params.result.error) {
     errorPayload = extractErrorPayload(params.result.error);
-    params.onApiError(errorPayload);
     const failure = classifySendError(httpStatus, errorPayload);
     outcome = failure;
     outcomeMessage =
       failure === "already_sent"
         ? formatDeletedEarlierSendNotice()
-        : formatSendFailureSummary(params.noun, failure, httpStatus);
+        : formatSendFailureSummary(
+            params.noun,
+            failure,
+            httpStatus,
+            sendErrorMessage(errorPayload),
+          );
+    // The line that names the problem comes first, then the error itself.
     if (!params.json) params.writeStderr(`${outcomeMessage}\n`);
+    params.onApiError(errorPayload);
   } else {
     sent =
       (params.result.data as { data?: SendMailResult } | undefined)?.data ??
@@ -836,11 +889,9 @@ export function buildThrownSendFailureEnvelope(params: {
   error: unknown;
   extraEnvelopeFields?: Record<string, unknown>;
   idempotencyKey?: string | null;
-  noun: "Message" | "Reply";
+  noun: SendNoun;
   requestStarted: boolean;
 }): SendCommandEnvelope & Record<string, unknown> {
-  const message =
-    params.error instanceof Error ? params.error.message : String(params.error);
   const outcome: FailedSendOutcome = params.requestStarted
     ? "uncertain"
     : "not_sent";
@@ -849,14 +900,23 @@ export function buildThrownSendFailureEnvelope(params: {
     exit_code: params.requestStarted
       ? sendOutcomeExitCode("uncertain")
       : thrownErrorExitCode(params.error),
-    outcome_message: formatSendFailureSummary(params.noun, outcome, undefined),
+    // Refused before the request started: the reason leads, as for an API
+    // refusal, rather than sitting only under error.message.
+    outcome_message: formatSendFailureSummary(
+      params.noun,
+      outcome,
+      undefined,
+      params.requestStarted
+        ? undefined
+        : sendErrorMessage(thrownErrorBody(params.error)),
+    ),
     ...sendIdentityFields({
       idempotencyKey: params.idempotencyKey,
       sent: null,
     }),
     sent: null,
     http_status: null,
-    error: { message },
+    error: thrownErrorBody(params.error),
     follow_up_commands:
       params.requestStarted && params.attemptStartedAtIso
         ? buildSendCommandFollowUps({

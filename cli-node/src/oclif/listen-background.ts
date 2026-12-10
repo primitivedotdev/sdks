@@ -26,6 +26,9 @@ export const BACKGROUND_LISTEN_TARGET_ENV =
 const SUPERVISOR_ENV = "PRIMITIVE_LISTEN_SUPERVISOR";
 const SUPERVISOR_ARGV_ENV = "PRIMITIVE_LISTEN_SUPERVISOR_ARGV";
 const SUPERVISOR_WORKER_ENV = "PRIMITIVE_LISTEN_SUPERVISOR_WORKER";
+// Set on a start that a worker relaunched for its own generation, after its
+// supervisor was lost or runs another CLI build. Only that start reads it.
+export const BACKGROUND_LISTEN_RELAUNCH_ENV = "PRIMITIVE_LISTEN_RELAUNCH_FOR";
 const STALE_AFTER_MS = 15_000;
 const RESTART_WINDOW_MS = 10 * 60_000;
 const HEALTHY_RESET_MS = 10 * 60_000;
@@ -65,6 +68,41 @@ const HOLDING_FAILURE_CODES: readonly BackgroundListenFailureCode[] = [
   "connection-changed",
   "unrecognized",
 ];
+
+// Why a background start gave up. The start's own process may be detached
+// with no output (a worker replacing its lost supervisor, or a restart from
+// another command), so the reason is saved where status can show it.
+const startFailureReasons = [
+  "timed-out",
+  "cancelled",
+  "supervisor-exited",
+  "spawn-failed",
+  "worker-failed",
+  "ownership-changed",
+  "options-changed",
+  "existing-kept",
+  "unverifiable",
+] as const;
+type StartFailureReason = (typeof startFailureReasons)[number];
+export type BackgroundListenStartFailure = {
+  at: number;
+  /** "unrecognized" is a reason saved by a newer CLI. */
+  reason: StartFailureReason | "unrecognized";
+  failureCode: BackgroundListenFailureCode | null;
+};
+
+/**
+ * A failure code as a worker reported it. One from a newer CLI keeps its name
+ * in supervisor.json, so that CLI reads its own code back; readers that do
+ * not know it see "unrecognized". Anything that is not a plain code name is
+ * "unrecognized" outright.
+ */
+function reportedFailureCode(value: unknown): string | null {
+  if (value === null || value === undefined) return null;
+  return typeof value === "string" && /^[a-z][a-z0-9-]{0,63}$/.test(value)
+    ? value
+    : "unrecognized";
+}
 
 function knownFailureCode(value: unknown): BackgroundListenFailureCode | null {
   return failureCodes.includes(value as BackgroundListenFailureCode)
@@ -142,8 +180,62 @@ function failureGuidance(code: BackgroundListenFailureCode): string {
   }
 }
 
+function startFailureCause(reason: BackgroundListenStartFailure["reason"]) {
+  switch (reason) {
+    case "timed-out":
+      return "the receiver was not ready before the startup timeout";
+    case "cancelled":
+      return "the start was cancelled, or the receiver was stopped while it started";
+    case "supervisor-exited":
+      return "its supervisor exited before the receiver was ready";
+    case "spawn-failed":
+      return "its supervisor could not be started";
+    case "worker-failed":
+      return "the receiver reported a failure while starting";
+    case "ownership-changed":
+      return "another listener held this receiver, or its supervisor no longer did, when startup was checked";
+    case "options-changed":
+      return "the receiver ran with options other than those requested";
+    case "existing-kept":
+      return "the receiver already recorded for this session could not be verified or stopped, so it was left in place";
+    case "unverifiable":
+      return "its records could not be read to confirm it";
+    case "unrecognized":
+      return "its reason is one this version of the CLI does not recognize";
+  }
+}
+
+/**
+ * A failed start is history once the receiver is healthy and receiving. A
+ * healthy receiver that is still starting or reconnecting has not shown that
+ * the start which failed was recovered from.
+ */
+function startFailureCurrent(status: {
+  healthy: boolean;
+  phase?: BackgroundListenPhase | null;
+}): boolean {
+  return !(status.healthy && status.phase === "receiving");
+}
+
 /** One sentence an owner or agent can act on; never raw error text. */
 function statusDetail(
+  status: Pick<BackgroundListenStatus, "healthy" | "reason" | "failureCode"> & {
+    phase?: BackgroundListenPhase | null;
+    lastStartFailure?: BackgroundListenStartFailure | null;
+  },
+): string | null {
+  const base = receiverDetail(status);
+  const failure = status.lastStartFailure;
+  if (!failure || !startFailureCurrent(status)) return base;
+  const restart =
+    status.reason === "stopped" || status.reason === "absent"
+      ? " Start it again with the same listen command, or run it without --background for details."
+      : "";
+  const note = `The last background start, at ${new Date(failure.at).toISOString()}, failed: ${startFailureCause(failure.reason)}.${restart}`;
+  return base ? `${base} ${note}` : note;
+}
+
+function receiverDetail(
   status: Pick<BackgroundListenStatus, "healthy" | "reason" | "failureCode">,
 ): string | null {
   if (status.healthy) return null;
@@ -182,6 +274,11 @@ export type BackgroundListenTarget = {
   scope: string;
   threadId: string;
 };
+// A supervisor keeps running across an in-place upgrade and restarts workers
+// of the newer CLI, so what passes between them is shared by releases: the
+// token and target environment, the IPC state message, stop.json, and the
+// worker's state.json, which the supervisor reads after its worker exits.
+// Older readers of state.json and supervisor.json expect an exact key set.
 type State = {
   version: 1;
   token: string;
@@ -222,6 +319,13 @@ export type BackgroundListenStatus = {
   supervisorUpdatedAt?: number | null;
   /** Why the receiver is not healthy, in words; null when healthy. */
   detail?: string | null;
+  /**
+   * Present when the last background start gave up and the receiver is not
+   * yet healthy and receiving. A later start that succeeds, or finds a
+   * healthy receiver, removes the record, and so does a supervisor once its
+   * worker is receiving.
+   */
+  lastStartFailure?: BackgroundListenStartFailure;
 };
 
 export function backgroundListenToken(
@@ -229,6 +333,38 @@ export function backgroundListenToken(
 ): string | null {
   const value = env[BACKGROUND_LISTEN_TOKEN_ENV];
   return value === undefined ? null : mailId(value);
+}
+
+export type BackgroundListenOptions = {
+  contacts: boolean;
+  contactRequests: boolean;
+  senders: readonly string[];
+  socketPath?: string;
+  events?: readonly string[];
+};
+
+/**
+ * The fingerprint of the options a receiver runs with. A supervisor restarts
+ * its worker with the same command, also after the CLI was upgraded in place,
+ * so the value must not depend on the CLI version or anything else that
+ * changes between releases. Earlier releases included their version; a worker
+ * restarted by a supervisor of one of them hands its receiver over (see
+ * verifyBackgroundListenTarget).
+ */
+export function backgroundListenConfiguration(
+  options: BackgroundListenOptions,
+): string {
+  return createHash("sha256")
+    .update(
+      JSON.stringify({
+        contacts: options.contacts,
+        contactRequests: options.contactRequests,
+        senders: [...options.senders].sort(),
+        socketPath: options.socketPath,
+        events: options.events?.map((event) => event.trim()).sort(),
+      }),
+    )
+    .digest("hex");
 }
 
 function configurationFingerprint(value?: string): string | null {
@@ -245,7 +381,13 @@ export function verifyBackgroundListenTarget(
   target: BackgroundListenTarget & { configuration?: string },
   env: NodeJS.ProcessEnv = process.env,
 ): void {
-  if (backgroundListenToken(env) === null) return;
+  const token = backgroundListenToken(env);
+  if (token === null) return;
+  // Whether every restart would refuse the same way. A failing disk can
+  // recover, and changed options are handled below; neither is a changed
+  // connection.
+  let changedConnection = true;
+  let changedOptions = false;
   try {
     const value: unknown = JSON.parse(env[BACKGROUND_LISTEN_TARGET_ENV] ?? "");
     const expected = mailObject(value, [
@@ -267,16 +409,56 @@ export function verifyBackgroundListenTarget(
     const configDir = mailString(expected.configDir, 4096);
     if (
       mailString(expected.scope) !== mailString(target.scope) ||
-      mailId(expected.threadId) !== mailId(target.threadId) ||
-      configDir !== realpathSync(configDir) ||
-      configDir !== realpathSync(target.configDir) ||
-      configuration !== configurationFingerprint(target.configuration)
+      mailId(expected.threadId) !== mailId(target.threadId)
     )
       throw new Error("Changed listener target");
+    let resolved: string[];
+    try {
+      resolved = [realpathSync(configDir), realpathSync(target.configDir)];
+    } catch (error) {
+      if (storageFailureCode(error) !== null) changedConnection = false;
+      throw error;
+    }
+    if (resolved.some((path) => path !== configDir))
+      throw new Error("Changed listener target");
+    changedConnection = false;
+    const own = configurationFingerprint(target.configuration);
+    changedOptions = configuration !== own;
+    if (changedOptions) throw new Error("Changed listener options");
   } catch {
+    // Tell the supervisor to hold this receiver rather than restart a child
+    // that would refuse the same way every time.
+    if (changedConnection && env === process.env)
+      announce(token, "failed", "connection-changed");
+    // A supervisor restarts its worker with the same command and
+    // environment, so options that differ from what its parent selected come
+    // from another CLI build: a release whose fingerprint included its
+    // version, or one that reads the same command differently. This worker
+    // still never receives with them. Every restart would refuse the same
+    // way, so hand the receiver to a supervisor started by this build, which
+    // selects the options from the same command again.
+    if (
+      changedOptions &&
+      env === process.env &&
+      env[SUPERVISOR_WORKER_ENV] === token
+    )
+      handOverReceiver(target, token);
     throw new ListenStateError(
       "Background listener target changed or its parent expectation is invalid. No listener was started.",
     );
+  }
+}
+
+/**
+ * Relaunch this worker's command with --background to replace the supervisor
+ * generation `token`. The claim allows one handover per restart interval: the
+ * supervisor may restart this worker again before the relaunch stops it.
+ */
+function handOverReceiver(target: BackgroundListenTarget, token: string) {
+  try {
+    if (claimBackgroundListenRestart(target)) relaunchSupervisor(token);
+  } catch {
+    /* The refusal stands; a later restart tries again. */
   }
 }
 
@@ -320,7 +502,84 @@ function files(target: BackgroundListenTarget, create = false) {
     state: join(directory, "state.json"),
     stop: join(directory, "stop.json"),
     supervisor: join(directory, "supervisor.json"),
+    // Kept apart from state.json and supervisor.json, which their owners
+    // rewrite on every heartbeat and older CLIs read with an exact key set,
+    // and from restart.json, whose read failure would refuse every restart.
+    startFailure: join(directory, "start-failure.json"),
+    // The generation an owner asked to stop. stop.json alone cannot tell an
+    // owner's stop from a relaunch's, and its key set is fixed.
+    ownerStop: join(directory, "owner-stop.json"),
   };
+}
+
+/** A diagnostic only: an unreadable record is reported as none, never as an error. */
+function readStartFailure(path: string): BackgroundListenStartFailure | null {
+  try {
+    const value = readMailJson(path, 1024);
+    if (!value || typeof value !== "object" || Array.isArray(value))
+      return null;
+    const row = value as Record<string, unknown>;
+    if (
+      row.version !== 1 ||
+      !Number.isSafeInteger(row.at) ||
+      Number(row.at) < 0 ||
+      // The latest time a Date can hold; a later one cannot be printed.
+      Number(row.at) > 8.64e15 ||
+      typeof row.reason !== "string" ||
+      (row.failureCode !== null && typeof row.failureCode !== "string")
+    )
+      return null;
+    return {
+      at: Number(row.at),
+      reason: startFailureReasons.includes(row.reason as StartFailureReason)
+        ? (row.reason as StartFailureReason)
+        : "unrecognized",
+      failureCode: savedFailureCode(row.failureCode),
+    };
+  } catch {
+    return null;
+  }
+}
+
+function recordStartFailure(
+  paths: ReturnType<typeof files>,
+  reason: StartFailureReason,
+  failureCode: BackgroundListenFailureCode | null,
+): void {
+  try {
+    writeMailJson(paths.startFailure, {
+      version: 1,
+      at: Date.now(),
+      reason,
+      failureCode,
+    });
+  } catch {
+    /* The start's own error still reaches any caller that is listening. */
+  }
+}
+
+/** Whether an owner asked generation `token` to stop; unreadable means no. */
+function ownerStopped(paths: ReturnType<typeof files>, token: string): boolean {
+  try {
+    const value = readMailJson(paths.ownerStop, 512);
+    return (
+      !!value &&
+      typeof value === "object" &&
+      !Array.isArray(value) &&
+      typeof (value as { token?: unknown }).token === "string" &&
+      String((value as { token: string }).token).toLowerCase() === token
+    );
+  } catch {
+    return false;
+  }
+}
+
+function clearStartFailure(paths: ReturnType<typeof files>): void {
+  try {
+    removeMailFile(paths.startFailure);
+  } catch {
+    /* A stale record names its time; the next start replaces it. */
+  }
 }
 
 function readSupervisor(path: string): SupervisorState | null {
@@ -470,7 +729,15 @@ export function backgroundListenStatus(
   const paths = files(target);
   const worker = status(readState(paths.state));
   const supervisor = readSupervisor(paths.supervisor);
-  if (!supervisor) return worker;
+  const saved = readStartFailure(paths.startFailure);
+  if (!supervisor)
+    return saved && startFailureCurrent(worker)
+      ? {
+          ...worker,
+          lastStartFailure: saved,
+          detail: statusDetail({ ...worker, lastStartFailure: saved }),
+        }
+      : worker;
   const ownership = owner(supervisor);
   // A heartbeat dated in the future (clock change, corrupt state) is not
   // evidence of a live supervisor.
@@ -497,20 +764,30 @@ export function backgroundListenStatus(
   const failureCode = healthy
     ? null
     : (supervisor.failureCode ?? worker.failureCode);
+  const phase =
+    supervisor.phase === "failed"
+      ? "failed"
+      : reason === "restarting"
+        ? "reconnecting"
+        : worker.phase;
+  const lastStartFailure =
+    saved && startFailureCurrent({ healthy, phase }) ? saved : null;
   return {
     ...worker,
-    phase:
-      supervisor.phase === "failed"
-        ? "failed"
-        : reason === "restarting"
-          ? "reconnecting"
-          : worker.phase,
+    phase,
     healthy,
     reason,
     failureCode,
     supervisorPid: supervisor.pid,
     supervisorUpdatedAt: supervisor.updatedAt,
-    detail: statusDetail({ healthy, reason, failureCode }),
+    detail: statusDetail({
+      healthy,
+      reason,
+      failureCode,
+      phase,
+      lastStartFailure,
+    }),
+    ...(lastStartFailure ? { lastStartFailure } : {}),
   };
 }
 
@@ -599,6 +876,8 @@ export async function stopBackgroundListen(
     throw new ListenStateError(
       "Background listener ownership cannot be verified; no stop was requested.",
     );
+  // A relaunch already under way for this generation must not start it again.
+  writeMailJson(paths.ownerStop, { version: 1, token });
   writeMailJson(paths.stop, { token });
   const deadline = Date.now() + 5000;
   for (;;) {
@@ -735,7 +1014,8 @@ export async function runBackgroundListen(
       return;
     }
     relaunched = true;
-    (options.relaunchSupervisor ?? relaunchSupervisor)();
+    if (options.relaunchSupervisor) options.relaunchSupervisor();
+    else relaunchSupervisor(token);
   };
   const tick = () => {
     try {
@@ -850,8 +1130,11 @@ export async function runBackgroundListen(
 }
 
 /** Relaunch this worker's own command detached, with --background restored. */
-function relaunchSupervisor(): void {
-  const env: NodeJS.ProcessEnv = { ...process.env };
+function relaunchSupervisor(token: string): void {
+  const env: NodeJS.ProcessEnv = {
+    ...process.env,
+    [BACKGROUND_LISTEN_RELAUNCH_ENV]: token,
+  };
   delete env[BACKGROUND_LISTEN_TOKEN_ENV];
   delete env[BACKGROUND_LISTEN_TARGET_ENV];
   delete env[SUPERVISOR_WORKER_ENV];
@@ -899,7 +1182,10 @@ export async function runBackgroundListenSupervisor(
       "Supervisor process ownership cannot be verified.",
     );
   }
-  const record: SupervisorState = {
+  // failureCode may name a code from a newer CLI; see reportedFailureCode.
+  const record: Omit<SupervisorState, "failureCode"> & {
+    failureCode: string | null;
+  } = {
     version: 1,
     token,
     pid: process.pid,
@@ -999,6 +1285,11 @@ export async function runBackgroundListenSupervisor(
   };
   process.on("uncaughtException", crashed);
   process.on("unhandledRejection", crashed);
+  // Whether the current worker's last report was receiving. While it is,
+  // and its record shows it healthy and receiving, any start failure saved
+  // for this receiver is history: one saved after the worker's own
+  // receiving report is cleared here.
+  let workerReceiving = false;
   const heartbeat = setInterval(() => {
     try {
       if (stopRequested()) {
@@ -1006,6 +1297,21 @@ export async function runBackgroundListenSupervisor(
         child?.kill("SIGTERM");
       }
       tryPublish();
+      // Only a worker of this generation that is healthy and receiving now,
+      // not one that reported receiving once and has since gone quiet.
+      if (workerReceiving) {
+        try {
+          const worker = readState(paths.state);
+          if (
+            worker?.token === token &&
+            worker.phase === "receiving" &&
+            status(worker).healthy
+          )
+            clearStartFailure(paths);
+        } catch {
+          /* The saved failure stands until the worker can be read. */
+        }
+      }
     } catch {
       cancel();
     }
@@ -1029,21 +1335,26 @@ export async function runBackgroundListenSupervisor(
       let readyAt: number | null = null;
       // The worker reports its failure over IPC too, so a reason survives a
       // disk too full for the worker to record it.
-      let reported: BackgroundListenFailureCode | null = null;
+      let reported: string | null = null;
       child.on("message", (message: unknown) => {
         if (!message || typeof message !== "object") return;
         const row = message as Record<string, unknown>;
         if (row.type !== "primitive-listen-state" || row.token !== token)
           return;
+        if (typeof row.phase === "string")
+          workerReceiving = row.phase === "receiving";
         if (row.phase === "receiving") {
           if (readyAt === null) readyAt = Date.now();
+          // A start that gave up, or kept a receiver it could not verify, is
+          // history once the worker receives again, on each recovery.
+          clearStartFailure(paths);
           if (record.failureCode !== null) {
             record.failureCode = null;
             tryPublish();
           }
         }
         if (row.phase === "failed")
-          reported = knownFailureCode(row.failureCode) ?? "receiving-failed";
+          reported = reportedFailureCode(row.failureCode) ?? "receiving-failed";
         try {
           if (process.connected) process.send?.(message, () => {});
         } catch {
@@ -1060,6 +1371,7 @@ export async function runBackgroundListenSupervisor(
         child?.once("error", () => resolve({ code: null, signal: null }));
       });
       child = undefined;
+      workerReceiving = false;
       if (stopped || stopRequested()) break;
       let worker: State | null = null;
       try {
@@ -1071,13 +1383,16 @@ export async function runBackgroundListenSupervisor(
         worker?.token === token && worker.phase === "failed"
           ? worker.failureCode
           : null;
-      const failureCode: BackgroundListenFailureCode =
+      const failureCode: string =
         reported ??
         recorded ??
         (exit.code === 0 && exit.signal === null
           ? "receiving-failed"
           : "crashed");
-      if (HOLDING_FAILURE_CODES.includes(failureCode)) {
+      // A code this version does not know may be a hold, so it is never
+      // treated as safe to restart.
+      const known = knownFailureCode(failureCode);
+      if (known === null || HOLDING_FAILURE_CODES.includes(known)) {
         record.phase = "failed";
         record.failureCode = failureCode;
         publishTerminal();
@@ -1150,6 +1465,99 @@ async function stopOrphanedWorker(
   }
 }
 
+/**
+ * Prepare a start that a worker relaunched for its own generation `token`:
+ * its supervisor was lost, or runs another CLI build. Nothing starts once the
+ * owner stopped that generation, or while its supervisor is stopped or holds
+ * a failure. A supervisor of that generation that is alive while its
+ * receiver is not healthy is stopped first, and this waits until its process
+ * has exited, so its cleanup cannot touch the replacement. Anything else is
+ * left to the ordinary start that follows.
+ */
+async function prepareRelaunch(
+  paths: ReturnType<typeof files>,
+  target: BackgroundListenTarget,
+  token: string,
+  timeout: number,
+  signal?: AbortSignal,
+): Promise<void> {
+  const supervisor = readSupervisor(paths.supervisor);
+  if (
+    ownerStopped(paths, token) ||
+    (supervisor?.token === token &&
+      (supervisor.phase === "stopped" ||
+        (supervisor.phase === "failed" &&
+          supervisor.failureCode !== "crashed")))
+  )
+    throw relaunchCancelled();
+  if (
+    supervisor?.token !== token ||
+    (supervisor.phase !== "starting" && supervisor.phase !== "running") ||
+    owner(supervisor) === "gone" ||
+    backgroundListenStatus(target).healthy
+  )
+    return;
+  writeMailJson(paths.stop, { token });
+  const deadline = Date.now() + timeout;
+  let exited = false;
+  try {
+    // The process, not its record: it removes supervisor.json on a stop
+    // when no worker ever recorded state, before releasing its lock.
+    while (Date.now() < deadline) {
+      if (owner(supervisor) === "gone") {
+        exited = true;
+        return;
+      }
+      await delay(50, undefined, { signal });
+    }
+  } finally {
+    if (!exited)
+      try {
+        // Leave the receiver with the supervisor that still runs, unless its
+        // owner asked it to stop meanwhile.
+        if (stopToken(paths.stop) === token && !ownerStopped(paths, token))
+          removeMailFile(paths.stop);
+      } catch {
+        /* It may stop after all; the next start finds it stopped. */
+      }
+  }
+  recordStartFailure(paths, "existing-kept", null);
+  throw new ListenStateError(
+    "The supervisor this relaunch was to replace did not stop, so it was left running. Stop it, then start again.",
+  );
+}
+
+/**
+ * A start refused because a healthy receiver runs with another options
+ * fingerprint. Earlier releases put their version in it, so a receiver one
+ * of them started differs even when the command is the same. From here the
+ * two causes look alike, and stopping it is the remedy for both. The stop
+ * must reach the same connection, so the flags that chose it are named, never
+ * their values.
+ */
+function keptWithOtherOptions(
+  threadId: string,
+  argv: readonly string[],
+): ListenStateError {
+  const given = (flag: string) =>
+    argv.some((arg) => arg === flag || arg.startsWith(`${flag}=`));
+  const stop = [
+    `primitive listen --notify-session ${threadId}`,
+    ...(given("--api-key") ? ["--api-key <the same key>"] : []),
+    ...(given("--api-base-url") ? ["--api-base-url <the same URL>"] : []),
+    "--stop",
+  ].join(" ");
+  return new ListenStateError(
+    `A background listener for this session is still running, started by an older version of the CLI or with different receiving options, so it was kept. To restart it with this command, run \`${stop}\` with the same profile and environment, then run this command again.`,
+  );
+}
+
+function relaunchCancelled(): ListenStateError {
+  return new ListenStateError(
+    "The receiver this relaunch was for was stopped or holds a failure, so nothing was started.",
+  );
+}
+
 /** Spawn the same CLI entrypoint. Overrides travel only in the child's environment. */
 export async function startBackgroundListen(
   options: BackgroundListenTarget & {
@@ -1158,6 +1566,11 @@ export async function startBackgroundListen(
     env?: NodeJS.ProcessEnv;
     startupTimeoutMs?: number;
     signal?: AbortSignal;
+    /**
+     * Runs after the receiver first reports ready and before this start
+     * confirms who owns it. Tests use it to act inside that window.
+     */
+    beforeStartupCheck?(): Promise<void> | void;
   },
 ): Promise<{ started: boolean; status: BackgroundListenStatus }> {
   const configuration = configurationFingerprint(options.configuration);
@@ -1175,6 +1588,17 @@ export async function startBackgroundListen(
     }
   }
   try {
+    const relaunchValue = process.env[BACKGROUND_LISTEN_RELAUNCH_ENV];
+    const relaunchFor =
+      relaunchValue === undefined ? null : mailId(relaunchValue);
+    if (relaunchFor !== null)
+      await prepareRelaunch(
+        paths,
+        options,
+        relaunchFor,
+        timeout,
+        options.signal,
+      );
     const prior = readState(paths.state);
     const priorSupervisor = readSupervisor(paths.supervisor);
     if (
@@ -1183,14 +1607,19 @@ export async function startBackgroundListen(
       owner(priorSupervisor) !== "gone"
     ) {
       const current = backgroundListenStatus(options);
-      if (!current.healthy)
+      if (!current.healthy) {
+        // A supervisor waiting to restart its worker is working as intended.
+        if (current.reason !== "restarting")
+          recordStartFailure(paths, "existing-kept", current.failureCode);
         throw new ListenStateError(
           "Existing supervisor ownership is stale or unverifiable. Inspect status before restarting.",
         );
+      }
       if (prior?.configuration !== configuration)
-        throw new ListenStateError(
-          "Stop the existing listener before changing receiving options.",
-        );
+        throw keptWithOtherOptions(options.threadId, options.argv);
+      // Only a receiver that is receiving makes an earlier failed start
+      // history; one still starting has not recovered from it yet.
+      if (!startFailureCurrent(current)) clearStartFailure(paths);
       return { started: false, status: current };
     }
     if (
@@ -1200,10 +1629,12 @@ export async function startBackgroundListen(
       owner(prior) !== "gone"
     ) {
       const current = status(prior);
-      if (!current.healthy)
+      if (!current.healthy) {
+        recordStartFailure(paths, "existing-kept", current.failureCode);
         throw new ListenStateError(
           "Existing listener ownership is stale or unverifiable; the worker was retained. Inspect status or request a stop before restarting.",
         );
+      }
       if (!prior.detached)
         throw new ListenStateError(
           "An existing foreground listener owns this session. Stop it before restarting with --background.",
@@ -1213,16 +1644,20 @@ export async function startBackgroundListen(
       // rather than reuse it, even when an upgrade changed its options.
       if (!priorSupervisor) {
         if (prior.configuration !== configuration)
-          throw new ListenStateError(
-            "Stop the existing listener before changing receiving options.",
-          );
+          throw keptWithOtherOptions(options.threadId, options.argv);
+        if (!startFailureCurrent(current)) clearStartFailure(paths);
         return { started: false, status: current };
       }
-      if (!(await stopOrphanedWorker(paths, prior.token)))
+      if (!(await stopOrphanedWorker(paths, prior.token))) {
+        recordStartFailure(paths, "existing-kept", null);
         throw new ListenStateError(
           "The existing background listener lost its supervisor and did not stop. Stop it, then start again.",
         );
+      }
     }
+    // The owner may have stopped the generation while this start waited.
+    if (relaunchFor !== null && ownerStopped(paths, relaunchFor))
+      throw relaunchCancelled();
     const token = randomUUID();
     const env: NodeJS.ProcessEnv = {
       ...process.env,
@@ -1235,6 +1670,7 @@ export async function startBackgroundListen(
         configuration,
       }),
     };
+    delete env[BACKGROUND_LISTEN_RELAUNCH_ENV];
     const argv: string[] = [];
     for (let index = 0; index < options.argv.length; index++) {
       const arg = options.argv[index];
@@ -1261,70 +1697,153 @@ export async function startBackgroundListen(
       stdio: ["ignore", "ignore", "ignore", "ipc"],
     });
     let startupFailureCode: BackgroundListenFailureCode | null = null;
-    try {
-      await new Promise<void>((resolve, reject) => {
-        const timer = setTimeout(
-          () =>
-            finish(
-              new ListenStateError("Background listener startup timed out."),
-            ),
-          timeout,
-        );
-        const abort = () =>
-          finish(
-            new ListenStateError("Background listener startup was cancelled."),
-          );
-        const exit = () =>
-          finish(
-            new ListenStateError(
-              "Background listener stopped before it became ready.",
-            ),
-          );
-        const error = () =>
-          finish(
-            new ListenStateError("Background listener could not be started."),
-          );
-        const message = (value: unknown) => {
-          if (!value || typeof value !== "object") return;
-          const next = value as Record<string, unknown>;
-          if (next.type !== "primitive-listen-state" || next.token !== token)
-            return;
-          if (next.phase === "receiving" || next.phase === "reconnecting")
-            finish();
-          else if (next.phase === "failed") {
-            startupFailureCode = knownFailureCode(next.failureCode);
-            error();
-          }
-        };
-        const finish = (failure?: Error) => {
-          clearTimeout(timer);
-          options.signal?.removeEventListener("abort", abort);
-          child.off("exit", exit);
-          child.off("error", error);
-          child.off("message", message);
-          if (failure) reject(failure);
-          else resolve();
-        };
-        child.once("exit", exit);
-        child.once("error", error);
-        child.on("message", message);
-        options.signal?.addEventListener("abort", abort, { once: true });
-        if (options.signal?.aborted) abort();
-      });
+    // The supervisor's own code, read before a stop makes it rewrite it.
+    let supervisorFailureCode: BackgroundListenFailureCode | null = null;
+    // "kept": not confirmed, but the supervisor is left running because it
+    // holds the receiver (or, when its records cannot be read, is alive).
+    // Anything that throws before a reason is chosen could not be confirmed.
+    let decision: "started" | "kept" | StartFailureReason = "unverifiable";
+    let keptReason: "timed-out" | "unverifiable" = "timed-out";
+    // How the wait for a ready report ended.
+    let outcome: "ready" | StartFailureReason | null = null;
+    // The supervisor this call spawned is alive and still holds the receiver
+    // it was started for. From then on it, not this call, restarts the
+    // worker. The unreaped child handle and its PID already show which
+    // process that is, so only a definite identity mismatch counts against it.
+    const holds = (supervisor: SupervisorState | null): boolean =>
+      child.exitCode === null &&
+      child.signalCode === null &&
+      supervisor?.token === token &&
+      supervisor.pid === child.pid &&
+      (supervisor.phase === "starting" || supervisor.phase === "running") &&
+      owner(supervisor) !== "gone";
+    const confirm = (
+      waited: "ready" | "timed-out",
+    ): "started" | "kept" | StartFailureReason => {
       const current = readState(paths.state);
-      const supervisor = readSupervisor(paths.supervisor);
+      // A stopped record from an earlier generation is not an owner; a live
+      // worker of another generation is.
       if (
-        current?.token !== token ||
-        supervisor?.token !== token ||
-        current.configuration !== configuration ||
-        !current.detached ||
-        !backgroundListenStatus(options).healthy
+        current &&
+        current.token !== token &&
+        current.phase !== "stopped" &&
+        current.phase !== "failed" &&
+        owner(current) !== "gone"
       )
-        throw new ListenStateError(
-          "Background listener ownership changed during startup.",
-        );
-      return { started: true, status: backgroundListenStatus(options) };
+        return "ownership-changed";
+      const mine = current?.token === token ? current : null;
+      if (mine && (mine.configuration !== configuration || !mine.detached))
+        return "options-changed";
+      const supervisor = readSupervisor(paths.supervisor);
+      const own = supervisor?.token === token ? supervisor : null;
+      supervisorFailureCode = own?.failureCode ?? null;
+      if (
+        mine &&
+        own &&
+        (waited === "ready" ||
+          mine.phase === "receiving" ||
+          mine.phase === "reconnecting") &&
+        backgroundListenStatus(options).healthy
+      )
+        return "started";
+      // A worker that died, or is not healthy yet, is its supervisor's to
+      // restart. A stop here would leave the receiver stopped with nobody
+      // watching, so this start never writes one while the supervisor holds.
+      if (holds(supervisor)) return waited === "ready" ? "started" : "kept";
+      if (own?.phase === "failed")
+        return own.failureCode === "crashed"
+          ? "supervisor-exited"
+          : "worker-failed";
+      if (own?.phase === "stopped") return "cancelled";
+      if (child.exitCode !== null || child.signalCode !== null)
+        return "supervisor-exited";
+      return waited === "ready" ? "ownership-changed" : "timed-out";
+    };
+    try {
+      const waited = await new Promise<"ready" | StartFailureReason>(
+        (resolve) => {
+          const timer = setTimeout(() => finish("timed-out"), timeout);
+          const abort = () => finish("cancelled");
+          const exit = () => finish("supervisor-exited");
+          const error = () => finish("spawn-failed");
+          const message = (value: unknown) => {
+            if (!value || typeof value !== "object") return;
+            const next = value as Record<string, unknown>;
+            if (next.type !== "primitive-listen-state" || next.token !== token)
+              return;
+            if (next.phase === "receiving" || next.phase === "reconnecting")
+              finish("ready");
+            else if (next.phase === "failed") {
+              startupFailureCode = knownFailureCode(next.failureCode);
+              finish("worker-failed");
+            }
+          };
+          const finish = (outcome: "ready" | StartFailureReason) => {
+            clearTimeout(timer);
+            options.signal?.removeEventListener("abort", abort);
+            child.off("exit", exit);
+            child.off("error", error);
+            child.off("message", message);
+            resolve(outcome);
+          };
+          child.once("exit", exit);
+          child.once("error", error);
+          child.on("message", message);
+          options.signal?.addEventListener("abort", abort, { once: true });
+          if (options.signal?.aborted) abort();
+        },
+      );
+      outcome = waited;
+      if (waited === "timed-out") decision = "timed-out";
+      if (waited === "ready") await options.beforeStartupCheck?.();
+      decision =
+        waited === "ready" || waited === "timed-out" ? confirm(waited) : waited;
     } catch {
+      // The records could not be read to confirm the start. A supervisor
+      // that is still running most likely holds them, and stopping it on a
+      // failed read is the outcome this check exists to avoid.
+      if (
+        (outcome === "ready" || outcome === "timed-out") &&
+        child.exitCode === null &&
+        child.signalCode === null
+      ) {
+        decision = "kept";
+        keptReason = "unverifiable";
+      }
+    }
+    try {
+      if (decision === "started") {
+        clearStartFailure(paths);
+        return { started: true, status: backgroundListenStatus(options) };
+      }
+      if (decision === "kept") {
+        // Nobody may be reading this error, so status keeps it too, even
+        // after a ready report: ready can mean reconnecting, and the worker
+        // can exit after it. The check below, and the supervisor on each
+        // receiving report, clear it once the worker receives.
+        recordStartFailure(paths, keptReason, supervisorFailureCode);
+        // The worker may have reached receiving after the check above, and
+        // after its supervisor cleared any earlier record.
+        try {
+          const now = readState(paths.state);
+          if (now?.token === token && now.phase === "receiving") {
+            clearStartFailure(paths);
+            return { started: true, status: backgroundListenStatus(options) };
+          }
+        } catch {
+          /* The record stands until the worker reports receiving. */
+        }
+        const guidance = supervisorFailureCode
+          ? ` ${failureGuidance(supervisorFailureCode)}`
+          : "";
+        throw new ListenStateError(
+          `${
+            keptReason === "timed-out"
+              ? "Background listener was not ready before the startup timeout."
+              : "Background listener startup could not be confirmed because its records could not be read."
+          } Its supervisor is still running and keeps the receiver, restarting it if it exits, so it was not stopped. Inspect status, or stop it before starting again.${guidance}`,
+        );
+      }
       // The token also reaches a child that has not written its first state yet.
       writeMailJson(paths.stop, { token });
       const until = Date.now() + 2000;
@@ -1334,7 +1853,13 @@ export async function startBackgroundListen(
         child.signalCode === null
       )
         await delay(50);
-      const current = readState(paths.state);
+      // An unreadable worker record must not cost the saved explanation.
+      let current: State | null = null;
+      try {
+        current = readState(paths.state);
+      } catch {
+        /* Treated as no record of this start's worker. */
+      }
       const retained =
         current?.token === token &&
         owner(current) !== "gone" &&
@@ -1345,6 +1870,11 @@ export async function startBackgroundListen(
       const code =
         startupFailureCode ??
         (current?.token === token ? current.failureCode : null);
+      // A detached start, such as a worker replacing its lost supervisor,
+      // has nobody reading this error, so status keeps the reason. The
+      // supervisor's code goes only into the record: the message below
+      // describes a receiver that was just stopped, not one being restarted.
+      recordStartFailure(paths, decision, code ?? supervisorFailureCode);
       const guidance = code
         ? unconfirmed && code === "receiving-failed"
           ? ""

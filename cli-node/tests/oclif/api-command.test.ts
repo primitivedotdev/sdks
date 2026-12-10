@@ -2,17 +2,23 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Errors } from "@oclif/core";
-import type { PrimitiveOperationManifest } from "@primitivedotdev/api-core";
+import {
+  operationManifest,
+  type PrimitiveOperationManifest,
+} from "@primitivedotdev/api-core";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   createOperationCommand,
+  DASHBOARD_ONLY_NOTE,
+  domainVerificationFailedHint,
   EMPTY_RESULT_HINTS,
+  emptyDeliveriesHint,
   extractErrorCode,
   extractErrorPayload,
   flagForParameter,
   formatElapsed,
   formatErrorPayload,
-  isIncompleteDomainVerification,
+  OPERATION_ERROR_HINTS,
   OPERATION_HINTS,
   OPERATION_SUCCESS_HOOKS,
   operationOutputPayload,
@@ -297,12 +303,42 @@ describe("writeErrorWithHints", () => {
     expect(writes[1]).toContain("whoami");
   });
 
+  it("prints a revoked key's message alone, never the sign-in hint: signing in again does not bring the key back", () => {
+    const envelope = {
+      success: false,
+      error: {
+        code: "key_revoked",
+        message:
+          "This API key was revoked, so it no longer works. Create a new key, or use another one you hold.",
+      },
+    };
+    writeErrorWithHints(envelope);
+
+    expect(writes).toHaveLength(1);
+    expect(JSON.parse(writes[0] ?? "")).toEqual(envelope);
+    expect(writes.join("")).not.toContain("primitive signin");
+  });
+
   it("does not append a hint for codes without a registered message", () => {
     writeErrorWithHints({
       error: { code: "validation_error", message: "bad input" },
     });
 
     expect(writes).toHaveLength(1);
+  });
+
+  it("prints the server's message for an error code the spec does not list", () => {
+    const envelope = {
+      success: false,
+      error: {
+        code: "code_not_in_the_spec",
+        message: "What the server said",
+      },
+    };
+    writeErrorWithHints(envelope);
+
+    expect(writes).toHaveLength(1);
+    expect(JSON.parse(writes[0] ?? "")).toEqual(envelope);
   });
 
   it("does not append a hint when no code can be extracted", () => {
@@ -443,6 +479,25 @@ describe("surfaceUnauthorizedHint", () => {
     expect(loadCliCredentials(tempDir)).toEqual(credentials);
     expect(writes.join("")).toContain("saved credential is preserved");
     expect(writes.join("")).toContain("primitive config reset");
+  });
+
+  it("says nothing of the saved session for a revoked key", () => {
+    saveCliCredentials(tempDir, credentials);
+
+    surfaceUnauthorizedHint({
+      auth: {
+        apiKey: credentials.access_token,
+        apiBaseUrl: credentials.api_base_url,
+        credentials,
+        source: "stored",
+      },
+      baseUrlOverridden: false,
+      configDir: tempDir,
+      payload: { code: "key_revoked", message: "This API key was revoked." },
+    });
+
+    expect(loadCliCredentials(tempDir)).toEqual(credentials);
+    expect(writes).toEqual([]);
   });
 
   it("ignores non-auth errors", () => {
@@ -664,48 +719,82 @@ describe("runWithTiming", () => {
 });
 
 describe("operationOutputPayload", () => {
-  it("keeps generated command stdout backward-compatible by default", () => {
+  it("is the data payload, for stdout without --json", () => {
     expect(
-      operationOutputPayload(
-        { data: [{ id: "email-1" }], meta: { cursor: "next" } },
-        false,
-      ),
+      operationOutputPayload({
+        data: [{ id: "email-1" }],
+        meta: { cursor: "next" },
+      }),
     ).toEqual([{ id: "email-1" }]);
-  });
-
-  it("returns the full envelope when --envelope is requested", () => {
-    const envelope = { data: [{ id: "email-1" }], meta: { cursor: "next" } };
-
-    expect(operationOutputPayload(envelope, true)).toEqual(envelope);
   });
 });
 
-describe("isIncompleteDomainVerification", () => {
-  it("treats verified false from verifyDomain as an incomplete CLI result", () => {
+describe("verifyDomain dns_verification_failed hint", () => {
+  const payload = {
+    success: false,
+    error: {
+      code: "dns_verification_failed",
+      message: "DNS verification failed",
+      details: {
+        records: [
+          {
+            type: "MX",
+            fqdn: "example.com",
+            value: "mx.example.net",
+            status: "found",
+          },
+          {
+            type: "TXT",
+            fqdn: "_primitive.example.com",
+            value: "primitive-verify=abc",
+            status: "missing",
+          },
+          {
+            type: "CNAME",
+            fqdn: "sel._domainkey.example.com",
+            value: "sel.dkim.example.net",
+            status: "incorrect",
+          },
+        ],
+      },
+    },
+  };
+
+  it("names the records that still need work and how to finish", () => {
+    const hint = OPERATION_ERROR_HINTS.verifyDomain?.(
+      "dns_verification_failed",
+      undefined,
+      payload,
+    );
+    expect(hint).toBe(domainVerificationFailedHint(payload));
+    expect(hint).toContain("Domain verification is incomplete.");
+    expect(hint).toContain(
+      "  TXT _primitive.example.com primitive-verify=abc (missing)",
+    );
+    expect(hint).toContain(
+      "  CNAME sel._domainkey.example.com sel.dkim.example.net (incorrect)",
+    );
+    expect(hint).not.toContain("mx.example.net");
+    expect(hint).toContain("primitive domains zone-file --id <domain-id>");
+  });
+
+  it("stays quiet for other verifyDomain errors", () => {
     expect(
-      isIncompleteDomainVerification(
-        {
-          binaryResponse: false,
-          bodyRequired: false,
-          command: "verify",
-          description: "Verify domain",
-          hasJsonBody: false,
-          method: "POST",
-          operationId: "verifyDomain",
-          path: "/domains/{id}/verify",
-          pathParams: [],
-          queryParams: [],
-          headerParams: [],
-          requestSchema: null,
-          responseSchema: null,
-          sdkName: "verifyDomain",
-          summary: "Verify domain",
-          tag: "Domains",
-          tagCommand: "domains",
-        },
-        { data: { verified: false } },
-      ),
-    ).toBe(true);
+      OPERATION_ERROR_HINTS.verifyDomain?.("not_found", undefined, payload),
+    ).toBeUndefined();
+  });
+
+  it("reads the records from an error already unwrapped from its envelope", () => {
+    const hint = domainVerificationFailedHint(payload.error);
+    expect(hint).toContain(
+      "  TXT _primitive.example.com primitive-verify=abc (missing)",
+    );
+  });
+
+  it("still guides when the error carries no records", () => {
+    expect(domainVerificationFailedHint({ error: {} })).not.toContain(
+      "Records to add or fix:",
+    );
   });
 });
 
@@ -733,6 +822,61 @@ describe("OPERATION_HINTS", () => {
       "functions set-secret",
     );
     expect(OPERATION_HINTS.setFunctionSecret).toContain("functions set-secret");
+  });
+});
+
+describe("the rules lists' empty-result hints", () => {
+  it("say what each list leaves out by default and how to see more", () => {
+    expect(EMPTY_RESULT_HINTS.listEmailRuleRequests).toContain(
+      "only pending requests made to you",
+    );
+    expect(EMPTY_RESULT_HINTS.listEmailRuleShares).toContain(
+      "`--box all --live any`",
+    );
+    expect(EMPTY_RESULT_HINTS.listGivenEmailRuleShares).toContain(
+      "`--live any`",
+    );
+    expect(EMPTY_RESULT_HINTS.listEmailRuleObjections).toContain(
+      "pending objections you made and those to rules you wrote",
+    );
+  });
+});
+
+describe("emptyDeliveriesHint", () => {
+  it("names the filters given and keeps the test-fire note, and says nothing without a filter", () => {
+    expect(
+      emptyDeliveriesHint("listDeliveries", {
+        endpoint_id: "0b0f6a43-3c1c-4d4e-9b1a-1f2d3c4b5a69",
+        limit: 10,
+      }),
+    ).toBe(
+      "(no results) No deliveries match --endpoint-id. Test fires from `primitive endpoints test` are not logged here; real deliveries are, when an event fans out to the endpoint. Leave out --endpoint-id to list more.",
+    );
+    expect(
+      emptyDeliveriesHint("listDeliveries", {
+        endpoint_id: "0b0f6a43-3c1c-4d4e-9b1a-1f2d3c4b5a69",
+        status: "failed",
+        event_type: "sent_email.delivered",
+      }),
+    ).toBe(
+      "(no results) No deliveries match --endpoint-id, --status and --event-type. Test fires from `primitive endpoints test` are not logged here; real deliveries are, when an event fans out to the endpoint. Leave out a filter to list more.",
+    );
+    expect(emptyDeliveriesHint("listDeliveries", { date_from: "x" })).toBe(
+      "(no results) No deliveries match --date-from. Test fires from `primitive endpoints test` are not logged here; real deliveries are, when an event fans out to the endpoint. Leave out --date-from to list more.",
+    );
+    expect(
+      emptyDeliveriesHint("listDeliveries", {
+        endpoint_id: "0b0f6a43-3c1c-4d4e-9b1a-1f2d3c4b5a69",
+        cursor: "c",
+      }),
+    ).toBe("(no results) No more deliveries match these filters.");
+    expect(emptyDeliveriesHint("listDeliveries", {})).toBeUndefined();
+    expect(
+      emptyDeliveriesHint("listDeliveries", { limit: 10, cursor: "c" }),
+    ).toBeUndefined();
+    expect(
+      emptyDeliveriesHint("listEndpoints", { endpoint_id: "x" }),
+    ).toBeUndefined();
   });
 });
 
@@ -764,6 +908,8 @@ describe("createOperationCommand description", () => {
       pathParams: [],
       queryParams: [],
       headerParams: [],
+      permissions: null,
+      access: null,
       requestSchema: null,
       responseSchema: null,
       sdkName: "fakeOp",
@@ -773,6 +919,39 @@ describe("createOperationCommand description", () => {
     };
     return { ...base, ...overrides };
   }
+
+  it("says in its summary and help when the API answers an operation only in a dashboard session", () => {
+    const dashboard = createOperationCommand(
+      makeOperation({ access: "session", summary: "List every credential" }),
+    ) as unknown as { summary: string; description: string };
+    expect(dashboard.summary).toBe(
+      "List every credential (dashboard only: the API refuses the CLI here; use the dashboard)",
+    );
+    expect(dashboard.description.startsWith(DASHBOARD_ONLY_NOTE)).toBe(true);
+    const cli = createOperationCommand(
+      makeOperation({ access: "session_or_cli", summary: "List keys" }),
+    ) as unknown as { summary: string; description: string };
+    expect(cli.summary).toBe("List keys");
+    expect(cli.description).not.toContain(DASHBOARD_ONLY_NOTE);
+  });
+
+  it("marks the real dashboard-only operations from the spec, and no others", () => {
+    const sessionOnly = operationManifest
+      .filter((operation) => operation.access === "session")
+      .map((operation) => operation.sdkName);
+    expect(sessionOnly).toEqual(
+      expect.arrayContaining(["listCredentials", "listCredentialEvents"]),
+    );
+    expect(sessionOnly).not.toContain("listKeys");
+    expect(
+      operationManifest.find((operation) => operation.sdkName === "listKeys")
+        ?.access,
+    ).toBe("session_or_cli");
+    expect(
+      operationManifest.find((operation) => operation.sdkName === "listEmails")
+        ?.access,
+    ).toBeNull();
+  });
 
   it("appends the hint to the description when sdkName matches OPERATION_HINTS", () => {
     const op = makeOperation({
@@ -896,26 +1075,20 @@ describe("createOperationCommand description", () => {
     };
     const flag = Cmd.flags.enabled as {
       allowNo?: boolean;
+      description?: string;
     };
 
     expect(flag.allowNo).toBe(true);
+    expect(flag.description).toBe(
+      "Enable or disable the filter. Takes true or false as its value; given alone, true.",
+    );
   });
 
-  it("adds --envelope to non-binary generated commands", () => {
+  it("adds --json, and no --envelope, to non-binary generated commands", () => {
     const Cmd = createOperationCommand(makeOperation()) as unknown as {
       flags: Record<string, unknown>;
     };
-
-    expect(Cmd.flags.envelope).toBeDefined();
-  });
-
-  it("does not add --envelope to binary download commands", () => {
-    const Cmd = createOperationCommand(
-      makeOperation({ binaryResponse: true }),
-    ) as unknown as {
-      flags: Record<string, unknown>;
-    };
-
+    expect(Cmd.flags.json).toBeDefined();
     expect(Cmd.flags.envelope).toBeUndefined();
   });
 });

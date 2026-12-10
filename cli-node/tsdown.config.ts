@@ -24,10 +24,9 @@ const bundled = {
   // this, every CLI command would fail at startup with a missing-
   // module error on the api-core specifier.
   //
-  // @primitivedotdev/sdk is bundled too: the payments commands use its
-  // x402 client + signer, and the tarball-isolation check forbids the SDK
-  // as a runtime dependency. viem (the SDK's and our own crypto dep) stays
-  // external and is declared as a runtime dependency.
+  // @primitivedotdev/sdk is bundled too: the commands use its webhook,
+  // interaction and parser helpers, and the tarball-isolation check forbids
+  // the SDK as a runtime dependency.
   alwaysBundle: ["@primitivedotdev/api-core", "@primitivedotdev/sdk"],
 };
 
@@ -36,12 +35,15 @@ export default defineConfig([
     entry: {
       "oclif/index": "src/oclif/index.ts",
       "oclif/help": "src/oclif/help.ts",
+      "oclif/command-not-found": "src/oclif/command-not-found.ts",
+      "oclif/command-stdin": "src/oclif/command-stdin.ts",
       "oclif/proxy-auto-detect": "src/oclif/proxy-auto-detect.ts",
       "oclif/root-signup-hint": "src/oclif/root-signup-hint.ts",
       "oclif/listen-supervisor": "src/oclif/listen-supervisor.ts",
       "oclif/receiver-heal": "src/oclif/receiver-heal.ts",
       "oclif/auto-signals": "src/oclif/auto-signals.ts",
       "oclif/auto-signal-worker": "src/oclif/auto-signal-worker.ts",
+      "oclif/global-org-flag": "src/oclif/global-org-flag.ts",
     },
     format: ["esm"],
     // Keep `.js` so the bin and oclif config keep resolving the

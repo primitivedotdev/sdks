@@ -155,7 +155,7 @@ def api_request(method, path, *, body=None, idempotency_key=None):
 def process_event(event_id, event_type, body, reply_text):
     payload = json.loads(body)
     if event_type != "email.received":
-        # Payment, interaction and future events do not require email lookups.
+        # Interaction and future events do not require email lookups.
         print(event_id, event_type, flush=True)
         return
     email_id = str(UUID(payload["email"]["id"]))

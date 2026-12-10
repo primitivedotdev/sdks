@@ -17,7 +17,7 @@ The CLI consumes the Node SDK and exposes `primitive <verb>` commands. The SDK a
 
 ## Source of truth
 
-`openapi/primitive-api.yaml` is the single source for the API surface. Everything else regenerates from it:
+`openapi/primitive-api.yaml` is the single source for the API surface in this repo. It is itself generated: `make openapi-sync SERVED=<path>` rewrites it from the OpenAPI document the API serves (see `RELEASE.md`), so do not edit it by hand. Everything else regenerates from it:
 
 - `openapi/primitive-api.codegen.json` (normalized JSON form for codegen tools)
 - `packages/api-core/src/api/` (Node fetch client + types via `@hey-api/openapi-ts`)
@@ -36,7 +36,7 @@ Both regen targets are wired into `make node-generate` (and `make regen`).
 The Makefile orchestrates the package targets. The common ones an agent will reach for:
 
 ```bash
-# Regenerate everything from the spec and schemas (run after editing primitive-api.yaml or json-schema/)
+# Regenerate everything from the spec and schemas (run after make openapi-sync or editing json-schema/)
 make node-generate
 
 # Run the per-package full check (includes generated-file-sync gate)
@@ -91,7 +91,7 @@ This repo is **public**. Anything that lands in `git log`, PR descriptions, issu
 
 ## Adding a new API verb
 
-1. Add the operation to `openapi/primitive-api.yaml` with operationId, summary, full request/response schemas.
+1. The operation must be in the OpenAPI document the API serves, with operationId, summary, full request/response schemas. Run `make openapi-sync SERVED=<path>` to bring it into `openapi/primitive-api.yaml`.
 2. Run `make node-generate` to regenerate the TypeScript client and OpenAPI exports.
 3. If the verb deserves a CLI shortcut, add a command under `cli-node/src/oclif/commands/` and a test under `cli-node/tests/oclif/`.
 4. Add or update test fixtures in `test-fixtures/` if contract parity matters for this verb.

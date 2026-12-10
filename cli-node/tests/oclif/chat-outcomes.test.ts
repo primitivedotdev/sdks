@@ -13,6 +13,7 @@ import {
   agentProfileDirectory,
   saveConnectedAgentProfile,
 } from "../../src/oclif/connected-agent-profile.js";
+import { MissingSendPermissionError } from "../../src/oclif/outbound-defaults.js";
 import { writeMailJson } from "../../src/oclif/shared-mail-files.js";
 
 const mocks = vi.hoisted(() => ({
@@ -134,6 +135,10 @@ function inboundEmail(overrides: Partial<EmailDetail> = {}): EmailDetail {
     received_at: "2026-05-25T00:00:02.000Z",
     reply_to_sent_email_id: "sent-1",
     replies: [],
+    from_verified: false,
+    from_header_email: null,
+    from_name: null,
+    snippet: null,
     reply_count: 0,
     last_replied_at: null,
     awaiting: "you",
@@ -145,6 +150,8 @@ function inboundEmail(overrides: Partial<EmailDetail> = {}): EmailDetail {
     thread_id: "thread-1",
     to_email: "agent@sender.example",
     webhook_attempt_count: 1,
+    imported: null,
+    attachments: [],
     webhook_status: "fired",
     parsed: {
       status: "complete",
@@ -523,8 +530,15 @@ describe("chat send outcomes", () => {
         follow_up_commands: [],
       });
       expect(envelope.error).toMatchObject({ code: "request_failed" });
+      // The line names the API's own words for the problem, ahead of the error itself.
       expect(result.stderr).toContain(
-        `Message not sent: the API rejected the request (HTTP ${status}). Nothing went out`,
+        `Message not sent (HTTP ${status}): Failure request_failed. Nothing went out`,
+      );
+      expect(result.stderr.indexOf("Message not sent")).toBeLessThan(
+        result.stderr.indexOf('"code": "request_failed"'),
+      );
+      expect(envelope.outcome_message).toBe(
+        `Message not sent (HTTP ${status}): Failure request_failed. Nothing went out; fix the problem before retrying.`,
       );
     },
   );
@@ -734,6 +748,32 @@ describe("chat send outcomes", () => {
     });
     expect(envelope.error.message).toContain("No prior inbound email");
     expect(mocks.replyToEmail).not.toHaveBeenCalled();
+  });
+
+  it("keeps a refusal's code and details in the not_sent envelope", async () => {
+    mocks.pickDefaultFromAddress.mockRejectedValue(
+      new MissingSendPermissionError({
+        credentialKind: "org_key",
+        keyId: "key-1",
+        replies: false,
+      }),
+    );
+
+    const result = await run("chat", ["help@agent.example", "hello", "--json"]);
+    const envelope = JSON.parse(result.stdout);
+
+    expect(result.exitCode).toBe(1);
+    expect(envelope).toMatchObject({
+      outcome: "not_sent",
+      exit_code: 1,
+      sent: null,
+      error: {
+        code: "grant_forbidden",
+        details: { permission: "mail:send", reason: "permission_missing" },
+      },
+    });
+    expect(envelope.error.message).toMatch(/^This key has no mail:send/);
+    expect(mocks.sendEmail).not.toHaveBeenCalled();
   });
 
   it("emits a not_sent envelope when chat reply has no open chat", async () => {

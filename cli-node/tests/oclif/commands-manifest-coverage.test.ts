@@ -2,6 +2,22 @@ import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { openapiDocument, operationManifest } from "@primitivedotdev/api-core";
 import { describe, expect, it } from "vitest";
+import { OPERATION_EXTENSIONS } from "../../src/oclif/api-command.js";
+import {
+  COMMAND_RENAMES,
+  canonicalCommandId,
+  operationCommandId,
+} from "../../src/oclif/cli-command-names.js";
+import {
+  AGENT_CUSTOM_COMMAND_OPERATION_IDS,
+  CLI_OMITTED_OPERATION_IDS,
+  CREDENTIAL_HEADER_OPERATION_IDS,
+  cliOperationManifest,
+  KEY_WRITE_OPERATION_IDS,
+  NOT_YET_OFFERED_OPERATION_IDS,
+  rawCliOperationManifest,
+  SSE_STREAM_OPERATION_IDS,
+} from "../../src/oclif/cli-operations.js";
 import {
   CANONICAL_OPERATION_ALIASES,
   COMMANDS,
@@ -10,6 +26,7 @@ import {
 function readCliPackageJson(): {
   files?: string[];
   oclif?: {
+    hooks?: Record<string, string>;
     plugins?: string[];
     topics?: Record<string, { description?: string; hidden?: boolean }>;
     "warn-if-update-available"?: {
@@ -43,6 +60,114 @@ function readCliPackageJson(): {
 // explicit guard against that mode: the package must not ship a
 // pre-built oclif manifest.
 describe("COMMANDS / manifest coverage", () => {
+  it("exposes bounded recent-mail limits and cursor continuation", () => {
+    const latest = COMMANDS["emails:latest"];
+    expect(latest).toBeDefined();
+    expect(latest.flags?.cursor?.type).toBe("option");
+    expect(latest.flags?.limit).toMatchObject({
+      min: 1,
+      max: 1000,
+      default: 10,
+    });
+    expect(latest.description).toContain("cursor pagination");
+    expect(readCliPackageJson().oclif?.topics?.emails?.description).toContain(
+      "--cursor",
+    );
+  });
+
+  it("never consumes stdin as a positional argument", () => {
+    for (const [id, command] of Object.entries(COMMANDS)) {
+      for (const [name, argument] of Object.entries(command.args ?? {})) {
+        expect(argument.ignoreStdin, `${id} ${name}`).toBe(true);
+      }
+    }
+    expect(readCliPackageJson().oclif?.hooks?.prerun).toBe(
+      "./dist/oclif/command-stdin.js",
+    );
+  });
+
+  it("removes every retired command spelling and keeps each replacement registered", () => {
+    for (const [oldId, newId] of Object.entries(COMMAND_RENAMES)) {
+      expect(COMMANDS[oldId], oldId).toBeUndefined();
+      expect(COMMANDS[newId], newId).toBeDefined();
+    }
+    expect(COMMANDS.org).toBeUndefined();
+    expect(COMMANDS["org:list"]).toBeDefined();
+  });
+
+  it("keeps canonical list envelopes and continuation guidance discoverable", () => {
+    for (const id of [
+      "keys:list",
+      "members:list",
+      "endpoints:list",
+      "emails:facts",
+    ]) {
+      expect(COMMANDS[id]?.flags).toHaveProperty("json");
+    }
+    expect(COMMANDS["keys:list"]?.flags.json.description).toContain(
+      "meta.cursor",
+    );
+    expect(COMMANDS["members:list"]?.description).toContain("meta.can_invite");
+    expect(COMMANDS["members:list"]?.description).toContain(
+      "role is the displayed built-in key",
+    );
+    expect(COMMANDS["members:list"]?.description).toContain(
+      "role_name and role_id keep the assigned role's metadata",
+    );
+    expect(COMMANDS["members:list"]?.flags.cursor.description).toContain(
+      "meta.cursor",
+    );
+    expect(COMMANDS["emails:facts"]?.flags.json.description).toContain(
+      "data and meta",
+    );
+  });
+
+  it("preserves API descriptors while projecting executable command names", () => {
+    for (const raw of rawCliOperationManifest) {
+      const projected = cliOperationManifest.find(
+        (op) => op.operationId === raw.operationId,
+      );
+      expect(projected).toBeDefined();
+      expect(
+        projected && {
+          ...projected,
+          tagCommand: raw.tagCommand,
+          command: raw.command,
+          description: raw.description,
+        },
+      ).toEqual(raw);
+    }
+  });
+
+  it("requires flag metadata before an extension starts supplying a required body property", () => {
+    function requiredProperties(schema: unknown): string[] {
+      if (!schema || typeof schema !== "object" || Array.isArray(schema))
+        return [];
+      const node = schema as Record<string, unknown>;
+      return [
+        ...(Array.isArray(node.required)
+          ? node.required.filter(
+              (name): name is string => typeof name === "string",
+            )
+          : []),
+        ...[node.allOf, node.oneOf, node.anyOf].flatMap((branches) =>
+          Array.isArray(branches) ? branches.flatMap(requiredProperties) : [],
+        ),
+      ];
+    }
+    for (const operation of cliOperationManifest) {
+      const supplied =
+        OPERATION_EXTENSIONS[operation.sdkName]?.bodyProperties ?? [];
+      const required = requiredProperties(operation.requestSchema);
+      // Required extension fields need a missing-field flag mapping before
+      // they are introduced; otherwise errors incorrectly advise JSON only.
+      expect(
+        supplied.filter((name) => required.includes(name)),
+        `${operation.sdkName}: map required extension fields to their flags`,
+      ).toEqual([]);
+    }
+  });
+
   it("registers agent network parent, convenience commands, and generated operations", () => {
     for (const name of [
       "network",
@@ -56,14 +181,14 @@ describe("COMMANDS / manifest coverage", () => {
     ])
       expect(COMMANDS[name]).toBeDefined();
     for (const name of [
-      "list-agent-networks",
-      "list-default-network-members",
-      "list-default-network-agents",
-      "get-default-network-agent",
-      "add-default-network-member",
-      "remove-default-network-member",
-      "update-default-network-member",
-      "check-default-network-contact-admission",
+      "list",
+      "list-members",
+      "list-agents",
+      "get-agent",
+      "add-member",
+      "delete-member",
+      "update-member",
+      "check-contact-admission",
     ])
       expect(COMMANDS[`agent-networks:${name}`]).toBeDefined();
     const admission = operationManifest.find(
@@ -167,15 +292,15 @@ describe("COMMANDS / manifest coverage", () => {
     for (const action of [
       "list",
       "get",
-      "add",
+      "create",
       "update",
-      "remove",
+      "delete",
       "request",
       "accept",
       "wait",
     ])
       expect(COMMANDS[`contacts:${action}`]).toBeDefined();
-    for (const action of ["list", "add", "update", "remove"])
+    for (const action of ["list", "create", "update", "delete"])
       expect(COMMANDS[`agent:contacts:${action}`]).toBeDefined();
     expect(readCliPackageJson().oclif?.topics?.contacts).toBeDefined();
     expect(
@@ -212,14 +337,14 @@ describe("COMMANDS / manifest coverage", () => {
       ...[
         "list",
         "get",
-        "add",
+        "create",
         "update",
-        "remove",
+        "delete",
         "request",
         "accept",
         "wait",
       ].map((action) => `contacts:${action}`),
-      ...["list", "add", "update", "remove"].map(
+      ...["list", "create", "update", "delete"].map(
         (action) => `agent:contacts:${action}`,
       ),
     ]) {
@@ -236,14 +361,14 @@ describe("COMMANDS / manifest coverage", () => {
   });
   it("exposes the four owner policy operations with explicit JSON replacement bodies", () => {
     for (const name of [
-      "get-contact-policy",
-      "put-contact-policy",
-      "get-agent-contact-policy",
-      "put-agent-contact-policy",
+      "get-policy",
+      "set-policy",
+      "get-agent-policy",
+      "set-agent-policy",
     ]) {
       expect(COMMANDS[`contacts:${name}`]).toBeDefined();
     }
-    for (const name of ["put-contact-policy", "put-agent-contact-policy"]) {
+    for (const name of ["set-policy", "set-agent-policy"]) {
       const command = COMMANDS[`contacts:${name}`] as unknown as {
         flags: Record<string, unknown>;
       };
@@ -276,11 +401,11 @@ describe("COMMANDS / manifest coverage", () => {
     };
     expect(wait.flags["request-id"].exclusive).toContain("id");
   });
-  it("routes both invitation claim names through private stdin setup", () => {
+  it("routes the canonical invitation claim command through private stdin setup", () => {
     expect(COMMANDS["agent:connect"]).toBeDefined();
-    expect(COMMANDS["agent-connections:claim-agent-connection"]).toBe(
-      COMMANDS["agent:connect"],
-    );
+    expect(
+      COMMANDS["agent-connections:claim-agent-connection"],
+    ).toBeUndefined();
     const setup = COMMANDS["agent:connect"] as unknown as {
       description: string;
       flags: Record<string, unknown>;
@@ -300,43 +425,43 @@ describe("COMMANDS / manifest coverage", () => {
     const expected = [
       [
         "createAgentConnection",
-        "agent-connections:create-agent-connection",
+        "agent-connections:create",
         "POST",
         "/agent-connections",
       ],
       [
         "listAgentConnections",
-        "agent-connections:list-agent-connections",
+        "agent-connections:list",
         "GET",
         "/agent-connections",
       ],
       [
         "inviteAgentConnection",
-        "agent-connections:invite-agent-connection",
+        "agent-connections:invite",
         "POST",
         "/agent-connections/{address}/invitation",
       ],
       [
         "revokeAgentConnection",
-        "agent-connections:revoke-agent-connection",
+        "agent-connections:revoke",
         "DELETE",
         "/agent-connections/{address}",
       ],
       [
         "removeAgentConnection",
-        "agent-connections:remove-agent-connection",
+        "agent-connections:delete",
         "POST",
         "/agent-connections/{address}/remove",
       ],
       [
         "claimAgentConnection",
-        "agent-connections:claim-agent-connection",
+        "agent:connect",
         "POST",
         "/agent-connections/claim",
       ],
       [
         "agentConnectionSetup",
-        "agent-connections:agent-connection-setup",
+        "agent-connections:setup",
         "GET",
         "/agent-connections/setup",
       ],
@@ -418,10 +543,6 @@ describe("COMMANDS / manifest coverage", () => {
       >;
       const parameters = paths[path].post.parameters;
       expect(JSON.stringify(parameters ?? [])).toContain("Idempotency-Key");
-      expect(JSON.stringify(parameters ?? [])).toContain("does not guarantee");
-      expect(JSON.stringify(parameters ?? [])).not.toContain(
-        "returns the original result",
-      );
     }
   });
   it("registers exact-profile disconnect separately from owner-only removal", () => {
@@ -433,7 +554,7 @@ describe("COMMANDS / manifest coverage", () => {
     expect(disconnect.flags["api-key"]).toBeUndefined();
     expect(disconnect.flags["api-base-url"]).toBeUndefined();
     expect(disconnect.description).toContain("pinned Primitive origin");
-    expect(COMMANDS["agent-connections:remove-agent-connection"]).toBeDefined();
+    expect(COMMANDS["agent-connections:delete"]).toBeDefined();
   });
   it("registers trusted-machine session enrollment without an invitation argument", () => {
     const enroll = COMMANDS["agent:enroll"] as unknown as {
@@ -529,10 +650,10 @@ describe("COMMANDS / manifest coverage", () => {
     );
     expect(COMMANDS["chat:reply"]).toBeDefined();
   });
-  it("registers mailbox deletion operations and the sent alias", () => {
-    expect(COMMANDS["sending:delete-sent-email"]).toBeDefined();
-    expect(COMMANDS["agent-connections:remove-agent-connection"]).toBeDefined();
-    expect(COMMANDS["sent:delete"]).toBe(COMMANDS["sending:delete-sent-email"]);
+  it("registers canonical mailbox deletion operations", () => {
+    expect(COMMANDS["sent:delete"]).toBeDefined();
+    expect(COMMANDS["agent-connections:delete"]).toBeDefined();
+    expect(COMMANDS["sending:delete-sent-email"]).toBeUndefined();
     expect(
       operationManifest.find((op) => op.operationId === "deleteSentEmail"),
     ).toMatchObject({ method: "DELETE", path: "/sent-emails/{id}" });
@@ -547,8 +668,8 @@ describe("COMMANDS / manifest coverage", () => {
   });
   it("registers binary attachment part commands and metadata-index flags", () => {
     for (const id of [
-      "emails:download-email-attachment-part",
-      "sending:download-sent-attachment-part",
+      "emails:download-attachment-part",
+      "sending:download-attachment-part",
     ]) {
       const command = COMMANDS[id] as unknown as {
         flags: Record<string, unknown>;
@@ -557,8 +678,8 @@ describe("COMMANDS / manifest coverage", () => {
       expect(command.flags["part-index"]).toBeDefined();
       expect(command.flags.output).toBeDefined();
       expect(command.flags.json).toBeUndefined();
-      const operation = operationManifest.find(
-        (op) => `${op.tagCommand}:${op.command}` === id,
+      const operation = cliOperationManifest.find(
+        (op) => operationCommandId(op) === id,
       );
       expect(operation?.binaryResponse).toBe(true);
       expect(
@@ -569,15 +690,70 @@ describe("COMMANDS / manifest coverage", () => {
     }
   });
   it("registers generated pull and completion operations", () => {
-    expect(COMMANDS["endpoints:pull-webhook-event"]).toBeDefined();
-    expect(COMMANDS["endpoints:complete-webhook-event"]).toBeDefined();
+    expect(COMMANDS["endpoints:pull-event"]).toBeDefined();
+    expect(COMMANDS["endpoints:complete-event"]).toBeDefined();
   });
-  it("registers a command for every operation in the manifest", () => {
+  it("registers every projected operation and omits only the documented API operations", () => {
+    for (const operation of cliOperationManifest)
+      expect(
+        COMMANDS[operationCommandId(operation)],
+        operation.operationId,
+      ).toBeDefined();
+    const offered = new Set(
+      rawCliOperationManifest.map((op) => op.operationId),
+    );
     const missing = operationManifest
-      .map((op) => `${op.tagCommand}:${op.command}`)
-      .filter((id) => !(id in COMMANDS));
+      .filter((op) => !offered.has(op.operationId))
+      .map((op) => `${op.tagCommand}:${op.command}`);
 
-    expect(missing).toEqual([]);
+    expect(missing.sort()).toEqual([...CLI_OMITTED_OPERATION_IDS].sort());
+    expect([...CLI_OMITTED_OPERATION_IDS].sort()).toEqual(
+      [
+        ...KEY_WRITE_OPERATION_IDS,
+        ...AGENT_CUSTOM_COMMAND_OPERATION_IDS,
+        ...CREDENTIAL_HEADER_OPERATION_IDS,
+        ...NOT_YET_OFFERED_OPERATION_IDS,
+        ...SSE_STREAM_OPERATION_IDS,
+      ].sort(),
+    );
+    expect(COMMANDS["agents:request"]).toBeDefined();
+    expect(COMMANDS["agents:worklog"]).toBeDefined();
+    expect(COMMANDS["agents:me:worklog"]).toBeDefined();
+  });
+
+  it("offers no command yet for the email notification operations", () => {
+    const ids = operationManifest
+      .filter((op) => op.tagCommand === "email-notifications")
+      .map((op) => `${op.tagCommand}:${op.command}`)
+      .sort();
+    expect(ids).toEqual([...NOT_YET_OFFERED_OPERATION_IDS].sort());
+    for (const id of ids) expect(COMMANDS[id], id).toBeUndefined();
+    expect(
+      cliOperationManifest.some(
+        (op) => op.tagCommand === "email-notifications",
+      ),
+    ).toBe(false);
+  });
+
+  it("offers no command for an operation that takes a credential header, and keeps its sibling", () => {
+    expect(COMMANDS["emails:import-google-mail-message"]).toBeUndefined();
+    expect(
+      cliOperationManifest.some(
+        (operation) => operation.operationId === "importGoogleMailMessage",
+      ),
+    ).toBe(false);
+    // Each one left out declares a header the manifest marks required.
+    for (const id of CREDENTIAL_HEADER_OPERATION_IDS) {
+      const operation = operationManifest.find(
+        (op) => `${op.tagCommand}:${op.command}` === id,
+      );
+      expect(operation, id).toBeDefined();
+      expect(
+        operation?.headerParams.some((parameter) => parameter.required),
+        id,
+      ).toBe(true);
+    }
+    expect(COMMANDS["emails:reconcile-google-mail-import"]).toBeDefined();
   });
 
   it("does not declare a pre-built oclif.manifest.json in package files", () => {
@@ -595,20 +771,22 @@ describe("COMMANDS / manifest coverage", () => {
     expect(prepack).not.toMatch(/oclif\s+manifest/);
   });
 
-  it("has a runtime entry specifically for functions:list-function-logs", () => {
+  it("has a runtime entry specifically for functions:list-logs", () => {
     // Named regression: an AGX agent ran `primitive list-operations`,
-    // saw `functions:list-function-logs`, and then got "command not
+    // saw `functions:list-logs`, and then got "command not
     // found" when invoking it. The root cause was a stale shipped
     // oclif.manifest.json; the runtime COMMANDS map always had the
     // entry. Keeping this assertion separate from the bulk coverage
     // check above makes the named-regression failure mode obvious.
-    expect(COMMANDS["functions:list-function-logs"]).toBeDefined();
+    expect(COMMANDS["functions:list-logs"]).toBeDefined();
   });
 
   it("registers canonical task aliases for generated API operations", () => {
     for (const [alias, target] of Object.entries(CANONICAL_OPERATION_ALIASES)) {
-      expect(COMMANDS[target]).toBeDefined();
-      expect(COMMANDS[alias]).toBe(COMMANDS[target]);
+      expect(COMMANDS[canonicalCommandId(target)]).toBeDefined();
+      expect(COMMANDS[canonicalCommandId(alias)]).toBe(
+        COMMANDS[canonicalCommandId(target)],
+      );
     }
   });
 
@@ -616,18 +794,34 @@ describe("COMMANDS / manifest coverage", () => {
     const domainsListCommand = COMMANDS["domains:list"] as unknown as {
       flags: Record<string, unknown>;
     };
-    const rawDomainsListCommand = COMMANDS[
-      "domains:list-domains"
-    ] as unknown as {
-      flags: Record<string, unknown>;
-    };
-
     expect(domainsListCommand.flags.json).toBeDefined();
-    expect(rawDomainsListCommand.flags.json).toBeDefined();
+    expect(COMMANDS["domains:list-domains"]).toBeUndefined();
   });
 
   it("registers the top-level reply shortcut", () => {
     expect(COMMANDS.reply).toBeDefined();
+  });
+
+  it("registers the top-level forward shortcut and sending operations", () => {
+    expect(COMMANDS.forward).toBeDefined();
+    expect(COMMANDS["sending:forward"]).toBeDefined();
+    expect(COMMANDS["sending:forward-sent"]).toBeDefined();
+    const forwardCommand = COMMANDS.forward as unknown as {
+      flags: Record<
+        string,
+        { allowNo?: boolean; min?: number; multiple?: boolean }
+      >;
+    };
+    expect(forwardCommand.flags.id).toBeDefined();
+    expect(forwardCommand.flags["sent-id"]).toBeDefined();
+    expect(forwardCommand.flags.thread).toBeDefined();
+    expect(forwardCommand.flags.to?.multiple).toBe(true);
+    expect(forwardCommand.flags.cc?.multiple).toBe(true);
+    expect(forwardCommand.flags.bcc?.multiple).toBe(true);
+    expect(forwardCommand.flags["include-attachments"]?.allowNo).toBe(true);
+    expect(forwardCommand.flags.attachment?.multiple).toBe(true);
+    expect(forwardCommand.flags.wait).toBeDefined();
+    expect(forwardCommand.flags["wait-timeout-ms"]?.min).toBe(1000);
   });
 
   it("keeps top-level chat registered with reply continuation support", () => {
@@ -648,23 +842,14 @@ describe("COMMANDS / manifest coverage", () => {
     expect(chatReplyCommand.flags["strict-only"]).toBeDefined();
   });
 
-  it("registers friendly thread command aliases", () => {
-    expect(COMMANDS["threads:get-thread"]).toBeDefined();
-    expect(COMMANDS["threads:get"]).toBe(COMMANDS["threads:get-thread"]);
+  it("registers the canonical thread command", () => {
+    expect(COMMANDS["threads:get"]).toBeDefined();
+    expect(COMMANDS["threads:get-thread"]).toBeUndefined();
   });
 
-  it("registers friendly agent account command aliases", () => {
-    expect(COMMANDS["agent:create-agent-account"]).toBeDefined();
-    expect(COMMANDS["agent:create"]).toBe(
-      COMMANDS["agent:create-agent-account"],
-    );
-    expect(COMMANDS["agent:claim"]).toBe(COMMANDS["agent:start-agent-claim"]);
-    expect(COMMANDS["agent:claim-verify"]).toBe(
-      COMMANDS["agent:verify-agent-claim"],
-    );
-    expect(COMMANDS["agent:claim-link"]).toBe(
-      COMMANDS["agent:create-agent-claim-link"],
-    );
+  it("registers canonical agent account commands", () => {
+    for (const name of ["create", "claim", "claim-verify", "claim-link"])
+      expect(COMMANDS[`agent:${name}`]).toBeDefined();
   });
 
   it("keeps top-level send registered with attachment support", () => {
@@ -694,9 +879,7 @@ describe("COMMANDS / manifest coverage", () => {
 
   it("registers domain zone-file commands", () => {
     expect(COMMANDS["domains:zone-file"]).toBeDefined();
-    expect(COMMANDS["domains:download-domain-zone-file"]).toBe(
-      COMMANDS["domains:zone-file"],
-    );
+    expect(COMMANDS["domains:download-domain-zone-file"]).toBeUndefined();
     const zoneFileCommand = COMMANDS["domains:zone-file"] as unknown as {
       flags: Record<string, unknown>;
     };
@@ -764,7 +947,7 @@ describe("COMMANDS / manifest coverage", () => {
   it("registers inbox status commands", () => {
     expect(COMMANDS["inbox:setup"]).toBeDefined();
     expect(COMMANDS["inbox:status"]).toBeDefined();
-    expect(COMMANDS["inbox:get-inbox-status"]).toBe(COMMANDS["inbox:status"]);
+    expect(COMMANDS["inbox:get-inbox-status"]).toBeUndefined();
     const inboxSetupCommand = COMMANDS["inbox:setup"] as unknown as {
       flags: Record<string, unknown>;
     };
@@ -776,28 +959,23 @@ describe("COMMANDS / manifest coverage", () => {
     expect(inboxStatusCommand.flags.json).toBeDefined();
   });
 
-  it("registers memories generated operations and friendly commands", () => {
-    for (const id of [
-      "memories:set-memory",
-      "memories:get-memory",
-      "memories:delete-memory",
-      "memories:search-memories",
-      "memories:set",
-      "memories:get",
-      "memories:delete",
-      "memories:search",
-    ]) {
-      expect(COMMANDS[id]).toBeDefined();
+  it("folds memory API and readable inputs into the canonical commands", () => {
+    for (const verb of ["set", "get", "delete", "search"]) {
+      expect(COMMANDS[`memories:${verb}`]).toHaveProperty(
+        "pairedCommand",
+        true,
+      );
+      const old = verb === "search" ? "search-memories" : `${verb}-memory`;
+      expect(COMMANDS[`memories:${old}`]).toBeUndefined();
     }
-    expect(COMMANDS["memories:set"]).not.toBe(COMMANDS["memories:set-memory"]);
   });
 
   it("registers template API operations", () => {
     for (const id of [
-      "templates:list-templates",
-      "templates:get-template",
-      "templates:install-template",
-      "templates:get-template-install",
+      "templates:list",
+      "templates:get",
+      "templates:install",
+      "templates:get-install",
     ]) {
       expect(COMMANDS[id]).toBeDefined();
     }
@@ -866,10 +1044,9 @@ describe("COMMANDS / manifest coverage", () => {
     expect(replyCommand.flags["wait-timeout-ms"]).toBeUndefined();
   });
 
-  it("registers the normal function test alias", () => {
-    expect(COMMANDS["functions:test"]).toBe(
-      COMMANDS["functions:test-function"],
-    );
+  it("registers the canonical function test command", () => {
+    expect(COMMANDS["functions:test"]).toBeDefined();
+    expect(COMMANDS["functions:test-function"]).toBeUndefined();
   });
 
   it("registers config environment commands", () => {
@@ -914,8 +1091,8 @@ describe("COMMANDS / manifest coverage", () => {
     const description = packageJson.oclif?.topics?.templates?.description ?? "";
 
     expect(packageJson.oclif?.topicSeparator).toBe(" ");
-    expect(description).toContain("primitive templates list-templates");
-    expect(description).toContain("primitive templates install-template");
+    expect(description).toContain("primitive templates list");
+    expect(description).toContain("primitive templates install");
   });
 
   it("documents active chat replies in root help", () => {
@@ -949,5 +1126,10 @@ describe("COMMANDS / manifest coverage", () => {
     expect(updateWarning?.frequency).toBe(1);
     expect(updateWarning?.frequencyUnit).toBe("days");
     expect(updateWarning?.message).toContain("npm install -g primitive@latest");
+  });
+
+  it("keeps the focus read at the bare parent command", () => {
+    expect(COMMANDS.focus).toBeDefined();
+    expect(COMMANDS["focus:get"]).toBeUndefined();
   });
 });

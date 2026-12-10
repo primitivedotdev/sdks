@@ -17,6 +17,19 @@
 // which generated file each name lives in.
 export * from "./api/index.js";
 
+import type { ListOrgMailActivityData } from "./api/index.js";
+
+/**
+ * Coarse actor split accepted by the `actor_type` filter on
+ * `GET /activity/mail` and `GET /activity/actors`: `human` for a person
+ * acting as themselves, `agent` for every other actor. The served OpenAPI
+ * document declares this enum inline on each query parameter rather than as
+ * a named component, so the name is derived here to keep it a stable export.
+ */
+export type ActivityActorType = NonNullable<
+  NonNullable<ListOrgMailActivityData["query"]>["actor_type"]
+>;
+
 // Re-export the generated client primitives explicitly. `./api/index`
 // only re-exports the operations and types from sdk.gen / types.gen;
 // the client factory and config primitives live in `./api/client/`.
@@ -44,6 +57,14 @@ export {
   type PrimitiveOperationManifest,
   type PrimitiveParameterManifest,
 } from "./openapi/operations.generated.js";
+export {
+  BUILTIN_ROLE_KEYS,
+  OPERATION_PERMISSIONS,
+  PERMISSIONS,
+  type Permission,
+} from "./openapi/permissions.generated.js";
+export { GrantSpec, type GrantSpecMatrixLevel } from "./grant-spec.js";
+export type * from "./grant-types.js";
 
 // Re-export operations as an `operations` object too, mirroring the
 // historical SDK shape that the CLI's generated-command path relies
@@ -57,6 +78,11 @@ export * as operations from "./api/sdk.gen.js";
 export {
   createPrimitiveApiClient,
   DEFAULT_API_BASE_URL,
+  createPrimitiveApiError,
+  GRANT_FORBIDDEN_CODE,
+  GrantForbiddenError,
+  type GrantForbiddenDetailsShape,
+  isGrantForbiddenError,
   PRIMITIVE_REASON_HEADER,
   PRIMITIVE_RUN_ID_HEADER,
   PrimitiveApiClient,

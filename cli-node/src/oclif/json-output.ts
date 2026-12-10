@@ -1,5 +1,6 @@
 import { format } from "node:util";
-import type { Command } from "@oclif/core";
+import { type Command, Flags } from "@oclif/core";
+import { type GeneratedRetryId, takeRetryIds } from "./retry-ids.js";
 
 /**
  * Parse-safe `--json` output.
@@ -23,6 +24,15 @@ import type { Command } from "@oclif/core";
  * line per result on stdout, and on failure one more JSON line carrying
  * `error` and `exit_code`.
  */
+
+/**
+ * The `--json` flag for a hand-rolled command whose output is already JSON.
+ * Declaring it is enough: the registry guards every command that has it.
+ */
+export const JSON_OUTPUT_FLAG = Flags.boolean({
+  description:
+    "Print exactly one JSON document on stdout, on success and on failure, and nothing on stderr. A failure prints the error with exit_code.",
+});
 
 const GUARDED = Symbol.for("primitive.cli.jsonOutputGuard");
 
@@ -174,11 +184,18 @@ function isExitSignal(error: unknown): boolean {
   return (error as { code?: unknown } | null)?.code === "EEXIT";
 }
 
-function thrownErrorBody(error: unknown): Record<string, unknown> {
+/**
+ * The `error` a `--json` document carries for a thrown error: its message,
+ * and its `code` and `details` when it has them (a refusal the CLI makes in
+ * an API error's shape, such as a send without mail:send).
+ */
+export function thrownErrorBody(error: unknown): Record<string, unknown> {
   if (error instanceof Error) {
     const body: Record<string, unknown> = { message: error.message };
     const code = (error as { code?: unknown }).code;
     if (typeof code === "string" && code !== "EEXIT") body.code = code;
+    const details = (error as { details?: unknown }).details;
+    if (isPlainObject(details)) body.details = details;
     return body;
   }
   return { message: String(error) };
@@ -190,6 +207,7 @@ export type ComposeJsonDocumentInput = {
   stdout: string;
   /** Set when the command threw. */
   thrown?: { error: unknown };
+  retryIds?: readonly GeneratedRetryId[];
 };
 
 /**
@@ -197,6 +215,15 @@ export type ComposeJsonDocumentInput = {
  * what it wrote to stdout and stderr and how it ended.
  */
 export function composeJsonDocument(input: ComposeJsonDocumentInput): unknown {
+  const document = composeResult(input);
+  if (!input.retryIds?.length) return document;
+  return {
+    ...(isPlainObject(document) ? document : { data: document }),
+    cli_retry_ids: input.retryIds,
+  };
+}
+
+function composeResult(input: ComposeJsonDocumentInput): unknown {
   const { errorPayload, warnings: stderrLines } = summarizeStderr(input.stderr);
   const failed = input.exitCode !== 0;
   let warnings = stderrLines;
@@ -206,7 +233,14 @@ export function composeJsonDocument(input: ComposeJsonDocumentInput): unknown {
   const failure = (): Record<string, unknown> => {
     if (errorPayload !== null) return errorPayload;
     if (input.thrown && !isExitSignal(input.thrown.error)) {
-      return thrownErrorBody(input.thrown.error);
+      const body = thrownErrorBody(input.thrown.error);
+      // Every error the CLI throws carries a code. Exit 2 from a throw is
+      // always a refusal before anything was sent.
+      if (body.code === undefined) {
+        body.code =
+          errorExitCode(input.thrown.error) === 2 ? "usage_error" : "cli_error";
+      }
+      return body;
     }
     return {
       message:
@@ -260,14 +294,10 @@ export function composeJsonDocument(input: ComposeJsonDocumentInput): unknown {
     if (merged.exit_code === undefined) merged.exit_code = input.exitCode;
   }
   if (warnings.length > 0) {
-    const existing = merged.warnings;
-    if (existing === undefined || existing === null) {
+    // A document's own `warnings` (such as the API's) is never mixed with
+    // the CLI's lines; those go beside it.
+    if (merged.warnings === undefined || merged.warnings === null) {
       merged.warnings = warnings;
-    } else if (Array.isArray(existing)) {
-      merged.warnings = [
-        ...existing,
-        ...warnings.filter((warning) => !existing.includes(warning)),
-      ];
     } else {
       merged.cli_warnings = warnings;
     }
@@ -316,6 +346,7 @@ export function guardJsonOutput(cls: CommandClass): void {
       stderr: capture.stderr,
       stdout: capture.stdout.join(""),
       thrown,
+      retryIds: takeRetryIds(this),
     });
     console.log(JSON.stringify(document, null, 2));
     if (thrown) {

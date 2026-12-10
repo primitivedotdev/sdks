@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 
 export type MessageBodySourceFlags = {
+  allowEmpty?: boolean;
   body?: string;
   html?: string;
   bodyFile?: string;
@@ -108,6 +109,9 @@ export function resolveMessageBodies(
   }
 
   if (bodySources.length === 0 && htmlSources.length === 0) {
+    if (input.allowEmpty) {
+      return { kind: "ok" };
+    }
     return {
       kind: "error",
       message:
@@ -141,7 +145,7 @@ export function resolveMessageBodies(
     html = result.content;
   }
 
-  if (!body && !html) {
+  if (!input.allowEmpty && !body && !html) {
     return {
       kind: "error",
       message:
