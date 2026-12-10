@@ -7,6 +7,17 @@ import isEmail from "validator/lib/isEmail.js";
 // long on bytes. Reject anything beyond as malformed without parsing: a
 // longer From field is either a header-injection probe or a corrupt feed.
 const MAX_HEADER_LENGTH = 998;
+const UTF8_ENCODER = new TextEncoder();
+
+function exceedsMaxHeaderLength(value: string): boolean {
+  // Every UTF-16 code unit encodes to at least 1 UTF-8 byte (surrogate
+  // pairs are 2 code units -> 4 bytes), so checking length first avoids
+  // encoding oversized inputs.
+  if (value.length > MAX_HEADER_LENGTH) {
+    return true;
+  }
+  return UTF8_ENCODER.encode(value).byteLength > MAX_HEADER_LENGTH;
+}
 
 // Options for validator's isEmail. The per-part length limits (64-octet
 // local-part, 255-octet domain), dot-atom rules, hostname-label rules,
@@ -109,7 +120,7 @@ export function parseFromHeader(
   if (trimmed.length === 0) {
     return { ok: false, reason: "empty" };
   }
-  if (Buffer.byteLength(trimmed, "utf8") > MAX_HEADER_LENGTH) {
+  if (exceedsMaxHeaderLength(trimmed)) {
     return { ok: false, reason: "too_long" };
   }
 
@@ -166,10 +177,7 @@ export function parseFromHeaderLoose(
     return null;
   }
   const trimmed = header.trim();
-  if (
-    trimmed.length === 0 ||
-    Buffer.byteLength(trimmed, "utf8") > MAX_HEADER_LENGTH
-  ) {
+  if (trimmed.length === 0 || exceedsMaxHeaderLength(trimmed)) {
     return null;
   }
 

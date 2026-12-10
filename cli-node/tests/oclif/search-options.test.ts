@@ -113,6 +113,18 @@ describe("search --thread-id, --prefix, --no-count", () => {
     expect(query).not.toHaveProperty("thread_id");
     expect(query).not.toHaveProperty("prefix");
     expect(query).not.toHaveProperty("count");
+    expect(query).not.toHaveProperty("needs_reply");
+  });
+
+  it("maps --needs-reply to needs_reply", async () => {
+    const yes = await runSearch(["invoice", "--needs-reply", "true"]);
+    expect(yes.exitCode).toBeUndefined();
+    expect(sentQuery().needs_reply).toBe("true");
+
+    mocks.searchEmails.mockClear();
+    const no = await runSearch(["invoice", "--needs-reply", "false"]);
+    expect(no.exitCode).toBeUndefined();
+    expect(sentQuery().needs_reply).toBe("false");
   });
 
   it("maps --thread-id to thread_id", async () => {
@@ -257,6 +269,7 @@ describe("search --thread-id, --prefix, --no-count", () => {
       ["--thread-id", THREAD_ID],
       ["--prefix"],
       ["--no-count"],
+      ["--needs-reply", "true"],
     ]) {
       const result = await runSearch(["invoice", "--mode", "hybrid", ...extra]);
       expect(result.exitCode).toBe(2);

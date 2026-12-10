@@ -1,5 +1,13 @@
 import { describe, expect, it, vi } from "vitest";
+import {
+  isTrustedSender,
+  normalizeReceivedEmail,
+} from "../../src/api/index.js";
 import { PrimitiveClient } from "../../src/client/index.js";
+import {
+  parseFromHeader,
+  parseFromHeaderLoose,
+} from "../../src/parser/address-parser.js";
 
 // Edge runtimes (Cloudflare Workers, Deno, browsers) have no `Buffer` global.
 // These tests remove it for the duration of each call so any lingering
@@ -178,5 +186,81 @@ describe("@primitivedotdev/sdk/client without a Buffer global", () => {
         }),
       ),
     ).rejects.toThrow(TypeError);
+  });
+});
+
+describe("@primitivedotdev/sdk/api address and trust helpers without a Buffer global", () => {
+  it("parses From headers and enforces the 998-byte UTF-8 limit without Buffer", async () => {
+    // 250 * 4-byte emoji = 1000 UTF-8 bytes, but only 500 UTF-16 code units.
+    const overByteLimit = `${"😀".repeat(250)} <alice@example.com>`;
+    const underByteLimit = `"Café" <Alice@Example.com>`;
+
+    await withoutBuffer(async () => {
+      expect(parseFromHeader(underByteLimit)).toEqual({
+        ok: true,
+        value: { address: "alice@example.com" },
+      });
+      expect(parseFromHeader(overByteLimit)).toEqual({
+        ok: false,
+        reason: "too_long",
+      });
+      expect(parseFromHeaderLoose(underByteLimit)).toEqual({
+        address: "alice@example.com",
+        name: "Café",
+      });
+      expect(parseFromHeaderLoose(overByteLimit)).toBeNull();
+
+      const event = {
+        event: "email.received",
+        event_id: "evt-1",
+        timestamp: "2026-10-01T00:00:00Z",
+        email: {
+          id: "11111111-1111-4111-8111-111111111111",
+          received_at: "2026-10-01T00:00:00Z",
+          smtp: {
+            mail_from: "alice@example.com",
+            rcpt_to: ["agent@example.com"],
+          },
+          headers: { from: underByteLimit, subject: "Hi" },
+          parsed: {
+            text: "Hello",
+            reply_to: [],
+            references: [],
+          },
+          attachments: [],
+          auth: {
+            spf: "pass",
+            dkim: "pass",
+            dmarc: "pass",
+            dmarcPolicy: "reject",
+            dmarcFromDomain: "example.com",
+            dmarcSpfAligned: true,
+            dmarcDkimAligned: true,
+            dkimSignatures: [
+              {
+                domain: "example.com",
+                selector: "default",
+                result: "pass",
+                aligned: true,
+                algo: "ed25519-sha256",
+              },
+            ],
+          },
+          analysis: {},
+        },
+      } as unknown as Parameters<typeof isTrustedSender>[0];
+
+      const trust = isTrustedSender(event, {
+        domain: "example.com",
+        sender: "alice@example.com",
+      });
+      expect(trust.trusted).toBe(true);
+
+      const normalized = normalizeReceivedEmail(event);
+      expect(normalized.sender).toEqual({
+        address: "alice@example.com",
+        name: "Café",
+      });
+    });
   });
 });

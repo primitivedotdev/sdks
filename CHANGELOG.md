@@ -8,6 +8,23 @@ Release notes for the packages in this repository:
 From 3.0.0 both share one version, because both are generated from the same
 OpenAPI spec. See `RELEASE.md`.
 
+## 3.0.1
+
+CLI and Node SDK, added and fixed:
+
+- CLI search and polling: added `--needs-reply true|false` to `primitive search`,
+  `primitive emails wait`, and `primitive emails watch`, mapping to the
+  `needs_reply` query parameter on `GET /v1/emails/search` (and falling back
+  from SSE to search polling on `emails watch`).
+- Node SDK edge-runtime compatibility: replaced `Buffer.byteLength` in
+  `parseFromHeader` and `parseFromHeaderLoose` with `TextEncoder` so
+  `@primitivedotdev/sdk/api` trust and address-parsing helpers run without a
+  `Buffer` global.
+- `@primitivedotdev/api-core`: corrected the `ActivityActorType` JSDoc route to
+  `GET /activity/mail/actors`.
+- Bundled skill: re-vendored `primitive-connect` with `@primitivedotdev/sdk`
+  updated to `3.0.0`.
+
 ## 3.0.0
 
 `openapi/primitive-api.yaml` is now produced by `make openapi-sync` from the

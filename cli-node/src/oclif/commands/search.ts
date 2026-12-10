@@ -90,6 +90,7 @@ const LEXICAL_ONLY_FLAGS = [
   "intent",
   "sender-relationship",
   "is-cold-outreach",
+  "needs-reply",
   "scope",
   "spam-score-gte",
   "spam-score-lt",
@@ -290,6 +291,11 @@ class SearchCommand extends Command {
     }),
     "is-cold-outreach": Flags.string({
       description: "Lexical only. Filter by cold outreach classification.",
+      options: ["true", "false"],
+    }),
+    "needs-reply": Flags.string({
+      description:
+        "Lexical only. Filter to received mail from a person that still needs your reply (true or false).",
       options: ["true", "false"],
     }),
     scope: Flags.string({
@@ -617,6 +623,9 @@ class SearchCommand extends Command {
       }
       if (flags["is-cold-outreach"]) {
         query.is_cold_outreach = flags["is-cold-outreach"] as "true" | "false";
+      }
+      if (flags["needs-reply"]) {
+        query.needs_reply = flags["needs-reply"] as "true" | "false";
       }
       if (flags.scope) query.scope = flags.scope as SearchQuery["scope"];
       if (flags["spam-score-gte"] !== undefined) {
