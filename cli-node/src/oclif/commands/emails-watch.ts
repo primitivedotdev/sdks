@@ -271,6 +271,11 @@ class EmailsWatchCommand extends Command {
       description: "Filter by cold outreach classification",
       options: ["true", "false"],
     }),
+    "needs-reply": Flags.string({
+      description:
+        "Filter to received mail from a person that still needs your reply",
+      options: ["true", "false"],
+    }),
     scope: Flags.string({
       description: "Visibility slice (all, mine, or shared)",
       options: ["all", "mine", "shared"],
@@ -389,6 +394,7 @@ class EmailsWatchCommand extends Command {
     if (flags.intent) searchOnlyFlagsUsed.push("--intent");
     if (flags["is-cold-outreach"])
       searchOnlyFlagsUsed.push("--is-cold-outreach");
+    if (flags["needs-reply"]) searchOnlyFlagsUsed.push("--needs-reply");
     if (flags.scope) searchOnlyFlagsUsed.push("--scope");
     if (flags["sender-relationship"])
       searchOnlyFlagsUsed.push("--sender-relationship");

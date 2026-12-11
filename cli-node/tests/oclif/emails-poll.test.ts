@@ -160,15 +160,29 @@ describe("flag normalization", () => {
       filtersFromFlags({
         "domain-id": "11111111-1111-4111-8111-111111111111",
         "has-attachment": true,
+        "needs-reply": "true",
         "spam-score-gte": 3,
         "spam-score-lt": 8,
       }),
     ).toMatchObject({
       domainId: "11111111-1111-4111-8111-111111111111",
       hasAttachment: true,
+      needsReply: true,
       spamScoreGte: 3,
       spamScoreLt: 8,
     });
+    expect(
+      buildEmailSearchQuery({
+        filters: filtersFromFlags({ "needs-reply": "true" }),
+        pageSize: 25,
+      }).needs_reply,
+    ).toBe("true");
+    expect(
+      buildEmailSearchQuery({
+        filters: filtersFromFlags({ "needs-reply": "false" }),
+        pageSize: 25,
+      }).needs_reply,
+    ).toBe("false");
   });
 
   it("normalizes since and respects include-existing", () => {

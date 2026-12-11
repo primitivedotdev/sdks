@@ -13,12 +13,14 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   cliActivityHeadersFromEnv,
   extractActivityContextFlags,
+  isActivityHeaderError,
   PRIMITIVE_REASON_ENV,
   PRIMITIVE_REASON_HEADER,
   PRIMITIVE_RUN_ID_ENV,
   PRIMITIVE_RUN_ID_HEADER,
   validateActivityReason,
 } from "../../src/oclif/activity-context.js";
+import { writeErrorWithHints } from "../../src/oclif/api-command.js";
 import { COMMANDS } from "../../src/oclif/index.js";
 import {
   installSkillToTarget,
@@ -262,6 +264,187 @@ describe("activity context headers and global flags", () => {
     expect(fetchCalls[0]?.headers["x-primitive-run-id"]).toBe("run_ashley_01");
     expect(process.env[PRIMITIVE_REASON_ENV]).toBeUndefined();
     expect(process.env[PRIMITIVE_RUN_ID_ENV]).toBeUndefined();
+  });
+});
+
+describe("activity reason minimum length and header error hints", () => {
+  const ACTIVITY_HEADER_HINT =
+    "X-Primitive-Reason (--reason or PRIMITIVE_REASON) must be 3 to 500";
+
+  it("refuses a reason under 3 characters from every source", () => {
+    expect(() => validateActivityReason("ok")).toThrow(
+      "--reason must be at least 3 characters.",
+    );
+    expect(() => validateActivityReason("  a\t ")).toThrow(/at least 3/);
+    expect(validateActivityReason(" abc ")).toBe("abc");
+    expect(() =>
+      extractActivityContextFlags(["--reason", "ok"], {
+        extractReason: true,
+        extractRunId: true,
+      }),
+    ).toThrow(/at least 3/);
+    expect(() =>
+      extractActivityContextFlags(["--reason=ok"], {
+        extractReason: true,
+        extractRunId: true,
+      }),
+    ).toThrow(/at least 3/);
+    expect(() =>
+      cliActivityHeadersFromEnv({ [PRIMITIVE_REASON_ENV]: "ok" }),
+    ).toThrow(`${PRIMITIVE_REASON_ENV} must be at least 3 characters.`);
+  });
+
+  it("refuses a short global --reason before calling the API", async () => {
+    const result = await runCli("emails:list", ["--reason", "ok"]);
+    expect(result.exitCode).toBe(2);
+    expect(result.stderr).toContain("--reason must be at least 3 characters");
+    expect(fetchCalls).toEqual([]);
+  });
+
+  it("recognizes validation_error that names an activity header", () => {
+    expect(
+      isActivityHeaderError({
+        error: {
+          code: "validation_error",
+          message: "Invalid request",
+          details: { header: "X-Primitive-Reason" },
+        },
+      }),
+    ).toBe(true);
+    expect(
+      isActivityHeaderError({
+        code: "validation_error",
+        message: "x-primitive-run-id is malformed",
+      }),
+    ).toBe(true);
+    expect(
+      isActivityHeaderError({ error: { code: "activity_header_invalid" } }),
+    ).toBe(true);
+    expect(
+      isActivityHeaderError({
+        error: {
+          code: "validation_error",
+          message: "subject is required",
+          details: { field: "subject" },
+        },
+      }),
+    ).toBe(false);
+    expect(
+      isActivityHeaderError({
+        error: { code: "forbidden", message: "X-Primitive-Reason" },
+      }),
+    ).toBe(false);
+    expect(isActivityHeaderError(new Error("X-Primitive-Reason"))).toBe(false);
+    expect(isActivityHeaderError(null)).toBe(false);
+  });
+
+  it("prints the activity header hint for validation_error naming the header", () => {
+    const stderr: string[] = [];
+    const spy = vi
+      .spyOn(process.stderr, "write")
+      .mockImplementation((chunk: unknown) => {
+        stderr.push(String(chunk));
+        return true;
+      });
+    try {
+      writeErrorWithHints({
+        success: false,
+        error: {
+          code: "validation_error",
+          message: "Invalid request header",
+          details: { header: "X-Primitive-Reason" },
+        },
+      });
+      writeErrorWithHints({
+        success: false,
+        error: { code: "activity_header_invalid", message: "Bad header" },
+      });
+      writeErrorWithHints({
+        success: false,
+        error: { code: "validation_error", message: "subject is required" },
+      });
+    } finally {
+      spy.mockRestore();
+    }
+    const hints = stderr.filter((line) => line.includes(ACTIVITY_HEADER_HINT));
+    expect(hints).toHaveLength(2);
+  });
+
+  it("adds the activity header hint on activity commands for validation_error", async () => {
+    responder = () =>
+      jsonResponse(400, {
+        success: false,
+        error: {
+          code: "validation_error",
+          message: "Invalid X-Primitive-Run-Id header",
+        },
+      });
+    const result = await runCli("activity:log", [
+      "--thread",
+      THREAD_ID,
+      "--summary",
+      "Uploaded invoice",
+    ]);
+    expect(result.exitCode).toBe(1);
+    expect(result.stderr).toContain(
+      "Check --reason / PRIMITIVE_REASON (3-500 printable ASCII)",
+    );
+
+    responder = () =>
+      jsonResponse(400, {
+        success: false,
+        error: { code: "validation_error", message: "summary is too long" },
+      });
+    const unrelated = await runCli("activity:log", [
+      "--thread",
+      THREAD_ID,
+      "--summary",
+      "Uploaded invoice",
+    ]);
+    expect(unrelated.exitCode).toBe(1);
+    expect(unrelated.stderr).not.toContain("Check --reason");
+  });
+
+  it("sends the repeat stop note as X-Primitive-Reason unless PRIMITIVE_REASON is set", async () => {
+    responder = () =>
+      jsonResponse(200, {
+        success: true,
+        data: {
+          repeat_id: THREAD_ID,
+          status: "stopped_by_recipient",
+          stopped_at: "2026-12-04T19:00:00.000Z",
+          stop_reason: "Report is done",
+          reply_sent_email_id: null,
+        },
+      });
+    const fromNote = await runCli("repeat:stop", [
+      "--id",
+      EMAIL_ID,
+      "--reason",
+      "Report is done",
+    ]);
+    expect(fromNote.exitCode).toBe(0);
+    expect(fetchCalls).toHaveLength(1);
+    expect(fetchCalls[0]?.headers["x-primitive-reason"]).toBe("Report is done");
+    expect(JSON.parse(fetchCalls[0]?.body ?? "{}")).toEqual({
+      reason: "Report is done",
+    });
+
+    fetchCalls = [];
+    process.env[PRIMITIVE_REASON_ENV] = "Nightly repeat cleanup";
+    const fromEnv = await runCli("repeat:stop", [
+      "--id",
+      EMAIL_ID,
+      "--reason",
+      "Report is done",
+    ]);
+    expect(fromEnv.exitCode).toBe(0);
+    expect(fetchCalls[0]?.headers["x-primitive-reason"]).toBe(
+      "Nightly repeat cleanup",
+    );
+    expect(JSON.parse(fetchCalls[0]?.body ?? "{}")).toEqual({
+      reason: "Report is done",
+    });
   });
 });
 

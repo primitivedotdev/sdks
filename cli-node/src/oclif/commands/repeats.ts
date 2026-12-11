@@ -9,6 +9,11 @@ import {
   updateRepeatingSend,
 } from "@primitivedotdev/api-core";
 import { buildRepeatStopBody } from "@primitivedotdev/sdk/interactions";
+import {
+  cliActivityHeadersFromEnv,
+  PRIMITIVE_REASON_HEADER,
+  validateActivityReason,
+} from "../activity-context.js";
 import { createAuthenticatedCliApiClient } from "../api-client.js";
 import {
   API_BASE_URL_FLAG_DESCRIPTION,
@@ -113,12 +118,39 @@ type Client = Awaited<
 export const REPEATS_FORBIDDEN_HINT =
   "A repeat a member created is managed by that member. One created with an organization API key can be managed by any organization API key or member. Connected-agent credentials cannot manage repeats.";
 
+/**
+ * `repeat stop` declares its own `--reason` (the note shown to the sender), so
+ * the global `--reason` handling skips this command and no access reason would
+ * be sent. Send the note as the X-Primitive-Reason access reason too, so the
+ * command works where the organization requires one. An access reason that is
+ * already set (PRIMITIVE_REASON, or an enclosing command's --reason) wins. A
+ * note that is not a valid header value (under 3 characters, or not printable
+ * ASCII) goes only in the body.
+ */
+export function repeatStopAccessReasonHeaders(
+  note: string | undefined,
+): Record<string, string> | undefined {
+  if (note === undefined) return undefined;
+  if (cliActivityHeadersFromEnv()?.[PRIMITIVE_REASON_HEADER] !== undefined)
+    return undefined;
+  try {
+    return { [PRIMITIVE_REASON_HEADER]: validateActivityReason(note) };
+  } catch {
+    return undefined;
+  }
+}
+
+/** Shown when a note could not double as the access reason the server requires. */
+export const REPEAT_STOP_NOTE_NOT_ACCESS_REASON_HINT =
+  "The --reason note on this command is also sent as the access reason only when it is 3 to 500 printable ASCII characters. Set PRIMITIVE_REASON to give the access reason separately.";
+
 async function runRepeatRequest<T>(
   command: Command,
   flags: CommonFlags,
   request: (client: Client) => Promise<ApiResult<T>>,
   render: (data: T) => string,
   manages = true,
+  errorHint?: (code: string | undefined) => string | undefined,
 ): Promise<void> {
   const { apiClient, auth, baseUrlOverridden } =
     await createAuthenticatedCliApiClient({
@@ -133,6 +165,8 @@ async function runRepeatRequest<T>(
       writeErrorWithHints(payload);
       writeRepeatErrorHint(payload);
       const code = extractErrorCode(payload);
+      const extraHint = errorHint?.(code);
+      if (extraHint) process.stderr.write(`${extraHint}\n`);
       if (
         manages &&
         (code === "forbidden" || code === "agent_connection_scope_forbidden")
@@ -171,7 +205,8 @@ export class RepeatStopCommand extends Command {
       required: true,
     }),
     reason: Flags.string({
-      description: "Short reason shown to the sender (at most 280 characters)",
+      description:
+        "Short reason shown to the sender (at most 280 characters). Also sent as the access reason when PRIMITIVE_REASON is not set",
     }),
   };
 
@@ -186,6 +221,7 @@ export class RepeatStopCommand extends Command {
       const detail = error instanceof Error ? error.message : String(error);
       return this.error(`--reason is invalid: ${detail}.`, { exit: 2 });
     }
+    const headers = repeatStopAccessReasonHeaders(body.reason);
     await runRepeatRequest(
       this,
       flags,
@@ -194,10 +230,18 @@ export class RepeatStopCommand extends Command {
           client,
           path: { id: flags.id },
           body,
+          ...(headers ? { headers } : {}),
           responseStyle: "fields",
         }),
       formatRepeatStop,
       false,
+      (code) =>
+        code === "access_reason_required" &&
+        body.reason !== undefined &&
+        headers === undefined &&
+        cliActivityHeadersFromEnv()?.[PRIMITIVE_REASON_HEADER] === undefined
+          ? REPEAT_STOP_NOTE_NOT_ACCESS_REASON_HINT
+          : undefined,
     );
   }
 }
