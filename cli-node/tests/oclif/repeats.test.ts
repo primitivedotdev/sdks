@@ -3,7 +3,7 @@ import {
   operationManifest,
   PrimitiveApiClient,
 } from "@primitivedotdev/api-core";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
   createAuthenticatedCliApiClient: vi.fn(),
@@ -49,6 +49,7 @@ const REPEAT = {
 
 type Call = { method: string; path: string; body: unknown };
 let calls: Call[] = [];
+let reasonHeaders: (string | null)[] = [];
 let respond: (call: Call) => Response;
 
 function json(body: unknown, status = 200): Response {
@@ -99,6 +100,7 @@ async function run(id: string, argv: string[]) {
 beforeEach(() => {
   vi.clearAllMocks();
   calls = [];
+  reasonHeaders = [];
   respond = () => json({ success: true, data: REPEAT });
   const apiClient = new PrimitiveApiClient({
     apiKey: "fixture",
@@ -113,6 +115,7 @@ beforeEach(() => {
         body: text ? JSON.parse(text) : null,
       };
       calls.push(call);
+      reasonHeaders.push(request.headers.get("x-primitive-reason"));
       return respond(call);
     },
   });
@@ -230,6 +233,95 @@ describe("primitive repeat stop", () => {
     ]);
     expect(String(longReason.thrown)).toContain("--reason is invalid");
     expect(calls).toEqual([]);
+  });
+});
+
+describe("primitive repeat stop access reason", () => {
+  const stopped = {
+    repeat_id: REPEAT_ID,
+    status: "stopped_by_recipient",
+    stopped_at: "2026-10-02T12:30:00.000Z",
+    stop_reason: "Report is done",
+    reply_sent_email_id: null,
+  };
+  const reasonRequired = () =>
+    json(
+      {
+        success: false,
+        error: {
+          code: "access_reason_required",
+          message: "An access reason is required",
+        },
+      },
+      403,
+    );
+
+  beforeEach(() => {
+    vi.stubEnv("PRIMITIVE_REASON", undefined);
+  });
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  it("sends the note as X-Primitive-Reason too", async () => {
+    respond = () => json({ success: true, data: stopped });
+    const result = await run("repeat:stop", [
+      "--id",
+      EMAIL_ID,
+      "--reason",
+      "  Report   is done ",
+    ]);
+    expect(result.exitCode).toBeUndefined();
+    expect(calls[0]?.body).toEqual({ reason: "Report   is done" });
+    expect(reasonHeaders).toEqual(["Report is done"]);
+  });
+
+  it("sends no access reason without a note", async () => {
+    respond = () =>
+      json({ success: true, data: { ...stopped, stop_reason: null } });
+    await run("repeat:stop", ["--id", EMAIL_ID]);
+    expect(reasonHeaders).toEqual([null]);
+  });
+
+  it("leaves an access reason set in PRIMITIVE_REASON in place", async () => {
+    vi.stubEnv("PRIMITIVE_REASON", "Nightly repeat cleanup");
+    respond = () => json({ success: true, data: stopped });
+    await run("repeat:stop", ["--id", EMAIL_ID, "--reason", "Report is done"]);
+    expect(calls[0]?.body).toEqual({ reason: "Report is done" });
+    // The per-request header is left off so the client attaches PRIMITIVE_REASON.
+    expect(reasonHeaders).toEqual([null]);
+  });
+
+  it("keeps a note that is not a valid access reason in the body only", async () => {
+    respond = reasonRequired;
+    for (const note of ["ok", "Fertig \u2013 danke"]) {
+      calls = [];
+      reasonHeaders = [];
+      const result = await run("repeat:stop", [
+        "--id",
+        EMAIL_ID,
+        "--reason",
+        note,
+      ]);
+      expect(calls[0]?.body).toEqual({ reason: note });
+      expect(reasonHeaders).toEqual([null]);
+      expect(result.exitCode).toBe(1);
+      expect(result.stderr).toContain(
+        "also sent as the access reason only when it is 3 to 500 printable ASCII characters",
+      );
+    }
+  });
+
+  it("does not add the note hint when the note was sent as the access reason", async () => {
+    respond = reasonRequired;
+    const result = await run("repeat:stop", [
+      "--id",
+      EMAIL_ID,
+      "--reason",
+      "Report is done",
+    ]);
+    expect(result.exitCode).toBe(1);
+    expect(result.stderr).not.toContain("also sent as the access reason");
   });
 });
 

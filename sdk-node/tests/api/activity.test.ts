@@ -77,6 +77,13 @@ describe("sdk-node activity resource and reason/runId headers", () => {
     expect(() => validateActivityReason("\ufeffbom")).toThrow(TypeError);
     expect(() => validateActivityReason("\x1fctrl")).toThrow(TypeError);
     expect(() => validateActivityReason("   ")).toThrow(TypeError);
+    // The server refuses a reason under 3 characters, so the client does too.
+    expect(() => validateActivityReason("ok")).toThrow(/at least 3/);
+    expect(() => validateActivityReason("  a\t ")).toThrow(/at least 3/);
+    expect(validateActivityReason(" abc ")).toBe("abc");
+    expect(
+      () => new PrimitiveClient({ apiKey: "prim_test_key", reason: "ok" }),
+    ).toThrow(/at least 3/);
     expect(() => validateActivityRunId("has space")).toThrow(TypeError);
     expect(() => validateActivityRunId("run_1\n")).toThrow(TypeError);
   });
