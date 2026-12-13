@@ -2,12 +2,19 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { agentConnectionStatus } from "../../src/oclif/agent-connect.js";
 import {
+  AgentConnectionSetupError,
   agentProfileDirectory,
+  loadConnectedAgentProfile,
+  markAgentProfileShared,
   saveConnectedAgentProfile,
 } from "../../src/oclif/connected-agent-profile.js";
 import { sharedProfileWarning } from "../../src/oclif/profile-session-check.js";
-import { writeMailJson } from "../../src/oclif/shared-mail-files.js";
+import {
+  readMailJson,
+  writeMailJson,
+} from "../../src/oclif/shared-mail-files.js";
 
 const bound = "11111111-1111-4111-8111-111111111111";
 const other = "99999999-9999-4999-8999-999999999999";
@@ -80,5 +87,58 @@ describe("shared profile warning", () => {
         env: { CLAUDE_CODE_SESSION_ID: other },
       }),
     ).toBeNull();
+  });
+
+  it("is silent for a profile marked shared, even from another session", () => {
+    expect(markAgentProfileShared(configDir, "work")).toBe(true);
+    expect(
+      sharedProfileWarning({
+        configDir,
+        connectedAgent: agent,
+        env: { CLAUDE_CODE_SESSION_ID: other },
+      }),
+    ).toBeNull();
+  });
+});
+
+describe("shared profile flag", () => {
+  const connectionFile = () =>
+    join(agentProfileDirectory(configDir, "work"), "connection.json");
+
+  it("round-trips through the saved profile and shows in status", () => {
+    expect(
+      loadConnectedAgentProfile(configDir, "work")?.shared,
+    ).toBeUndefined();
+    expect(agentConnectionStatus(configDir, "work")).toMatchObject({
+      shared: false,
+    });
+    expect(markAgentProfileShared(configDir, "work")).toBe(true);
+    expect(markAgentProfileShared(configDir, "work")).toBe(true);
+    expect(readMailJson(connectionFile())).toMatchObject({ shared: true });
+    expect(loadConnectedAgentProfile(configDir, "work")).toMatchObject({
+      agent_address: agent.agentAddress,
+      shared: true,
+    });
+    expect(agentConnectionStatus(configDir, "work")).toMatchObject({
+      status: "configured",
+      shared: true,
+    });
+  });
+
+  it("marks nothing for a profile with no connection", () => {
+    expect(markAgentProfileShared(configDir, "unset")).toBe(false);
+    expect(loadConnectedAgentProfile(configDir, "unset")).toBeNull();
+  });
+
+  it("reads shared false as not shared and rejects any other value", () => {
+    const saved = readMailJson(connectionFile()) as Record<string, unknown>;
+    writeMailJson(connectionFile(), { ...saved, shared: false });
+    expect(
+      loadConnectedAgentProfile(configDir, "work")?.shared,
+    ).toBeUndefined();
+    writeMailJson(connectionFile(), { ...saved, shared: "yes" });
+    expect(() => loadConnectedAgentProfile(configDir, "work")).toThrow(
+      AgentConnectionSetupError,
+    );
   });
 });

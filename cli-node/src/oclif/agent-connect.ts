@@ -502,6 +502,7 @@ export function agentConnectionStatus(
     ? {
         status: "configured" as const,
         identity: connectedAgentIdentity(profileName, profile),
+        shared: profile.shared === true,
         receiving,
       }
     : { status: "not_configured" as const, profileName };
