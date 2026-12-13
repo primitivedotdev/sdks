@@ -1,4 +1,4 @@
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import {
   mkdtempSync,
   readdirSync,
@@ -10,7 +10,13 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { PrimitiveApiClient } from "@primitivedotdev/api-core";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { isSentSignal } from "../../src/oclif/auto-signals.js";
+import { runAutoSignalWorker } from "../../src/oclif/auto-signal-worker.js";
+import {
+  claimAutoRead,
+  isSentSignal,
+  readWorkingLease,
+  startWorkingLease,
+} from "../../src/oclif/auto-signals.js";
 import SignalCommand from "../../src/oclif/commands/signal.js";
 import { type SignalKind, sendSignal } from "../../src/oclif/signal-command.js";
 
@@ -43,6 +49,7 @@ function fixture() {
       attachments: [] as unknown[],
       references: ["<older@example.test>"],
     },
+    presence_control: null as unknown,
     auth: {
       dmarc: "pass",
       dmarcFromDomain: "example.test",
@@ -51,7 +58,9 @@ function fixture() {
     },
   };
   const posts: { key: string; body: Record<string, unknown> }[] = [],
-    records: Record<string, unknown>[] = [];
+    records: Record<string, unknown>[] = [],
+    parts = new Map<number, Uint8Array>(),
+    downloads: number[] = [];
   const state = {
     lost: false,
     malformed: false,
@@ -70,6 +79,21 @@ function fixture() {
       const ok = (data: unknown) =>
         Response.json({ success: true, data, meta: { cursor: null } });
       if (url.pathname === `/v1/emails/${id}`) return ok(detail);
+      const part = url.pathname.match(
+        new RegExp(`^/v1/emails/${id}/attachments/(\\d+)$`),
+      );
+      if (part) {
+        downloads.push(Number(part[1]));
+        const bytes = parts.get(Number(part[1]));
+        return bytes
+          ? new Response(Buffer.from(bytes), {
+              headers: { "content-type": "application/octet-stream" },
+            })
+          : Response.json(
+              { success: false, error: { code: "not_found", message: "" } },
+              { status: 404 },
+            );
+      }
       if (url.pathname === "/v1/sent-emails")
         return ok(
           state.lookup
@@ -142,6 +166,9 @@ function fixture() {
     detail,
     context,
     posts,
+    parts,
+    downloads,
+    now: () => clock,
     records,
     state,
     path,
@@ -376,4 +403,224 @@ describe("automatic renewal options", () => {
     expect(result.data.outcome).toBe("prepared");
     expect(f.posts).toHaveLength(0);
   });
+});
+
+type Fixture = ReturnType<typeof fixture>;
+function assign(overrides: Record<string, unknown> = {}) {
+  return {
+    interaction_version: 1,
+    interaction_id: `${randomUUID()}@example.test`,
+    protocol: "swarm.work",
+    protocol_version: 1,
+    step: "assign",
+    step_id: randomUUID(),
+    prev_step_id: null,
+    expires_at: null,
+    payload: { worker: "agent@example.test", task: "Review the draft" },
+    ...overrides,
+  };
+}
+function attach(
+  f: Fixture,
+  content: unknown,
+  part: Record<string, unknown> = {},
+) {
+  const bytes =
+    content instanceof Uint8Array
+      ? content
+      : Buffer.from(
+          typeof content === "string" ? content : JSON.stringify(content),
+        );
+  f.parts.set(0, bytes);
+  f.detail.parsed.attachments = [
+    {
+      filename: "interaction.json",
+      content_type: "application/json",
+      part_index: 0,
+      size_bytes: bytes.byteLength,
+      sha256: createHash("sha256").update(bytes).digest("hex"),
+      ...part,
+    },
+  ];
+}
+function pulseBytes(post: Fixture["posts"][number]) {
+  const parts = post.body.attachments as { content_base64: string }[];
+  return Buffer.from(parts[0].content_base64, "base64");
+}
+
+describe("explicit activity on a swarm.work assign", () => {
+  it.each([
+    ["working", 60],
+    ["typing", 30],
+  ] as const)(
+    "answers the assign with %s as a fresh pulse on its Message-ID",
+    async (kind, expiresIn) => {
+      const f = fixture();
+      attach(f, assign());
+      const result = await f.send(kind, { acceptWorkAssign: true, expiresIn });
+      expect(result.data.outcome).toBe("sent");
+      expect(f.posts).toHaveLength(1);
+      expect(f.posts[0].body.in_reply_to).toBe(f.detail.message_id);
+      const pulse = JSON.parse(pulseBytes(f.posts[0]).toString());
+      expect(pulse).toMatchObject({
+        protocol: kind,
+        step: kind,
+        payload: { subject_message_id: f.detail.message_id },
+      });
+      const ttl = Date.parse(pulse.expires_at) - f.now();
+      expect(ttl).toBeGreaterThan(0);
+      expect(ttl).toBeLessThanOrEqual(60_000);
+    },
+  );
+
+  it.each(["read", "ack"] as const)("refuses %s on an assign", async (kind) => {
+    const f = fixture();
+    attach(f, assign());
+    await expect(f.send(kind, { acceptWorkAssign: true })).rejects.toThrow(
+      "plain email",
+    );
+    expect(f.posts).toHaveLength(0);
+  });
+
+  it.each(["working", "typing", "read", "ack"] as const)(
+    "refuses %s on the pulse it sent, so a pulse never answers a pulse",
+    async (kind) => {
+      const worker = fixture();
+      attach(worker, assign());
+      await worker.send("working", { acceptWorkAssign: true });
+      const coordinator = fixture();
+      attach(coordinator, pulseBytes(worker.posts[0]));
+      await expect(
+        coordinator.send(kind, { acceptWorkAssign: true }),
+      ).rejects.toThrow("plain email");
+      expect(coordinator.posts).toHaveLength(0);
+    },
+  );
+
+  it.each<[string, (f: Fixture) => void]>([
+    ["another swarm.work step", (f) => attach(f, assign({ step: "result" }))],
+    [
+      "another swarm.work version",
+      (f) => attach(f, assign({ protocol_version: 2 })),
+    ],
+    [
+      "another protocol's assign step",
+      (f) => attach(f, assign({ protocol: "example.tasks" })),
+    ],
+    [
+      "a contact request",
+      (f) =>
+        attach(
+          f,
+          assign({
+            protocol: "primitive.contact",
+            step: "request",
+            payload: { reason: "hi" },
+          }),
+        ),
+    ],
+    ["unparseable content", (f) => attach(f, "{not json")],
+    [
+      "an unsupported envelope version",
+      (f) => attach(f, assign({ interaction_version: 2 })),
+    ],
+    [
+      "bytes that differ from the inventory",
+      (f) => attach(f, assign(), { sha256: "0".repeat(64) }),
+    ],
+    [
+      "missing integrity metadata",
+      (f) => attach(f, assign(), { sha256: undefined }),
+    ],
+    [
+      "a non-JSON content type",
+      (f) => attach(f, assign(), { content_type: "text/plain" }),
+    ],
+    [
+      "a second interaction part",
+      (f) => {
+        attach(f, assign());
+        f.detail.parsed.attachments.push({
+          ...(f.detail.parsed.attachments[0] as object),
+          part_index: 1,
+        });
+      },
+    ],
+    [
+      "verified presence control mail",
+      (f) => {
+        attach(f, assign());
+        f.detail.presence_control = { status: "verified", valid_for_ms: 1000 };
+      },
+    ],
+    [
+      "an incomplete parse",
+      (f) => {
+        attach(f, assign());
+        f.detail.parsed.status = "pending";
+      },
+    ],
+  ])("refuses working on %s", async (_label, setup) => {
+    const f = fixture();
+    setup(f);
+    await expect(
+      f.send("working", { acceptWorkAssign: true }),
+    ).rejects.toThrow();
+    expect(f.posts).toHaveLength(0);
+  });
+
+  it("sends nothing when the assign content cannot be read", async () => {
+    const f = fixture();
+    attach(f, assign());
+    f.parts.clear();
+    await expect(f.send("working", { acceptWorkAssign: true })).rejects.toThrow(
+      "interaction content is unavailable",
+    );
+    expect(f.posts).toHaveLength(0);
+  });
+
+  it("refuses an assign for sends that do not opt in, as automatic renewals do", async () => {
+    const f = fixture();
+    attach(f, assign());
+    await expect(
+      f.send("working", { slot: "auto-working-0", expiresIn: 55 }),
+    ).rejects.toThrow("plain email");
+    expect(f.downloads).toHaveLength(0);
+    expect(f.posts).toHaveLength(0);
+  });
+
+  it.each(["read", "working"] as const)(
+    "never sends an automatic %s signal on an assign",
+    async (kind) => {
+      const f = fixture();
+      attach(f, assign());
+      const dir = f.context.configDir;
+      claimAutoRead(dir, {
+        emailId: f.id,
+        profileName: "work",
+        sender: f.detail.from_email,
+        threadId: randomUUID(),
+      });
+      if (kind === "working") startWorkingLease(dir, f.id, f.now);
+      let checks = 0;
+      await runAutoSignalWorker(
+        {
+          PRIMITIVE_CONFIG_DIR: dir,
+          PRIMITIVE_AGENT_PROFILE: "work",
+          PRIMITIVE_AUTO_SIGNAL_EMAIL: f.id,
+          PRIMITIVE_AUTO_SIGNAL_KIND: kind,
+        },
+        {
+          context: async () => f.context,
+          now: f.now,
+          sleep: async (ms) => f.advance(ms),
+          answered: async () => ++checks > 2,
+        },
+      );
+      expect(f.posts).toHaveLength(0);
+      expect(f.downloads).toHaveLength(0);
+      if (kind === "working")
+        expect(readWorkingLease(dir, f.id)?.stopped_at).not.toBeNull();
+    },
+  );
 });
