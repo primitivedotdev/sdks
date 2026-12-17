@@ -280,17 +280,17 @@
     "ws": "^8.23.2"
   },
   "devDependencies": {
-    "@biomejs/biome": "^2.6.10",
+    "@biomejs/biome": "^2.6.11",
     "@primitivedotdev/api-core": "workspace:*",
     "@primitivedotdev/sdk": "workspace:*",
-    "@types/node": "^26.6.11",
+    "@types/node": "^26.6.12",
     "@types/ws": "^8.18.2",
     "@vitest/coverage-v8": "^5.1.2",
-    "oclif": "^6.0.19",
-    "tsdown": "^0.23.8",
-    "tsx": "4.23.14",
+    "oclif": "^6.0.20",
+    "tsdown": "^0.23.10",
+    "tsx": "4.23.16",
     "typescript": "^5.7.2",
-    "vite": "^8.4.1",
+    "vite": "^8.4.3",
     "vitest": "^5.1.2"
   }
 }
