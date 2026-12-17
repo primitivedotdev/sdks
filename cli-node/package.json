@@ -277,7 +277,7 @@
     "@oclif/plugin-autocomplete": "^4.0.6",
     "@oclif/plugin-help": "^7.0.10",
     "@oclif/plugin-warn-if-update-available": "^4.0.5",
-    "ws": "^8.23.1"
+    "ws": "^8.23.2"
   },
   "devDependencies": {
     "@biomejs/biome": "^2.6.10",
