@@ -290,11 +290,7 @@ const HEADLESS_DETAIL =
   "This is a non-interactive Claude run (CLAUDE_CODE_ENTRYPOINT), so no address is used for it.";
 
 type ConnectionState =
-  | "connected"
-  | "pending"
-  | "revoked"
-  | "rejected"
-  | "unavailable";
+  "connected" | "pending" | "revoked" | "rejected" | "unavailable";
 
 /** Read the connection's own record with its credential. */
 export async function agentConnectionState(

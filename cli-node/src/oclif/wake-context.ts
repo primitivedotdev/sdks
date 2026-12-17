@@ -16,11 +16,7 @@ import {
  * never from text the sender wrote. Subject and body are deliberately absent.
  */
 export type WakeRelationship =
-  | "owner"
-  | "member"
-  | "agent"
-  | "contact"
-  | "other";
+  "owner" | "member" | "agent" | "contact" | "other";
 
 /**
  * Mail from a verified owner, member or connected peer agent is mail the

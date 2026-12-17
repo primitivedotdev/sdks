@@ -28,9 +28,7 @@ const delivery: ListenDelivery = {
   headers: { "Content-Type": "application/json" },
 };
 type Step =
-  | Response
-  | Error
-  | ((request: Request) => Response | Promise<Response>);
+  Response | Error | ((request: Request) => Response | Promise<Response>);
 let directory: string;
 let controller: AbortController;
 let token: string;

@@ -29,8 +29,7 @@ export type AgentContactPolicy = {
   contact_request_generation: string | null;
 };
 export type NotificationMembership =
-  | { notify: false }
-  | { notify: true; generation: string; notifySince: string };
+  { notify: false } | { notify: true; generation: string; notifySince: string };
 export type ContactPolicyDecision =
   | { kind: "silent"; source: "membership" | "agent" | "org" | "default" }
   | {

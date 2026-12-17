@@ -52,9 +52,7 @@ function record(value: unknown): value is RecordValue {
  * hook there (only when `yieldToOtherProfiles` is set).
  */
 export type ClaudeWakeHookResult =
-  | "installed_unverified"
-  | "held_for_other_profile"
-  | "unavailable";
+  "installed_unverified" | "held_for_other_profile" | "unavailable";
 
 /**
  * How long a hook run or a hook mail check still counts as recent. It

@@ -59,8 +59,7 @@ export type OrgLeaveOutcome =
   | { kind: "error"; payload: unknown; stepUpUrl?: string };
 
 type RequestOutcome =
-  | { kind: "ok"; data: unknown }
-  | { kind: "error"; payload: unknown };
+  { kind: "ok"; data: unknown } | { kind: "error"; payload: unknown };
 
 // A refusal whose body is not a JSON error: the generated client hands back
 // the body text (or an empty object for an empty body).

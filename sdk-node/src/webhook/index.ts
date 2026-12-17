@@ -295,8 +295,7 @@ import { parseWebhookEvent } from "./parse-event.js";
  * Header lookup is case-insensitive per RFC 7230.
  */
 export type WebhookHeaders =
-  | Record<string, string | string[] | undefined>
-  | Headers;
+  Record<string, string | string[] | undefined> | Headers;
 
 /**
  * Options for the handleWebhook function.

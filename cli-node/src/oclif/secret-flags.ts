@@ -19,12 +19,10 @@ type SecretInputError = { kind: "error"; message: string };
 // the caller can decide whether to write a stderr error before touching
 // the API surface.
 export type ParseSecretFlagsResult =
-  | { kind: "ok"; secrets: SecretFlagPair[] }
-  | SecretInputError;
+  { kind: "ok"; secrets: SecretFlagPair[] } | SecretInputError;
 
 export type ResolveSingleSecretValueResult =
-  | { kind: "ok"; value: string }
-  | SecretInputError;
+  { kind: "ok"; value: string } | SecretInputError;
 
 export type SecretSourceFlags = {
   inline?: string[];

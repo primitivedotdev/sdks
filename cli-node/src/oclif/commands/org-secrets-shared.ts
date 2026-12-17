@@ -46,8 +46,7 @@ export type OrgSecretsOp =
   | { kind: "remove"; key: string };
 
 export type OrgSecretsOutcome =
-  | { kind: "ok"; data: unknown }
-  | { kind: "error"; payload: unknown };
+  { kind: "ok"; data: unknown } | { kind: "error"; payload: unknown };
 
 // Core request orchestration, factored out of the commands so it can be driven
 // with a fake fetch in tests. Returns the unwrapped data on success (list ->

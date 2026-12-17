@@ -525,11 +525,7 @@ async function enableAgentContactRequests(options: {
 }
 
 type ConnectionConfirmation =
-  | "connected"
-  | "pending"
-  | "revoked"
-  | "owner_inactive"
-  | "unavailable";
+  "connected" | "pending" | "revoked" | "owner_inactive" | "unavailable";
 
 async function readOwnerConnection(
   enrollment: Enrollment,

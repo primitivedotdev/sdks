@@ -291,9 +291,7 @@ export function writeClaudeSettings(params: {
 }
 
 export type HookCheckId =
-  | "claude.hook.session_start"
-  | "claude.hook.session_end"
-  | "claude.hook.stop";
+  "claude.hook.session_start" | "claude.hook.session_end" | "claude.hook.stop";
 
 export type HookFinding = {
   status: "ok" | "fail";
@@ -693,12 +691,7 @@ export function profileStillConnected(
 }
 
 type SessionHookVerdict =
-  | "keep"
-  | "stale"
-  | "duplicate"
-  | "outdated"
-  | "old_address"
-  | "per_session";
+  "keep" | "stale" | "duplicate" | "outdated" | "old_address" | "per_session";
 
 function sessionHookPathsCurrent(
   hook: RecordValue,
