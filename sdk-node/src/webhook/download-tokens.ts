@@ -101,8 +101,7 @@ export interface VerifyDownloadTokenOptions {
  * Do not surface it to untrusted clients; it may reveal which check failed.
  */
 export type VerifyDownloadTokenResult =
-  | { valid: true }
-  | { valid: false; error: string };
+  { valid: true } | { valid: false; error: string };
 
 /**
  * Verify a signed download token.

@@ -43,8 +43,7 @@ type ValueSourceResult =
   | { kind: "error"; message: string };
 
 export type ParseMemoryJsonResult =
-  | { kind: "ok"; value: MemoryJsonValue }
-  | { kind: "error"; message: string };
+  { kind: "ok"; value: MemoryJsonValue } | { kind: "error"; message: string };
 
 class MemoryCliInputError extends Error {}
 

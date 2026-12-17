@@ -43,10 +43,7 @@ export type EmailInteraction = {
 };
 
 export type NextActionKind =
-  | "reply"
-  | "accept_contact"
-  | "stop_repeat"
-  | "read_again";
+  "reply" | "accept_contact" | "stop_repeat" | "read_again";
 
 export type NextAction = FollowUpCommand<NextActionKind>;
 

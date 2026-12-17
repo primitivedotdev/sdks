@@ -1657,9 +1657,7 @@ function collectValues(
 }
 
 type OperationResponseEnvelope =
-  | { data?: unknown; meta?: { cursor?: string | null } }
-  | null
-  | undefined;
+  { data?: unknown; meta?: { cursor?: string | null } } | null | undefined;
 
 export function operationOutputPayload(
   envelope: OperationResponseEnvelope,

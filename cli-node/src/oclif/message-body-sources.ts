@@ -17,8 +17,7 @@ export type ResolvedMessageBodies =
   | { kind: "error"; message: string };
 
 type TextSourceResult =
-  | { kind: "ok"; content: string }
-  | { kind: "error"; message: string };
+  { kind: "ok"; content: string } | { kind: "error"; message: string };
 
 function defaultReadFile(path: string): string {
   return readFileSync(path, "utf8");

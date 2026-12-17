@@ -1144,8 +1144,7 @@ class SignupCommand extends Command {
 // "exactly one source" rule is enforceable client-side before any further
 // work happens.
 export type ResolveVerificationCodeResult =
-  | { kind: "ok"; code: string }
-  | { kind: "error"; message: string };
+  { kind: "ok"; code: string } | { kind: "error"; message: string };
 
 export type ResolveVerificationCodeInput = {
   positional?: string;

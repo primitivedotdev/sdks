@@ -54,11 +54,7 @@ const URL_IN_TEXT = /\b(?:https?:\/\/|www\.)[^\s<>"']+/gi;
 const EMAIL_ADDRESS = /[\w.+-]+@[\w-]+(?:\.[\w-]+)+/g;
 
 type CodeForm =
-  | "digits"
-  | "split-digits"
-  | "spaced-digits"
-  | "alnum"
-  | "dashed";
+  "digits" | "split-digits" | "spaced-digits" | "alnum" | "dashed";
 
 type CodePattern = { form: CodeForm; regex: RegExp };
 

@@ -79,10 +79,7 @@ interface ReplayProbe {
 }
 
 type ReplayKind =
-  | "auto_content"
-  | "explicit"
-  | "function_trigger"
-  | "parent_already_replied";
+  "auto_content" | "explicit" | "function_trigger" | "parent_already_replied";
 
 interface ReplayDetail {
   kind: ReplayKind;
