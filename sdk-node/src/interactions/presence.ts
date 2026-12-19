@@ -236,12 +236,20 @@ function uuid(dependencies: PresenceDependencies): string {
   check(UUID.test(value), "invalid UUID");
   return value;
 }
+/** Strip leading and trailing spaces in one linear pass (a `^ +| +$` regex backtracks quadratically on long runs). */
+function trimSpaces(value: string): string {
+  let start = 0;
+  let end = value.length;
+  while (start < end && value.charCodeAt(start) === 32) start++;
+  while (end > start && value.charCodeAt(end - 1) === 32) end--;
+  return value.slice(start, end);
+}
 function messageId(value: string): string {
   check(
     typeof value === "string" && value.length <= 1024,
     "invalid Message-ID",
   );
-  let id = value.replace(/^ +| +$/g, "");
+  let id = trimSpaces(value);
   if (id.startsWith("<") && id.endsWith(">")) id = id.slice(1, -1);
   check(
     id.length <= 996 &&

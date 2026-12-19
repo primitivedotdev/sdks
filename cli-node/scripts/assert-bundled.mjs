@@ -19,7 +19,7 @@ import { readdirSync, readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 
 const PKG = '@primitivedotdev/sdk'
-const escaped = PKG.replace(/[/]/g, '\\/')
+const escaped = PKG.replace(/[\\^$.*+?()[\]{}|/]/g, '\\$&')
 const HEAD_BYTES = 64_000
 const STATIC = new RegExp(`\\bfrom\\s*["'\`]${escaped}(\\/[^"'\`]*)?["'\`]`)
 const DYNAMIC = new RegExp(`\\b(?:import|require)\\s*\\(\\s*["'\`]${escaped}(\\/[^"'\`]*)?["'\`]`)
