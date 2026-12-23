@@ -40,13 +40,13 @@ importers:
         version: 5.1.17
       '@oclif/plugin-autocomplete':
         specifier: ^4.0.6
-        version: 4.0.6
+        version: 4.0.6(supports-color@8.1.1)
       '@oclif/plugin-help':
         specifier: ^7.0.10
         version: 7.0.10
       '@oclif/plugin-warn-if-update-available':
         specifier: ^4.0.5
-        version: 4.0.5
+        version: 4.0.5(supports-color@8.1.1)
       ws:
         specifier: ^8.23.2
         version: 8.23.2
@@ -68,10 +68,10 @@ importers:
         version: 8.18.2
       '@vitest/coverage-v8':
         specifier: ^5.1.2
-        version: 5.1.2(vitest@5.1.2)
+        version: 5.1.2(vite@8.4.3(@types/node@26.6.12)(esbuild@0.28.1)(jiti@2.7.0)(tsx@4.23.16)(yaml@2.9.1))(vitest@5.1.2)
       oclif:
         specifier: ^6.0.20
-        version: 6.0.20(@types/node@26.6.12)
+        version: 6.0.20(@types/node@26.6.12)(supports-color@8.1.1)
       tsdown:
         specifier: ^0.23.10
         version: 0.23.10(tsx@4.23.16)(typescript@5.9.3)(unrun@0.2.38)
@@ -156,7 +156,7 @@ importers:
         version: 13.15.11
       '@vitest/coverage-v8':
         specifier: ^5.1.2
-        version: 5.1.2(vitest@5.1.2)
+        version: 5.1.2(vite@8.4.3(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.16)(yaml@2.9.1))(vitest@5.1.2)
       esbuild:
         specifier: ^0.28.2
         version: 0.28.2
@@ -1647,6 +1647,10 @@ packages:
     resolution: {integrity: sha512-zwfzJecQ/Uej6tusMqwAqU/6KL2XaB2VZ2Jg54Je6ahNBGNH6Ek6g3jjNCF0fG9EWQKGZNddNjU5F1ZQn/sBnA==}
     engines: {node: '>=20.19.0'}
 
+  entities@9.0.0:
+    resolution: {integrity: sha512-oJFNDJg3kTPwAD1cNn2+WmUq4wFoo09npc3Ydf1D7ED4smRiWrsKnaLxykrTWgyGEcusc87P5dxlAleol9kpkg==}
+    engines: {node: '>=20.19.0'}
+
   es-module-lexer@2.3.2:
     resolution: {integrity: sha512-poHGpORABojJJucnV9KbOavETW8lBVnphkW77ER5/BQ5Fz7oXSoCNek7IH3vR5nRjdsEz926ibFYX8KtLQmdyw==}
 
@@ -2110,8 +2114,8 @@ packages:
   parse-srcset@1.0.2:
     resolution: {integrity: sha512-/2qh0lav6CmI15FzA3i/2Bzk2zCgQhGMkvhOhKNcBVQ1ldgpbfiNTVslmooUmWJcADi1f1kIeynbDRVzNlfR6Q==}
 
-  parse5@8.0.1:
-    resolution: {integrity: sha512-z1e/HMG90obSGeidlli3hj7cbocou0/wa5HacvI3ASx34PecNjNQeaHNo5WIZpWofN9kgkqV1q5YvXe3F0FoPw==}
+  parse5@8.1.1:
+    resolution: {integrity: sha512-EcR/6WDcU7b2N3vQSxKALCk9lXGtUMQxXio008OEMBE0kavu/7JLfBEeFPzi43nMqVDSbEn3QCK+BMCc9zO//w==}
 
   parseley@0.13.1:
     resolution: {integrity: sha512-uNBJZzmb60l6p6VWLTmevizNAGnE0xoSf1n0B4q3ntegDNzcS68NRCcBDZTcyXHxt2XhBChsCuqj4M+nChvE/A==}
@@ -3374,7 +3378,7 @@ snapshots:
       wrap-ansi: 7.0.0
       wsl-utils: 0.4.0
 
-  '@oclif/plugin-autocomplete@4.0.6':
+  '@oclif/plugin-autocomplete@4.0.6(supports-color@8.1.1)':
     dependencies:
       '@oclif/core': 5.1.17
       ansis: 3.17.0
@@ -3396,7 +3400,7 @@ snapshots:
     transitivePeerDependencies:
       - '@types/node'
 
-  '@oclif/plugin-warn-if-update-available@4.0.5':
+  '@oclif/plugin-warn-if-update-available@4.0.5(supports-color@8.1.1)':
     dependencies:
       '@oclif/core': 5.1.17
       ansis: 3.17.0
@@ -3625,7 +3629,7 @@ snapshots:
     dependencies:
       '@types/node': 26.6.12
 
-  '@vitest/coverage-v8@5.1.2(vitest@5.1.2)':
+  '@vitest/coverage-v8@5.1.2(vite@8.4.3(@types/node@26.6.12)(esbuild@0.28.1)(jiti@2.7.0)(tsx@4.23.16)(yaml@2.9.1))(vitest@5.1.2)':
     dependencies:
       '@bcoe/v8-coverage': 1.0.2
       '@vitest/istanbul-lib-coverage': 2.1.1
@@ -3636,6 +3640,22 @@ snapshots:
       std-env: 4.3.0
       tinyrainbow: 3.2.0
       vitest: 5.1.2(@types/node@26.6.12)(@vitest/coverage-v8@5.1.2)(jsdom@29.1.1(@noble/hashes@1.8.0))(vite@8.4.3(@types/node@26.6.12)(esbuild@0.28.1)(jiti@2.7.0)(tsx@4.23.16)(yaml@2.9.1))
+    transitivePeerDependencies:
+      - vite
+
+  '@vitest/coverage-v8@5.1.2(vite@8.4.3(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.16)(yaml@2.9.1))(vitest@5.1.2)':
+    dependencies:
+      '@bcoe/v8-coverage': 1.0.2
+      '@vitest/istanbul-lib-coverage': 2.1.1
+      '@vitest/istanbul-lib-report': 2.1.1
+      ast-v8-to-istanbul: 1.0.8
+      magicast: 0.5.5
+      obug: 3.0.0
+      std-env: 4.3.0
+      tinyrainbow: 3.2.0
+      vitest: 5.1.2(@types/node@26.6.12)(@vitest/coverage-v8@5.1.2)(jsdom@29.1.1(@noble/hashes@1.8.0))(vite@8.4.3(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.16)(yaml@2.9.1))
+    transitivePeerDependencies:
+      - vite
 
   '@vitest/istanbul-lib-coverage@2.1.1': {}
 
@@ -3990,6 +4010,9 @@ snapshots:
 
   entities@8.0.0: {}
 
+  entities@9.0.0:
+    optional: true
+
   es-module-lexer@2.3.2: {}
 
   esbuild@0.28.1:
@@ -4254,7 +4277,7 @@ snapshots:
       html-encoding-sniffer: 6.0.0(@noble/hashes@1.8.0)
       is-potential-custom-element-name: 1.0.1
       lru-cache: 11.5.2
-      parse5: 8.0.1
+      parse5: 8.1.1
       saxes: 6.0.0
       symbol-tree: 3.2.4
       tough-cookie: 6.0.2
@@ -4447,7 +4470,7 @@ snapshots:
 
   obug@3.0.0: {}
 
-  oclif@6.0.20(@types/node@26.6.12):
+  oclif@6.0.20(@types/node@26.6.12)(supports-color@8.1.1):
     dependencies:
       '@aws-sdk/client-cloudfront': 3.1161.0
       '@aws-sdk/client-s3': 3.1161.0
@@ -4457,7 +4480,7 @@ snapshots:
       '@oclif/core': 5.1.17
       '@oclif/plugin-help': 7.0.10
       '@oclif/plugin-not-found': 4.0.7(@types/node@26.6.12)
-      '@oclif/plugin-warn-if-update-available': 4.0.5
+      '@oclif/plugin-warn-if-update-available': 4.0.5(supports-color@8.1.1)
       ansis: 3.17.0
       async-retry: 1.3.3
       change-case: 4.1.2
@@ -4496,9 +4519,9 @@ snapshots:
 
   parse-srcset@1.0.2: {}
 
-  parse5@8.0.1:
+  parse5@8.1.1:
     dependencies:
-      entities: 8.0.0
+      entities: 9.0.0
     optional: true
 
   parseley@0.13.1:
@@ -4923,7 +4946,7 @@ snapshots:
       why-is-node-running: 3.2.1
     optionalDependencies:
       '@types/node': 26.6.12
-      '@vitest/coverage-v8': 5.1.2(vitest@5.1.2)
+      '@vitest/coverage-v8': 5.1.2(vite@8.4.3(@types/node@26.6.12)(esbuild@0.28.1)(jiti@2.7.0)(tsx@4.23.16)(yaml@2.9.1))(vitest@5.1.2)
       jsdom: 29.1.1(@noble/hashes@1.8.0)
     transitivePeerDependencies:
       - msw
@@ -4946,7 +4969,7 @@ snapshots:
       why-is-node-running: 3.2.1
     optionalDependencies:
       '@types/node': 26.6.12
-      '@vitest/coverage-v8': 5.1.2(vitest@5.1.2)
+      '@vitest/coverage-v8': 5.1.2(vite@8.4.3(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.16)(yaml@2.9.1))(vitest@5.1.2)
       jsdom: 29.1.1(@noble/hashes@1.8.0)
     transitivePeerDependencies:
       - msw
