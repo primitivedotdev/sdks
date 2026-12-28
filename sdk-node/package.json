@@ -114,7 +114,7 @@
     "validator": "^13.15.35"
   },
   "devDependencies": {
-    "@biomejs/biome": "^2.6.11",
+    "@biomejs/biome": "^2.6.12",
     "@primitivedotdev/api-core": "workspace:*",
     "@types/json-schema": "^7.0.15",
     "@types/mailparser": "^3.10.0",
@@ -126,10 +126,10 @@
     "@vitest/coverage-v8": "^5.1.2",
     "esbuild": "^0.28.2",
     "json-schema-to-typescript": "^16.0.0",
-    "tsdown": "^0.23.10",
+    "tsdown": "^0.23.12",
     "tsx": "4.23.16",
     "typescript": "^5.7.2",
-    "vite": "^8.4.3",
+    "vite": "^8.4.6",
     "vitest": "^5.1.2"
   }
 }
