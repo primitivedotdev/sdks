@@ -51,6 +51,11 @@ export type ConnectedAgentProfile = {
   invitation_hash: string;
   created_at: string;
   presence_profile?: PresenceProfile;
+  /**
+   * Set by `--shared`: the profile is meant to be used by many sessions, so
+   * sending from a session other than the one it was set up in is expected.
+   */
+  shared?: true;
 };
 
 export type PresenceProfile = {
@@ -169,6 +174,7 @@ export function parseConnectedAgentProfile(
       ...keys,
       ...(has("presence_profile") ? ["presence_profile"] : []),
       ...(has("owner_member_address") ? ["owner_member_address"] : []),
+      ...(has("shared") ? ["shared"] : []),
     ]);
     const apiKey = mailString(row.api_key, 4096);
     const invitationHash = mailString(row.invitation_hash, 64);
@@ -177,7 +183,8 @@ export function parseConnectedAgentProfile(
       row.auth_method !== "agent_connection" ||
       !apiKey.startsWith("pconn_") ||
       /\s/.test(apiKey) ||
-      !/^[a-f0-9]{64}$/.test(invitationHash)
+      !/^[a-f0-9]{64}$/.test(invitationHash) ||
+      (has("shared") && typeof row.shared !== "boolean")
     )
       throw new Error();
     const presence = supportedPresenceProfile(
@@ -205,6 +212,7 @@ export function parseConnectedAgentProfile(
       invitation_hash: invitationHash,
       created_at: mailTime(row.created_at),
       ...(presence === undefined ? {} : { presence_profile: presence }),
+      ...(row.shared === true ? { shared: true } : {}),
     };
   } catch {
     throw new AgentConnectionSetupError(
@@ -245,6 +253,24 @@ export function saveConnectedAgentProfile(
   );
   privateMailDirectory(agentProfileDirectory(configDir, profileName), true);
   writeMailJson(profilePath(configDir, profileName), validated);
+}
+
+/**
+ * Marks a saved profile as shared by many sessions. Returns false when the
+ * profile holds no connection yet, so nothing was marked.
+ */
+export function markAgentProfileShared(
+  configDir: string,
+  profileName: string,
+): boolean {
+  const profile = loadConnectedAgentProfile(configDir, profileName);
+  if (!profile) return false;
+  if (!profile.shared)
+    saveConnectedAgentProfile(configDir, profileName, {
+      ...profile,
+      shared: true,
+    });
+  return true;
 }
 
 export function connectedAgentIdentity(
