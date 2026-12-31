@@ -439,6 +439,72 @@ describe("reply --thread", () => {
     expect(mocks.replyToEmail).not.toHaveBeenCalled();
   });
 
+  it.each([[{ latest_inbound_id: null }], [{}]])(
+    "names the send command that follows up on the newest outbound message: %j",
+    async (extra) => {
+      mocks.getThread.mockResolvedValue({
+        data: {
+          data: {
+            id: "thread-1",
+            subject: "Kickoff",
+            ...extra,
+            messages: [
+              {
+                direction: "outbound",
+                id: "sent-1",
+                message_id: "<first@mail.example.com>",
+                to: "bob@example.com",
+                timestamp: "2026-10-01T10:00:00Z",
+              },
+              {
+                direction: "outbound",
+                id: "sent-2",
+                message_id: "<second@mail.example.com>",
+                to: "bob@example.com",
+                timestamp: "2026-10-01T11:00:00Z",
+              },
+              {
+                direction: "outbound",
+                id: "sent-3",
+                message_id: "<signal@mail.example.com>",
+                to: "bob@example.com",
+                fyi: true,
+                timestamp: "2026-10-01T12:00:00Z",
+              },
+            ],
+          },
+        },
+      });
+      const error = await run(ReplyCommand, [
+        "--thread",
+        "thread-1",
+        "--body",
+        "x",
+      ]).catch((caught: unknown) => caught);
+      expect((error as Error).message).toContain(
+        "Thread thread-1 has no inbound email to reply to. No reply was sent. To follow up on your newest message in it, send a new email threaded on it: `primitive send --to bob@example.com --subject 'Re: Kickoff' --in-reply-to '<second@mail.example.com>' --body <text>`",
+      );
+      expect(mocks.replyToEmail).not.toHaveBeenCalled();
+    },
+  );
+
+  it("names the send command shape when no outbound Message-ID is listed", async () => {
+    mocks.getThread.mockResolvedValue({
+      data: {
+        data: {
+          id: "thread-1",
+          messages: [{ direction: "outbound", id: "sent-1" }],
+        },
+      },
+    });
+    await expect(
+      run(ReplyCommand, ["--thread", "thread-1", "--body", "x"]),
+    ).rejects.toThrow(
+      "`primitive send --to <address> --in-reply-to <message-id> --body <text>`",
+    );
+    expect(mocks.replyToEmail).not.toHaveBeenCalled();
+  });
+
   it.each([
     [[{ direction: "outbound", id: "sent-9" }]],
     [[{ direction: "inbound", id: "email-1" }]],
