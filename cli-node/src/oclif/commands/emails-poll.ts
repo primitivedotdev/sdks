@@ -44,6 +44,7 @@ export type EmailPollFilters = {
   hasAttachment?: boolean;
   intent?: SearchQuery["intent"];
   isColdOutreach?: boolean;
+  needsReply?: boolean;
   q?: string;
   replyToSentEmailId?: string;
   scope?: SearchQuery["scope"];
@@ -66,6 +67,7 @@ export type EmailPollFilterFlags = {
   "has-attachment"?: boolean;
   intent?: string;
   "is-cold-outreach"?: string;
+  "needs-reply"?: string;
   q?: string;
   "reply-to-sent-email-id"?: string;
   scope?: string;
@@ -133,6 +135,10 @@ export function filtersFromFlags(
       flags["is-cold-outreach"] === undefined
         ? undefined
         : flags["is-cold-outreach"] === "true",
+    needsReply:
+      flags["needs-reply"] === undefined
+        ? undefined
+        : flags["needs-reply"] === "true",
     q: flags.q,
     replyToSentEmailId: flags["reply-to-sent-email-id"],
     scope: flags.scope as SearchQuery["scope"] | undefined,
@@ -236,6 +242,9 @@ export function buildEmailSearchQuery(params: {
   if (params.filters.intent) query.intent = params.filters.intent;
   if (params.filters.isColdOutreach !== undefined) {
     query.is_cold_outreach = params.filters.isColdOutreach ? "true" : "false";
+  }
+  if (params.filters.needsReply !== undefined) {
+    query.needs_reply = params.filters.needsReply ? "true" : "false";
   }
   if (params.filters.scope) query.scope = params.filters.scope;
   if (params.filters.senderRelationship) {

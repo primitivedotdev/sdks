@@ -7,6 +7,7 @@ import type {
   PrimitiveParameterManifest,
 } from "@primitivedotdev/api-core";
 import { operations } from "@primitivedotdev/api-core";
+import { isActivityHeaderError } from "./activity-context.js";
 import { AGENT_CLAIM_LEASE_EXTENSIONS } from "./agent-claim-leases.js";
 import { ANSWER_REPORT_EXTENSIONS } from "./answer-reports.js";
 import { createAuthenticatedCliApiClient } from "./api-client.js";
@@ -899,7 +900,7 @@ const ERROR_CODE_HINTS = {
   access_reason_required:
     'Hint: this organization requires an access reason on mail requests. Pass --reason "..." or set PRIMITIVE_REASON.',
   activity_header_invalid:
-    "Hint: X-Primitive-Reason must be 1 to 500 printable ASCII characters without newlines; X-Primitive-Run-Id must be 1 to 128 characters matching [A-Za-z0-9._:/-].",
+    "Hint: X-Primitive-Reason (--reason or PRIMITIVE_REASON) must be 3 to 500 printable ASCII characters without newlines; X-Primitive-Run-Id (--run-id or PRIMITIVE_RUN_ID) must be 1 to 128 characters matching [A-Za-z0-9._:/-].",
   agent_binding_required:
     "Hint: this credential is not bound to a durable agent identity. Bind an API key or OAuth grant first with `primitive agents bind-credential <agent-id> --kind api_key --credential-id <id>`.",
   agent_paused:
@@ -1066,6 +1067,10 @@ export function writeErrorWithHints(
     return;
   }
   if (!code || options.codeHint === false) return;
+  if (code === "validation_error" && isActivityHeaderError(payload)) {
+    process.stderr.write(`${ERROR_CODE_HINTS.activity_header_invalid}\n`);
+    return;
+  }
   if (options.auth?.source === "agent-pass" && options.auth.agentPass) {
     const passHint = agentPassErrorHint(options.auth.agentPass, code);
     if (code === "grant_forbidden") {

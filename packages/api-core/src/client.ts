@@ -26,6 +26,9 @@ export const DEFAULT_API_BASE_URL = "https://api.primitive.dev/v1";
 export const PRIMITIVE_REASON_HEADER = "X-Primitive-Reason";
 export const PRIMITIVE_RUN_ID_HEADER = "X-Primitive-Run-Id";
 
+// Matches the server: a shorter reason passes header parsing but is refused
+// with 403 access_reason_required where the organization requires one.
+const MIN_ACTIVITY_REASON_LENGTH = 3;
 const MAX_ACTIVITY_REASON_LENGTH = 500;
 const ACTIVITY_RUN_ID_REGEX = /^[A-Za-z0-9._:/-]{1,128}$/;
 
@@ -51,6 +54,11 @@ export function validateActivityReason(raw: string): string {
   const normalized = trimAsciiSpaceTab(raw.replace(/[ \t]+/g, " "));
   if (!normalized) {
     throw new TypeError("reason must not be empty");
+  }
+  if (normalized.length < MIN_ACTIVITY_REASON_LENGTH) {
+    throw new TypeError(
+      `reason must be at least ${MIN_ACTIVITY_REASON_LENGTH} characters`,
+    );
   }
   for (let i = 0; i < normalized.length; i += 1) {
     const code = normalized.charCodeAt(i);

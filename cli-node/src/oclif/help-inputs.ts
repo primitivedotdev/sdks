@@ -54,6 +54,7 @@ export const SECONDARY_FLAGS: ReadonlySet<string> = new Set([
   "intent",
   "is-cold-outreach",
   "min-score",
+  "needs-reply",
   "prefix",
   "rerank",
   "scope",

@@ -6,6 +6,9 @@ export const PRIMITIVE_RUN_ID_ENV = "PRIMITIVE_RUN_ID";
 export const PRIMITIVE_REASON_HEADER = "X-Primitive-Reason";
 export const PRIMITIVE_RUN_ID_HEADER = "X-Primitive-Run-Id";
 
+// Matches the server: a shorter reason passes header parsing but is refused
+// with 403 access_reason_required where the organization requires one.
+const MIN_REASON_LENGTH = 3;
 const MAX_REASON_LENGTH = 500;
 const RUN_ID_PATTERN = /^[A-Za-z0-9._:/-]{1,128}$/;
 const WRAPPED_ACTIVITY_CONTEXT = Symbol.for(
@@ -52,6 +55,12 @@ export function validateActivityReason(
   if (!normalized) {
     throw new Errors.CLIError(`${sourceLabel} must not be empty.`, { exit: 2 });
   }
+  if (normalized.length < MIN_REASON_LENGTH) {
+    throw new Errors.CLIError(
+      `${sourceLabel} must be at least ${MIN_REASON_LENGTH} characters.`,
+      { exit: 2 },
+    );
+  }
   if (hasDisallowedReasonChars(normalized)) {
     throw new Errors.CLIError(
       `${sourceLabel} must contain only printable ASCII characters.`,
@@ -65,6 +74,28 @@ export function validateActivityReason(
     );
   }
   return normalized;
+}
+
+const ACTIVITY_HEADER_NAME = /x-primitive-(reason|run-id)/i;
+
+/**
+ * True when an API error is about the activity headers. The server reports a
+ * malformed X-Primitive-Reason or X-Primitive-Run-Id as `validation_error`
+ * naming the header in its message or details; `activity_header_invalid` is
+ * matched too.
+ */
+export function isActivityHeaderError(payload: unknown): boolean {
+  if (!payload || typeof payload !== "object") return false;
+  const outer = payload as { error?: unknown };
+  const error = (
+    outer.error && typeof outer.error === "object" ? outer.error : payload
+  ) as { code?: unknown; message?: unknown; details?: unknown };
+  if (error.code === "activity_header_invalid") return true;
+  if (error.code !== "validation_error") return false;
+  const message = typeof error.message === "string" ? error.message : "";
+  const details =
+    error.details === undefined ? "" : JSON.stringify(error.details);
+  return ACTIVITY_HEADER_NAME.test(`${message} ${details}`);
 }
 
 /** Validate and normalize an X-Primitive-Run-Id value. */

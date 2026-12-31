@@ -1,4 +1,5 @@
 import { Errors } from "@oclif/core";
+import { isActivityHeaderError } from "./activity-context.js";
 import {
   createAuthenticatedCliApiClient,
   mergeHeadersCaseInsensitive,
@@ -325,8 +326,8 @@ export async function callActivityApi<T>(options: {
           ? ' Pass --reason "..." or set PRIMITIVE_REASON.'
           : code === "feature_not_enabled"
             ? " Mail activity tracking is not enabled for this organization."
-            : code === "activity_header_invalid"
-              ? " Check --reason / PRIMITIVE_REASON (1-500 printable ASCII) and --run-id / PRIMITIVE_RUN_ID ([A-Za-z0-9._:/-], 1-128 chars)."
+            : isActivityHeaderError({ error: { code, message, details } })
+              ? " Check --reason / PRIMITIVE_REASON (3-500 printable ASCII) and --run-id / PRIMITIVE_RUN_ID ([A-Za-z0-9._:/-], 1-128 chars)."
               : "";
     const cliErr = new Errors.CLIError(`${message}${conflictSummary}${hint}`, {
       exit: 1,

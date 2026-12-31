@@ -900,6 +900,7 @@ describe("emails watch SSE streaming", () => {
       ["--doc-type", "invoice"],
       ["--intent", "payment"],
       ["--is-cold-outreach", "false"],
+      ["--needs-reply", "true"],
       ["--scope", "mine"],
       ["--sender-relationship", "vendor"],
     ];

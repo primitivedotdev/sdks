@@ -163,6 +163,11 @@ class EmailsWaitCommand extends Command {
       description: "Filter by cold outreach classification",
       options: ["true", "false"],
     }),
+    "needs-reply": Flags.string({
+      description:
+        "Filter to received mail from a person that still needs your reply",
+      options: ["true", "false"],
+    }),
     scope: Flags.string({
       description: "Visibility slice (all, mine, or shared)",
       options: ["all", "mine", "shared"],

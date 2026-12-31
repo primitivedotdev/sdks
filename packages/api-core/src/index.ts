@@ -21,7 +21,7 @@ import type { ListOrgMailActivityData } from "./api/index.js";
 
 /**
  * Coarse actor split accepted by the `actor_type` filter on
- * `GET /activity/mail` and `GET /activity/actors`: `human` for a person
+ * `GET /activity/mail` and `GET /activity/mail/actors`: `human` for a person
  * acting as themselves, `agent` for every other actor. The served OpenAPI
  * document declares this enum inline on each query parameter rather than as
  * a named component, so the name is derived here to keep it a stable export.
