@@ -1,13 +1,16 @@
 import { createHash, randomUUID } from "node:crypto";
 import { join } from "node:path";
 import {
+  type EmailDetail,
   getEmail,
   type PrimitiveApiClient,
   type SentEmailStatus,
   sendEmail,
 } from "@primitivedotdev/api-core";
 import {
+  MAX_INTERACTION_BYTES,
   type PreparedSignal,
+  parseInteractionEnvelope,
   prepareSignalEmail,
   type SignalInput,
   type SignalParent,
@@ -18,6 +21,10 @@ import { extractErrorPayload } from "./api-command.js";
 import { recordSentSignal } from "./auto-signals.js";
 import type { ConnectedAgentIdentity } from "./connected-agent-profile.js";
 import { acquireListenLock } from "./listen-state.js";
+import {
+  notificationPartReader,
+  type ReadNotificationPart,
+} from "./notify-session-content.js";
 import { reconcileChatSend } from "./reconcile-chat-send.js";
 import { isPlainChatReply, scopedChatSenderTrust } from "./scoped-chat.js";
 import { classifySendError, successfulSendOutcome } from "./send-outcome.js";
@@ -45,6 +52,11 @@ export type SignalOptions = {
   slot?: string;
   /** Checked immediately before submission; false leaves the intent unsent. */
   shouldSend?: () => boolean;
+  /**
+   * Lets working and typing answer a swarm.work assign. Only the explicit
+   * command sets it; automatic signals never answer an interaction.
+   */
+  acceptWorkAssign?: boolean;
 };
 type State = {
   version: 1;
@@ -179,6 +191,70 @@ function report(state: State, repeated = false) {
   };
 }
 
+/**
+ * A swarm.work assign: one canonical part naming that protocol's assign step,
+ * with everything else passing the plain-email checks. The part's bytes must
+ * match the authenticated inventory before they are parsed.
+ */
+async function isWorkAssign(
+  detail: EmailDetail,
+  readPart: ReadNotificationPart,
+): Promise<boolean> {
+  const parsed = detail.parsed;
+  if (!parsed || !Array.isArray(parsed.attachments)) return false;
+  const canonical = parsed.attachments.filter(
+    (part) => part.filename?.toLowerCase() === "interaction.json",
+  );
+  const part = canonical[0];
+  if (
+    canonical.length !== 1 ||
+    !part ||
+    !isPlainChatReply({
+      ...detail,
+      parsed: {
+        ...parsed,
+        attachments: parsed.attachments.filter((other) => other !== part),
+      },
+    }) ||
+    part.content_type?.split(";")[0]?.trim().toLowerCase() !==
+      "application/json" ||
+    part.part_index === undefined ||
+    !Number.isSafeInteger(part.part_index) ||
+    part.part_index < 0 ||
+    !Number.isSafeInteger(part.size_bytes) ||
+    part.size_bytes < 1 ||
+    part.size_bytes > MAX_INTERACTION_BYTES ||
+    typeof part.sha256 !== "string" ||
+    !/^[a-f0-9]{64}$/i.test(part.sha256)
+  )
+    return false;
+  let bytes: Uint8Array;
+  try {
+    bytes = await readPart(
+      detail.id,
+      part.part_index,
+      AbortSignal.timeout(5000),
+    );
+  } catch {
+    throw new Error(
+      "The parent interaction content is unavailable. Nothing was sent; retry this exact email.",
+    );
+  }
+  if (
+    bytes.byteLength !== part.size_bytes ||
+    createHash("sha256").update(bytes).digest("hex") !==
+      part.sha256.toLowerCase()
+  )
+    return false;
+  const result = parseInteractionEnvelope(bytes);
+  return (
+    result.status === "valid" &&
+    result.envelope.protocol === "swarm.work" &&
+    result.envelope.protocol_version === 1 &&
+    result.envelope.step === "assign"
+  );
+}
+
 /** Explicit one-shot signal send. The complete intent is durable before POST. */
 export async function sendSignal(context: Context, options: SignalOptions) {
   const id = mailId(options.id);
@@ -236,9 +312,19 @@ export async function sendSignal(context: Context, options: SignalOptions) {
     throw new Error(
       "Do not send a signal in response to this profile's own email.",
     );
-  if (!isPlainChatReply(detail))
+  if (
+    !isPlainChatReply(detail) &&
+    !(
+      options.acceptWorkAssign &&
+      (options.kind === "working" || options.kind === "typing") &&
+      (await isWorkAssign(
+        detail,
+        notificationPartReader(async () => context.apiClient.client),
+      ))
+    )
+  )
     throw new Error(
-      "Signals require a fully parsed plain email. Signals, interactions, and unknown content cannot trigger another signal.",
+      "Signals require a fully parsed plain email; working and typing may also answer a swarm.work assign. Signals, other interactions, and unknown content cannot trigger another signal.",
     );
   if (!detail.message_id)
     throw new Error(

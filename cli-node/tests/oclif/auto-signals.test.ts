@@ -198,6 +198,25 @@ describe("automatic signal trust gate", () => {
       } as never),
       network,
     ],
+    [
+      "a swarm.work assign, which only an explicit signal may answer",
+      detail({
+        parsed: {
+          status: "complete",
+          to_addresses: [{ address: AGENT }],
+          attachments: [
+            {
+              filename: "interaction.json",
+              content_type: "application/json",
+              part_index: 0,
+              size_bytes: 200,
+              sha256: "a".repeat(64),
+            },
+          ],
+        },
+      } as never),
+      network,
+    ],
   ])("refuses %s", (_label, email, admission) => {
     expect(autoSignalEligible(email, identity, admission as never)).toBe(false);
   });
