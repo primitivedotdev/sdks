@@ -1,6 +1,7 @@
 import {
   mkdirSync,
   mkdtempSync,
+  readdirSync,
   readFileSync,
   realpathSync,
   rmSync,
@@ -620,6 +621,48 @@ describe("agent session-register", () => {
       dependencies,
     });
     expect(codex.status).toBe("registered");
+  });
+
+  it("gives no address to a session started with PRIMITIVE_NO_SESSION_REGISTER, even one with PRIMITIVE_AGENT_PROFILE", async () => {
+    const { configDir, repo } = setup();
+    const { calls, dependencies } = fakeDependencies(configDir);
+    const before = readdirSync(configDir, { recursive: true }).sort();
+    for (const runtime of ["claude", "codex"] as const) {
+      const result = await registerSession({
+        configDir,
+        runtime,
+        session,
+        cwd: repo,
+        env: {
+          PRIMITIVE_NO_SESSION_REGISTER: "1",
+          PRIMITIVE_AGENT_PROFILE: "worker-1",
+        },
+        cliPath: "/cli/bin/run.js",
+        dependencies,
+      });
+      expect(result).toMatchObject({
+        status: "skipped_opt_out",
+        session: null,
+        profile: null,
+        address: null,
+      });
+    }
+    expect(calls.enroll).toHaveLength(0);
+    expect(readSessionRecord(configDir, session)).toBeNull();
+    expect(readdirSync(configDir, { recursive: true }).sort()).toEqual(before);
+
+    for (const value of ["", "0", "false"]) {
+      const result = await registerSession({
+        configDir,
+        runtime: "claude",
+        session,
+        cwd: repo,
+        env: { PRIMITIVE_NO_SESSION_REGISTER: value },
+        cliPath: "/cli/bin/run.js",
+        dependencies,
+      });
+      expect(result.status).not.toBe("skipped_opt_out");
+    }
   });
 
   it("reports no session instead of guessing one", async () => {
