@@ -275,7 +275,7 @@
   "dependencies": {
     "@oclif/core": "^5.1.20",
     "@oclif/plugin-autocomplete": "^4.0.6",
-    "@oclif/plugin-help": "^7.0.10",
+    "@oclif/plugin-help": "^7.0.16",
     "@oclif/plugin-warn-if-update-available": "^4.0.5",
     "ws": "^8.23.4"
   },
