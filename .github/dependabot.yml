@@ -36,6 +36,11 @@ updates:
       # strict From parser accepts.
       - dependency-name: "nodemailer"
         update-types: ["version-update:semver-major"]
+      # json-schema-to-typescript 18 changes the meaning of the generated
+      # public sent_email.* types (if/then/else and not become unions with
+      # never-typed properties), so moving to it is an SDK API change.
+      - dependency-name: "json-schema-to-typescript"
+        update-types: ["version-update:semver-major"]
     groups:
       dev-dependencies:
         dependency-type: "development"
