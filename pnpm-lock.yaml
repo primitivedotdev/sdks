@@ -42,8 +42,8 @@ importers:
         specifier: ^4.0.6
         version: 4.0.6(supports-color@8.1.1)
       '@oclif/plugin-help':
-        specifier: ^7.0.10
-        version: 7.0.10
+        specifier: ^7.0.16
+        version: 7.0.16
       '@oclif/plugin-warn-if-update-available':
         specifier: ^4.0.5
         version: 4.0.5(supports-color@8.1.1)
@@ -942,8 +942,8 @@ packages:
     resolution: {integrity: sha512-TCdtU3jMG2OJPTIUu9a4qpG/CW6t0ymbk4/GdLfc/o2455AhdYJphIaIpNe772xFhcqceVDg1kWUB5lacDaw2w==}
     engines: {node: '>=22.0.0'}
 
-  '@oclif/plugin-help@7.0.10':
-    resolution: {integrity: sha512-MinKzVlVMkggwECYLxZ4ppl/Yb8lm1Ge1In7FU/yuA1LyEXrE3pT1d2LT+3nZfhklo25qO4hczJykEMM4C5/Vw==}
+  '@oclif/plugin-help@7.0.16':
+    resolution: {integrity: sha512-wVbeYWfBsv6Oe5+pVEweVMHUiaY0BN98liGQcV0wXsU2CaNC0M2ne3LJazqoCoUeeE8ZN5NrfVKX6S9HdyhO0w==}
     engines: {node: '>=22.0.0'}
 
   '@oclif/plugin-not-found@4.0.7':
@@ -1543,8 +1543,8 @@ packages:
     resolution: {integrity: sha512-zwfzJecQ/Uej6tusMqwAqU/6KL2XaB2VZ2Jg54Je6ahNBGNH6Ek6g3jjNCF0fG9EWQKGZNddNjU5F1ZQn/sBnA==}
     engines: {node: '>=20.19.0'}
 
-  entities@9.0.1:
-    resolution: {integrity: sha512-YJs5PJ5WPR5MgMFhLzlhcNsLsL/x9jb3XX57cT6K8CrqsONOJO5kRF54EFpTf8lyPu4xco6xXstrxJscfMa+Ew==}
+  entities@9.0.0:
+    resolution: {integrity: sha512-oJFNDJg3kTPwAD1cNn2+WmUq4wFoo09npc3Ydf1D7ED4smRiWrsKnaLxykrTWgyGEcusc87P5dxlAleol9kpkg==}
     engines: {node: '>=20.19.0'}
 
   es-module-lexer@2.3.2:
@@ -3267,7 +3267,7 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
-  '@oclif/plugin-help@7.0.10':
+  '@oclif/plugin-help@7.0.16':
     dependencies:
       '@oclif/core': 5.1.20
 
@@ -3838,7 +3838,7 @@ snapshots:
 
   entities@8.0.0: {}
 
-  entities@9.0.1:
+  entities@9.0.0:
     optional: true
 
   es-module-lexer@2.3.2: {}
@@ -4304,7 +4304,7 @@ snapshots:
       '@inquirer/input': 2.3.0
       '@inquirer/select': 2.5.0
       '@oclif/core': 5.1.20
-      '@oclif/plugin-help': 7.0.10
+      '@oclif/plugin-help': 7.0.16
       '@oclif/plugin-not-found': 4.0.7(@types/node@26.6.12)
       '@oclif/plugin-warn-if-update-available': 4.0.5(supports-color@8.1.1)
       ansis: 3.17.0
@@ -4345,7 +4345,7 @@ snapshots:
 
   parse5@8.1.1:
     dependencies:
-      entities: 9.0.1
+      entities: 9.0.0
     optional: true
 
   parseley@0.13.1:
