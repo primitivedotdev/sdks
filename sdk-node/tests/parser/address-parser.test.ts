@@ -116,19 +116,13 @@ describe("parseFromHeader (strict)", () => {
       });
     });
 
-    it("ignores a second bracketed address that addressparser folds into the name", () => {
-      // For input like `Name <user@x.com> <attacker@y.com>`, addressparser
-      // returns one entry whose name is `Name attacker@y.com`. The name is
-      // never surfaced by strict, so the address-confusion vector is
-      // closed: the gate sees only `user@x.com`, which is what the
-      // canonical From-header parse defines as the sender identity.
+    it("rejects a second bracketed address", () => {
+      // addressparser reports no address for this shape, so the strict gate
+      // refuses it rather than picking one of the two.
       const r = parseFromHeader(
         "Name <user@example.com> <attacker@example.net>",
       );
-      expect(r).toEqual({
-        ok: true,
-        value: { address: "user@example.com" },
-      });
+      expect(r).toEqual({ ok: false, reason: "invalid_address" });
     });
 
     it("ignores an embedded CRLF in a quoted display name", () => {
