@@ -31,6 +31,11 @@ updates:
       # oclif loading the CLI's TypeScript sources in tests.
       - dependency-name: "tsx"
         versions: ["4.23.15"]
+      # nodemailer 11's addressparser imports node:path and node:stream, which
+      # breaks the edge bundle of /api, and it changes which addresses the
+      # strict From parser accepts.
+      - dependency-name: "nodemailer"
+        update-types: ["version-update:semver-major"]
     groups:
       dev-dependencies:
         dependency-type: "development"
